@@ -411,7 +411,12 @@ export function createTeachingView(ctx: AppContext): TeachingView {
         : pantalla === 'proteccion'
           ? proteccionHTML(fr, puntos, oculto)
           : ventilacionHTML(fr);
-    $('#teaching-body').insertAdjacentHTML('afterbegin', `<p class="notice-box">${esc(ctx.scenario.caution)}</p>`);
+    // Sin rótulo, la advertencia del escenario se leía como una frase suelta sobre las tarjetas («No se denomina
+    // "paciente normal"…»): dice de qué escenario es, para que se entienda a qué se refiere.
+    $('#teaching-body').insertAdjacentHTML(
+      'afterbegin',
+      `<p class="notice-box"><b>Alcance de «${esc(ctx.scenario.name)}»:</b> ${esc(ctx.scenario.caution)}</p>`,
+    );
   }
 
   // Las pestañas están en el HTML desde el inicio: escucharlas al crear la vista, no al primer pintado. Si no, un clic

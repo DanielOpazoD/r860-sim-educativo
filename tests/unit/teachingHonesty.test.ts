@@ -93,3 +93,16 @@ it('SC-22: el objetivo del disparo exige que el autodisparo cese, no sólo el aj
     }),
   ).toBe(false);
 });
+
+// HON-01 · Las marcas de evidencia (D/O/P/U, E-nnn, U-nn) y las notas de diseño pertenecen a evidence.json y a la
+// documentación: en la advertencia de un escenario o en la ayuda de un control, el alumno las leía como jerga.
+it('HON-01 · advertencias de escenario y ayudas sin marcas internas de evidencia', async () => {
+  const { SCENARIOS } = await import('../../src/scenarios');
+  const { HELP } = await import('../../src/ui/help');
+  const MARCA = /\((?:[DOPU])(?:,[^)]*)?\)|\b[EU]-\d{2,3}\b/;
+  const textos = [
+    ...SCENARIOS.map((s) => [`${s.id} · advertencia`, s.caution] as const),
+    ...Object.entries(HELP).flatMap(([clave, h]) => h.text.map((t, i) => [`${clave} · párrafo ${i + 1}`, t] as const)),
+  ];
+  for (const [donde, texto] of textos) expect(texto, donde).not.toMatch(MARCA);
+});

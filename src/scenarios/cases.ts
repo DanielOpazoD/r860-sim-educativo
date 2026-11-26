@@ -350,7 +350,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Flujo espiratorio que no llega a cero y PEEP total mayor que la programada.',
     caution:
-      'Limitación al flujo como resistor de Starling con presión crítica fija (9 cmH₂O, P); sin la hemodinámica de la hiperinflación.',
+      'Limitación al flujo como resistor de Starling con una presión crítica fija de 9 cmH₂O, valor propuesto por el simulador; sin la hemodinámica de la hiperinflación.',
   },
   {
     id: 'CC-03',
@@ -408,7 +408,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Presión motriz alta con VT de 8,5 mL/kg.',
     caution:
-      'Curva presión-volumen fija, sin reclutamiento, y fracción de espacio muerto alveolar constante: el SDRA real es heterogéneo, recluta o colapsa según la PEEP y su espacio muerto cambia con la PEEP y el VT. Sin modelo de oxigenación el caso fija la PEEP.',
+      'Curva presión-volumen fija, sin reclutamiento, y fracción de espacio muerto alveolar constante: el SDRA real es heterogéneo, recluta o colapsa según la PEEP y su espacio muerto cambia con la PEEP y el VT. El caso fija la PEEP: este pulmón no se recluta, y subirla no mejora la oxigenación del modelo.',
   },
   {
     id: 'CC-04',
@@ -571,7 +571,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Frecuencia del ventilador menor que la del paciente.',
     caution:
-      'Esfuerzo sintético periódico de frecuencia fija; limitación al flujo como resistor de Starling (presión crítica 9, P). En el estudio de Thille la PaCO₂ no cambió al bajar el soporte; aquí sube algo más porque la frecuencia del esfuerzo no responde a la PaCO₂.',
+      'Esfuerzo sintético periódico de frecuencia fija; limitación al flujo como resistor de Starling (presión crítica de 9 cmH₂O, propuesta por el simulador). En el estudio de Thille la PaCO₂ no cambió al bajar el soporte; aquí sube algo más porque la frecuencia del esfuerzo no responde a la PaCO₂.',
   },
   {
     id: 'CC-07',
