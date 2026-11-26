@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import evidence from '../../src/profiles/adulto-referencia/evidence.json';
 import gaps from '../../src/profiles/adulto-referencia/gaps.json';
@@ -10,7 +11,8 @@ import { SCENARIOS } from '../../src/scenarios';
 // se retira, la afirmación queda sosteniéndose en el aire sin que nadie lo note. Aquí se comprueba que todo lo citado
 // exista: rutas, identificadores de prueba en su archivo, escenarios, fuentes y referencias E-/U- en la documentación.
 
-const RAIZ = new URL('../../', import.meta.url).pathname;
+// `fileURLToPath` y no `.pathname`: éste deja los espacios y los acentos de la ruta codificados (%20) y la carpeta no existe.
+const RAIZ = fileURLToPath(new URL('../../', import.meta.url));
 const leer = (ruta: string): string => readFileSync(join(RAIZ, ruta), 'utf8');
 function archivos(dir: string, ext: RegExp): string[] {
   const out: string[] = [];
