@@ -51,6 +51,17 @@ const PHASE_TEXT: Record<string, string> = {
   holdExp: 'Bloqueo espiratorio',
   standby: 'En espera',
 };
+/**
+ * Motivo de pausa en la línea de estado del monitor, que mide 196 px: «SIMULACIÓN PAUSADA · pausa automática» repetía
+ * «pausa» y se cortaba. La frase completa sigue en el nombre accesible y el título del botón Reanudar.
+ */
+const PAUSE_REASON_SHORT: Record<string, string> = {
+  usuario: '',
+  'pausa automática': 'automática',
+  'segundo plano': 'pestaña oculta',
+  'sesión importada (reproducida); pulse Reanudar': 'sesión importada',
+  'fixture visual': 'foto de referencia',
+};
 /** Plazo para recibir el primer cuadro del motor antes de avisar (ms). */
 const FIRST_FRAME_TIMEOUT_MS = 5000;
 const VIEW_LABELS: Record<string, string> = {
@@ -325,7 +336,7 @@ export function startApp(opts: AppOptions): void {
     put(
       '#phase-status',
       !running
-        ? `SIMULACIÓN PAUSADA${pauseReason ? ' · ' + pauseReason : ''}`
+        ? ['SIMULACIÓN PAUSADA', pauseReason === null ? '' : (PAUSE_REASON_SHORT[pauseReason] ?? pauseReason)].filter(Boolean).join(' · ')
         : fr.ventilation === 'standby'
           ? 'En espera'
           : (PHASE_TEXT[fr.live.phase] ?? fr.live.phase),

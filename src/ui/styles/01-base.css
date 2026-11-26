@@ -700,17 +700,28 @@ a {
 .numeric-grid.six .numeric-leak {
   display: none;
 }
+/*
+ * Rótulo y cifra a todo el ancho; la unidad y su nota (el límite que alarma, la hora de la maniobra, el motivo de un dato
+ * ausente) comparten la última línea. En columna la nota era una cuarta línea que no cabe en la fila fija de la rejilla:
+ * se salía 2–3 px de la casilla y el borde de la alarma la cortaba, justo cuando más importa leerla.
+ */
 .numeric {
   position: relative;
   cursor: pointer;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+  align-items: start;
+  column-gap: 6px;
   padding: 2px 3px 1px;
   border-radius: 3px;
   min-height: 0;
+}
+.numeric-label,
+.numeric-value {
+  grid-column: 1 / -1;
 }
 .numeric:hover {
   background: #ffffff0f;
@@ -740,13 +751,19 @@ a {
   /* lleva «· aprox.» cuando el dato es aproximado: una línea sola, como el resto de unidades */
   white-space: nowrap;
 }
+/* Sin unidad (el índice de estrés), la nota empieza en el margen de la casilla y no tras un hueco vacío. */
+.numeric-unit:empty {
+  display: none;
+}
 .numeric .numeric-age {
   font-size: var(--mon-fs-2xs);
   color: var(--mon-unidad);
-  /* La celda de la rejilla tiene alto fijo: una sola línea pegada a la unidad; si se deja envolver o se separa, se pinta sobre el rótulo de la fila siguiente. */
-  margin-top: 0;
+  /* A la derecha de la unidad y con su misma altura de línea: no añade alto a la casilla. Si no cabe, se corta con puntos. */
+  line-height: 1;
   white-space: nowrap;
-  flex-shrink: 0; /* en celdas justas el flex la colapsaba a 0 px y la línea quedaba invisible */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .numeric .numeric-value .sin-dato {
   font-size: inherit;

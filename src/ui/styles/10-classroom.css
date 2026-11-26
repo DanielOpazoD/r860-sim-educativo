@@ -991,6 +991,8 @@
     height: 44px;
     padding: 0 12px;
     font-size: var(--type-md);
+    /* «Pausar · 2×» en una línea: sin esto el rótulo se partía en dos dentro de la tecla. */
+    white-space: nowrap;
   }
   .app-top .signal-toolbar .wave-options-button,
   .app-top .signal-toolbar .aids-toggle {

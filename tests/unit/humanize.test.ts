@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { SessionEvent } from '../../src/domain/types';
 import { REFERENCE_PROFILE } from '../../src/profiles';
-import { eventSentence, humanReason } from '../../src/ui/humanize';
+import { eventSentence, humanReason, MOTIVO_CORTO_MAX, shortReason } from '../../src/ui/humanize';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -41,6 +41,26 @@ describe('textos internos del motor', () => {
       expect(translated, `${reason} no debe conservar camelCase`).not.toMatch(/[a-záéíóúñ][A-Z]/);
     }
     expect(humanReason('presionRecortadaPorElTecho')).toBe('inspiración recortada por Pmáx/Plimit: la curva no es interpretable');
+  });
+
+  it('el motivo breve de una casilla cabe en su línea y nunca corta una palabra', () => {
+    for (const reason of [...emittedReasons, 'motivoQueNoExiste', null]) {
+      const corto = shortReason(reason);
+      expect(corto.length, `${reason} → «${corto}»`).toBeLessThanOrEqual(MOTIVO_CORTO_MAX);
+      expect(corto, `${reason} no debe terminar en puntos suspensivos`).not.toMatch(/…|\.\.\.$/);
+      expect(corto, `${reason} no debe conservar camelCase`).not.toMatch(/[a-záéíóúñ][A-Z]/);
+      expect(corto.charAt(0)).toBe(corto.charAt(0).toLocaleUpperCase('es'));
+    }
+    expect(shortReason('sinRampaAFlujoConstante')).toBe('Sólo en VC');
+    expect(shortReason(null)).toBe('Sin dato');
+  });
+
+  it('el mismo código se explica según la medición: al índice de estrés no le falta una resta', () => {
+    expect(humanReason('sinRampaAFlujoConstante')).toContain('resistencia');
+    const indice = humanReason('sinRampaAFlujoConstante', 'stressIndex');
+    expect(indice).not.toContain('resistencia');
+    expect(indice).toContain('flujo constante');
+    expect(humanReason('esfuerzoDuranteLaRampa', 'stressIndex')).toBe(humanReason('esfuerzoDuranteLaRampa'));
   });
 
   it('traduce la mecánica del escenario a etiquetas y capitaliza la frase', () => {

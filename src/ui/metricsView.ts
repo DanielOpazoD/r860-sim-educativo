@@ -6,7 +6,7 @@ import { CANCEL_BTN, CLOSE_BTN } from './dialogHost';
 import { $, $$, btn, element, esc, icon, iconNode, put } from './dom';
 import { clock } from './format';
 import { helpContent, helpEntry, infoButton, infoPanel } from './helpPanels';
-import { eventSentence, humanReason, learnerText } from './humanize';
+import { eventSentence, humanReason, learnerText, shortReason } from './humanize';
 import {
   ALL_METRICS,
   BIG_METRICS,
@@ -144,7 +144,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
         const medido = metricValue(fr, m);
         const sinDato = medido === null;
         const muestra = metricSample(fr, m.key);
-        const razon = humanReason(muestra?.reason);
+        const razon = humanReason(muestra?.reason, m.key);
         let motivoCompleto = '';
         let motivoCorto = '';
         if (sinDato && fr.ventilation !== 'standby') {
@@ -156,7 +156,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
             motivoCorto = 'Bloqueo no válido';
           } else {
             motivoCompleto = razon || 'sin dato';
-            motivoCorto = razon ? (razon.length > 16 ? `${razon.slice(0, 16)}…` : razon) : 'Sin dato';
+            motivoCorto = shortReason(muestra?.reason);
           }
           valor.classList.add('sin-dato');
           put(valor, '—');
