@@ -414,6 +414,34 @@ test.describe('Controles exteriores coherentes', () => {
       .toBe('off');
   });
 
+  test('NUM-COMA · «2,5» escrito con el teclado es 2,5: ni 25 ni Off, también con el navegador en inglés', async ({ browser }) => {
+    // En una casilla type="number" Chromium descartaba la coma (2,5 → 25) y Firefox la vaciaba, que en un límite con Off
+    // lo apagaba sin aviso.
+    for (const locale of ['es-CL', 'en-US']) {
+      const contexto = await browser.newContext({ locale, viewport: { width: 1440, height: 1000 } });
+      const page = await contexto.newPage();
+      await open(page);
+      await page.locator('[data-action="alarms"]').first().click();
+      await page.locator('#app-dialog [data-action="alarmSetup"]').click();
+      const mveLow = page.locator('[data-limit="mveLow"]');
+      await mveLow.click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type('2,5');
+      await expect(mveLow).toHaveValue('2,5');
+      await expect(mveLow).not.toHaveAttribute('aria-invalid', 'true');
+      await page.locator('[data-action="confirmLimits"]').click();
+      await expect
+        .poll(
+          () => page.evaluate(() => (window.__ventila.frame as unknown as { alarmLimits: { mveLow: number | 'off' } }).alarmLimits.mveLow),
+          {
+            message: locale,
+          },
+        )
+        .toBe(2.5);
+      await contexto.close();
+    }
+  });
+
   test('minRate respeta Off y su mínimo; switches y ayudas responden al teclado y al foco', async ({ page }) => {
     await open(page, { speed: 1 });
     await page.locator('[data-action="modes"]').first().click();

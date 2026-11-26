@@ -10,7 +10,7 @@ import { $, $$, btn, esc, icon, put } from './dom';
 import { clock, unitText } from './format';
 import { contextualHelpPanel, infoButton, infoPanel } from './helpPanels';
 import { alarmBandLabel, CHANNEL, joinSentences, learnerText, PRIORITY } from './humanize';
-import { stepInputValue } from './numericSteps';
+import { parseDecimal, stepInputValue } from './numericSteps';
 
 export interface AlarmsUi {
   updateAlarm(): void;
@@ -158,7 +158,7 @@ export function createAlarmsUi(ctx: AppContext): AlarmsUi {
       const r = ctx.profile.alarmLimitRules[k];
       const v = limitsDraft![k];
       const id = `help-limit-${k}`;
-      return `<div class="limit-field contextual-field"><div class="limit-input"><button class="step-button" type="button" data-limit-step="${k}" data-direction="-1" aria-label="Disminuir ${label} ${which}" aria-describedby="${id}">−</button><input class="form-control" type="number" data-limit="${k}" value="${v === 'off' ? '' : (v as number) * r.displayFactor}" placeholder="${r.allowOff ? 'Off' : ''}" step="${Math.min(...r.domain.map((s) => s.step))}" aria-label="${label} ${which}" aria-describedby="${id}"><button class="step-button" type="button" data-limit-step="${k}" data-direction="1" aria-label="Aumentar ${label} ${which}" aria-describedby="${id}">+</button></div>${contextualHelpPanel('procedure.alarms', id)}</div>`;
+      return `<div class="limit-field contextual-field"><div class="limit-input"><button class="step-button" type="button" data-limit-step="${k}" data-direction="-1" aria-label="Disminuir ${label} ${which}" aria-describedby="${id}">−</button><input class="form-control" type="text" inputmode="decimal" autocomplete="off" data-limit="${k}" value="${v === 'off' ? '' : (v as number) * r.displayFactor}" placeholder="${r.allowOff ? 'Off' : ''}" aria-label="${label} ${which}" aria-describedby="${id}"><button class="step-button" type="button" data-limit-step="${k}" data-direction="1" aria-label="Aumentar ${label} ${which}" aria-describedby="${id}">+</button></div>${contextualHelpPanel('procedure.alarms', id)}</div>`;
     };
     ctx.dialog.open(
       'alarmSetup',
@@ -184,7 +184,7 @@ export function createAlarmsUi(ctx: AppContext): AlarmsUi {
         limitsDraft[k] = 'off';
         continue;
       }
-      const v = Number(raw);
+      const v = parseDecimal(raw);
       if (!Number.isFinite(v) || !isOnGrid(r, v)) {
         el.setAttribute('aria-invalid', 'true');
         errors.push(

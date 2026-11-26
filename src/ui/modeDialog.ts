@@ -10,7 +10,7 @@ import { ieText, unitText } from './format';
 import { contextualHelpPanel } from './helpPanels';
 import { joinSentences } from './humanize';
 import { HELP_KEY, QUICK_LABEL, textoRespaldo } from './labels';
-import { ruleRangeIndex, ruleRangeValue, stepInputValue } from './numericSteps';
+import { parseDecimal, ruleRangeIndex, ruleRangeValue, stepInputValue } from './numericSteps';
 
 /** Modos ofrecidos y motivo de los no disponibles. Sólo se habilitan los declarados por el perfil. */
 const MODE_OPTIONS: [VentMode, string][] = [
@@ -45,13 +45,10 @@ export function createModeDialog(ctx: AppContext, deps: { cancelQuick: () => voi
     if (k === 'ie')
       return `<div class="setting-field contextual-field"><div class="parameter-label"><label for="setting-ie">I:E</label></div><div class="setting-input"><select id="setting-ie" data-mode-field="ie" aria-describedby="${id}">${(rule.values ?? []).map((r) => `<option value="${r}" ${Math.abs(r - (v as number)) < 1e-6 ? 'selected' : ''}>${ieText(r)}</option>`).join('')}</select></div>${contextualHelpPanel(HELP_KEY[k], id)}</div>`;
     const values = gridValues(rule);
-    const min = values[0] ?? 0,
-      max = values[values.length - 1] ?? 0,
-      step = Math.min(...rule.domain.map((x) => x.step));
     const display = typeof v === 'number' ? v * rule.displayFactor : '';
     const rangeMax = values.length - 1 + (rule.allowOff ? 1 : 0);
     const rangeValue = v === 'off' ? ruleRangeIndex(rule, 'off') : typeof v === 'number' ? ruleRangeIndex(rule, v * rule.displayFactor) : 0;
-    return `<div class="setting-field contextual-field"><div class="parameter-label"><label for="setting-${k}">${QUICK_LABEL[k]}</label><small>${unitText(rule.displayUnit)}</small></div><div class="setting-input"><button class="step-button" type="button" data-mode-step="${k}" data-direction="-1" aria-label="Disminuir ${QUICK_LABEL[k]}" aria-describedby="${id}">−</button><input id="setting-${k}" type="number" data-mode-field="${k}" aria-describedby="${id}" value="${display}" min="${rule.allowOff ? 0 : min}" max="${max}" step="${step}" placeholder="${rule.allowOff ? 'Off' : ''}"><button class="step-button" type="button" data-mode-step="${k}" data-direction="1" aria-label="Aumentar ${QUICK_LABEL[k]}" aria-describedby="${id}">+</button></div><input class="setting-range" type="range" data-mode-range="${k}" min="0" max="${rangeMax}" value="${rangeValue}" aria-label="Deslizador ${QUICK_LABEL[k]}" aria-describedby="${id}">${contextualHelpPanel(HELP_KEY[k], id)}</div>`;
+    return `<div class="setting-field contextual-field"><div class="parameter-label"><label for="setting-${k}">${QUICK_LABEL[k]}</label><small>${unitText(rule.displayUnit)}</small></div><div class="setting-input"><button class="step-button" type="button" data-mode-step="${k}" data-direction="-1" aria-label="Disminuir ${QUICK_LABEL[k]}" aria-describedby="${id}">−</button><input id="setting-${k}" type="text" inputmode="decimal" autocomplete="off" data-mode-field="${k}" aria-describedby="${id}" value="${display}" placeholder="${rule.allowOff ? 'Off' : ''}"><button class="step-button" type="button" data-mode-step="${k}" data-direction="1" aria-label="Aumentar ${QUICK_LABEL[k]}" aria-describedby="${id}">+</button></div><input class="setting-range" type="range" data-mode-range="${k}" min="0" max="${rangeMax}" value="${rangeValue}" aria-label="Deslizador ${QUICK_LABEL[k]}" aria-describedby="${id}">${contextualHelpPanel(HELP_KEY[k], id)}</div>`;
   }
   function modeFields(): string {
     const s = modeDraft as VcSettings;
@@ -126,11 +123,12 @@ export function createModeDialog(ctx: AppContext, deps: { cancelQuick: () => voi
     else if (k === 'ie') modeDraft.ie = Number(el.value);
     else {
       const raw = el.value.trim();
-      if (rule.allowOff && (raw === '' || Number(raw) <= 0)) (modeDraft as unknown as Record<string, unknown>)[k] = 'off';
-      else (modeDraft as unknown as Record<string, unknown>)[k] = Number(raw) / rule.displayFactor;
+      const n = parseDecimal(raw);
+      if (rule.allowOff && (raw === '' || n === 0)) (modeDraft as unknown as Record<string, unknown>)[k] = 'off';
+      else (modeDraft as unknown as Record<string, unknown>)[k] = n / rule.displayFactor;
       const range = document.querySelector<HTMLInputElement>(`[data-mode-range="${k}"]`);
-      if (range && (raw === '' || (Number.isFinite(Number(raw)) && isOnGrid(rule, Number(raw))))) {
-        const current = raw === '' ? 'off' : Number(raw);
+      if (range && (raw === '' || (Number.isFinite(n) && isOnGrid(rule, n)))) {
+        const current = raw === '' ? 'off' : n;
         range.value = String(ruleRangeIndex(rule, current));
       }
     }
@@ -141,13 +139,13 @@ export function createModeDialog(ctx: AppContext, deps: { cancelQuick: () => voi
     const rule = ruleOf(k);
     const value = ruleRangeValue(rule, Number(el.value));
     const input = document.querySelector<HTMLInputElement>(`[data-mode-field="${k}"]`);
-    if (!input || input.type !== 'number') return;
+    if (!input || input.type !== 'text') return; // el I:E es un select y los interruptores, casillas de verificación
     input.value = value === 'off' ? '' : String(value);
     readModeField(input);
   }
   function stepModeField(k: SettingsKey, direction: 1 | -1): void {
     const input = document.querySelector<HTMLInputElement>(`[data-mode-field="${k}"]`);
-    if (!input || input.type !== 'number') return;
+    if (!input || input.type !== 'text') return; // el I:E es un select y los interruptores, casillas de verificación
     input.value = stepInputValue(ruleOf(k), input.value, direction);
     readModeField(input);
   }
