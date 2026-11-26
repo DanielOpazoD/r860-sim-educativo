@@ -90,8 +90,6 @@ export interface VcSettings {
   /** Tiempo sin respiración que declara apnea (s). D ficha 2014 «Alarma de apnea: 5 a 60 seg». Sólo se evalúa en CPAP/PS (P). */
   apneaTimeS: number;
 }
-export type VentSettings = VcSettings;
-
 export type SettingsKey = Exclude<keyof VcSettings, 'mode'>;
 
 /** Límites de alarma (D rangos ficha 2014; valores iniciales P). */
@@ -419,14 +417,4 @@ export interface SessionEvent {
   payload: unknown;
   profileVersion: string;
   engineVersion: string;
-}
-
-export interface SettingChangeRecord {
-  key: SettingsKey;
-  oldValue: unknown;
-  newValue: unknown;
-  confirmedAtMs: number;
-  appliedAtMs: number | null;
-  applyPolicy: 'nextBreath' | 'immediate' | 'standbyOnly' | 'unverified';
-  policyEvidence: 'D' | 'P' | 'U';
 }

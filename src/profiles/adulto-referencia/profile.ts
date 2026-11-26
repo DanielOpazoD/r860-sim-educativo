@@ -35,5 +35,3 @@ export const PROFILE = {
   increaseO2DeltaFraction: 1.0,
   labels,
 } as const;
-
-export type Profile = typeof PROFILE;

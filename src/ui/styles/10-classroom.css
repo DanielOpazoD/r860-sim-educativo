@@ -62,7 +62,7 @@
   z-index: 2;
   background: var(--shell-surface);
 }
-/* Gasometría del modelo en dos líneas: ahora e inicio, con su trayectoria. Rotulada «modelo»: el equipo no la mide. */
+/* Gasometría del modelo: ahora e inicio con su trayectoria, oxigenación y circulación. Rotulada «modelo»: el equipo no la mide. */
 .case-gas-host {
   padding: 6px 16px;
   border-bottom: 1px solid var(--shell-line);

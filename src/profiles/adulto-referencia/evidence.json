@@ -1325,7 +1325,7 @@
     },
     {
       "id": "E-096",
-      "claim": "La PaCO₂ y el pH son de una gasometría arterial, no mediciones del ventilador: nunca aparecen en la columna numérica ni en las vistas del monitor. Se leen en el panel lateral, bajo sus pestañas, en dos líneas —PaCO₂ y pH de ahora con su valor al inicio, y la trayectoria de la PaCO₂ con la marca del último cambio— y en Aula · Fundamentos · Ventilación, siempre rotuladas «modelo». Sin avisos dinámicos ni etiquetas de acidemia o alcalemia: los números bastan.",
+      "claim": "La PaCO₂ y el pH son de una gasometría arterial, no mediciones del ventilador: nunca aparecen en la columna numérica ni en las vistas del monitor. Se leen en el panel lateral, bajo sus pestañas —PaCO₂ y pH de ahora con su valor al inicio y la trayectoria de la PaCO₂, junto a la oxigenación y la circulación del modelo— y en Aula · Fundamentos · Ventilación, siempre rotuladas «modelo». Sin avisos dinámicos ni etiquetas de acidemia o alcalemia: los números bastan.",
       "status": "P (decisión de presentación para no atribuir al equipo una medición que no hace)",
       "source": "—",
       "locator": "—",

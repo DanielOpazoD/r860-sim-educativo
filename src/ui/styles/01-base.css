@@ -5,8 +5,6 @@
  */
 :root {
   --text: #e5edf5;
-  --muted: #95a7ba;
-  --dim: #677e94;
 
   /*
    * Paleta del monitor (E-118): los colores medidos en las capturas del manual SW10. Cambiar la identidad del equipo
@@ -262,18 +260,10 @@ a {
   padding: 8px 10px;
   min-height: 32px;
 }
-.button.full {
-  width: 100%;
-}
 .simulation-pause {
   color: var(--shell-accent);
   border-color: var(--shell-accent);
   background: var(--shell-accent-soft);
-}
-.simulation-pause.paused {
-  background: var(--shell-warning-soft);
-  color: var(--shell-warning);
-  border-color: var(--shell-warning);
 }
 .global-notice {
   padding: 12px 28px;
@@ -1316,45 +1306,6 @@ a {
 .mini-muscle canvas#muscle-loop-canvas {
   height: 150px;
   margin-top: 8px;
-}
-.lesson-tasks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.task {
-  display: flex;
-  gap: 9px;
-  align-items: flex-start;
-  font-size: var(--type-xs);
-  color: var(--shell-text);
-  line-height: 1.5;
-}
-.task-check {
-  flex: none;
-  width: 19px;
-  height: 19px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--shell-line);
-  border-radius: 100%;
-  font-size: var(--type-2xs);
-  color: var(--shell-dim);
-  margin-top: 1px;
-}
-.task.complete .task-check {
-  border-color: var(--shell-accent);
-  background: var(--shell-accent-soft);
-  color: var(--shell-accent);
-}
-.task.complete {
-  color: var(--shell-accent);
-}
-.task-check .icon {
-  width: 13px;
-  height: 13px;
 }
 .reflection {
   border-top: 1px solid var(--shell-line);

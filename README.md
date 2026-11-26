@@ -47,7 +47,7 @@ Espacio pausa · C congela curvas · F captura PNG · A alarmas · H vista princ
 ## Estructura
 
 ```
-src/domain      unidades, tipos, reglas de ajuste, validación, comandos, consistencia
+src/domain      unidades, tipos, reglas de ajuste, validación, comandos
 src/engine      paciente, esfuerzo, reloj, controlador VC/PC, sensores, métricas, alarmas, procedimientos, simulador
 src/app         protocolo Worker↔UI, anfitrión del motor, cliente, máquina de estados de edición
 src/workers     engine.worker.ts

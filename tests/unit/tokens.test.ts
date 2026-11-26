@@ -66,6 +66,21 @@ describe('tokens CSS', () => {
     expect(missing).toEqual([]);
   });
 
+  it('cada propiedad declarada tiene quien la lea: en una hoja, en el HTML o en el código', () => {
+    // La dirección contraria de la prueba anterior. Quedaban 16 tokens sin lector —la paleta oscura heredada y alias de
+    // la pasada minimalista— que confundían a quien busca qué token usar (--surface, --line y --bg parecían del exterior).
+    const raiz = new URL('../../', import.meta.url);
+    const fuentes = (dir: string): string[] =>
+      readdirSync(new URL(dir, raiz), { recursive: true, encoding: 'utf8' })
+        .filter((f) => f.endsWith('.ts'))
+        .map((f) => readFileSync(new URL(`${dir}${f}`, raiz), 'utf8'));
+    const codigo = [...fuentes('src/'), readFileSync(new URL('index.html', raiz), 'utf8')].join('\n');
+    const sinLector = [...declaredProperties].filter(
+      (property) => !usedProperties.has(property) && !codigo.includes(`'${property}'`) && !codigo.includes(`var(${property}`),
+    );
+    expect(sinLector.sort()).toEqual([]);
+  });
+
   it('centraliza los neutros fusionados de 08-minimal.css en sus tokens', () => {
     const minimal = readFileSync(new URL('08-minimal.css', stylesDir), 'utf8');
     const rootTokens = /:root\s*\{[^}]*\}/.exec(minimal)?.[0] ?? '';
