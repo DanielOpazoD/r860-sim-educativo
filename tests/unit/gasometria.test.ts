@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Simulator } from '../../src/engine/simulator';
 import { validatePatientParams } from '../../src/domain/validation';
 import {
   ALVEOLAR_K,
@@ -497,17 +498,6 @@ describe('GAS-AUD · la ventana de equilibrio y los bloqueos no inventan cinéti
     return { sim, hasta };
   }
 
-  it('un cambio hecho antes de los 20 s sigue la cinética: no salta a su equilibrio al cerrar la respiración', async () => {
-    const { sim, hasta } = await escenario('SC-01');
-    hasta(12_500);
-    const antes = sim.frame().truth.gas!.paco2;
-    expect(sim.command({ type: 'confirmSettings', changes: { vt: 0.25 } }).accepted).toBe(true);
-    hasta(20_500);
-    // Antes: cada respiración que terminaba dentro de la ventana fijaba la PaCO₂ en el nuevo equilibrio, 39,0 → 51,7
-    // a los 20,5 s. Con la cinética del modelo sube del orden de 0,3 mmHg/s.
-    expect(sim.frame().truth.gas!.paco2 - antes).toBeLessThan(5);
-  });
-
   for (const id of ['SC-02', 'SC-04', 'SC-09']) {
     it(`${id}: la PaCO₂ a los 30 s no depende del paso (dt 2, 4 y 8 ms)`, async () => {
       const paco2 = await Promise.all(
@@ -536,5 +526,38 @@ describe('GAS-AUD · la ventana de equilibrio y los bloqueos no inventan cinéti
     expect(sim.procedures.last.inspHold).not.toBeNull();
     // Antes caía de 7,343 a 7,235 en mitad del bloqueo y volvía al cerrar la respiración.
     expect(ref - minimo).toBeLessThan(0.01);
+  });
+});
+
+describe('GAS-AUD-2 · la primera orden del alumno no congela una PaCO₂ sin asentar', () => {
+  // Una versión de esta rama cerraba la ventana de equilibrio ante cualquier orden: tocar la FiO₂ en el primer cuadro
+  // congelaba el equilibrio provisional, todavía con el atrapamiento sin asentar (revisión adversarial).
+  it('SC-16 y CC-08: tocar la FiO₂ en el primer cuadro deja la PaCO₂ como sin tocar nada', async () => {
+    const { EngineHost } = await import('../../src/app/engineHost');
+    const { defaultInit } = await import('../../src/profiles');
+    const { findScenario } = await import('../../src/scenarios');
+    const correr = (id: string, orden: ((sim: Simulator) => void) | null): number => {
+      const reloj = 0;
+      const host = new EngineHost(
+        () => {},
+        () => reloj,
+      );
+      const sc = findScenario(id)!;
+      host.handle({ type: 'init', init: defaultInit({}), speed: 1, running: true } as never);
+      host.handle({ type: 'loadScenario', scenario: sc } as never);
+      const sim = (host as unknown as { sim: Simulator }).sim;
+      orden?.(sim);
+      const hasta = sim.simTimeMs + 20_000;
+      while (sim.simTimeMs < hasta) sim.step();
+      return sim.frame().truth.gas!.paco2;
+    };
+    for (const id of ['SC-16', 'CC-08']) {
+      const base = correr(id, null);
+      const fio2 = correr(id, (sim) =>
+        sim.command({ type: 'confirmSettings', changes: { fio2: Math.min(1, (sim.controller.settings.fio2 as number) + 0.1) } }),
+      );
+      // Con la ventana cerrada por la orden: SC-16 63,1 frente a 42,1; CC-08 +22,8 mmHg.
+      expect(Math.abs(fio2 - base), id).toBeLessThan(1);
+    }
   });
 });

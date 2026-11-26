@@ -139,16 +139,6 @@ export interface EngineFrame {
  * sensor de flujo, que nace de `init.seed` con un generador propio, así que reproducir una sesión da las mismas
  * lecturas. Ningún componente de pantalla toca el estado físico; los comandos pasan por `command()`.
  */
-/** Órdenes que cambian la ventilación alveolar, el paciente o la FiO₂: cierran la ventana de equilibrio inicial. */
-const CAMBIAN_EL_EQUILIBRIO: ReadonlySet<Command['type']> = new Set<Command['type']>([
-  'confirmSettings',
-  'setPatient',
-  'setEffort',
-  'enterStandby',
-  'increaseO2Start',
-  'increaseO2Stop',
-]);
-
 export class Simulator {
   readonly init: SimulatorInit;
   readonly clock: SimClock;
@@ -310,9 +300,6 @@ export class Simulator {
 
   command(cmd: Command, actor: Actor = 'learner'): CommandResult {
     const res = this.execute(cmd, actor);
-    // Lo que cambia la ventilación, el paciente o la FiO₂ sigue la cinética del modelo desde que se acepta, aunque
-    // ocurra dentro de la ventana de equilibrio inicial (también las perturbaciones del escenario).
-    if (res.accepted && CAMBIAN_EL_EQUILIBRIO.has(cmd.type)) this.gas.cerrarEquilibrio();
     this.commandLog.push({
       simTimeMs: this.clock.simTimeMs,
       actor,

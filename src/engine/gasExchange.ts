@@ -211,15 +211,6 @@ export class GasExchange {
   get fijandoEquilibrio(): boolean {
     return this.pendingEquilibrium;
   }
-  /**
-   * Cierra la ventana de equilibrio inicial: a partir de aquí la PaCO₂ sólo cambia por el balance de masa. La llama el
-   * simulador cuando una orden cambia la ventilación o el paciente; sin ella, un cambio hecho antes de los 20 s saltaba
-   * a su nuevo equilibrio en un segundo, una cinética del CO₂ que no existe. Antes de la primera respiración no hay
-   * equilibrio que conservar: las órdenes de preparación siguen formando parte del estado inicial.
-   */
-  cerrarEquilibrio(): void {
-    if (this.breaths.length) this.pendingEquilibrium = false;
-  }
 
   /**
    * Con un valor numérico, el alvéolo y la muestra parten de él y la venosa, de su equilibrio con la producción por omisión.
