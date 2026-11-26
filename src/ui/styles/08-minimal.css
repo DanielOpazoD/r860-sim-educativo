@@ -132,6 +132,7 @@
 }
 .instructor-about button {
   flex: none;
+  min-height: 24px;
   padding: 2px 0;
   border: 0;
   background: none;
