@@ -467,9 +467,10 @@ export const HELP: Record<string, HelpEntry> = {
       'En un vaciamiento pasivo el flujo que sale es proporcional al volumen que aún queda por salir, de modo que la rama espiratoria del bucle flujo-volumen es una recta. Su pendiente da τ sin ninguna maniobra: no hace falta ocluir nada.',
       'En una constante de tiempo sale alrededor del 63 % del volumen; en tres, el 95 %. De ahí la regla de cabecera: si el tiempo espiratorio no llega a tres τ, el pulmón empieza la siguiente respiración sin haber terminado de vaciar, y aparece atrapamiento aéreo.',
       'Se mide sobre el tramo central del vaciado, y sólo se publica si la recta ajusta. Cuando no ajusta —dos unidades con constantes distintas, una vía aérea que se estrangula al bajar la presión, o el paciente soplando— el simulador dice por qué en vez de dar un número: que el pulmón no se vacíe como un solo compartimento es un hallazgo, no un fallo de la medición.',
+      'El gas sale también por la rama y la válvula espiratorias del equipo (Rrama, 3 cmH₂O·s/L por omisión): con C 50 y Rexp 10 la τ medida es 0,65 s, no 0,50.',
       'Ojo con confundirla con la resistencia que mide el bloqueo inspiratorio: ésa es la inspiratoria, y en un obstructivo la espiratoria es bastante mayor.',
     ],
-    equation: 'Q = −(V − V∞) / τ · · · τ ≈ Rexp × C',
+    equation: 'Q = −(V − V∞) / τ · · · τ ≈ (Rexp + Rrama) × C',
   },
   'metric.mechPower': {
     title: 'Potencia mecánica',
@@ -501,9 +502,9 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'PEEP intrínseca · PEEPi',
     text: [
       'Presión que queda por encima de la PEEP externa cuando la espiración no se ha completado. En una oclusión espiratoria pasiva, la presión se equilibra hacia la PEEP total.',
-      'Este recuadro muestra el estado interno del modelo al comienzo del último ciclo. La medición del ventilador se obtiene mediante el bloqueo.',
+      'Este recuadro muestra el estado interno del modelo al comienzo del último ciclo, respecto de la PEEP programada. La medición del ventilador se obtiene mediante el bloqueo y resta la PEEPe medida justo antes de ocluir, que queda algo por encima de la programada si aún sale gas por la rama espiratoria: por eso la del bloqueo puede salir unas décimas o un cmH₂O menor.',
     ],
-    equation: 'PEEPi = PEEP total − PEEP externa',
+    equation: 'PEEPi del modelo = PEEP total − PEEP programada',
   },
   'procedure.inspiratory': {
     title: 'Bloqueo inspiratorio',
@@ -519,7 +520,7 @@ export const HELP: Record<string, HelpEntry> = {
       'Ocluye el circuito al final de la espiración, antes del siguiente ciclo. El flujo se detiene y el volumen queda al nivel alcanzado al terminar la espiración.',
       'La presión se equilibra con la presión alveolar: sin atrapamiento permanece cerca de PEEP; con auto-PEEP sube hacia PEEP total. El esfuerzo y la fuga alteran la interpretación. El cero de la curva de volumen es relativo al ciclo: no excluye gas atrapado.',
     ],
-    equation: 'Flujo = 0 · Volumen constante · PEEP total − PEEP = PEEPi',
+    equation: 'Flujo = 0 · Volumen constante · PEEPi = PEEP total − PEEPe medida antes de ocluir',
   },
   'procedure.alarms': {
     title: 'Límites y alarmas',

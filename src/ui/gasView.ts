@@ -1,6 +1,6 @@
 /**
- * Gasometría del modelo en el panel lateral, en dos líneas: PaCO₂ y pH de ahora con su valor al inicio, y la trayectoria
- * de la PaCO₂ con la marca del último cambio. El equipo no la mide: se rotula «modelo» y nunca va al monitor. Junto al
+ * Gasometría del modelo en el panel lateral: PaCO₂ y pH de ahora con su valor al inicio y la trayectoria de la PaCO₂;
+ * PaO₂, SaO₂ y P/F; y gasto, PAM y entrega de O₂. El equipo no la mide: se rotula «modelo» y nunca va al monitor. Junto al
  * rótulo, la salvedad de que el modelo llega a su equilibrio ≈ 10 veces más deprisa que un paciente (ACELERACION_EQUILIBRIO).
  */
 import { formatTexto as f } from '../domain/units';

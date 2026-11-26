@@ -254,7 +254,7 @@ describe('CAS-03 · SDRA: VT protector', () => {
     expect(v400.cstat - v600.cstat).toBeGreaterThan(0.0015);
     expect(v400.cstat - peep14.cstat).toBeGreaterThan(0.003);
     expect(peep14.dp - v400.dp).toBeGreaterThan(2);
-    // Bajar la PEEP no es un atajo: sin oxigenación en el modelo, el caso exige la de la viñeta.
+    // Bajar la PEEP no es un atajo: este pulmón no se recluta y el caso exige la PEEP de la viñeta.
     const atajo = medir({ vt: 0.425, rr: 28, peep: 8 });
     expect(atajo.dp).toBeLessThan(15);
     expect(atajo.k.resultado().criteria.find((c) => c.id === 'peep')!.ok).toBe(false);

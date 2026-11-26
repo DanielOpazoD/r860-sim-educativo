@@ -68,7 +68,7 @@ Herramientas: TypeScript 7 (nativo), Vite 8, Vitest 5 (+ `@vitest/coverage-v8`, 
 
 ## Documentación
 
-Seis documentos, cada uno con una pregunta distinta. Los tres primeros se leen en ese orden si es la primera vez.
+Los documentos principales, cada uno con una pregunta distinta (los tres primeros se leen en ese orden si es la primera vez). Los demás de `docs/` registran entregas y auditorías concretas: medición, reloj, coherencia docente, casos clínicos y auditoría visual.
 
 | Documento | Responde a | Cómo se mantiene |
 | --- | --- | --- |

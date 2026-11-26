@@ -106,3 +106,31 @@ it('HON-01 · advertencias de escenario y ayudas sin marcas internas de evidenci
   ];
   for (const [donde, texto] of textos) expect(texto, donde).not.toMatch(MARCA);
 });
+
+// HON-02 · La nota de la presión motriz dice qué PEEP se restó. Buscaba 'PEEPtot' a secas, y los tres motivos del motor
+// la nombran: decía «con PEEP total medida» también cuando se había restado la PEEPe, el error que la nota enseña.
+it('HON-02 · la nota de ΔP dice PEEPe sin bloqueo espiratorio previo y PEEP total con él (CC-02)', async () => {
+  const e = findScenario('CC-02')!;
+  const base = defaultInit({});
+  const sim = new Simulator(
+    defaultInit({
+      patient: { ...e.patient },
+      effort: { ...e.effort },
+      sensors: { ...e.sensors },
+      settings: { ...base.settings, ...(e.settings ?? {}) },
+      initialV: 'equilibrium',
+    }),
+    REFERENCE_PROFILE,
+  );
+  const nota = (): string => tarjetas(sim.frame()).find((t) => t.id === 'driving')!.nota;
+  sim.run(40_000);
+  expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 }).accepted).toBe(true);
+  sim.run(15_000);
+  expect(nota()).toContain('Denominador con PEEPe');
+  expect(sim.command({ type: 'requestHold', kind: 'expHold', durationS: 4 }).accepted).toBe(true);
+  sim.run(15_000);
+  expect(sim.procedures.last.expHold?.quality).toBe('valid');
+  expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 }).accepted).toBe(true);
+  sim.run(15_000);
+  expect(nota()).toContain('Denominador con PEEP total medida');
+});

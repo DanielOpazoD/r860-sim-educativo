@@ -106,7 +106,13 @@ const n = (v: number | null, d = 0): string => formatTexto(v, d);
  */
 function denominador(motivo: string | null): string {
   if (!motivo) return '';
-  return motivo.includes('PEEPtot') ? 'Denominador con PEEP total medida.' : 'Denominador con PEEPe: sin PEEP total medida.';
+  // Los tres motivos nombran la PEEPtot; sólo el que la usó dice «PEEPtot (bloqueo…». Buscar 'PEEPtot' a secas daba
+  // «con PEEP total medida» también cuando el motor había restado la PEEPe (auditoría), el error que esta nota enseña.
+  return motivo.includes('PEEPtot (bloqueo')
+    ? 'Denominador con PEEP total medida.'
+    : motivo.includes('otra mecánica')
+      ? 'Denominador con PEEPe: la PEEP total medida es de otros ajustes o de otra mecánica.'
+      : 'Denominador con PEEPe: sin PEEP total medida.';
 }
 
 export function tarjetas(fr: EngineFrame): Tarjeta[] {
