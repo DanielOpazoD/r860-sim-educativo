@@ -236,6 +236,13 @@ describe('SES-AUD · el tope de reproducción es el mismo al guardar y al abrir'
     expect(problemas).toHaveLength(1);
     expect(problemas[0]).toMatch(/sólo reabre sesiones de hasta 4 h/);
     expect(problemas[0]).not.toMatch(/finalSimTimeMs/);
+    // La cifra que justifica el rechazo es mayor que el tope (antes «4,0 h») y las órdenes posteriores no añaden ruido.
+    expect(problemas[0]).toMatch(/dura 4 h 1 min/);
+    const conOrdenes = {
+      ...larga,
+      commands: [{ simTimeMs: MAX_REPLAY_MS + 2, actor: 'learner' as const, command: { type: 'audioPause' as const } }],
+    };
+    expect(reopenProblems(conOrdenes)).toHaveLength(1);
   });
   it('con el paso mínimo, el tope cuenta pasos: 4 h a 0,5 ms (un archivo de 1 kB) se rechaza', async () => {
     const { reopenProblems, MAX_REPLAY_STEPS } = await import('../../src/history/session');

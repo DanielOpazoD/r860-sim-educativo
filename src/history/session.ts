@@ -67,6 +67,13 @@ export function exportSession(sim: Simulator): SessionFile {
   };
 }
 
+/** «4 h 2 min»: redondea hacia arriba, para que una sesión apenas pasada del tope no se lea «4,0 h», dentro de él. */
+function duracionLegible(ms: number): string {
+  const min = Math.ceil(ms / 60_000);
+  const h = Math.floor(min / 60);
+  return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+}
+
 export type ImportResult = { ok: true; session: SessionFile; warnings: string[] } | { ok: false; errors: string[] };
 
 /**
@@ -76,7 +83,10 @@ export type ImportResult = { ok: true; session: SessionFile; warnings: string[] 
  */
 export function reopenProblems(file: SessionFile): string[] {
   const r = importSession(JSON.stringify(file));
-  return r.ok ? [] : r.errors;
+  if (r.ok) return [];
+  // Pasado el tope, cada orden posterior añade «commands[i].simTimeMs fuera de rango»: derivan del mismo motivo.
+  const propios = r.errors.filter((e) => !/^commands\[\d+\]\.simTimeMs fuera de rango$/.test(e));
+  return propios.length ? propios : r.errors.slice(0, 1);
 }
 
 function allFinite(x: unknown, path: string, errors: string[], depth = 0): void {
@@ -186,7 +196,7 @@ export function importSession(text: string): ImportResult {
     errors.push(`finalSimTimeMs debe ser un número entre 0 y ${MAX_REPLAY_MS} ms`);
   else if (o.finalSimTimeMs > MAX_REPLAY_MS)
     errors.push(
-      `La sesión dura ${(o.finalSimTimeMs / 3600_000).toFixed(1).replace('.', ',')} h de tiempo simulado: el simulador sólo reabre sesiones de hasta ${MAX_REPLAY_MS / 3600_000} h.`,
+      `La sesión dura ${duracionLegible(o.finalSimTimeMs)} de tiempo simulado: el simulador sólo reabre sesiones de hasta ${MAX_REPLAY_MS / 3600_000} h.`,
     );
   else if (typeof init?.dtMs === 'number' && init.dtMs > 0 && o.finalSimTimeMs / init.dtMs > MAX_REPLAY_STEPS)
     errors.push(

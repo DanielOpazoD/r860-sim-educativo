@@ -549,10 +549,10 @@ export const CLINICAL_CASES: Scenario[] = [
           params: { mlPerKg: 5, pbw: pbwHombre(170) },
         },
         // Con soporte 20 y ciclaje del 80 % todos disparaban, pero la inspiración duraba la mitad que la del paciente.
-        { id: 'ets', text: 'Sin ciclado precoz: ciclaje espiratorio del 50 % o menos', test: 'etsMax', params: { max: 0.5 } },
+        { id: 'ets', text: 'Ciclaje espiratorio del 50 % o menos', test: 'etsMax', params: { max: 0.5 } },
       ],
       reveal:
-        'Con soporte 20 el volumen corriente es grande (≈ 585 mL, 8,9 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330–345 mL, 5,0–5,2 mL/kg); con 14 disparan todos con ≈ 340–355 mL (5,3 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min) porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 38 mmHg (pH 7,48); con 14, en ≈ 50 (pH 7,40), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
+        'Con soporte 20 el volumen corriente es grande (≈ 585 mL, 8,9 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330–345 mL, 5,0–5,2 mL/kg); con 14 disparan todos con ≈ 340–355 mL (5,3 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min) porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 39 mmHg (pH 7,48); con 14, en ≈ 50 (pH 7,40), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
       solution: {
         steps: [
           { kind: 'ajuste', changes: { psupport: 14 }, waitS: 65, note: 'menos soporte: el VT baja y los esfuerzos vuelven a disparar' },
@@ -639,7 +639,7 @@ export const CLINICAL_CASES: Scenario[] = [
       vignette:
         'Mujer de 69 años con EPOC, en presión de soporte 12 cmH₂O y FiO₂ 0,3, con criterio de ciclado espiratorio del 5 % del flujo pico. Está incómoda: el ventilador sigue insuflando cuando ella ya quiere espirar, y algunos esfuerzos no disparan.',
       question:
-        'Ajusta el ciclado para que la inspiración del ventilador termine con la de la paciente (retraso ≤ 0,3 s) y todos los esfuerzos disparen, sin dejarla en acidosis (pH de equilibrio ≥ 7,25). Espera un minuto tras tu último cambio antes de entregar.',
+        'Ajusta el ciclado para que la inspiración del ventilador termine con la de la paciente (retraso ≤ 0,3 s) y todos los esfuerzos disparen, sin dejarla en acidosis. Espera un minuto tras tu último cambio antes de entregar.',
       kind: 'ajuste',
       criteria: [
         {
@@ -656,8 +656,8 @@ export const CLINICAL_CASES: Scenario[] = [
         },
         // Bajar el soporte acorta el Ti en un obstructivo y aprobaba con PS 6 y pH de equilibrio 7,12. 7,25 y no 7,30:
         // el equilibrio sale de tres respiraciones y oscila ±0,03 con la variabilidad del esfuerzo.
-        { id: 'ph', text: 'pH de equilibrio de 7,25 o más', test: 'phEqRange', params: { min: 7.25, max: 7.6 } },
-        { id: 'ets', text: 'Sin ciclado precoz: ciclaje espiratorio del 50 % o menos', test: 'etsMax', params: { max: 0.5 } },
+        { id: 'ph', text: 'pH de equilibrio ≥ 7,25', test: 'phEqRange', params: { min: 7.25, max: 7.6 } },
+        { id: 'ets', text: 'Ciclaje espiratorio del 50 % o menos', test: 'etsMax', params: { max: 0.5 } },
       ],
       reveal:
         'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando ≈ 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y alrededor de uno de cada cuatro esfuerzos siguientes no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',

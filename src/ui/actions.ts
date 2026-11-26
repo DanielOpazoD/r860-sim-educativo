@@ -442,6 +442,8 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
       ctx.lesson.setSessionImported(true);
       // Reproducir una sesión larga tarda unos segundos y el motor no atiende nada mientras tanto: se dice.
       ctx.toast('Reproduciendo la sesión…');
+      // Sin Worker la reproducción ocupa el hilo de la página: se deja pintar el aviso antes de empezar.
+      await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
       const r = await ctx.client.importSession(text);
       // Si mientras se reproducía se cargó un escenario (loadScenario devuelve la marca a false), el motor termina en él:
       // ni la sesión ni su aviso siguen en pantalla.

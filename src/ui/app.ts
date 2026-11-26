@@ -57,6 +57,7 @@ const PHASE_TEXT: Record<string, string> = {
  */
 const PAUSE_REASON_SHORT: Record<string, string> = {
   usuario: '',
+  'sesión reiniciada tras el fallo del motor; el avance se perdió': 'motor reiniciado',
   'pausa automática': 'automática',
   'segundo plano': 'pestaña oculta',
   'sesión importada (reproducida); pulse Reanudar': 'sesión importada',
@@ -86,6 +87,13 @@ export interface AppOptions {
 }
 
 export function startApp(opts: AppOptions): void {
+  // Si la red de arranque de index.html avisó antes de tiempo (una carga muy lenta), la app sí llegó: se retira aquí,
+  // al empezar, para no ocultar después un aviso legítimo del montaje (sin Worker, parámetros ignorados).
+  const avisoArranque = document.getElementById('engine-banner');
+  if (avisoArranque?.dataset.arranque) {
+    delete avisoArranque.dataset.arranque;
+    avisoArranque.hidden = true;
+  }
   const params = opts.params;
   const prefs = params.has('fixture') ? null : loadPrefs();
   const client = new EngineClient({ forceInline: params.get('inline') === '1' });
@@ -608,10 +616,4 @@ export function startApp(opts: AppOptions): void {
     /** Eventos súbitos (apnea, oclusión, fuga, desconexión) sin botón en el panel: sólo para las pruebas. */
     fault: (kind: string) => instructor.fault(kind),
   };
-  // Si la red de arranque de index.html avisó antes de tiempo (una carga muy lenta), el simulador ya está montado.
-  const avisoArranque = $('#engine-banner');
-  if (avisoArranque.dataset.arranque) {
-    delete avisoArranque.dataset.arranque;
-    avisoArranque.hidden = true;
-  }
 }

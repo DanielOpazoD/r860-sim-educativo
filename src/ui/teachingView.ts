@@ -227,22 +227,19 @@ function potenciaHTML(fr: EngineFrame, oculto: (k: string) => boolean): string {
   // En examen cada cifra medida se tapa por separado; la PEEP es consigna y queda a la vista.
   const cifra = (keys: string[], texto: string): string => (keys.every((k) => !oculto(k)) ? texto : '?');
   const hayVteRr = vte !== null && rr !== null;
-  // Las partes son las de Gattinoni con la PEEP programada; la cabecera es la integral exacta. Con auto-PEEP o con una
-  // curva P-V no lineal no suman lo mismo (en SC-03 faltaba un 22 %): la diferencia se muestra como lo que es.
+  // Las partes son las de Gattinoni: flujo constante y la PEEP programada; la cabecera es la integral exacta. Con
+  // auto-PEEP, una curva no lineal o fuera de VC no suman lo mismo (en SC-03 faltaba un 22 %), y se dice. Un «resto»
+  // calculado no sirve: la cabecera promedia el último minuto y las partes son de una respiración.
   const contraPeep = hayVteRr ? 0.098 * rr * vte * peep : 0;
   const resistiva = hayVteRr && ppeak !== null && pplat !== null ? 0.098 * rr * vte * Math.max(0, ppeak - pplat) : 0;
   const elastica = hayVteRr && pplat !== null ? 0.098 * rr * vte * 0.5 * Math.max(0, pplat - peep) : 0;
-  const total = pm?.value ?? null;
-  const resto = total !== null && pplat !== null ? total - (contraPeep + resistiva + elastica) : null;
-  const restoTxt =
-    resto !== null && total !== null && Math.abs(resto) > 0.05 * total
-      ? ` · sin atribuir ${cifra(['mechPower', 'vte', 'rr', 'ppeak', 'pplat'], f(resto, 1))}: auto-PEEP o curva no lineal (un bloqueo espiratorio mide la primera)`
-      : '';
+  const notaAprox =
+    ' (aproximación de flujo constante con la PEEP programada: no suma la cifra de arriba con auto-PEEP, una curva no lineal o en presión control)';
   const partes =
     hayVteRr && ppeak !== null
       ? `Con la última respiración (${cifra(['vte'], f(vte * 1000, 0))} mL a ${cifra(['rr'], f(rr, 0))}/min): contra la PEEP ${cifra(['vte', 'rr'], f(contraPeep, 1))} J/min` +
         (pplat !== null
-          ? ` · resistiva ${cifra(['vte', 'rr', 'ppeak', 'pplat'], f(resistiva, 1))} · elástica ${cifra(['vte', 'rr', 'pplat'], f(elastica, 1))}${restoTxt}`
+          ? ` · resistiva ${cifra(['vte', 'rr', 'ppeak', 'pplat'], f(resistiva, 1))} · elástica ${cifra(['vte', 'rr', 'pplat'], f(elastica, 1))}${notaAprox}`
           : ' · resistiva y elástica juntas: mide una Pplat para separarlas') +
         '.'
       : 'Aparece con la ventana de respiraciones completa.';
