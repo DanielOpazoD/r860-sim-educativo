@@ -42,7 +42,7 @@ Capturas de validación con metadatos (viewport, hora, semilla, tiempo simulado)
 
 ## Atajos
 
-Espacio pausa · C congela curvas · F captura PNG · A alarmas · H vista principal · ? guía · ↑/↓ ajustan el parámetro seleccionado · Enter confirma · Esc cancela · rueda sobre la perilla ajusta · el deslizador del editor recorre sólo valores admitidos.
+Espacio pausa · C congela curvas · F captura PNG · A alarmas · H vista principal · ? guía · ⌘K / Ctrl+K buscador de comandos · ↑/↓ ajustan el parámetro seleccionado · Enter confirma · Esc cancela · rueda sobre la perilla ajusta · el deslizador del editor recorre sólo valores admitidos.
 
 ## Estructura
 

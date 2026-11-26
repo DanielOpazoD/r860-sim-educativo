@@ -119,7 +119,7 @@ export const PALETTE_COMMANDS: readonly PaletteEntry[] = [
   { id: 'classroom', label: 'Aula: fundamentos y reflexión', keywords: 'teoría fundamentos reflexión educación' },
   { id: 'teacher', label: 'Mostrar u ocultar el panel lateral', keywords: 'explorar casos paciente eventos instructor' },
   { id: 'freeExplore', label: 'Explorar libremente (sin caso)', keywords: 'banco pasivo salir caso libre' },
-  { id: 'undoEvent', label: 'Deshacer último evento', keywords: 'revertir evento perfil mecánica' },
+  { id: 'undoEvent', label: 'Deshacer último perfil', keywords: 'revertir perfil paciente mecánica' },
   { id: 'sound', label: 'Audio de alarmas', keywords: 'sonido silenciar mute' },
   { id: 'resetPatient', label: 'Restablecer mecánica', keywords: 'reiniciar paciente valores' },
   { id: 'resetPrefs', label: 'Restablecer preferencias', keywords: 'borrar ajustes configuración' },
