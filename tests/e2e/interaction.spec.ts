@@ -280,6 +280,20 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     expect((await frame(page)).settings.rr).toBe(15);
     await expectSafetyMark(page);
   });
+  test('TIM-03b · una pestaña que nace oculta también se pausa, con su motivo', async ({ page }) => {
+    // Abierta con clic central o desde la plataforma del curso: nunca recibe visibilitychange mientras sigue oculta, y
+    // simulaba a velocidad completa (auditoría: 20 s simulados en 10 s).
+    await page.addInitScript(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    });
+    await open(page, { speed: 4, instructor: 0 });
+    await page.waitForFunction(() => window.__ventila.running === false);
+    await expect(page.locator('#sim-pause')).toHaveAccessibleName(/Reanudar simulación · segundo plano/);
+    const t1 = (await frame(page)).simTimeMs;
+    await page.waitForTimeout(1500);
+    expect((await frame(page)).simTimeMs).toBe(t1);
+  });
   test('TIM-03 · pestaña oculta: pausa discreta y reanudación manual sin salto de reloj', async ({ page }) => {
     await open(page, { speed: 4, instructor: 0 });
     await page.evaluate(() => {
@@ -688,6 +702,23 @@ test.describe('IMP · sesión importada', () => {
     await showPanel(page, 'case');
     await expect(page.locator('#instructor-case')).toContainText('Sesión importada', { timeout: 15_000 });
     await expect(page.locator('#instructor-case [data-action="submitCase"]')).toHaveCount(0);
+  });
+
+  test('IMP-02 · sin Worker, la sesión importada se ve en las curvas', async ({ page }, info) => {
+    // En página el primer cuadro reproducido llegaba antes de que la interfaz terminara de esperar la importación, y un
+    // reset posterior lo borraba: como la sesión queda en pausa, las tres curvas quedaban planas.
+    await open(page, { scenario: 'SC-01', speed: 4, inline: 1 });
+    await page.waitForFunction(() => window.__ventila.frame!.simTimeMs > 20_000);
+    await page.locator('.palette-trigger').click();
+    await page.locator('#palette-input').fill('Sesión y archivos');
+    await page.locator('#palette-input').press('Enter');
+    const [descarga] = await Promise.all([page.waitForEvent('download'), page.click('[data-action="exportSession"]')]);
+    const ruta = info.outputPath('sesion-en-pagina.json');
+    await descarga.saveAs(ruta);
+    await page.keyboard.press('Escape');
+    await page.setInputFiles('#session-input', ruta);
+    await page.waitForFunction(() => window.__ventila.running === false && (window.__ventila.frame?.simTimeMs ?? 0) > 20_000);
+    await expect.poll(() => page.evaluate(() => window.__ventila.points)).toBeGreaterThan(1000);
   });
 
   test('VER-02 · una sesión de otro motor avisa en una franja que sigue al reanudar; una desconocida se rechaza (U-46)', async ({

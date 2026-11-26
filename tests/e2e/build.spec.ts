@@ -54,3 +54,24 @@ test('una carga fallida deja el simulador operativo y permite recuperar los Fund
   await goToAula(page);
   await expect(page.locator('#teaching-body svg').first()).toBeVisible();
 });
+
+test('ARR-01 · si la app no llega a montarse, la pantalla lo dice en vez de parecer un monitor sano', async ({ page }) => {
+  // Un fallo al montar (aquí, matchMedia que lanza antes de que exista window.__ventila) dejaba la banda «Sin alarmas»,
+  // «Inicializando» y un botón Pausar que no hacía nada.
+  await page.addInitScript(() => {
+    window.matchMedia = () => {
+      throw new Error('fallo de montaje de prueba');
+    };
+  });
+  await page.goto('/?seed=1');
+  await expect(page.locator('#engine-banner')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#engine-banner')).toContainText('No se pudo iniciar el simulador');
+  await expect(page.locator('#alarm-label')).not.toHaveText('Sin alarmas');
+});
+
+test('ARR-02 · un escenario mal escrito en la dirección se avisa, y en minúsculas se reconoce', async ({ page }) => {
+  await open(page, { scenario: 'cc-03' });
+  await expect(page.locator('#scenario-name')).toHaveText('SDRA: volumen corriente protector');
+  await open(page, { scenario: 'NO-EXISTE' });
+  await expect(page.locator('#engine-banner')).toContainText('scenario=NO-EXISTE');
+});

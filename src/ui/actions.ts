@@ -440,12 +440,16 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
       // los objetivos del escenario anterior no deben evaluarse contra él ni un cuadro.
       const previa = ctx.lesson.sessionImported;
       ctx.lesson.setSessionImported(true);
+      // Reproducir una sesión larga tarda unos segundos y el motor no atiende nada mientras tanto: se dice.
+      ctx.toast('Reproduciendo la sesión…');
       const r = await ctx.client.importSession(text);
       // Si mientras se reproducía se cargó un escenario (loadScenario devuelve la marca a false), el motor termina en él:
       // ni la sesión ni su aviso siguen en pantalla.
       const vigente = ctx.lesson.sessionImported;
       if (r.ok && vigente) {
-        plots.reset();
+        // Sin plots.reset(): la traza ya se reinicia al ver la generación nueva de la sesión importada. Aquí borraba,
+        // sin Worker, el cuadro reproducido que ya había llegado, y como la sesión queda en pausa no llegaba otro: las
+        // tres curvas quedaban planas (auditoría).
         ctx.clearFixture();
         ctx.dialog.close();
         ctx.toast('Sesión importada y reproducida en pausa. Pulsa Reanudar.');

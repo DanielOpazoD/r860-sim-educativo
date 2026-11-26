@@ -59,6 +59,8 @@ export class EngineClient {
   }
 
   private readyDone = false;
+  /** Generación del último cuadro recibido: el respaldo en página sigue contando desde ella. */
+  private lastGeneration = 0;
 
   /** Degradación explícita: se cierra el Worker y se sigue en la página. Nunca silenciosa. */
   private degrade(reason: string): void {
@@ -67,7 +69,7 @@ export class EngineClient {
     this.worker = null;
     this.mode = 'inline';
     this.degradedReason = reason;
-    this.inline = new EngineHost((m) => this.dispatch(m));
+    this.inline = new EngineHost((m) => this.dispatch(m), undefined, this.lastGeneration);
     // Las órdenes pendientes no pueden quedar colgadas: se responden como rechazadas con el motivo.
     const pend = [...this.pending.values()];
     this.pending.clear();
@@ -103,6 +105,7 @@ export class EngineClient {
       return;
     }
     if (m.type === 'frame') {
+      this.lastGeneration = m.generation;
       for (const l of this.frameListeners) l(m);
       return;
     }

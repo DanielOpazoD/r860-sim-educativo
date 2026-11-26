@@ -29,6 +29,26 @@ export const MAX_SESSION_BYTES = 2 * 1024 * 1024;
 export const MAX_COMMANDS = 10_000;
 /** Tope de duración reproducible (4 h de tiempo simulado) para que un archivo no pueda bloquear el motor. */
 export const MAX_REPLAY_MS = 4 * 3600_000;
+/**
+ * Tope de pasos reproducibles: los de 4 h al paso de 4 ms. El coste de reproducir es por paso, no por hora: con el paso
+ * mínimo admitido (0,5 ms), un archivo de 1 kB de 4 h bloqueaba el motor 16 s y, sin Worker, la página entera.
+ */
+export const MAX_REPLAY_STEPS = MAX_REPLAY_MS / 4;
+
+/**
+ * Apagar un componente del paciente o del esfuerzo es mandar su clave con `undefined` (`{ sigmoid: undefined }`), y
+ * JSON no conserva `undefined`: el archivo guardaba `{}` y la reproducción lo dejaba encendido, con otras respiraciones
+ * y otra gasometría, sin aviso (auditoría). En el archivo la clave apagada va como null y al reproducir vuelve a ser
+ * `undefined`.
+ */
+const BORRAN_CLAVES = new Set<Command['type']>(['setPatient', 'setEffort']);
+function mapearParams(cmd: Command, de: unknown, a: unknown): Command {
+  if (!BORRAN_CLAVES.has(cmd.type) || !('params' in cmd) || !cmd.params || typeof cmd.params !== 'object') return cmd;
+  const params = Object.fromEntries(Object.entries(cmd.params).map(([k, v]) => [k, v === de ? a : v]));
+  return { ...cmd, params } as Command;
+}
+const paraArchivo = (cmd: Command): Command => mapearParams(cmd, undefined, null);
+const desdeArchivo = (cmd: Command): Command => mapearParams(cmd, null, undefined);
 
 export function exportSession(sim: Simulator): SessionFile {
   return {
@@ -41,13 +61,23 @@ export function exportSession(sim: Simulator): SessionFile {
     init: JSON.parse(JSON.stringify(sim.init)) as SimulatorInit,
     commands: sim.commandLog
       .filter((c: CommandLogEntry) => c.accepted)
-      .map((c) => ({ simTimeMs: c.simTimeMs, actor: c.actor, command: c.command })),
+      .map((c) => ({ simTimeMs: c.simTimeMs, actor: c.actor, command: paraArchivo(c.command) })),
     finalSimTimeMs: sim.simTimeMs,
     breaths: sim.breaths.map((b) => ({ ...b })),
   };
 }
 
 export type ImportResult = { ok: true; session: SessionFile; warnings: string[] } | { ok: false; errors: string[] };
+
+/**
+ * Lo que impediría reabrir un archivo recién exportado, con el mismo validador que la importación: si el tope de
+ * exportar y el de importar pudieran discrepar, el alumno descubriría el problema cuando ya no tiene arreglo (una
+ * clase de 2 h a 2× se guardaba sin aviso y la propia app la rechazaba después).
+ */
+export function reopenProblems(file: SessionFile): string[] {
+  const r = importSession(JSON.stringify(file));
+  return r.ok ? [] : r.errors;
+}
 
 function allFinite(x: unknown, path: string, errors: string[], depth = 0): void {
   if (depth > 12) {
@@ -152,13 +182,16 @@ export function importSession(text: string): ImportResult {
     if (!(init.initialV === 'equilibrium' || (typeof init.initialV === 'number' && init.initialV >= -1 && init.initialV <= 5)))
       errors.push('init.initialV inválido');
   }
-  if (
-    typeof o.finalSimTimeMs !== 'number' ||
-    !Number.isFinite(o.finalSimTimeMs) ||
-    o.finalSimTimeMs < 0 ||
-    o.finalSimTimeMs > MAX_REPLAY_MS
-  )
+  if (typeof o.finalSimTimeMs !== 'number' || !Number.isFinite(o.finalSimTimeMs) || o.finalSimTimeMs < 0)
     errors.push(`finalSimTimeMs debe ser un número entre 0 y ${MAX_REPLAY_MS} ms`);
+  else if (o.finalSimTimeMs > MAX_REPLAY_MS)
+    errors.push(
+      `La sesión dura ${(o.finalSimTimeMs / 3600_000).toFixed(1).replace('.', ',')} h de tiempo simulado: el simulador sólo reabre sesiones de hasta ${MAX_REPLAY_MS / 3600_000} h.`,
+    );
+  else if (typeof init?.dtMs === 'number' && init.dtMs > 0 && o.finalSimTimeMs / init.dtMs > MAX_REPLAY_STEPS)
+    errors.push(
+      `Con un paso de ${String(init.dtMs).replace('.', ',')} ms, el simulador sólo reabre sesiones de hasta ${Math.floor((MAX_REPLAY_STEPS * init.dtMs) / 60_000)} min de tiempo simulado.`,
+    );
   if (!Array.isArray(o.breaths)) errors.push('breaths debe ser un arreglo');
   const cmds = o.commands;
   if (!Array.isArray(cmds)) errors.push('commands debe ser un arreglo');
@@ -201,7 +234,7 @@ export function replaySession(session: SessionFile, untilMs = session.finalSimTi
   while (sim.simTimeMs < untilMs - 1e-9) {
     while (i < cmds.length && (cmds[i] as { simTimeMs: number }).simTimeMs <= sim.simTimeMs + 1e-9) {
       const c = cmds[i] as { actor: Actor; command: Command };
-      sim.command(c.command, c.actor);
+      sim.command(desdeArchivo(c.command), c.actor);
       i += 1;
     }
     sim.step();
@@ -210,7 +243,7 @@ export function replaySession(session: SessionFile, untilMs = session.finalSimTi
   // pedida. Antes se aplicaban todos igual — reproducir 30 s ejecutaba lo previsto para 60 (auditoría).
   while (i < cmds.length && (cmds[i] as { simTimeMs: number }).simTimeMs <= untilMs + 1e-9) {
     const c = cmds[i] as { actor: Actor; command: Command };
-    sim.command(c.command, c.actor);
+    sim.command(desdeArchivo(c.command), c.actor);
     i += 1;
   }
   return sim;

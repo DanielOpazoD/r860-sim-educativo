@@ -120,7 +120,7 @@
             <button class="device-key top-key" data-action="patient"><span>Adulto</span><svg class="icon"><use href="#i-person"/></svg></button>
             <div class="alarm-band" id="alarm-band">
               <button class="alarm-silence" data-action="mute" title="Pausa de audio: 120 s de simulación" aria-label="Silenciar alarma durante 120 segundos"><small id="mute-time"></small><svg class="icon"><use href="#i-bell"/></svg></button>
-              <button class="alarm-message" data-action="alarms"><span id="alarm-label" role="alert" aria-live="assertive">Sin alarmas</span><small id="alarm-detail" role="status" aria-live="polite">Monitorización simulada</small></button>
+              <button class="alarm-message" data-action="alarms"><span id="alarm-label" role="alert" aria-live="assertive">Cargando…</span><small id="alarm-detail" role="status" aria-live="polite">Simulación educativa</small></button>
               <button class="alarm-setup" data-action="alarmSetup"><span>Config. de alarmas</span><svg class="icon"><use href="#i-gear"/></svg></button>
             </div>
             <button class="device-key top-key compact" id="o2-key" data-action="oxygen" title="Oxígeno temporal: 100% por 120 s"><svg class="icon"><use href="#i-oxygen"/></svg><small id="o2-time"></small></button>
@@ -260,5 +260,25 @@
 <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
 <input id="session-input" type="file" accept=".json,application/json" hidden>
 <noscript><div class="noscript">Este simulador necesita JavaScript. No usa internet ni requiere instalar paquetes.</div></noscript>
+<script>
+  // Red de arranque: si el módulo no llega a montarse (un error al montar, un navegador anterior a ES2022), la pantalla no
+  // puede quedarse como un monitor sano con «Inicializando». Un error antes de que exista window.__ventila avisa en el
+  // acto; si a los 15 s aún no existe, también. La app retira este aviso si después arranca.
+  (function () {
+    function avisar() {
+      if (window.__ventila) return;
+      var b = document.getElementById('engine-banner');
+      if (b) {
+        b.textContent = 'No se pudo iniciar el simulador en este navegador. Recarga la página o usa un navegador actualizado.';
+        b.dataset.arranque = '1';
+        b.hidden = false;
+      }
+      var f = document.getElementById('phase-status');
+      if (f) f.textContent = 'Sin iniciar';
+    }
+    window.addEventListener('error', function () { setTimeout(avisar, 0); });
+    setTimeout(avisar, 15000);
+  })();
+</script>
 <script type="module" src="./src/main.ts"></script>
 </body></html>

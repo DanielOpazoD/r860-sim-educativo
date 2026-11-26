@@ -1,5 +1,6 @@
+import { reopenProblems } from '../history/session';
 import type { AppContext } from './context';
-import { $ } from './dom';
+import { $, put } from './dom';
 import { csvBlob, downloadBlob, paintSnapshot, sessionBlob, SIGNAL_HEADER, signalRows, TRENDS_HEADER, trendsRows } from './exports';
 import { stamp, unitText } from './format';
 import type { HoldPanel } from './holdPanel';
@@ -25,6 +26,18 @@ export function createSessionExports(ctx: AppContext, deps: { plots: PlotsView; 
       return;
     }
     downloadBlob(sessionBlob(file), `Ventila_sesion_${stamp()}.json`);
+    // El archivo se guarda igual —sirve de registro—, pero si la propia app no podrá reabrirlo se dice ahora, cuando aún
+    // se pueden guardar las tendencias, y en la franja que sigue a la vista, no en un aviso de 3 s.
+    const problemas = reopenProblems(file);
+    if (problemas.length) {
+      put(
+        '#session-notice',
+        `Sesión guardada, pero el simulador no podrá volver a abrirla: ${problemas.join(' ')} Guarda también las tendencias (CSV).`,
+      );
+      $('#session-notice').hidden = false;
+      ctx.toast('Sesión guardada, pero no se podrá reabrir: mira el aviso de arriba.', true);
+      return;
+    }
     ctx.toast(`Sesión guardada (${file.commands.length} comandos, ${file.breaths.length} respiraciones).`);
   }
   function exportCSV(signal: boolean): void {

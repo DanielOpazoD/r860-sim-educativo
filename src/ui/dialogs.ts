@@ -38,7 +38,12 @@ export const toolsHTML = (): string =>
 
 export function sessionHTML(scenarioName: string, simS: number, engineVersion: string, profileVersion: string): string {
   const entries = [
-    ['exportSession', 'download', 'Guardar sesión JSON', 'Inicialización y comandos para reproducir exactamente la sesión.'],
+    [
+      'exportSession',
+      'download',
+      'Guardar sesión JSON',
+      'Inicialización y comandos para reproducir exactamente la sesión (hasta 4 h de tiempo simulado).',
+    ],
     ['importSession', 'upload', 'Abrir sesión JSON', 'Se valida y se reproduce en pausa; no ejecuta código.'],
     ['csv', 'table', 'Exportar tendencias CSV', 'Un registro por ciclo completo.'],
     [
