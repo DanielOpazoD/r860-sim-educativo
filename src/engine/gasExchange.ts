@@ -211,6 +211,15 @@ export class GasExchange {
   get fijandoEquilibrio(): boolean {
     return this.pendingEquilibrium;
   }
+  /**
+   * Cierra la ventana de equilibrio inicial: a partir de aquí la PaCO₂ sólo cambia por el balance de masa. La llama el
+   * simulador cuando una orden cambia la ventilación o el paciente; sin ella, un cambio hecho antes de los 20 s saltaba
+   * a su nuevo equilibrio en un segundo, una cinética del CO₂ que no existe. Antes de la primera respiración no hay
+   * equilibrio que conservar: las órdenes de preparación siguen formando parte del estado inicial.
+   */
+  cerrarEquilibrio(): void {
+    if (this.breaths.length) this.pendingEquilibrium = false;
+  }
 
   /**
    * Con un valor numérico, el alvéolo y la muestra parten de él y la venosa, de su equilibrio con la producción por omisión.
@@ -261,7 +270,10 @@ export class GasExchange {
     this.breaths.push({ startS: endS - durationS, endS, vaL, pauseS: Math.min(pauseS, durationS) });
     while (this.breaths.length && this.breaths[0]!.endS < endS - VA_WINDOW_S) this.breaths.shift();
     if (this.pendingEquilibrium) {
-      if (endS >= EQUILIBRIUM_WINDOW_S) this.pendingEquilibrium = false;
+      // Con margen: el fin de respiración sale del reloj del controlador, que suma segundos en coma flotante, y la
+      // respiración «de los 20 s» terminaba en 20,000000000000004 a dt 4 y en 19,99999999999979 a dt 2: la ventana
+      // se cerraba una respiración más tarde según el paso.
+      if (endS >= EQUILIBRIUM_WINDOW_S - 1e-6) this.pendingEquilibrium = false;
       // La V̇A de las últimas respiraciones (el atrapamiento ya asentado), o de la primera si es la única.
       const va = this.vaLMin(endS);
       const target = va === null ? null : steadyPaco2(p.vco2MlMin, va);
@@ -283,9 +295,11 @@ export class GasExchange {
    * evalúa es el de la ventilación de ahora, no un promedio con la anterior— y una ventilación regular da exactamente
    * (VT − VD)·FR sin depender de la fase. Una respiración en curso no cuenta como pausa; si pasa más de un ciclo medio
    * sin respiraciones (apnea), ese tiempo sí cuenta y la V̇A cae hasta 0 cuando la última sale del minuto. El tiempo de
-   * los bloqueos no cuenta: medir la meseta no cambia el equilibrio de la ventilación programada.
+   * los bloqueos no cuenta: medir la meseta no cambia el equilibrio de la ventilación programada. `pausaEnCursoS` es el
+   * tiempo de bloqueo de la respiración que aún no terminó (también el del bloqueo en curso): sin descontarlo, el
+   * equilibrio caía en mitad de cada bloqueo y un caso entregado al terminarlo podía suspender por el pH.
    */
-  vaLMin(nowS: number): number | null {
+  vaLMin(nowS: number, pausaEnCursoS = 0): number | null {
     if (!this.breaths.length) return null;
     const recientes = this.breaths.filter((b) => b.endS >= nowS - VA_WINDOW_S).slice(-3);
     if (!recientes.length) return 0;
@@ -293,12 +307,12 @@ export class GasExchange {
       pausas = recientes.reduce((s, b) => s + b.pauseS, 0),
       cubierto = recientes.at(-1)!.endS - desde - pausas,
       cicloMedio = cubierto / recientes.length;
-    const span = Math.max(cubierto, nowS - desde - pausas - cicloMedio);
+    const span = Math.max(cubierto, nowS - desde - pausas - pausaEnCursoS - cicloMedio);
     return span > 0 ? (recientes.reduce((s, b) => s + b.vaL, 0) * 60) / span : null;
   }
 
-  state(nowS: number, p: GasExchangeParams): GasState {
-    const va = this.vaLMin(nowS);
+  state(nowS: number, p: GasExchangeParams, pausaEnCursoS = 0): GasState {
+    const va = this.vaLMin(nowS, pausaEnCursoS);
     const objetivo = va === null ? null : steadyPaco2(p.vco2MlMin, va);
     return {
       paco2: this.paco2,

@@ -344,3 +344,44 @@ describe('PHY-03d · retardos del respaldo', () => {
     expect(BACKUP_DELAY_AFTER_BACKUP_S).toBe(10);
   });
 });
+
+// SUP-AUD · fronteras de CPAP/PS halladas en la auditoría: ninguna orden admitida puede dejar al equipo sin ventilar ni
+// meter NaN en el flujo.
+describe('SUP-AUD · CPAP/PS no se atasca ni produce NaN', () => {
+  /** Avanza paso a paso y devuelve cuántas veces el flujo del controlador no fue finito. */
+  function correr(sim: ReturnType<typeof benchSim>, ms: number): number {
+    let noFinitos = 0;
+    const pasos = Math.round(ms / 4);
+    for (let i = 0; i < pasos; i++) {
+      sim.step();
+      if (!Number.isFinite(sim.controller.q)) noFinitos++;
+    }
+    return noFinitos;
+  }
+
+  it('un bloqueo espiratorio a la espera del primer disparo se rechaza con motivo y el paciente sigue ventilando', () => {
+    const sim = benchSim({ effort: esfuerzo, settings: PS });
+    const r = sim.command({ type: 'requestHold', kind: 'expHold', durationS: 3 });
+    expect(r.accepted).toBe(false);
+    expect(r.reason).toMatch(/Sin respiración en curso/);
+    expect(correr(sim, 30_000)).toBe(0);
+    expect(sim.breaths.length).toBeGreaterThanOrEqual(6); // 15/min durante 30 s
+    expect(sim.frame().eventsTail.filter((e) => e.kind === 'discontinuity')).toHaveLength(0);
+    // Pasado el primer ciclo, el mismo bloqueo sí se admite.
+    expect(sim.command({ type: 'requestHold', kind: 'expHold', durationS: 3 }).accepted).toBe(true);
+  });
+
+  for (const tinsp of [6, 15]) {
+    it(`respaldo con Tinsp de respaldo ${tinsp} s: cada respiración deja al menos 0,25 s de espiración y el flujo es finito`, () => {
+      const sim = benchSim({ settings: { ...PS, backupTinspS: tinsp } });
+      expect(correr(sim, 20_000 + 4 * (tinsp + 0.25) * 1000)).toBe(0);
+      const respaldo = sim.breaths.filter((b) => b.type === 'backup');
+      expect(respaldo.length).toBeGreaterThanOrEqual(2);
+      for (const [i, b] of respaldo.slice(0, -1).entries()) {
+        const siguiente = respaldo[i + 1]!;
+        expect(siguiente.startSimTimeMs - b.startSimTimeMs).toBeGreaterThanOrEqual((tinsp + 0.25) * 1000 - 5);
+        expect(b.vtExp * 1000).toBeGreaterThan(100); // antes: 34 mL, el pulmón quedaba en PEEP + Pinsp
+      }
+    });
+  }
+});

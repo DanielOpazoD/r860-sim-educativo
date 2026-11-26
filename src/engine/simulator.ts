@@ -139,6 +139,16 @@ export interface EngineFrame {
  * sensor de flujo, que nace de `init.seed` con un generador propio, así que reproducir una sesión da las mismas
  * lecturas. Ningún componente de pantalla toca el estado físico; los comandos pasan por `command()`.
  */
+/** Órdenes que cambian la ventilación alveolar, el paciente o la FiO₂: cierran la ventana de equilibrio inicial. */
+const CAMBIAN_EL_EQUILIBRIO: ReadonlySet<Command['type']> = new Set<Command['type']>([
+  'confirmSettings',
+  'setPatient',
+  'setEffort',
+  'enterStandby',
+  'increaseO2Start',
+  'increaseO2Stop',
+]);
+
 export class Simulator {
   readonly init: SimulatorInit;
   readonly clock: SimClock;
@@ -292,8 +302,17 @@ export class Simulator {
     this.logEvent(kind, actor, payload);
   }
 
+  /** Segundos de bloqueo dentro de la respiración que aún no terminó, incluido el bloqueo en curso. */
+  private pausaEnCursoS(): number {
+    const h = this.controller.holdState;
+    return this.breathHoldS + (h?.phase === 'running' ? h.elapsedS : 0);
+  }
+
   command(cmd: Command, actor: Actor = 'learner'): CommandResult {
     const res = this.execute(cmd, actor);
+    // Lo que cambia la ventilación, el paciente o la FiO₂ sigue la cinética del modelo desde que se acepta, aunque
+    // ocurra dentro de la ventana de equilibrio inicial (también las perturbaciones del escenario).
+    if (res.accepted && CAMBIAN_EL_EQUILIBRIO.has(cmd.type)) this.gas.cerrarEquilibrio();
     this.commandLog.push({
       simTimeMs: this.clock.simTimeMs,
       actor,
@@ -508,7 +527,7 @@ export class Simulator {
       this.gas.paco2,
       this.patient.recruited,
       this.gas.fijandoEquilibrio,
-      () => this.gas.state(this.clock.simTimeMs / 1000, gp).paco2Target,
+      () => this.gas.state(this.clock.simTimeMs / 1000, gp, this.pausaEnCursoS()).paco2Target,
       this.circulation.cardiacOutputLMin,
     );
     this.clock.tick(); // el reloj representa el FIN del paso cuando se procesan los eventos
@@ -605,7 +624,7 @@ export class Simulator {
         effort: { ...this.effort.params },
         sensors: { ...this.o2.params },
         fio2Delivered: this.o2.delivered,
-        gas: this.gas.state(t / 1000, gasParams(this.patient.params.gas)),
+        gas: this.gas.state(t / 1000, gasParams(this.patient.params.gas), this.pausaEnCursoS()),
         oxy: this.oxygenation.state(),
         circ: this.circulation.state(
           circulationParams(this.patient.params.circulation),

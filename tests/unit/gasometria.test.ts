@@ -462,3 +462,79 @@ describe('GAS-09 · aceleración docente del equilibrio', () => {
     expect(g.tauMin!).toBeLessThan(2);
   });
 });
+
+// GAS-AUD · fronteras de la gasometría halladas en la auditoría.
+describe('GAS-AUD · la ventana de equilibrio y los bloqueos no inventan cinéticas', () => {
+  /** Simulador de un escenario con sus perturbaciones, al paso pedido, como lo carga el anfitrión. */
+  async function escenario(id: string, dtMs = 4) {
+    const { findScenario } = await import('../../src/scenarios');
+    const { Simulator } = await import('../../src/engine/simulator');
+    const { defaultInit, REFERENCE_PROFILE } = await import('../../src/profiles');
+    const e = findScenario(id)!;
+    const base = defaultInit({});
+    const sim = new Simulator(
+      defaultInit({
+        dtMs,
+        patient: { ...e.patient },
+        effort: { ...e.effort },
+        sensors: { ...e.sensors },
+        settings: { ...base.settings, ...(e.settings ?? {}) },
+        initialV: e.initialV ?? 'equilibrium',
+      }),
+      REFERENCE_PROFILE,
+    );
+    const pendientes = [...(e.perturbations ?? [])];
+    const hasta = (ms: number): void => {
+      while (sim.simTimeMs < ms - 1e-9) {
+        sim.step();
+        while (pendientes.length && sim.simTimeMs >= pendientes[0]!.atSimTimeMs) {
+          const p = pendientes.shift()!;
+          if (p.patient) sim.command({ type: 'setPatient', params: p.patient }, 'scenario');
+          if (p.effort) sim.command({ type: 'setEffort', params: p.effort }, 'scenario');
+        }
+      }
+    };
+    return { sim, hasta };
+  }
+
+  it('un cambio hecho antes de los 20 s sigue la cinética: no salta a su equilibrio al cerrar la respiración', async () => {
+    const { sim, hasta } = await escenario('SC-01');
+    hasta(12_500);
+    const antes = sim.frame().truth.gas!.paco2;
+    expect(sim.command({ type: 'confirmSettings', changes: { vt: 0.25 } }).accepted).toBe(true);
+    hasta(20_500);
+    // Antes: cada respiración que terminaba dentro de la ventana fijaba la PaCO₂ en el nuevo equilibrio, 39,0 → 51,7
+    // a los 20,5 s. Con la cinética del modelo sube del orden de 0,3 mmHg/s.
+    expect(sim.frame().truth.gas!.paco2 - antes).toBeLessThan(5);
+  });
+
+  for (const id of ['SC-02', 'SC-04', 'SC-09']) {
+    it(`${id}: la PaCO₂ a los 30 s no depende del paso (dt 2, 4 y 8 ms)`, async () => {
+      const paco2 = await Promise.all(
+        [2, 4, 8].map(async (dt) => {
+          const { sim, hasta } = await escenario(id, dt);
+          hasta(30_000);
+          return sim.frame().truth.gas!.paco2;
+        }),
+      );
+      // Antes: en SC-09, 117,8 mmHg a dt 4 frente a 7007 a dt 2 y a dt 8.
+      for (const v of paco2) expect(Math.abs(v - paco2[1]!), JSON.stringify(paco2)).toBeLessThan(1);
+    });
+  }
+
+  it('el pH de equilibrio no cae durante un bloqueo inspiratorio (CC-03)', async () => {
+    const { sim, hasta } = await escenario('CC-03');
+    expect(sim.command({ type: 'confirmSettings', changes: { vt: 0.4, rr: 24 } }).accepted).toBe(true);
+    hasta(40_000);
+    const ref = sim.frame().truth.gas!.phTarget!;
+    expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 }).accepted).toBe(true);
+    let minimo = ref;
+    for (let t = 40_000; t < 52_000; t += 100) {
+      hasta(t);
+      minimo = Math.min(minimo, sim.frame().truth.gas!.phTarget!);
+    }
+    expect(sim.procedures.last.inspHold).not.toBeNull();
+    // Antes caía de 7,343 a 7,235 en mitad del bloqueo y volvía al cerrar la respiración.
+    expect(ref - minimo).toBeLessThan(0.01);
+  });
+});

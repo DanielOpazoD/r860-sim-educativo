@@ -25,6 +25,12 @@ export const JOULES_PER_CMH2O_L = 0.09807;
 /** Frecuencia de las respiraciones de respaldo mientras dura la apnea sin frecuencia mínima programada (/min), P (U-52). */
 export const APNEA_BACKUP_RATE_PER_MIN = 12;
 /**
+ * Espiración mínima entre respiraciones de respaldo (s), P: la misma que exige la validación de ajustes (`tExpMinS` del
+ * perfil de referencia). Con un Tinsp de respaldo de 5 s o más, la cadencia de 12/min no dejaba espiración: el pulmón
+ * quedaba en PEEP + Pinsp y el VT efectivo era casi nulo (auditoría). El respaldo alarga entonces su ciclo.
+ */
+export const BACKUP_EXP_MIN_S = 0.25;
+/**
  * Retardos del respaldo (D, URM SW10 8-26 y 8-27, «Alarm delays»): «Backup ventilation on» no se activa en los 10 s
  * siguientes a que terminó el último respaldo, ni tras confirmar un modo en los 10 s (por apnea) o 60 s (por VMesp). Los
  * de 60 s tras un bloqueo y al empezar a ventilar, por VMesp, son los de la alarma de VMesp bajo (alarms.ts).
