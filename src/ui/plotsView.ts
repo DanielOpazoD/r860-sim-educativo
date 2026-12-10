@@ -8,6 +8,7 @@ import type { SessionEvent, VentMode } from '../domain/types';
 import { formatNumber as f } from '../domain/units';
 import {
   appendSamples,
+  canvasLogicalHeight,
   canvasLogicalWidth,
   cursorTimeAt,
   cyclePoints,
@@ -20,6 +21,7 @@ import {
   expandBounds,
   getBounds,
   cursorMeasurements,
+  mesetaAnotada,
   nearestSample,
   signalExtent,
   stableBounds,
@@ -28,6 +30,8 @@ import {
   waveMarkers,
   WAVE_MARGIN,
   type Bounds,
+  type CajaLienzo,
+  type MesetaAnotada,
   type ModeChangeMark,
   type PanelCurva,
   type Point,
@@ -182,6 +186,8 @@ export interface PlotsView {
   readonly lecturasLeidas: { lecturas: readonly Lectura[]; finesEsp: readonly FinEspiracion[] };
   /** Práctica «Reconocer curvas»: sin lectura mientras pregunta, sólo la marca de lo que había al responder; null la apaga. */
   setPracticaCurvas(p: PracticaCurvas | null): void;
+  /** Meseta anotada en la última curva dibujada (cifras y partes pulsables), o null (para las pruebas). */
+  readonly mesetaPintada: { meseta: MesetaAnotada; cajas: CajaLienzo[] } | null;
   setWaveWindow(s: number): void;
   setWaveStyle(style: 'sweep' | 'scroll'): void;
   setWaveScaleMode(mode: 'auto' | 'fixed'): void;
@@ -197,7 +203,14 @@ export interface PlotsView {
   start(): void;
 }
 
-export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => boolean }): PlotsView {
+export function createPlotsView(
+  ctx: AppContext,
+  deps: {
+    teacherVisible: () => boolean;
+    /** Lleva al Aula · Fundamentos en Presiones: lo pide pulsar un corchete de la meseta anotada. */
+    abrirAulaPresiones?: () => void;
+  },
+): PlotsView {
   let points: Point[] = [];
   // Instantes de disparo detectado por el sensor (s de simulación): el marcador ámbar de la curva de presión.
   let triggerDetectionsS: number[] = [],
@@ -234,6 +247,8 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     lecturaPintada = '',
     // Rótulos de las marcas de lectura de la última curva dibujada (para las pruebas).
     rotulosPintados: string[] = [];
+  // La meseta anotada que se dibujó en el último cuadro, con sus partes pulsables en píxeles del lienzo.
+  let mesetaPintada: { meseta: MesetaAnotada; cajas: CajaLienzo[] } | null = null;
   const resetLecturas = (): void => {
     lecturas = [];
     flujoFinEsp = null;
@@ -458,8 +473,12 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       (m) => corte === null || m.t >= corte,
     );
     const cambiosVisibles = patientChanges.map((c) => c.t).filter((t) => corte === null || t >= corte);
-    if (view === 'waves')
-      drawWave($<HTMLCanvasElement>('#waves-canvas'), ondas, end, peep, vtMl, {
+    // La ecuación de movimiento sobre la meseta del último bloqueo inspiratorio válido: una ayuda, como la lectura en
+    // vivo (fuera en examen, en la práctica y con las ayudas apagadas).
+    const meseta = waveAids && !ctx.examMode && !practica ? mesetaAnotada(lastHold, holdBreath) : null;
+    mesetaPintada = null;
+    if (view === 'waves') {
+      const trazado = drawWave($<HTMLCanvasElement>('#waves-canvas'), ondas, end, peep, vtMl, {
         window: waveWindow,
         style,
         frozen,
@@ -475,8 +494,10 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         reference: waveAids ? waveReference : null,
         aids: waveAids,
         pesPl,
+        meseta,
       });
-    else if (view === 'basic')
+      if (meseta && trazado.meseta) mesetaPintada = { meseta, cajas: trazado.meseta.cajas };
+    } else if (view === 'basic')
       drawWave($<HTMLCanvasElement>('#basic-wave-canvas'), ondas, end, peep, vtMl, {
         window: waveWindow,
         style,
@@ -599,12 +620,25 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     $('#signal-inspector').hidden = !frozen || view !== 'waves';
     $('#frozen-ribbon').hidden = !frozen || !['waves', 'basic', 'loops'].includes(view);
   }
-  function onPointer(e: PointerEvent): void {
-    if (!frozen || !frozenPoints.length) return;
+  /** Posición del puntero en píxeles lógicos del lienzo. */
+  function enLienzo(e: MouseEvent): { x: number; y: number; w: number } {
     const canvas = e.currentTarget as HTMLCanvasElement;
     const rect = canvas.getBoundingClientRect();
-    const w = canvasLogicalWidth(canvas) || 608;
-    const x = ((e.clientX - rect.left) / rect.width) * w;
+    const w = canvasLogicalWidth(canvas) || 608,
+      h = canvasLogicalHeight(canvas) || 491;
+    return { x: ((e.clientX - rect.left) / rect.width) * w, y: ((e.clientY - rect.top) / rect.height) * h, w };
+  }
+  /** El puntero está sobre un corchete o un rótulo de la meseta anotada. */
+  function sobreMeseta(e: MouseEvent): boolean {
+    if (!mesetaPintada || !deps.abrirAulaPresiones) return false;
+    const { x, y } = enLienzo(e);
+    return mesetaPintada.cajas.some((c) => x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1);
+  }
+  function onPointer(e: PointerEvent): void {
+    // Pulsar un corchete lleva al Aula: no mueve el cursor A.
+    if (sobreMeseta(e)) return;
+    if (!frozen || !frozenPoints.length) return;
+    const { x, w } = enLienzo(e);
     setCursorAt((x - WAVE_MARGIN.left) / (w - WAVE_MARGIN.left - WAVE_MARGIN.right));
   }
   /** Sin ayudas el botón queda deshabilitado: su título dice cómo habilitarlo. */
@@ -838,6 +872,9 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     get lecturaLabels() {
       return rotulosPintados;
     },
+    get mesetaPintada() {
+      return mesetaPintada;
+    },
     get lecturasLeidas() {
       return { lecturas, finesEsp };
     },
@@ -911,7 +948,19 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     },
     start() {
       // Sólo al pulsar o tocar: pasar el ratón por la curva no mueve el cursor A.
-      $('#waves-canvas').addEventListener('pointerdown', onPointer);
+      const lienzo = $<HTMLCanvasElement>('#waves-canvas');
+      lienzo.addEventListener('pointerdown', onPointer);
+      lienzo.addEventListener('click', (e) => {
+        if (sobreMeseta(e)) deps.abrirAulaPresiones?.();
+      });
+      lienzo.addEventListener('pointermove', (e) => {
+        const mano = sobreMeseta(e);
+        if (lienzo.classList.contains('sobre-meseta') !== mano) {
+          lienzo.classList.toggle('sobre-meseta', mano);
+          if (mano) lienzo.title = 'Ver la descomposición de la presión en el Aula · Presiones';
+          else lienzo.removeAttribute('title');
+        }
+      });
       requestAnimationFrame(tick);
     },
   };

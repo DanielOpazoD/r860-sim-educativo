@@ -1,3 +1,4 @@
+import type { ProcedureResult } from '../domain/types';
 import { formatNumber as format } from '../domain/units';
 import { alfa, AYUDA, MON, MON_CSS, MON_FS, PLOT_TEXT_COLORS } from './monitorPalette';
 import { context, line, nice, text } from './canvas';
@@ -80,6 +81,165 @@ export function phaseBaseline(span: [number, number] | null, preferred: number, 
   if (encima >= ytop + height && !tacha(encima)) return encima;
   if (debajo <= ybottom - 1 && !tacha(debajo)) return debajo;
   return preferred;
+}
+
+/**
+ * Meseta anotada: la ecuación de movimiento escrita sobre la respiración del último bloqueo inspiratorio válido. Pplat y
+ * ΔP son las del resultado del bloqueo (`ProcedureResult`), y la PEEP es la que ese resultado restó (Pplat − ΔP: la PEEPe
+ * o, si hubo un bloqueo espiratorio con la misma mecánica, la total). El resultado no trae la Ppico: sale del registro de
+ * esa misma respiración, la cifra que ya rotula «Ppico» sobre la curva. Aquí no se recalcula nada sobre la traza.
+ */
+export interface MesetaAnotada {
+  /** Inicio de la respiración del bloqueo, de la oclusión y fin de la oclusión (s de simulación). */
+  tInicio: number;
+  tOclusion: number;
+  tFin: number;
+  ppico: number;
+  pplat: number;
+  /** La PEEP que restó la ΔP del bloqueo. */
+  peep: number;
+  /** De qué PEEP se trata: la total si el bloqueo la tomó de un bloqueo espiratorio previo; si no, la PEEPe. */
+  peepRotulo: 'PEEPe' | 'PEEPtot';
+  /** Carga resistiva: Ppico − Pplat. */
+  rq: number;
+  /** Carga elástica: la ΔP del bloqueo (Pplat − PEEP). */
+  dp: number;
+}
+
+/**
+ * La meseta que se puede anotar, o null. Sólo con un bloqueo inspiratorio válido, de un paciente pasivo (con músculo
+ * activo la meseta del equipo puede ser estable y aun así no separar R·Q de ΔP: la descomposición mentiría) y con su
+ * respiración conocida.
+ */
+export function mesetaAnotada(h: ProcedureResult | null | undefined, breath: WaveBreath | null): MesetaAnotada | null {
+  if (!h || h.kind !== 'inspHold' || h.quality !== 'valid' || h.passiveMechanicsValid === false) return null;
+  if (!breath || h.breathId !== breath.breathId || h.startedAtMs === null || h.completedAtMs === null) return null;
+  const pplat = h.values.pplat,
+    driving = h.values.driving;
+  if (pplat?.quality !== 'valid' || driving?.quality !== 'valid') return null;
+  if (typeof pplat.value !== 'number' || typeof driving.value !== 'number') return null;
+  if (![pplat.value, driving.value, breath.ppeak].every(Number.isFinite) || breath.ppeak < pplat.value) return null;
+  return {
+    tInicio: breath.startSimTimeMs / 1000,
+    tOclusion: h.startedAtMs / 1000,
+    tFin: h.completedAtMs / 1000,
+    ppico: breath.ppeak,
+    pplat: pplat.value,
+    peep: pplat.value - driving.value,
+    peepRotulo: driving.reason?.startsWith('Pplat − PEEPtot') ? 'PEEPtot' : 'PEEPe',
+    rq: breath.ppeak - pplat.value,
+    dp: driving.value,
+  };
+}
+
+/** Rótulos de la meseta anotada: los dos corchetes y la marca de la PEEP. */
+export function rotulosMeseta(m: MesetaAnotada): { rq: string; dp: string; peep: string } {
+  return {
+    rq: `R·Q = Ppico − Pplat = ${format(m.rq, 1)}`,
+    dp: `ΔP = Pplat − PEEP = ${format(m.dp, 1)}`,
+    peep: `${m.peepRotulo} ${format(m.peep, 1)}`,
+  };
+}
+
+/** Geometría de la meseta en el panel de presión, en píxeles del lienzo. */
+export interface GeometriaMeseta {
+  xInicio: number;
+  xOclusion: number;
+  xFin: number;
+  yPico: number;
+  yPlat: number;
+  yPeep: number;
+  /** Anchos de los rótulos rq, dp y peep. */
+  anchos: { rq: number; dp: number; peep: number };
+  /** Alto de una línea de texto. */
+  alto: number;
+  /** Límites del área de trazado. */
+  x0: number;
+  x1: number;
+  ytop: number;
+  ybottom: number;
+}
+
+/** Dónde van los corchetes: su columna, el lado de sus rótulos y la caja de cada rótulo. */
+export interface ColocacionMeseta {
+  xCorchete: number;
+  lado: 'derecha' | 'izquierda';
+  rq: LabelBox;
+  dp: LabelBox;
+  peep: LabelBox;
+  /** Choques que no se pudieron evitar (0 en la colocación buena). */
+  choques: number;
+}
+
+/**
+ * Regla de colocación de los corchetes. Se prueban tres columnas, en este orden: justo después de la meseta con los
+ * rótulos a la derecha (el hueco de la espiración); al final de la meseta con los rótulos a la izquierda, encima y
+ * debajo de la meseta; y antes del inicio de la respiración, con los rótulos a la izquierda. En cada una, cada rótulo
+ * va a media altura de su corchete y, si pisa un rótulo ya escrito («Inicio», «Antes», «Después», «Ppico», la marca de
+ * un modo o del cambio de paciente), la traza o el borde, se desplaza una o dos líneas. Gana la primera columna sin
+ * choques; si ninguna lo logra, la de menos choques.
+ */
+export function colocarMeseta(
+  g: GeometriaMeseta,
+  ocupados: readonly LabelBox[],
+  traza: (x0: number, x1: number) => [number, number] | null = () => null,
+): ColocacionMeseta {
+  const paso = g.alto + 3;
+  const pisa = (a: LabelBox, b: LabelBox): boolean => a.x0 < b.x1 + 4 && a.x1 > b.x0 - 4 && Math.abs(a.y - b.y) < g.alto + 2;
+  const choques = (c: LabelBox, propios: LabelBox[]): number => {
+    let n = 0;
+    if (c.x0 < g.x0 + 1 || c.x1 > g.x1 - 1 || c.y - g.alto < g.ytop || c.y > g.ybottom - 1) n++;
+    n += [...ocupados, ...propios].filter((b) => pisa(c, b)).length;
+    const span = traza(c.x0, c.x1);
+    if (span && span[0] < c.y + 1 && span[1] > c.y - g.alto - 1) n++;
+    return n;
+  };
+  const candidatas: { xCorchete: number; lado: 'derecha' | 'izquierda' }[] = [
+    { xCorchete: g.xFin + 6, lado: 'derecha' },
+    { xCorchete: g.xFin - 3, lado: 'izquierda' },
+    { xCorchete: g.xInicio - 6, lado: 'izquierda' },
+  ];
+  let mejor: ColocacionMeseta | null = null;
+  for (const c of candidatas) {
+    const caja = (ancho: number, y: number): LabelBox =>
+      c.lado === 'derecha'
+        ? { x0: c.xCorchete + 8, x1: c.xCorchete + 8 + ancho, y }
+        : { x0: c.xCorchete - 7 - ancho, x1: c.xCorchete - 7, y };
+    // A media altura de cada corchete; si los dos tramos son cortos y los rótulos se tocarían, se separan.
+    let yRq = (g.yPico + g.yPlat) / 2 + g.alto / 2 - 1,
+      yDp = (g.yPlat + g.yPeep) / 2 + g.alto / 2 - 1;
+    if (yDp - yRq < paso) {
+      const medio = (yRq + yDp) / 2;
+      yRq = medio - paso / 2;
+      yDp = medio + paso / 2;
+    }
+    const colocados: LabelBox[] = [];
+    let total = 0;
+    const poner = (ancho: number, y: number, desplazamientos: number[]): LabelBox => {
+      let elegido = caja(ancho, y),
+        menor = Infinity;
+      for (const d of desplazamientos) {
+        const cand = caja(ancho, y + d);
+        const n = choques(cand, colocados);
+        if (n < menor) {
+          menor = n;
+          elegido = cand;
+        }
+        if (n === 0) break;
+      }
+      total += menor;
+      colocados.push(elegido);
+      return elegido;
+    };
+    const rq = poner(g.anchos.rq, yRq, [0, -paso, paso, -2 * paso]);
+    const dp = poner(g.anchos.dp, yDp, [0, paso, -paso, 2 * paso]);
+    // La marca de la PEEP, justo bajo su nivel; si no cabe, encima.
+    const peep = poner(g.anchos.peep, g.yPeep + g.alto + 2, [0, -(g.alto + 5), paso]);
+    const r: ColocacionMeseta = { xCorchete: c.xCorchete, lado: c.lado, rq, dp, peep, choques: total };
+    if (total === 0) return r;
+    if (!mejor || total < mejor.choques) mejor = r;
+  }
+  return mejor as ColocacionMeseta;
 }
 
 export interface WaveformFeatures {
@@ -349,6 +509,28 @@ export interface WaveOptions {
    * Apagado por omisión: se enciende en «Personalizar vista».
    */
   pesPl?: boolean;
+  /**
+   * Meseta anotada del último bloqueo inspiratorio válido (`mesetaAnotada`): marcas de PEEP, Pplat y Ppico y los corchetes
+   * R·Q y ΔP en el panel de presión. Es una ayuda: quien llama la apaga en examen y sin ayudas.
+   */
+  meseta?: MesetaAnotada | null;
+}
+
+/** Rectángulo en píxeles del lienzo (lo que se puede pulsar de la meseta anotada). */
+export interface CajaLienzo {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Lo que devuelve `drawWave`: la geometría horizontal y, si se dibujó la meseta anotada, sus partes pulsables. */
+export interface WaveLayout {
+  left: number;
+  right: number;
+  plotW: number;
+  win: number;
+  meseta: { cajas: CajaLienzo[]; colocacion: ColocacionMeseta } | null;
 }
 
 /**
@@ -373,6 +555,99 @@ export interface ModeChangeMark {
   label: string;
 }
 
+/** Lo que `dibujarMeseta` necesita del panel de presión. */
+interface PanelPresion {
+  xfn: (t: number) => number;
+  yf: (v: number) => number;
+  left: number;
+  right: number;
+  ytop: number;
+  ybottom: number;
+}
+
+/**
+ * Dibuja la meseta anotada en el panel de presión: guías a la altura de Ppico y de la PEEP, los dos corchetes en una
+ * columna (como las llaves del Aula: cada uno abarca su tramo de presión) y sus rótulos en el color de cada carga, sobre
+ * una caja del fondo para que se lean encima de la traza o del relleno. Devuelve lo que se puede pulsar.
+ */
+function dibujarMeseta(
+  ctx: CanvasRenderingContext2D,
+  m: MesetaAnotada,
+  p: PanelPresion,
+  ocupados: LabelBox[],
+  segments: { x: number; y: number }[][],
+): { cajas: CajaLienzo[]; colocacion: ColocacionMeseta } {
+  const rot = rotulosMeseta(m);
+  ctx.font = `normal ${MON_FS.xs}px Arial,sans-serif`;
+  const ancho = (s: string): number => ctx.measureText(s).width;
+  const g: GeometriaMeseta = {
+    xInicio: p.xfn(m.tInicio),
+    xOclusion: p.xfn(m.tOclusion),
+    xFin: p.xfn(m.tFin),
+    yPico: p.yf(m.ppico),
+    yPlat: p.yf(m.pplat),
+    yPeep: p.yf(m.peep),
+    anchos: { rq: ancho(rot.rq), dp: ancho(rot.dp), peep: ancho(rot.peep) },
+    alto: MON_FS.xs,
+    x0: p.left,
+    x1: p.right,
+    ytop: p.ytop,
+    ybottom: p.ybottom,
+  };
+  const c = colocarMeseta(g, ocupados, (x0, x1) => traceSpan(segments, x0, x1));
+  const xc = c.xCorchete,
+    // Los brazos del corchete miran hacia la meseta cuando sus rótulos van a la derecha, y al revés.
+    brazo = c.lado === 'derecha' ? -5 : 5;
+  // Guías finas de los niveles hasta la columna: Ppico desde su punto, la PEEP desde el final de la meseta.
+  ctx.save();
+  ctx.setLineDash([2, 3]);
+  line(ctx, Math.min(g.xOclusion, xc), g.yPico, Math.max(g.xOclusion, xc), g.yPico, alfa(PLOT_TEXT_COLORS.mesetaResistiva, 'b0'), 0.9);
+  line(ctx, Math.min(g.xFin, xc), g.yPlat, Math.max(g.xFin, xc), g.yPlat, alfa(PLOT_TEXT_COLORS.mesetaElastica, 'b0'), 0.9);
+  line(ctx, Math.min(g.xFin, xc), g.yPeep, Math.max(g.xFin, xc), g.yPeep, alfa(PLOT_TEXT_COLORS.mesetaPeep, 'b0'), 0.9);
+  ctx.restore();
+  const corchete = (ya: number, yb: number, color: string): void => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(xc + brazo, ya + 0.5);
+    ctx.lineTo(xc, ya + 0.5);
+    ctx.lineTo(xc, yb - 0.5);
+    ctx.lineTo(xc + brazo, yb - 0.5);
+    ctx.stroke();
+  };
+  corchete(g.yPico, g.yPlat, PLOT_TEXT_COLORS.mesetaResistiva);
+  corchete(g.yPlat, g.yPeep, PLOT_TEXT_COLORS.mesetaElastica);
+  // Marcas de los tres niveles sobre la columna.
+  for (const [y, color] of [
+    [g.yPico, PLOT_TEXT_COLORS.marcaPpico],
+    [g.yPlat, PLOT_TEXT_COLORS.marcaPplat],
+    [g.yPeep, PLOT_TEXT_COLORS.mesetaPeep],
+  ] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(xc, y, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const rotulo = (s: string, b: LabelBox, color: string, weight = 'normal'): void => {
+    ctx.fillStyle = alfa(MON_CSS.pantalla, 'd9');
+    ctx.fillRect(b.x0 - 2, b.y - g.alto, b.x1 - b.x0 + 4, g.alto + 4);
+    text(ctx, s, b.x0, b.y, 'xs', color, 'left', weight);
+  };
+  rotulo(rot.rq, c.rq, PLOT_TEXT_COLORS.mesetaResistiva, '700');
+  rotulo(rot.dp, c.dp, PLOT_TEXT_COLORS.mesetaElastica, '700');
+  rotulo(rot.peep, c.peep, PLOT_TEXT_COLORS.mesetaPeep);
+  const cajaRotulo = (b: LabelBox): CajaLienzo => ({ x0: b.x0 - 2, y0: b.y - g.alto - 1, x1: b.x1 + 2, y1: b.y + 4 });
+  return {
+    cajas: [
+      // Los dos corchetes, con un margen para poder acertarles con el dedo.
+      { x0: xc - 7, y0: g.yPico - 3, x1: xc + 7, y1: g.yPeep + 3 },
+      cajaRotulo(c.rq),
+      cajaRotulo(c.dp),
+    ],
+    colocacion: c,
+  };
+}
+
 /** Tres curvas apiladas (o sólo Pva con `single`) con relleno degradado y barrido con hueco por delante del cursor. */
 export function drawWave(
   canvas: HTMLCanvasElement,
@@ -381,7 +656,7 @@ export function drawWave(
   peep: number,
   vtMl: number,
   options: WaveOptions = {},
-): { left: number; right: number; plotW: number; win: number } {
+): WaveLayout {
   const o = context(canvas),
     { ctx, w, h } = o,
     win = options.window ?? 12,
@@ -468,7 +743,11 @@ export function drawWave(
     plotW = w - left - right,
     rowH = h / specs.length;
   const xfn = (t: number): number => left + (style === 'sweep' ? (((t % win) + win) % win) / win : (t - (end - win)) / win) * plotW;
+  let mesetaDibujada: WaveLayout['meseta'] = null;
   specs.forEach((sp, i) => {
+    // Rótulos fijos del panel que no entran en `escritos` (no mueven las marcas de siempre), pero que la meseta anotada
+    // tampoco debe pisar: «Antes · Después», PEEP y Pmáx.
+    const fijos: LabelBox[] = [];
     const ytop = i * rowH + 21,
       ybottom = (i + 1) * rowH - (i === specs.length - 1 ? 13 : 7),
       ph = ybottom - ytop;
@@ -546,10 +825,12 @@ export function drawWave(
       if (peep > 0) {
         line(ctx, left, yf(peep), w - right, yf(peep), AYUDA.peepLinea, 0.9);
         text(ctx, 'PEEP', w - right - 2, yf(peep) - 2, '2xs', PLOT_TEXT_COLORS.lineaPeep, 'right');
+        fijos.push({ x0: w - right - 2 - ctx.measureText('PEEP').width, x1: w - right - 2, y: yf(peep) - 2 });
       }
       if (typeof options.pmax === 'number' && Number.isFinite(options.pmax) && options.pmax > sp.min && options.pmax < sp.max) {
         line(ctx, left, yf(options.pmax), w - right, yf(options.pmax), AYUDA.pmaxLinea, 0.9);
         text(ctx, 'Pmáx', w - right - 2, yf(options.pmax) - 2, '2xs', PLOT_TEXT_COLORS.marcaPpico, 'right');
+        fijos.push({ x0: w - right - 2 - ctx.measureText('Pmáx').width, x1: w - right - 2, y: yf(options.pmax) - 2 });
       }
       ctx.restore();
       // Cada disparo detectado por el sensor queda marcado en el borde inferior; no distingue esfuerzo de autodisparo por fuga.
@@ -617,6 +898,7 @@ export function drawWave(
       if (i === 0) {
         text(ctx, 'Antes', left + 5, ytop + 11, '2xs', PLOT_TEXT_COLORS.antes);
         text(ctx, 'Después', left + 44, ytop + 11, '2xs', sp.color);
+        fijos.push({ x0: left + 5, x1: left + 44 + ctx.measureText('Después').width, y: ytop + 11 });
       }
     }
     for (const [lista, color] of [
@@ -731,6 +1013,14 @@ export function drawWave(
         const base = labelBaseline(escritos, x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
         rotular(rotulo, x0, base, PLOT_TEXT_COLORS.anotacion);
       }
+    // Meseta anotada: va la última, para que su regla de colocación vea todos los rótulos ya escritos.
+    if (i === 0 && sp.index === 1 && options.meseta) {
+      const m = options.meseta;
+      const visible =
+        m.tOclusion >= end - win && m.tFin <= end && xfn(m.tOclusion) >= left && xfn(m.tFin) <= w - right && xfn(m.tOclusion) < xfn(m.tFin);
+      if (visible)
+        mesetaDibujada = dibujarMeseta(ctx, m, { xfn, yf, left, right: w - right, ytop, ybottom }, [...escritos, ...fijos], segments);
+    }
     if (typeof options.cursorTime === 'number' && Number.isFinite(options.cursorTime)) {
       const x = xfn(options.cursorTime);
       line(ctx, x, ytop, x, ybottom, AYUDA.cursor, 0.8);
@@ -755,5 +1045,5 @@ export function drawWave(
         ),
       );
   });
-  return { left, right, plotW, win };
+  return { left, right, plotW, win, meseta: mesetaDibujada };
 }

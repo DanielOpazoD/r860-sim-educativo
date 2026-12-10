@@ -260,7 +260,10 @@ export function startApp(opts: AppOptions): void {
   const modes = createModeDialog(ctx, { cancelQuick: () => quick.cancelQuick() });
   const alarms = createAlarmsUi(ctx);
   const metrics = createMetricsView(ctx);
-  const plots = createPlotsView(ctx, { teacherVisible: () => instructor.teacherVisible });
+  const plots = createPlotsView(ctx, {
+    teacherVisible: () => instructor.teacherVisible,
+    abrirAulaPresiones: () => void actions.action('classroomPressures'),
+  });
   const instructor = createInstructorPanel(ctx, {
     quick,
     hold,
@@ -626,6 +629,10 @@ export function startApp(opts: AppOptions): void {
     /** Rótulos de las marcas de la lectura en vivo sobre la última curva dibujada. */
     get lecturaLabels() {
       return plots.lecturaLabels;
+    },
+    /** Meseta anotada en la última curva dibujada: sus cifras y lo que se puede pulsar (píxeles del lienzo). */
+    get meseta() {
+      return plots.mesetaPintada;
     },
     /** Curva Pes/PL del modelo encendida. */
     get pesPl() {

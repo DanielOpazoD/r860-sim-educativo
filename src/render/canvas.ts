@@ -69,3 +69,8 @@ export function text(
 export function canvasLogicalWidth(canvas: HTMLCanvasElement): number {
   return setups.get(canvas)?.w ?? Number(canvas.getAttribute('width'));
 }
+
+/** Alto lógico de un lienzo de curvas: por lo mismo que `canvasLogicalWidth`, no se lee del atributo `height`. */
+export function canvasLogicalHeight(canvas: HTMLCanvasElement): number {
+  return setups.get(canvas)?.h ?? Number(canvas.getAttribute('height'));
+}
