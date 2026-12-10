@@ -198,27 +198,30 @@ function frenoEspiratorio(puntos: Point[], t0: number, t1: number, pmusMin: numb
 
 /**
  * Hambre de flujo en VC: mientras el equipo entrega su flujo (≥ la mitad del pico inspiratorio) el paciente tira con
- * Pmus ≥ HAMBRE_PMUS_CMH2O y la Pva cae bajo su valor al iniciar el flujo o bajo la PEEP. Devuelve el déficit mayor
- * (cmH₂O) y el instante del valle, o null.
+ * Pmus ≥ HAMBRE_PMUS_CMH2O y la Pva cae bajo lo más alto que había llegado con ese flujo, o bajo la PEEP. Devuelve el
+ * déficit mayor (cmH₂O) y el instante del valle, o null.
+ *
+ * La referencia es el máximo acumulado de la Pva y no su valor tras el escalón de los primeros 0,1 s: si el esfuerzo
+ * llega ya avanzada la insuflación (SC-10, 0,2 s después), la Pva ha subido antes con la carga elástica y se hunde
+ * desde ahí (12,99 → 11,31 cmH₂O), aunque apenas baje del valor inicial. Con flujo cuadrado y sin esfuerzo la Pva sólo
+ * sube, así que el máximo acumulado no da lecturas en pasivo.
  */
 function hambreDeFlujo(puntos: Point[], inicio: number, ciclado: number, peep: number): { deficit: number; t: number } | null {
   let flujoPico = 0;
   for (let i = desde(puntos, inicio); i < puntos.length && (puntos[i] as Point)[0] <= ciclado; i++)
     flujoPico = Math.max(flujoPico, (puntos[i] as Point)[2]);
   if (flujoPico <= 0) return null;
-  let pawInicio = Number.NEGATIVE_INFINITY,
+  let pawMax = Number.NEGATIVE_INFINITY,
     valle: { deficit: number; t: number } | null = null;
   for (let i = desde(puntos, inicio); i < puntos.length && (puntos[i] as Point)[0] <= ciclado; i++) {
     const [t, paw, flujo, , pmus] = puntos[i] as Point;
     if (flujo < 0.5 * flujoPico) continue;
-    // El valor al iniciar el flujo es la Pva tras el escalón resistivo de los primeros 0,1 s.
-    if (t <= inicio + 0.1) {
-      pawInicio = Math.max(pawInicio, paw);
-      continue;
+    // Los primeros 0,1 s son el escalón resistivo: sólo fijan desde dónde se mide.
+    if (t > inicio + 0.1 && pmus >= HAMBRE_PMUS_CMH2O) {
+      const deficit = Math.max(pawMax, peep) - paw;
+      if (deficit >= HAMBRE_CAIDA_CMH2O && (!valle || deficit > valle.deficit)) valle = { deficit, t };
     }
-    if (pmus < HAMBRE_PMUS_CMH2O) continue;
-    const deficit = Math.max(pawInicio, peep) - paw;
-    if (deficit >= HAMBRE_CAIDA_CMH2O && (!valle || deficit > valle.deficit)) valle = { deficit, t };
+    pawMax = Math.max(pawMax, paw);
   }
   return valle;
 }

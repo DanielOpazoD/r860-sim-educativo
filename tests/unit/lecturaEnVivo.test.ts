@@ -230,6 +230,17 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     expect(cuenta(pc.lecturas, 'hambre')).toBe(0);
   });
 
+  it('SC-10: el esfuerzo que llega 0,2 s después de la mandatoria hunde la Pva desde lo que ya había subido («hambre de flujo»)', () => {
+    // La Pva sube hasta ≈ 13 cmH₂O con la carga elástica y el esfuerzo la hunde a ≈ 11,3 con el flujo constante: apenas
+    // baja de su valor a los 0,1 s, así que hay que medir desde su máximo.
+    const r = leer(escenario('SC-10'), 90_000);
+    const mandatorias = r.sim.breaths.filter((b) => b.type === 'mandatory');
+    expect(mandatorias.length).toBeGreaterThanOrEqual(20);
+    const conHambre = new Set(r.lecturas.filter((l) => l.kind === 'hambre').map((l) => l.breathId));
+    expect(mandatorias.filter((b) => conHambre.has(b.breathId)).length).toBeGreaterThanOrEqual(0.8 * mandatorias.length);
+    expect(r.lecturas.find((l) => l.kind === 'hambre')!.porque).toMatch(/se hunde 1,\d cmH₂O/);
+  });
+
   it('PS con ciclado al 60 % y Ti neural 1,4 s: el soporte corta mientras el paciente sigue inspirando («ciclado precoz»)', () => {
     const r = leer(escenario('SC-19', { expTriggerPct: 0.6 }, { tiS: 1.4 }), 60_000);
     expect(r.sim.breaths.length).toBe(15);
