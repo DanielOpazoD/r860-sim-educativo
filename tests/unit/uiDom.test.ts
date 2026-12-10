@@ -169,6 +169,36 @@ describe('Casos, Aula y texto recibido', () => {
     expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Resuelto con ayuda');
   });
 
+  it('la cuenta atrás entre comprobaciones no rehace el panel: el foco sigue en el enlace o en el objetivo', () => {
+    const { ctx } = harness;
+    ctx.scenario = SCENARIOS.find((s) => s.id === 'CC-03')!;
+    ctx.lesson.reset();
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    cases.init();
+    cases.checkCase();
+    const comprobar = $('#instructor-case [data-action="checkCase"]');
+    const enlace = $<HTMLAnchorElement>('#instructor-case .case-refs a');
+    const objetivo = $<HTMLDetailsElement>('#instructor-case details.case-goal-more');
+    expect(comprobar.textContent).toBe('Comprobar · 5 s');
+    enlace.focus();
+    const t0 = ctx.frame!.simTimeMs;
+    for (const s of [1, 2, 3, 4]) {
+      ctx.frame = { ...ctx.frame!, simTimeMs: t0 + s * 1000 };
+      cases.render();
+      // El mismo botón, con el texto al día; el enlace, el mismo y con el foco.
+      expect($('#instructor-case [data-action="checkCase"]')).toBe(comprobar);
+      expect(comprobar.textContent).toBe(`Comprobar · ${5 - s} s`);
+      expect(document.activeElement).toBe(enlace);
+    }
+    objetivo.querySelector('summary')!.focus();
+    ctx.frame = { ...ctx.frame!, simTimeMs: t0 + 5000 };
+    cases.render();
+    expect(comprobar.textContent).toBe('Comprobar');
+    expect(comprobar.hasAttribute('aria-disabled')).toBe(false);
+    expect(document.activeElement).toBe(objetivo.querySelector('summary'));
+    expect($('#instructor-case .case-refs a')).toBe(enlace);
+  });
+
   it('muestra la gasometría del modelo, limpia la reflexión al cambiar de caso y no evalúa sesiones importadas', () => {
     const { ctx } = harness;
     const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });

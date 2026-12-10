@@ -150,6 +150,23 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     await expect(page.locator('#learn-case .case-reveal')).toHaveCount(1);
   });
 
+  test('durante la espera entre comprobaciones el foco del teclado sigue en el enlace de la referencia', async ({ page }) => {
+    await open(page, { scenario: 'CC-03', speed: 1 });
+    await showPanel(page, 'case');
+    const comprobar = page.locator('#instructor-case [data-action="checkCase"]');
+    await comprobar.click();
+    await expect(comprobar).toHaveText(/^Comprobar · \d s$/);
+    const enlace = page.locator('#instructor-case .case-refs a').first();
+    await enlace.focus();
+    // Antes, el panel se rehacía con cada segundo de la cuenta atrás y el foco caía en <body>.
+    const primero = await comprobar.textContent();
+    await expect(comprobar).not.toHaveText(primero!);
+    await expect(enlace).toBeFocused();
+    await expect(comprobar).toHaveText('Comprobar', { timeout: 10_000 });
+    await expect(enlace).toBeFocused();
+    await expect(comprobar).not.toHaveAttribute('aria-disabled');
+  });
+
   test('«Ver solución» revela el desarrollo sin aprobar y el caso queda como resuelto con ayuda', async ({ page }) => {
     await open(page, { scenario: 'CC-05', speed: 4 });
     await showPanel(page, 'case');

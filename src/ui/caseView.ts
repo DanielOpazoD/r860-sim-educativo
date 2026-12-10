@@ -76,6 +76,20 @@ export interface CaseBriefState {
 }
 
 /**
+ * «Comprobar» con la espera que queda. Durante la espera el botón sigue enfocable (aria-disabled, no disabled): pulsarlo
+ * dice cuánto falta. La cuenta atrás se escribe sobre el botón que ya está en el panel, sin redibujarlo: rehacer el
+ * panel cada segundo quitaba el foco del teclado de los enlaces y del objetivo, y un lector de pantalla veía cambiar la
+ * región entera.
+ */
+export function updateCheckButton(b: HTMLElement, waitS: number): void {
+  const texto = waitS > 0 ? `Comprobar · ${waitS} s` : 'Comprobar';
+  if (b.textContent !== texto) b.textContent = texto;
+  if (waitS > 0) b.setAttribute('aria-disabled', 'true');
+  else b.removeAttribute('aria-disabled');
+  b.title = waitS > 0 ? `Podrás volver a comprobar en ${waitS} s simulados` : 'Comprueba lo que llevas; no revela la solución';
+}
+
+/**
  * La línea «Tu respuesta» de un diagnóstico. Sólo se juzga con lo medido en regla: antes, un ✓ o un × dejaba probar las
  * opciones sin medir, y la pista hablaba de una meseta que nadie había medido. Hasta entonces queda pendiente.
  */
@@ -174,12 +188,8 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
     nodos.push(element('p', 'case-panel-lead', 'Sesión importada: no se evalúa como este caso.'));
     acciones.append(boton('button secondary-button', 'Reiniciar el caso', 'restartCase'));
   } else if (!resuelto) {
-    // Durante la espera el botón sigue enfocable (aria-disabled, no disabled): pulsarlo dice cuánto falta.
-    const comprobar = boton('primary-button', waitS > 0 ? `Comprobar · ${waitS} s` : 'Comprobar', 'checkCase');
-    if (waitS > 0) {
-      comprobar.setAttribute('aria-disabled', 'true');
-      comprobar.title = `Podrás volver a comprobar en ${waitS} s simulados`;
-    } else comprobar.title = 'Comprueba lo que llevas; no revela la solución';
+    const comprobar = boton('primary-button', 'Comprobar', 'checkCase');
+    updateCheckButton(comprobar, waitS);
     acciones.append(comprobar);
   } else acciones.append(boton('button secondary-button', 'Repetir', 'restartCase'));
   acciones.append(

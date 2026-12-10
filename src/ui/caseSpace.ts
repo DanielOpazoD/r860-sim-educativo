@@ -11,7 +11,7 @@
 import { SCENARIOS } from '../scenarios';
 import { checkWaitMs, evaluateCase, type CaseResult } from './caseEvaluation';
 import { loadCaseProgress, recordCaseCheck, recordSolutionSeen } from './caseProgress';
-import { caseBriefNodes, caseDevelopmentNodes, caseListNodes } from './caseView';
+import { caseBriefNodes, caseDevelopmentNodes, caseListNodes, updateCheckButton } from './caseView';
 import type { AppContext } from './context';
 import { $ } from './dom';
 import { createGasView } from './gasView';
@@ -66,8 +66,9 @@ export function createCaseSpace(
   const waitMs = (): number => checkWaitMs(caseCheck()?.atSimMs ?? null, ctx.frame?.simTimeMs ?? 0);
 
   /**
-   * Rehace el contenido de un contenedor sin perder lo que el alumno tenía: el objetivo desplegado (la espera entre
-   * comprobaciones redibuja el panel cada segundo) y el foco del teclado, que vuelve al botón equivalente si sigue ahí.
+   * Rehace el contenido de un contenedor sin perder lo que el alumno tenía: el objetivo desplegado y el foco del teclado,
+   * que vuelve al botón equivalente si sigue ahí. Sólo se rehace cuando cambia el estado del caso (comprobar, elegir una
+   * respuesta, ver la solución); la cuenta atrás de la espera no lo rehace (`updateCheckButton`).
    */
   function replaceKeepingFocus(host: HTMLElement, nodes: HTMLElement[]): void {
     const activo = document.activeElement as HTMLElement | null;
@@ -113,9 +114,11 @@ export function createCaseSpace(
       visto,
       reveal?.vista ?? null,
       reveal?.result.atSimMs ?? null,
-      waitS,
       ctx.lesson.sessionImported,
     ]);
+    // La cuenta atrás cambia cada segundo: se escribe en el botón que ya está, sin rehacer el panel.
+    const boton = $('#instructor-case').querySelector<HTMLElement>('[data-action="checkCase"]');
+    if (boton) updateCheckButton(boton, waitS);
     if (firma === paneSignature) return;
     paneSignature = firma;
     replaceKeepingFocus(
