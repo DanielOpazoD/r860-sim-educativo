@@ -548,6 +548,16 @@ export const HELP: Record<string, HelpEntry> = {
     ],
     equation: 'Flujo = 0 · Volumen constante · PEEPi = PEEP total − PEEPe medida antes de ocluir',
   },
+  'procedure.p01': {
+    title: 'P0.1 · presión de oclusión',
+    text: [
+      'Con la vía cerrada en la espiración, cuando el flujo ya casi no sale, se espera el siguiente esfuerzo. Sin flujo el volumen no cambia y la presión que cae es sobre todo el músculo. La P0.1 es lo que cae en los primeros 100 ms: tan pronto que el paciente aún no reacciona a la oclusión, por eso mide el impulso respiratorio y no la fuerza.',
+      'No todo lo que mueve la presión ocluida es el músculo. Una fuga o una desconexión la bajan solas; una espiración activa la sube y la deja caer al relajarse; el tejido que se asienta la sube despacio. Por eso la lectura pide ver el inicio del esfuerzo sobre una base de 0,2 s que no baje, no suba de más ni se frene tanto que cambie la lectura y, si no la hay, sale inválida con su motivo en lugar de dar una cifra falsa. Con un circuito compresible la caída se reparte con él y la P0.1 sale algo menor que la del músculo (÷ 1 + Cc·E).',
+      'El latido también la hace oscilar. Un ventilador real no conoce la frecuencia cardíaca y su P0.1 lleva el latido encima: con el de los casos (±0,45 cmH₂O a 80/min), hasta ±0,37 cmH₂O según en qué momento del latido empiece el esfuerzo. El simulador sí lo conoce y resta lo que mueve la presión antes de leer: su P0.1 es la del músculo o, con un circuito compresible, la del músculo ÷ (1 + Cc·E), porque el circuito reparte el latido igual que el esfuerzo.',
+      'Telias 2020: P0.1 ≤ 1,0 cmH₂O sugiere un esfuerzo bajo y > 3,5, uno alto. Sin esfuerzo en la espera máxima, o con uno que no baja la presión 1 cmH₂O, el resultado es «sin esfuerzo detectado». El bloqueo espiratorio con esfuerzo da además la ΔPocc: la mayor caída bajo la PEEP total de la base, con el esfuerzo entero dentro de la oclusión. Como tras cualquier bloqueo, VMesp bajo, FR baja y FiO₂ esperan 60 s antes de poder sonar.',
+    ],
+    equation: 'Flujo = 0 · P0.1 = Pva(inicio) − Pva(inicio + 100 ms)',
+  },
   'procedure.alarms': {
     title: 'Límites y alarmas',
     text: [

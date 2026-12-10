@@ -94,3 +94,15 @@ export const RISE_TIME_TAU_FRACTION = Math.LN10;
  * problemas: «The Plimit setting prevents the full VT from being delivered»).
  */
 export const VC_COMPENSACION_PASO_MAX = 1.5;
+
+/**
+ * P0.1 (E-136): la secuencia de oclusión es del simulador (P; el manual no la describe en lo leído): ocluye en la
+ * espiración cuando el flujo que sale ya es menor que éste (L/s). 0,1 L/s son 6 L/min: con la vía ocluida a ese flujo
+ * la Pva sube R·Q ≈ 1 cmH2O y se asienta en un paso; esperar al cero exacto dejaba sin oclusión a los pulmones que aún
+ * vacían cuando llega el esfuerzo.
+ */
+export const P01_FLUJO_OCLUSION_LPS = 0.1;
+/** Tiempo de espiración antes de admitir la oclusión de la P0.1 (s), P: pasada la apertura de la válvula (0,11 s), cuyo flujo arranca casi nulo. */
+export const P01_ESPIRACION_MIN_S = 0.5;
+/** Espiraciones que la P0.1 espera en cola a que el flujo se anule antes de que dispare el paciente, P; después se rechaza con motivo. */
+export const P01_ESPIRACIONES_MAX = 3;

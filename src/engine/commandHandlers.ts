@@ -1,4 +1,4 @@
-import type { Command, CommandResult } from '../domain/commands';
+import { HOLD_KINDS, type Command, type CommandResult } from '../domain/commands';
 import type { Actor, AlarmLimits, EffortParams, PatientParams, SessionEvent, VcSettings, VentilationState } from '../domain/types';
 import type { ProfileSpec } from '../domain/profile';
 import {
@@ -102,7 +102,7 @@ export const COMMAND_HANDLERS: Handlers = {
   },
   requestHold: (ctx, cmd, actor) => {
     if (ctx.ventilation() !== 'ventilating') return reject('En espera: no elegible');
-    if (cmd.kind !== 'inspHold' && cmd.kind !== 'expHold') return reject('Tipo de bloqueo desconocido');
+    if (!HOLD_KINDS.includes(cmd.kind)) return reject('Tipo de bloqueo desconocido');
     const holdRule = ctx.profile.holdRules[cmd.kind];
     const hd = holdRule.domain[0];
     if (typeof cmd.durationS !== 'number' || !Number.isFinite(cmd.durationS) || !isOnGrid(holdRule, cmd.durationS))

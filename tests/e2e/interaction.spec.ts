@@ -260,6 +260,38 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-age')).toContainText('Med.');
     expect((await frame(page)).procedure.last.inspHold?.quality).toBe('valid');
   });
+  test('P01-E · P0.1 desde el panel de bloqueos en SC-19: un valor con su hora', async ({ page }) => {
+    await open(page, { scenario: 'SC-19', speed: 4, instructor: 0 });
+    await page.waitForFunction(() => (window.__ventila?.frame?.breathCount ?? 0) >= 2, null, { timeout: 20_000 });
+    // Se elige como los demás bloqueos: desde «Mecánica y procedimientos» (aquí por la paleta, que llega a la misma acción).
+    await page.locator('.palette-trigger').click();
+    await page.locator('#palette-input').fill('P0.1');
+    await page.locator('#palette-input').press('Enter');
+    await expect(page.locator('#hold-panel')).toBeVisible();
+    await expect(page.locator('#hold-title')).toHaveText('P0.1 · presión de oclusión');
+    await expect(page.locator('#hold-duration-label')).toHaveText('Espera máx.');
+    await expect(page.locator('#hold-value-label')).toHaveText('P0.1');
+    await expect(page.locator('#hold-second')).toBeHidden();
+    await page.click('#hold-run');
+    await expect
+      .poll(() => page.evaluate(() => window.__ventila.frame?.procedure.last.p01?.quality ?? null), { timeout: 25_000 })
+      .toBe('valid');
+    const h = (await frame(page)).procedure.last.p01!;
+    const valor = h.values.p01!.value as number;
+    // SC-19: esfuerzo de 8 cmH₂O ± 35 % con Ti 0,8 s → P0.1 entre 1,0 y 2,1 (8·sin(π·0,1/1,6) = 1,56 sin variación).
+    expect(valor).toBeGreaterThan(0.9);
+    expect(valor).toBeLessThan(2.2);
+    await expect(page.locator('#hold-value')).toHaveText(valor.toFixed(1));
+    const expectedDate = await page.evaluate((ms) => {
+      const d = new Date(ms);
+      const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+      return `${String(d.getDate()).padStart(2, '0')}-${months[d.getMonth()]}-${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+    }, h.wallTimeMs as number);
+    await expect(page.locator('#hold-status')).toHaveText(`Medido · ${expectedDate}`);
+    // La ventilación sigue después de la oclusión corta.
+    const n = (await frame(page)).breathCount;
+    await page.waitForFunction((b) => (window.__ventila?.frame?.breathCount ?? 0) >= b + 2, n, { timeout: 20_000 });
+  });
   test('ACC-01 · teclado: Tab llega a la tecla, Enter la abre, flechas ajustan, Enter confirma, Escape cancela', async ({ page }) => {
     await open(page, { speed: 4, instructor: 0 });
     await page.locator('[data-setting-quick="peep"]').focus();

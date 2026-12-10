@@ -143,6 +143,7 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
     acknowledge: () => ctx.send({ type: 'acknowledgeAlarms' }),
     inspiratory: () => hold.openHold('inspHold'),
     expiratory: () => hold.openHold('expHold'),
+    p01: () => hold.openHold('p01'),
     closeHold: async () => {
       if (ctx.frame?.procedure.hold) await ctx.send({ type: 'cancelProcedure' });
       hold.closeHoldPanel();

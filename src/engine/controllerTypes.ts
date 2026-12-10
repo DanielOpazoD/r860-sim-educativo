@@ -1,6 +1,8 @@
+import type { OcclusionScan } from './breathAnalysis';
 import type { BreathRecord, BreathType, ControllerPhase, CyclingCause, VcSettings } from '../domain/types';
 
-export type HoldKind = 'inspHold' | 'expHold';
+/** Bloqueos del controlador: la P0.1 es una oclusión espiratoria corta, con la misma máquina de estados (cola, cancelación, espera). */
+export type HoldKind = 'inspHold' | 'expHold' | 'p01';
 export interface HoldRequest {
   procedureId: string;
   kind: HoldKind;
@@ -39,6 +41,13 @@ export interface HoldOutcome {
   constantFlowInsp: boolean;
   /** Bloqueo esp: PEEPe medida justo antes de ocluir. */
   peepeBeforeOcclusion: number;
+  /** Pva de la oclusión tal como la ve el equipo (t desde su inicio, s): de ella salen la P0.1 y la ΔPocc. */
+  samples: { t: number; paw: number; latido?: number }[];
+  /**
+   * P0.1 y bloqueo espiratorio: el esfuerzo encontrado en la Pva ocluida, el mismo con el que el controlador cerró la
+   * P0.1 (no se vuelve a buscar al publicar). null en el bloqueo inspiratorio.
+   */
+  occlusion: OcclusionScan | null;
   /**
    * Para el canal esofágico simulado (derivado, no realimenta nada): volumen pulmonar absoluto y Pmus del músculo (sin
    * latido) al terminar la oclusión, y volumen al empezar la respiración de la oclusión. De ese inicio no se guarda la
@@ -123,8 +132,14 @@ export interface HoldRun {
   req: HoldRequest;
   tStart: number;
   pawStart: number;
-  samples: { t: number; paw: number }[];
+  samples: { t: number; paw: number; latido?: number }[];
   pmaxHit: boolean;
   peepeBefore: number;
   effortDuringHold: boolean;
+  /** P0.1: instante (s desde el inicio de la oclusión) en que termina, 100 ms después del inicio del esfuerzo detectado. */
+  p01FinS: number | null;
+  /** P0.1: máximo de la Pva en la oclusión; sólo se busca el inicio cuando la Pva cae el umbral bajo él. */
+  pawMax: number;
+  /** P0.1: el esfuerzo encontrado (o el descartado por venir en curso); pasa tal cual a `HoldOutcome.occlusion`. */
+  p01Scan: OcclusionScan | null;
 }

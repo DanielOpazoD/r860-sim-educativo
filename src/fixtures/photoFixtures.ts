@@ -211,7 +211,12 @@ export function frameFromFixture(f: PhotoFixture): EngineFrame {
     },
     alarms: [],
     alarmBar: { color: 'green', message: 'Sin alarmas', activeCount: 0, pendingAckCount: 0 },
-    procedure: { current: null, hold: null, last: { inspHold: hold, expHold: null, manualBreath: null, increaseO2: null }, o2: null },
+    procedure: {
+      current: null,
+      hold: null,
+      last: { inspHold: hold, expHold: null, p01: null, manualBreath: null, increaseO2: null },
+      o2: null,
+    },
     breathCount: 0,
     audioPauseUntilMs: null,
     truth: {

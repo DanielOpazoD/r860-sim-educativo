@@ -1,4 +1,4 @@
-/** Panel de bloqueos (inspiratorio / espiratorio): solicitud idempotente, resultado y avisos de medición. */
+/** Panel de bloqueos (inspiratorio / espiratorio / P0.1): solicitud idempotente, resultado y avisos de medición. */
 import type { SettingRule } from '../domain/settingRules';
 import { gridValues } from '../domain/validation';
 import { formatNumber as f } from '../domain/units';
@@ -11,7 +11,41 @@ import { isMobile } from './labels';
 import type { PuntoTitulacion } from './teaching';
 import type { QuickEditor } from './quickEditor';
 
-export type HoldKind = 'inspHold' | 'expHold';
+export type HoldKind = 'inspHold' | 'expHold' | 'p01';
+
+/** Lo que cambia de un bloqueo a otro en el panel: nombre, casillas y qué se espera. */
+const TEXTOS: Record<
+  HoldKind,
+  { titulo: string; nombre: string; ayuda: string; v1: string; v2: string | null; unidad2: string; espera: string }
+> = {
+  inspHold: {
+    titulo: 'Bloqueo inspiratorio',
+    nombre: 'bloqueo inspiratorio',
+    ayuda: 'procedure.inspiratory',
+    v1: 'Pplat',
+    v2: 'Cstat',
+    unidad2: 'mL/cmH₂O',
+    espera: 'Esperando fin de inspiración',
+  },
+  expHold: {
+    titulo: 'Bloqueo espiratorio',
+    nombre: 'bloqueo espiratorio',
+    ayuda: 'procedure.expiratory',
+    v1: 'PEEP total',
+    v2: 'PEEPi',
+    unidad2: 'cmH₂O',
+    espera: 'Esperando fin de espiración',
+  },
+  p01: {
+    titulo: 'P0.1 · presión de oclusión',
+    nombre: 'P0.1',
+    ayuda: 'procedure.p01',
+    v1: 'P0.1',
+    v2: null,
+    unidad2: '',
+    espera: 'Esperando que el flujo espiratorio se anule',
+  },
+};
 
 export interface HoldPanel {
   readonly isOpen: boolean;
@@ -68,13 +102,19 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     const active = fr.procedure.hold;
     if (active) holdType = active.kind;
     const insp = holdType === 'inspHold',
-      key = insp ? 'procedure.inspiratory' : 'procedure.expiratory';
-    put('#hold-title', `Bloqueo ${insp ? 'inspiratorio' : 'espiratorio'}`);
-    put('#hold-value-label', insp ? 'Pplat' : 'PEEP total');
-    put('#hold-second-label', insp ? 'Cstat' : 'PEEPi');
-    put('#hold-second-unit', insp ? 'mL/cmH₂O' : 'cmH₂O');
+      p01 = holdType === 'p01',
+      tx = TEXTOS[holdType],
+      key = tx.ayuda;
+    put('#hold-title', tx.titulo);
+    put('#hold-duration-label', holdRule(holdType).label);
+    put('#hold-value-label', tx.v1);
+    put('#hold-second-label', tx.v2 ?? '');
+    put('#hold-second-unit', tx.unidad2);
+    // La P0.1 es un solo número: la segunda casilla no tiene nada que decir (estilo en línea: `.hold-result` es flex y
+    // taparía el atributo hidden).
+    ($('#hold-second').parentElement as HTMLElement).style.display = tx.v2 === null ? 'none' : '';
     const helpBtn = $('#hold-help-button');
-    helpBtn.setAttribute('aria-label', `Información sobre bloqueo ${insp ? 'inspiratorio' : 'espiratorio'}`);
+    helpBtn.setAttribute('aria-label', `Información sobre ${tx.nombre}`);
     if (helpBtn.dataset.helpKey !== key) {
       helpBtn.dataset.helpKey = key;
       $('#hold-help').replaceChildren(...helpNodes(key));
@@ -82,15 +122,15 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
       helpBtn.setAttribute('aria-expanded', 'false');
     }
     const h = !active ? fr.procedure.last[holdType] : null;
-    const v1 = insp ? h?.values.pplat : h?.values.peepTot,
-      v2 = insp ? h?.values.cstat : h?.values.peepi;
+    const v1 = insp ? h?.values.pplat : p01 ? h?.values.p01 : h?.values.peepTot,
+      v2 = insp ? h?.values.cstat : p01 ? undefined : h?.values.peepi;
     // En examen el resultado es justo lo que se pide estimar: el panel lo tapa como las casillas numéricas.
     const tapar = ctx.examMode;
     const hay1 = v1?.value !== null && v1?.value !== undefined,
       hay2 = h?.quality === 'valid' && v2?.value !== null && v2?.value !== undefined;
     // Medición terminada sin resultado: el equipo pone una X roja en su casilla (URM SW10 7-7); sin medir, un guion.
     const falta = (hay: boolean): string => (h && !hay ? '✕' : '—');
-    put('#hold-value', tapar && hay1 ? '?' : hay1 ? f(v1!.value as number, 0) : falta(hay1));
+    put('#hold-value', tapar && hay1 ? '?' : hay1 ? f(v1!.value as number, p01 ? 1 : 0) : falta(hay1));
     put(
       '#hold-second',
       tapar && h?.quality === 'valid' ? '?' : hay2 ? f(insp ? v2!.value! * 1000 : v2!.value!, insp ? 0 : 1) : falta(hay2),
@@ -112,8 +152,12 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
         ? 'Solicitud en cola'
         : 'Bloqueo en curso'
       : !running
-        ? 'Reanudar e iniciar bloqueo'
-        : 'Iniciar bloqueo';
+        ? p01
+          ? 'Reanudar e iniciar P0.1'
+          : 'Reanudar e iniciar bloqueo'
+        : p01
+          ? 'Iniciar P0.1'
+          : 'Iniciar bloqueo';
     run.setAttribute('aria-label', lbl);
     run.title = lbl;
     run.disabled = busy;
@@ -122,16 +166,23 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     cancel.hidden = !active;
     put(cancel.querySelector('span'), active?.phase === 'queued' ? 'Cancelar solicitud' : 'Cancelar bloqueo');
     ($('#hold-duration') as HTMLSelectElement).disabled = !!active;
-    let text = !running ? 'Pulsa iniciar para reanudar y medir.' : 'Selecciona tiempo y pulsa iniciar.';
+    let text = !running
+      ? 'Pulsa iniciar para reanudar y medir.'
+      : p01
+        ? 'Elige la espera máxima del esfuerzo y pulsa iniciar.'
+        : 'Selecciona tiempo y pulsa iniciar.';
     if (active?.phase === 'running')
-      text = `${!running ? 'Pausado · ' : 'Oclusión · '}${f(active.durationS - active.elapsedS, 1)} s restantes`;
-    else if (active?.phase === 'queued')
-      text = `Esperando fin de ${insp ? 'inspiración' : 'espiración'}${!running ? ' · simulación pausada' : ''}`;
-    else if (h)
+      text = `${!running ? 'Pausado · ' : p01 ? 'Oclusión · esperando el esfuerzo · ' : 'Oclusión · '}${f(Math.max(0, active.durationS - active.elapsedS), 1)} s ${p01 ? 'como máximo' : 'restantes'}`;
+    else if (active?.phase === 'queued') text = `${tx.espera}${!running ? ' · simulación pausada' : ''}`;
+    else if (h) {
+      // Con esfuerzo, el bloqueo espiratorio no da PEEP total, pero sí la caída que produce el músculo (ΔPocc).
+      const dPocc = h.kind === 'expHold' && h.values.dPocc?.quality === 'valid' ? h.values.dPocc.value : null;
+      const extra = dPocc !== null && !tapar ? ` · ΔPocc ${f(dPocc, 1)} cmH₂O` : '';
       text =
         h.quality === 'valid'
-          ? `Medido · ${wallDate(h.wallTimeMs ?? 0)}`
-          : `No válida: ${humanReason(h.reason)} · ${wallDate(h.wallTimeMs ?? 0)}`;
+          ? `Medido${extra} · ${wallDate(h.wallTimeMs ?? 0)}`
+          : `No válida: ${humanReason(h.reason)}${extra} · ${wallDate(h.wallTimeMs ?? 0)}`;
+    }
     if (h && h.procedureId !== lastHoldToastId && (h.completedAtMs ?? 0) > holdOpenedAtMs) {
       lastHoldToastId = h.procedureId;
       // La práctica sólo guarda mecánica pasiva: una meseta estable con músculo activo la muestra el equipo, pero no
@@ -157,11 +208,17 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
         }
       }
       ctx.toast(
-        h.quality === 'valid'
-          ? ctx.examMode
-            ? `Bloqueo medido · estima ${insp ? 'Pplat y Cstat' : 'PEEP total y PEEPi'} en su casilla`
-            : `Bloqueo medido: ${insp ? 'Pplat' : 'PEEP total'} ${f(v1?.value ?? null, 0)} cmH₂O`
-          : `Bloqueo no válido: ${humanReason(h.reason)}`,
+        p01
+          ? h.quality === 'valid'
+            ? ctx.examMode
+              ? 'P0.1 medida · estima su valor en su casilla'
+              : `P0.1 medida: ${f(v1?.value ?? null, 1)} cmH₂O`
+            : `P0.1 no válida: ${humanReason(h.reason)}`
+          : h.quality === 'valid'
+            ? ctx.examMode
+              ? `Bloqueo medido · estima ${insp ? 'Pplat y Cstat' : 'PEEP total y PEEPi'} en su casilla`
+              : `Bloqueo medido: ${insp ? 'Pplat' : 'PEEP total'} ${f(v1?.value ?? null, 0)} cmH₂O`
+            : `Bloqueo no válido: ${humanReason(h.reason)}`,
         h.quality !== 'valid',
       );
     }
@@ -196,7 +253,11 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     const active = ctx.frame?.procedure.hold;
     if (!active) return;
     const r = await ctx.send({ type: 'cancelProcedure' });
-    if (r.accepted) ctx.toast(active.phase === 'queued' ? 'Solicitud de bloqueo cancelada.' : 'Bloqueo cancelado.');
+    const que = active.kind === 'p01' ? 'P0.1' : 'bloqueo';
+    if (r.accepted)
+      ctx.toast(
+        active.phase === 'queued' ? `Solicitud de ${que} cancelada.` : `${que === 'P0.1' ? 'P0.1 cancelada' : 'Bloqueo cancelado'}.`,
+      );
   }
   return {
     get isOpen() {
