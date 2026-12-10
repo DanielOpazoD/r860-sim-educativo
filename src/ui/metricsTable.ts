@@ -42,7 +42,7 @@ export const EXTRA_METRICS: MetricSpec[] = [
   { key: 'vteSpont', label: 'VTesp espontáneo', unit: 'mL', factor: 1000, decimals: 0, source: 'metric' },
   // Presión transpulmonar: sale de una presión esofágica SIMULADA por el modelo, no de un sensor del equipo. Sólo en la
   // tabla, en su propio grupo rotulado como del modelo; el monitor no la muestra.
-  { key: 'plPlat', label: 'PL de meseta', unit: 'cmH₂O', factor: 1, decimals: 1, source: 'hold' },
+  { key: 'plPlat', label: 'PL de meseta (cociente)', unit: 'cmH₂O', factor: 1, decimals: 1, source: 'hold' },
   { key: 'plEe', label: 'PL teleespiratoria', unit: 'cmH₂O', factor: 1, decimals: 1, source: 'holdExp' },
   { key: 'deltaPl', label: 'ΔPL', unit: 'cmH₂O', factor: 1, decimals: 1, source: 'hold' },
 ];

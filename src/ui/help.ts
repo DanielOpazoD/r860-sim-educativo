@@ -446,17 +446,18 @@ export const HELP: Record<string, HelpEntry> = {
     equation: 'ΔP = Pplat − PEEP total (o PEEPe)',
   },
   'metric.plPlat': {
-    title: 'PL de meseta · esofágica simulada',
+    title: 'PL de meseta (cociente de elastancias) · esofágica simulada',
     text: [
       'Presión transpulmonar al final de la inspiración: la parte de la meseta que distiende el pulmón, sin la que se gasta en la pared torácica. Sale de una presión esofágica SIMULADA por el modelo; el ventilador no la mide.',
       'Se calcula por cociente de elastancias en el bloqueo inspiratorio: la misma Pplat pesa menos sobre el pulmón si la pared es rígida (obesidad, abdomen distendido). Pared lineal, sin gradiente gravitatorio: una sola presión pleural para todo el pulmón.',
+      'No es la misma cifra que el método directo, Pplat − Pes,plat, que es la PL teleespiratoria más la ΔPL y la que dibuja la curva Pes/PL al final de la meseta. En CC-03 con VT 600 y la pared normal: 11,6 + 20,0 = 31,6 por el método directo y 29,2 por cociente. La ΔPL es la misma por los dos métodos; la PL de meseta difiere en PEEPtot·ΔPes/ΔP − Pes,ee.',
     ],
     equation: 'PL,plat = Pplat · (1 − ΔPes / ΔP)',
   },
   'metric.plEe': {
     title: 'PL teleespiratoria · esofágica simulada',
     text: [
-      'Presión transpulmonar al final de la espiración, por el método directo en el bloqueo espiratorio: PEEP total menos la presión esofágica. Positiva, el pulmón queda distendido al final de la espiración.',
+      'Presión transpulmonar al final de la espiración, por el método directo en el bloqueo espiratorio: PEEP total menos la presión esofágica. Positiva, el pulmón queda distendido al final de la espiración. Es el mismo método que la curva Pes/PL: sumándole la ΔPL sale la PL de meseta directa, no la de cociente de la fila de arriba.',
       'La presión esofágica es del modelo, con un valor de reposo supuesto (−3 cmH₂O a volumen de relajación): el número absoluto enseña el método, no reproduce a un paciente en decúbito.',
     ],
     equation: 'PL,ee = PEEP total − Pes,ee',
@@ -464,7 +465,7 @@ export const HELP: Record<string, HelpEntry> = {
   'metric.deltaPl': {
     title: 'ΔPL · presión transpulmonar de distensión',
     text: [
-      'Lo que sube la presión transpulmonar del final de la espiración al de la inspiración: la parte de la ΔP estática que soporta el pulmón. Con la pared normal es casi toda; con una pared rígida, bastante menos.',
+      'Lo que sube la presión transpulmonar del final de la espiración al de la inspiración: la parte de la ΔP estática que soporta el pulmón, ΔPL/ΔP = 1 − Crs/Ccw. Con la pared normal, de dos tercios a casi toda según lo rígido que sea el pulmón (tres cuartos en el paciente por omisión; 87 % en el SDRA de CC-03); con una pared rígida, bastante menos.',
       'Con esfuerzo del paciente la presión de la vía aérea subestima lo que ve el pulmón: la curva Pes/PL lo muestra respiración a respiración. Sale de la presión esofágica simulada.',
     ],
     equation: 'ΔPL = ΔP − ΔPes',

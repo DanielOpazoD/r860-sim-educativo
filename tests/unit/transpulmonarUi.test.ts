@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BENCH_PATIENT, benchSim } from '../helpers';
 import type { Simulator } from '../../src/engine/simulator';
-import { appendSamples, pesPlBounds, type Point } from '../../src/render/plots';
+import { appendSamples, drawWave, pesPlBounds, type Point } from '../../src/render/plots';
 import {
   ALL_METRICS,
   DATA_TABLE_GROUPS,
@@ -12,6 +12,8 @@ import {
   type MetricSpec,
 } from '../../src/ui/metricsTable';
 import { loadPrefs, PREFS_KEY } from '../../src/ui/prefs';
+import { csvText, SIGNAL_HEADER, signalRows } from '../../src/ui/exports';
+import { HELP } from '../../src/ui/help';
 
 // PLU · la presión transpulmonar en la interfaz: en la tabla de mediciones, rotulada como del modelo, y en una curva
 // Pes/PL apagada por omisión. El monitor (las casillas) no cambia.
@@ -31,6 +33,16 @@ describe('PLU-01 · tabla de mediciones', () => {
     expect(grupo.title).toMatch(/simulada.*modelo/i);
     expect(grupo.keys).toEqual([...MODEL_PES_METRICS]);
     expect(spec('plEe').source).toBe('holdExp');
+  });
+  it('la PL de meseta dice su método, y su ayuda que el directo (PL,ee + ΔPL, la curva) da otra cifra', () => {
+    expect(spec('plPlat').label).toContain('cociente');
+    const ayuda = HELP['metric.plPlat']!.text.join(' ');
+    expect(ayuda).toContain('método directo');
+    expect(ayuda).toContain('31,6');
+    expect(ayuda).toContain('29,2');
+    // ΔPL/ΔP = 1 − Crs/Ccw: con la pared normal no es «casi toda» la ΔP en el paciente por omisión (Crs 50: tres cuartos).
+    expect(HELP['metric.deltaPl']!.text.join(' ')).not.toContain('casi toda;');
+    expect(HELP['metric.deltaPl']!.text.join(' ')).toContain('1 − Crs/Ccw');
   });
   it('sin bloqueos pide el suyo; con ellos publica PL,plat, PL,ee y ΔPL con su procedencia «Modelo»', () => {
     const sim = benchSim();
@@ -90,5 +102,63 @@ describe('PLU-02 · curva Pes/PL', () => {
     expect(loadPrefs().pesPlCurve).toBe(true);
     valores.set(PREFS_KEY, JSON.stringify({ v: 1, pesPlCurve: 'sí' }));
     expect(loadPrefs().pesPlCurve).toBeUndefined();
+  });
+});
+
+describe('PLU-03 · con la pared fuera del modelo la curva no dibuja la PL y dice por qué', () => {
+  /** Lienzo falso que anota los textos y las coordenadas de cada trazo. */
+  function lienzoQueAnota() {
+    const textos: string[] = [];
+    const coords: number[] = [];
+    const ctx = new Proxy({ canvas: null } as Record<string, unknown>, {
+      get: (t, p) => {
+        if (p === 'fillText') return (s: string) => textos.push(s);
+        if (p === 'lineTo' || p === 'moveTo') return (x: number, y: number) => coords.push(x, y);
+        if (p === 'createLinearGradient') return () => ({ addColorStop: () => undefined });
+        if (p === 'measureText') return (s: string) => ({ width: s.length * 6 });
+        return p in t ? t[p as string] : () => undefined;
+      },
+      set: () => true,
+    });
+    const attrs: Record<string, string> = { width: '600', height: '400' };
+    const el = { getAttribute: (a: string) => attrs[a] ?? null, width: 600, height: 400, getContext: () => ctx };
+    return { el: el as unknown as HTMLCanvasElement, textos, coords };
+  }
+  it('Crs 50 con Ccw 30: el motor manda NaN, la traza se corta y el rótulo lo dice', () => {
+    (globalThis as { window?: { devicePixelRatio: number } }).window ??= { devicePixelRatio: 1 };
+    const sim = benchSim({ patient: { ...BENCH_PATIENT, circulation: { chestWallComplianceL: 0.03 } } });
+    sim.run(6_000);
+    const puntos: Point[] = [];
+    appendSamples(puntos, sim.frame().samples);
+    expect(puntos.every((p) => Number.isNaN(p[7]))).toBe(true);
+    const { el, textos, coords } = lienzoQueAnota();
+    drawWave(el, puntos, puntos.at(-1)![0], 5, 500, { pesPl: true });
+    expect(coords.length).toBeGreaterThan(0); // las curvas del equipo sí se dibujan
+    expect(coords.every((c) => Number.isFinite(c))).toBe(true);
+    expect(textos.some((t) => t.includes('pared fuera del modelo'))).toBe(true);
+  });
+  it('con la pared del adulto el rótulo no lo dice', () => {
+    const sim = benchSim();
+    sim.run(6_000);
+    const puntos: Point[] = [];
+    appendSamples(puntos, sim.frame().samples);
+    const { el, textos } = lienzoQueAnota();
+    drawWave(el, puntos, puntos.at(-1)![0], 5, 500, { pesPl: true });
+    expect(textos).toContain('simuladas · modelo');
+    expect(textos.some((t) => t.includes('pared fuera del modelo'))).toBe(false);
+  });
+});
+
+describe('PLU-04 · el CSV de la señal del equipo no lleva la Pes ni la PL del modelo', () => {
+  it('cada fila tiene tantos campos como el encabezado, aunque los puntos traigan Pes y PL', () => {
+    const sim = benchSim();
+    sim.run(2_000);
+    const puntos: Point[] = [];
+    appendSamples(puntos, sim.frame().samples);
+    expect(puntos[0]).toHaveLength(8);
+    const filas = signalRows(puntos);
+    expect(filas.every((f) => f.length === SIGNAL_HEADER.length)).toBe(true);
+    const lineas = csvText(SIGNAL_HEADER, filas).split('\r\n');
+    expect(lineas.every((l) => l.split(',').length === SIGNAL_HEADER.length)).toBe(true);
   });
 });

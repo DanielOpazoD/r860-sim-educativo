@@ -422,7 +422,17 @@ export function drawWave(
       // Cada rótulo en el color de su traza; «simulada» dice que no es del equipo.
       text(ctx, 'Pes', left + 1, i * rowH + 16, 'sm', PLOT_TEXT_COLORS.pes, 'left', '700');
       text(ctx, 'PL', left + 31, i * rowH + 16, 'sm', PLOT_TEXT_COLORS.pl, 'left', '700');
-      text(ctx, 'simuladas · modelo', left + 54, i * rowH + 16, '2xs', PLOT_TEXT_COLORS.tickCurvas, 'left');
+      // Con la pared más distensible que el sistema el motor no publica la PL (NaN): el rótulo dice por qué falta.
+      const fuera = points.some((p) => p[7] !== undefined && !Number.isFinite(p[7]));
+      text(
+        ctx,
+        fuera ? 'simuladas · modelo · pared fuera del modelo' : 'simuladas · modelo',
+        left + 54,
+        i * rowH + 16,
+        '2xs',
+        PLOT_TEXT_COLORS.tickCurvas,
+        'left',
+      );
     } else text(ctx, sp.label, left + 1, i * rowH + 16, 'sm', MON_CSS.texto, 'left', '700');
     text(ctx, sp.unit, w - right, i * rowH + 16, '2xs', PLOT_TEXT_COLORS.tickCurvas, 'right');
     for (let k = 0; k <= 6; k++) line(ctx, left + (k * plotW) / 6, ytop, left + (k * plotW) / 6, ybottom, MON.rejilla, 0.65);
@@ -443,7 +453,14 @@ export function drawWave(
       for (const p of points) {
         const x = xfn(p[0]);
         const v = p[idx];
-        if (x < left - 0.5 || x > w - right + 0.5 || typeof v !== 'number') continue;
+        if (x < left - 0.5 || x > w - right + 0.5 || v === undefined) continue;
+        // Un valor no finito (NaN: el canal del modelo apagado con la pared fuera del modelo) corta la traza: no se
+        // une a través del hueco.
+        if (!Number.isFinite(v)) {
+          if (segment.length) out.push(segment);
+          segment = [];
+          continue;
+        }
         if (segment.length && (x < prevX - plotW * 0.5 || (idx === 3 && prevId !== p[5]))) {
           out.push(segment);
           segment = [];
