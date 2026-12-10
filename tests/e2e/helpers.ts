@@ -20,6 +20,7 @@ export interface FrameLike {
         procedureId: string;
         wallTimeMs: number | null;
         quality: string;
+        reason?: string | null;
         passiveMechanicsValid?: boolean;
         values: Record<string, { value: number | null }>;
       } | null

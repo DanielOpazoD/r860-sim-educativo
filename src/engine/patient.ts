@@ -1,5 +1,6 @@
 import type { PatientParams } from '../domain/types';
 import { circulationParams } from './circulation';
+import { recruitClasses, type RecruitClass } from './recruitClasses';
 
 /** Constante de tiempo viscoelástica por omisión (s) cuando se activa E2 sin declararla. */
 export const DEFAULT_TAU_VISC_S = 1.2;
@@ -146,13 +147,19 @@ export function equilibriumVolumeFor(
   return s && s.b > 0 ? sigmoidVolume({ ...s, b: s.b * escala }, params.p0, paw) : params.crs * escala * (paw - params.p0);
 }
 
-/** Fracción reclutada al arrancar ventilado a una presión dada: abierto sólo si la distensión de equilibrio supera el umbral (pulmón «recién ventilado», sin historia). */
-export function recruitmentAtRest(params: { p0: number; recruit?: { pOpen: number; pClose: number } }, paw: number): number {
+/**
+ * Fracción reclutada al arrancar ventilado a una presión dada: abierta cada clase cuya apertura ya queda bajo la
+ * distensión de equilibrio (pulmón «recién ventilado», sin historia). Con una sola clase, 0 o 1.
+ */
+export function recruitmentAtRest(params: { p0: number; recruit?: RecruitParams }, paw: number): number {
   const rc = params.recruit;
   if (!rc) return 0;
   const pdist = paw - params.p0;
-  return pdist > rc.pOpen ? 1 : 0;
+  let r = 0;
+  for (const c of recruitClasses(rc)) if (pdist > c.pOpen) r += c.w;
+  return r;
 }
+type RecruitParams = Pick<NonNullable<PatientParams['recruit']>, 'pOpen' | 'pClose' | 'dist'>;
 
 /**
  * Modelo mecánico del sistema respiratorio (P · dossier §12):
@@ -176,25 +183,67 @@ export class PatientModel {
   vVisc: number;
   /** Volumen de la segunda unidad alveolar (L), si el paciente la declara. */
   v2: number;
-  /**
-   * Fracción reclutada de la capacidad ganable (0–1). Sólo con `recruit` declarado: las unidades reclutables
-   * abren cuando la distensión supera `pOpen`, se cierran por debajo de `pClose` y entre ambas conservan el
-   * estado (histéresis estática de la curva P-V).
-   */
-  recruited = 0;
+  /** Clases de unidades reclutables (una sin `recruit.dist`) y la fracción abierta de cada una (0–1). */
+  private clases: RecruitClass[] = [];
+  private rClase: number[] = [];
+  /** Fracción abierta media, Σ wᵢ·rᵢ: la que escala la capacidad. Con una clase es exactamente su rᵢ. */
+  private rMedia = 0;
 
   constructor(params: PatientParams, initialV = 0) {
     this.params = { ...params };
     this.v = initialV;
     this.vVisc = initialV; // arranca relajado: Pel(0) = P0
-    this.recruited = recruitmentAtRest(params, this.pelStaticAt(initialV, 0));
+    this.sincronizarClases(0);
+    // Sin historia: abierta cada clase cuya apertura ya supera la distensión del pulmón cerrado a este volumen.
+    const pdist = this.pelStaticAt(initialV, 0) - params.p0;
+    this.fijarClases((c, r) => (pdist > c.pOpen ? 1 : r));
     const sec = params.second;
     // La segunda unidad arranca en equilibrio a la misma presión que la principal.
     this.v2 = sec ? sec.crs * (this.pelStatic(initialV) - params.p0) : 0;
   }
 
+  /**
+   * Fracción reclutada de la capacidad ganable (0–1). Sólo con `recruit` declarado: cada clase de unidades abre cuando
+   * la distensión supera su `pOpen`, se cierra por debajo de su `pClose` y entre ambas conserva el estado (histéresis
+   * estática de la curva P-V). Con varias clases es la media ponderada; asignarla abre todas las clases por igual.
+   */
+  get recruited(): number {
+    return this.rMedia;
+  }
+  set recruited(r: number) {
+    this.rClase.fill(r);
+    this.rMedia = r;
+  }
+  /** Fracción abierta de cada clase (copia), de la apertura más baja a la más alta. */
+  get recruitedByClass(): number[] {
+    return [...this.rClase];
+  }
+
+  /**
+   * Rehace las clases con los parámetros vigentes. Si su número cambia, todas arrancan con la fracción media que había
+   * (`previa`): la capacidad, y con ella la presión al mismo volumen, no salta por cambiar la descripción del pulmón.
+   */
+  private sincronizarClases(previa: number): void {
+    const rc = this.recruitCfg;
+    const clases = rc ? recruitClasses(rc) : [];
+    if (clases.length !== this.rClase.length) this.rClase = clases.map(() => previa);
+    this.clases = clases;
+    this.rMedia = this.mediaClases();
+  }
+  /** Σ wᵢ·rᵢ. Con una clase de peso 1 devuelve su rᵢ sin redondeo. */
+  private mediaClases(): number {
+    let s = 0;
+    for (let i = 0; i < this.clases.length; i++) s += (this.clases[i] as RecruitClass).w * (this.rClase[i] as number);
+    return s;
+  }
+  /** Aplica a cada clase una regla (clase, fracción actual) → fracción nueva y recalcula la media. */
+  private fijarClases(regla: (c: RecruitClass, r: number) => number): void {
+    for (let i = 0; i < this.clases.length; i++) this.rClase[i] = regla(this.clases[i] as RecruitClass, this.rClase[i] as number);
+    this.rMedia = this.mediaClases();
+  }
+
   /** Configuración de reclutamiento activa, o null si el paciente no la declara (frac ≤ 0 la apaga). */
-  private get recruitCfg(): { frac: number; pOpen: number; pClose: number; tauOpenS: number; tauCloseS: number } | null {
+  private get recruitCfg(): NonNullable<PatientParams['recruit']> | null {
     const rc = this.params.recruit;
     return rc && Number.isFinite(rc.frac) && rc.frac > 0 ? rc : null;
   }
@@ -219,9 +268,26 @@ export class PatientModel {
   private recruitStep(dt: number, v: number = this.v): void {
     const rc = this.recruitCfg;
     if (!rc || !(dt > 0)) return;
-    const pdist = this.pelStaticAt(v, this.recruited) - this.params.p0;
-    if (pdist > rc.pOpen) this.recruited = 1 - (1 - this.recruited) * Math.exp(-dt / rc.tauOpenS);
-    else if (pdist < rc.pClose) this.recruited *= Math.exp(-dt / rc.tauCloseS);
+    // Con varias clases, cada una con sus umbrales y la misma distensión: las de apertura baja abren antes y las de
+    // cierre alto se cierran antes. Ni abrir ni cerrar mueven el volumen: cambian la capacidad, y con ella la presión.
+    const pdist = this.pelStaticAt(v, this.rMedia) - this.params.p0;
+    let kAbre = -1,
+      kCierra = -1;
+    let s = 0;
+    for (let i = 0; i < this.clases.length; i++) {
+      const c = this.clases[i] as RecruitClass;
+      let r = this.rClase[i] as number;
+      if (pdist > c.pOpen) {
+        if (kAbre < 0) kAbre = Math.exp(-dt / rc.tauOpenS);
+        r = 1 - (1 - r) * kAbre;
+      } else if (pdist < c.pClose) {
+        if (kCierra < 0) kCierra = Math.exp(-dt / rc.tauCloseS);
+        r *= kCierra;
+      }
+      this.rClase[i] = r;
+      s += c.w * r;
+    }
+    this.rMedia = s;
   }
 
   private get e2(): number {
@@ -316,14 +382,13 @@ export class PatientModel {
   /**
    * Lleva todas las unidades al equilibrio pasivo a una presión dada y deja relajado el elemento viscoelástico.
    * La fracción reclutada va al estado estático que corresponde a esa presión: abierta por encima de `pOpen`,
-   * cerrada por debajo de `pClose`, y conservada en la banda intermedia (histéresis).
+   * cerrada por debajo de `pClose`, y conservada en la banda intermedia (histéresis). Con varias clases, cada una según
+   * sus umbrales.
    */
   equilibrateTo(paw: number): void {
-    const rc = this.recruitCfg;
-    if (rc) {
+    if (this.recruitCfg) {
       const pdist = paw - this.params.p0;
-      if (pdist > rc.pOpen) this.recruited = 1;
-      else if (pdist < rc.pClose) this.recruited = 0;
+      this.fijarClases((c, r) => (pdist > c.pOpen ? 1 : pdist < c.pClose ? 0 : r));
     }
     const c2 = this.hasSecond ? (this.params.second?.crs ?? 0) : 0;
     this.setAbsoluteVolume(equilibriumVolumeFor(this.params, paw, this.recruited) + c2 * (paw - this.params.p0));
@@ -344,7 +409,13 @@ export class PatientModel {
     const totalPrevio = this.vTotal;
     this.params = { ...next };
     const tieneSegunda = this.hasSecond;
-    if (!this.recruitCfg) this.recruited = 0; // quitada la capacidad reclutable, la fracción abierta desaparece
+    // Quitada la capacidad reclutable, la fracción abierta desaparece; cambiado el número de clases, todas arrancan con
+    // la media que había, y la capacidad no salta.
+    if (!this.recruitCfg) {
+      this.rClase = [];
+      this.rMedia = 0;
+    }
+    this.sincronizarClases(this.rMedia);
     if (teniaSegunda && !tieneSegunda) {
       this.v = totalPrevio;
       this.v2 = 0;

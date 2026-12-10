@@ -379,8 +379,8 @@
     {
       "id": "U-47",
       "question": "Con qué modelo dar histéresis y reclutamiento a la curva P-V. Hoy la sigmoide es unívoca y la PEEP decremental devuelve exactamente los mismos Cstat que la ascendente, así que la maniobra que se enseña a la cabecera no se puede mostrar.",
-      "policy": "Resuelta: histéresis como capacidad reclutable — una fracción `frac` de la capacidad elástica está cerrada hasta que la distensión (Pel − P0) supera `pOpen` y no vuelve a cerrarse hasta caer de `pClose` (< `pOpen`); en la banda conserva el estado. Apertura y cierre exponenciales con `tauOpenS`/`tauCloseS`; capacidad efectiva C·(1 + r·frac), cerrada analíticamente sobre el modelo lineal y sobre la sigmoide (se escala su capacidad b). Valores de partida docentes (pOpen ~25–30, pClose ~9, frac 0,6): un único umbral por compartimento, no un continuo de unidades con umbrales dispersos — esa simplificación queda declarada.",
-      "status": "resuelta (v0.4.8)",
+      "policy": "Resuelta: histéresis como capacidad reclutable — una fracción `frac` de la capacidad elástica está cerrada hasta que la distensión (Pel − P0) supera `pOpen` y no vuelve a cerrarse hasta caer de `pClose` (< `pOpen`); en la banda conserva el estado. Apertura y cierre exponenciales con `tauOpenS`/`tauCloseS`; capacidad efectiva C·(1 + r·frac), cerrada analíticamente sobre el modelo lineal y sobre la sigmoide (se escala su capacidad b). Valores de partida docentes (pOpen ~25–30, pClose ~9, frac 0,6): un único umbral por compartimento por omisión. Desde v0.9.4, opcional `recruit.dist`: n clases (hasta 12) con aperturas y cierres en los cuantiles de dos normales, comonótonos (E-139); con él la PEEP decremental tiene un máximo interior de Cstat y la incremental queda por debajo (CC-10). Siguen fuera: la gravedad (no hay regiones ni presión superpuesta, sólo umbrales), el tamaño de cada clase (todas pesan lo mismo) y la sobredistensión regional (la sigmoide es global).",
+      "status": "resuelta (v0.4.8; umbrales dispersos opcionales en v0.9.4)",
       "blocks": []
     },
     {

@@ -1078,6 +1078,8 @@ export const SCENARIO_WAVEFORM_CONTRACTS: Record<string, ScenarioWaveformContrac
   'CC-08': { atSimTimeMs: 18_000, ranges: { ppeak: [16, 18], peakInspFlow: [35, 47] } },
   // VC con PEEP 14: la Ppico es la de siempre (PEEP + VT/C + R·Q); la pleura alta no la ve el equipo.
   'CC-09': { atSimTimeMs: 18_000, ranges: { ppeak: [36, 39], peakInspFlow: [22, 26], maxVolume: [390, 410] } },
+  // VC con PEEP 8 en un SDRA reclutable: Ppico = PEEP + VT/C (≈ 32 mL/cmH₂O, sin abrir) + R·Q.
+  'CC-10': { atSimTimeMs: 18_000, ranges: { ppeak: [25, 28], peakInspFlow: [22, 26], maxVolume: [390, 410] } },
 };
 
 // Los casos clínicos son escenarios con bloque `clinical`: comparten la carga y el motor, no el catálogo guiado.
