@@ -1194,6 +1194,6 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'La Cstat a la misma PEEP depende de lo que se abrió antes.',
     caution:
-      'Nueve clases de unidades con umbrales de apertura y cierre repartidos, sobre una curva presión-volumen fija: sin gravedad, sin regiones y con una sola presión pleural. Los umbrales están algo por encima de las modas de Crotti. La maniobra de apertura aquí es inocua; en el ensayo ART, la estrategia de reclutamiento con PEEP titulada aumentó la mortalidad y el barotrauma. No es una pauta clínica.',
+      'Nueve clases de unidades con umbrales de apertura y cierre repartidos, sobre una curva presión-volumen fija: sin gravedad, sin regiones y con una sola presión pleural. Los umbrales están algo por encima de las modas de Crotti. Las cifras valen con VT 400, FR 20 e I:E 1:2: otro ajuste cambia la PEEP intrínseca y desplaza el máximo y la diferencia entre él y dos por encima. La maniobra de apertura aquí es inocua; en el ensayo ART, la estrategia de reclutamiento con PEEP titulada aumentó la mortalidad y el barotrauma. No es una pauta clínica.',
   },
 ];

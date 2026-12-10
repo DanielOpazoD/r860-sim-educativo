@@ -9,7 +9,7 @@ import { sigmoidPressure, type SigmoidPV } from '../../src/engine/patient';
  * la incremental una escalera de un solo peldaño. Aquí se modelan N clases de unidades reclutables, cada una con su
  * pOpen y su pClose, repartidas en los cuantiles de una normal y emparejadas de forma comonótona (la unidad que abre
  * tarde cierra pronto: las regiones dependientes, con más presión superpuesta, piden más para abrir y colapsan antes;
- * Crotti 2001, Pelosi 2001). Valores P de la distribución, en los rangos de Crotti (2001): apertura de ≈ 5 a ≈ 45 cmH₂O
+ * decisión propia, P: las fuentes dan las distribuciones, no el emparejamiento). Valores P de la distribución, en los rangos de Crotti (2001): apertura de ≈ 5 a ≈ 45 cmH₂O
  * con la mayoría entre 20 y 30, cierre de ≈ 0 a ≈ 15.
  *
  * Mecánica: la misma de `patient.ts` —capacidad de la sigmoide b·(1 + frac·Σ wᵢ·rᵢ), apertura y cierre exponenciales
