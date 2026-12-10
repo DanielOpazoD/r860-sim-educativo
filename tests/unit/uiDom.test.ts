@@ -11,6 +11,7 @@ import { benchSim, runUntilBreath } from '../helpers';
 import { createModeDialog } from '../../src/ui/modeDialog';
 import { createAlarmsUi } from '../../src/ui/alarmsUi';
 import { SCENARIOS } from '../../src/scenarios';
+import { loadCaseProgress, progressLabel } from '../../src/ui/caseProgress';
 
 const hostile = '<img src=x onerror="alert(1)"> & \' " >';
 let harness: ReturnType<typeof uiHarness>;
@@ -71,18 +72,44 @@ describe('Casos, Aula y texto recibido', () => {
       expect($('#case-lock-note').hidden).toBe(false);
       expect($('#instructor-patient').contains($('#case-lock-note'))).toBe(true);
       expect($('#learn-case').hidden).toBe(false);
-      expect($('#learn-case-body').textContent).toContain('Se revela al entregar');
-      expect($<HTMLButtonElement>('#instructor-case [data-action="submitCase"]').disabled).toBe(true);
+      expect($('#learn-case-body').textContent).toContain('Se revela al aprobar el caso o con «Ver solución»');
+      // Comprobar no espera a la respuesta: dice también que falta elegirla. «Ver solución» llega tras comprobar.
+      expect($<HTMLButtonElement>('#instructor-case [data-action="checkCase"]').disabled).toBe(false);
+      expect(document.querySelector('#instructor-case [data-action="showSolution"]')).toBeNull();
+      cases.checkCase();
+      expect($('#instructor-case .case-verdict').textContent).toBe('Aún falta');
+      expect([...$$('#instructor-case .case-checks li.no .case-hint')].map((e) => e.textContent)).toEqual([
+        ...base.clinical!.criteria.map((cr) => cr.hint),
+        'Elige una respuesta.',
+      ]);
+      expect(document.querySelector('#learn-case-body .case-solution')).toBeNull();
+      expect($('#learn-case-body').textContent).toContain('Se revela al aprobar');
+      // Entre dos comprobaciones hay que esperar 5 s simulados: el botón lo dice y pulsarlo no evalúa.
+      expect($('#instructor-case [data-action="checkCase"]').textContent).toBe('Comprobar · 5 s');
+      expect($('#instructor-case [data-action="checkCase"]').getAttribute('aria-disabled')).toBe('true');
+      const primera = ctx.lesson.flags.caseCheck;
       $<HTMLButtonElement>('#instructor-case [data-case-option]').click();
       expect(ctx.lesson.flags.caseAnswer).toBe(base.clinical!.options![0]!.id);
-      expect($<HTMLButtonElement>('#instructor-case [data-action="submitCase"]').disabled).toBe(false);
+      cases.checkCase();
+      expect(ctx.lesson.flags.caseCheck).toBe(primera);
+      expect(ctx.toast).toHaveBeenLastCalledWith('Podrás volver a comprobar en 5 s simulados.');
+      ctx.frame = { ...ctx.frame!, simTimeMs: ctx.frame!.simTimeMs + 5000 };
+      cases.render();
+      expect($('#instructor-case [data-action="checkCase"]').textContent).toBe('Comprobar');
+      cases.checkCase();
+      expect(ctx.lesson.flags.caseCheck).toMatchObject({ answer: { id: base.clinical!.options![0]!.id } });
+      expect(ctx.lesson.flags.caseChecks).toBe(2);
 
-      cases.submitCase();
-      expect(ctx.lesson.flags.caseResult).toMatchObject({ answer: { id: base.clinical!.options![0]!.id } });
-      expect($('#case-lock-note').hidden).toBe(true);
+      // «Ver solución» revela el desarrollo sin aprobar; el caso sigue abierto para comprobar.
+      cases.showSolution();
+      expect(ctx.lesson.flags.caseSolutionSeen).toBe(true);
+      expect($('#learn-case-body .case-verdict').textContent).toBe('Solución a la vista');
       expect($('#learn-case-body .case-reveal').textContent).toBe(hostile);
       expect($('#learn-case-body').querySelector('img')).toBeNull();
-      expect($('#instructor-case [data-action="restartCase"]')).not.toBeNull();
+      expect(document.querySelector('#instructor-case [data-action="showSolution"]')).toBeNull();
+      expect($('#instructor-case [data-action="checkCase"]')).not.toBeNull();
+      expect($('#case-lock-note').hidden).toBe(false);
+      expect(document.querySelector('#instructor-case [data-action="restartCase"]')).toBeNull();
 
       // «Todos los casos» vuelve a la lista sin reiniciar el caso; elegirlo de nuevo vuelve a su ficha.
       cases.list();
@@ -93,6 +120,83 @@ describe('Casos, Aula y texto recibido', () => {
     } finally {
       SCENARIOS.pop();
     }
+  });
+
+  it('CC-01: la respuesta se juzga sólo con la meseta medida, y acertar tras fallarla cuenta como resuelto con ayuda', () => {
+    const { ctx, sim } = harness;
+    const cc01 = SCENARIOS.find((s) => s.id === 'CC-01')!;
+    ctx.scenario = cc01;
+    ctx.lesson.reset();
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    cases.init();
+    const respuesta = (): HTMLElement => [...$$('#instructor-case .case-checks li')].at(-1)!;
+    const esperar = (): void => {
+      sim.run(5000);
+      ctx.frame = sim.frame();
+      cases.render();
+    };
+
+    // Sin medir, la respuesta no se juzga: ni ✓ ni × (antes, un × con «la meseta que mediste» sin haber medido).
+    $<HTMLButtonElement>('#instructor-case [data-case-option="c"]').click();
+    cases.checkCase();
+    expect(respuesta().className).toBe('pendiente');
+    expect(respuesta().textContent).toBe('–Mide primero: tu respuesta se juzga con lo medido.');
+    expect($('#instructor-case').textContent).not.toContain(cc01.clinical!.answerHint!);
+    // Tampoco con la buena: el panel no deja saber cuál es sin medir.
+    esperar();
+    $<HTMLButtonElement>('#instructor-case [data-case-option="r"]').click();
+    cases.checkCase();
+    expect(respuesta().className).toBe('pendiente');
+    expect(loadCaseProgress()['CC-01']).toMatchObject({ intentos: 2, respuestaFallida: false });
+
+    // Con la meseta medida, una respuesta mala se marca con × y su pista, y queda anotada.
+    sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 });
+    for (let i = 0; i < 6000 && !sim.procedures.last.inspHold; i++) sim.step();
+    expect(sim.procedures.last.inspHold?.quality).toBe('valid');
+    esperar();
+    $<HTMLButtonElement>('#instructor-case [data-case-option="c"]').click();
+    cases.checkCase();
+    expect(respuesta().className).toBe('no');
+    expect(respuesta().querySelector('.case-hint')!.textContent).toBe(cc01.clinical!.answerHint);
+    expect(ctx.toast).toHaveBeenLastCalledWith('Esa respuesta no es: si aciertas ahora, contará como resuelto con ayuda.');
+    expect(loadCaseProgress()['CC-01']).toMatchObject({ intentos: 3, resuelto: false, respuestaFallida: true });
+
+    // Acertar después resuelve el caso, pero con ayuda: probar las cuatro opciones ya no da «Resuelto».
+    esperar();
+    $<HTMLButtonElement>('#instructor-case [data-case-option="r"]').click();
+    cases.checkCase();
+    expect($('#instructor-case .case-verdict').textContent).toBe('Caso resuelto');
+    expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Resuelto con ayuda');
+  });
+
+  it('la cuenta atrás entre comprobaciones no rehace el panel: el foco sigue en el enlace o en el objetivo', () => {
+    const { ctx } = harness;
+    ctx.scenario = SCENARIOS.find((s) => s.id === 'CC-03')!;
+    ctx.lesson.reset();
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    cases.init();
+    cases.checkCase();
+    const comprobar = $('#instructor-case [data-action="checkCase"]');
+    const enlace = $<HTMLAnchorElement>('#instructor-case .case-refs a');
+    const objetivo = $<HTMLDetailsElement>('#instructor-case details.case-goal-more');
+    expect(comprobar.textContent).toBe('Comprobar · 5 s');
+    enlace.focus();
+    const t0 = ctx.frame!.simTimeMs;
+    for (const s of [1, 2, 3, 4]) {
+      ctx.frame = { ...ctx.frame!, simTimeMs: t0 + s * 1000 };
+      cases.render();
+      // El mismo botón, con el texto al día; el enlace, el mismo y con el foco.
+      expect($('#instructor-case [data-action="checkCase"]')).toBe(comprobar);
+      expect(comprobar.textContent).toBe(`Comprobar · ${5 - s} s`);
+      expect(document.activeElement).toBe(enlace);
+    }
+    objetivo.querySelector('summary')!.focus();
+    ctx.frame = { ...ctx.frame!, simTimeMs: t0 + 5000 };
+    cases.render();
+    expect(comprobar.textContent).toBe('Comprobar');
+    expect(comprobar.hasAttribute('aria-disabled')).toBe(false);
+    expect(document.activeElement).toBe(objetivo.querySelector('summary'));
+    expect($('#instructor-case .case-refs a')).toBe(enlace);
   });
 
   it('muestra la gasometría del modelo, limpia la reflexión al cambiar de caso y no evalúa sesiones importadas', () => {
@@ -121,8 +225,10 @@ describe('Casos, Aula y texto recibido', () => {
     expect($('#reflection-question').textContent).toBe(hostile);
     expect($('#reflection-question').querySelector('img')).toBeNull();
     ctx.lesson.setSessionImported(true);
-    cases.submitCase();
-    expect(ctx.lesson.flags.caseResult).toBeUndefined();
+    cases.checkCase();
+    cases.showSolution();
+    expect(ctx.lesson.flags.caseCheck).toBeUndefined();
+    expect(ctx.lesson.flags.caseReveal).toBeUndefined();
   });
 });
 
