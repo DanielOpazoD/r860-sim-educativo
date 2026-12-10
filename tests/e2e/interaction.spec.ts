@@ -274,10 +274,26 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await expect(page.locator('#hold-duration-label')).toHaveText('Espera máx.');
     await expect(page.locator('#hold-value-label')).toHaveText('P0.1');
     await expect(page.locator('#hold-second')).toBeHidden();
-    await page.click('#hold-run');
-    await expect
-      .poll(() => page.evaluate(() => window.__ventila.frame?.procedure.last.p01?.quality ?? null), { timeout: 25_000 })
-      .toBe('valid');
+    // Una P0.1 puede salir inválida con motivo cierto según dónde caiga el esfuerzo respecto a la oclusión (p. ej. «base
+    // corta» si llega antes de 0,2 s de base), y ese instante depende del reloj de pared: como haría un clínico, se repite
+    // hasta tres veces. Cada intento inválido debe traer su motivo; ninguno puede quedar sin resultado.
+    const leerP01 = () =>
+      page.evaluate(() => {
+        const r = window.__ventila.frame?.procedure.last.p01;
+        return r ? { id: r.procedureId, quality: r.quality, reason: r.reason ?? null } : null;
+      });
+    let anterior: string | null = null;
+    let ultimo: { id: string; quality: string; reason: string | null } | null = null;
+    for (let intento = 0; intento < 3; intento++) {
+      await page.click('#hold-run');
+      await expect
+        .poll(async () => ((ultimo = await leerP01()) && ultimo.id !== anterior ? ultimo.quality : null), { timeout: 25_000 })
+        .not.toBeNull();
+      if (ultimo!.quality === 'valid') break;
+      expect(ultimo!.reason, `P0.1 inválida sin motivo (intento ${intento + 1})`).toBeTruthy();
+      anterior = ultimo!.id;
+    }
+    expect(ultimo!.quality, `P0.1 inválida tres veces: ${ultimo!.reason}`).toBe('valid');
     const h = (await frame(page)).procedure.last.p01!;
     const valor = h.values.p01!.value as number;
     // SC-19: esfuerzo de 8 cmH₂O ± 35 % con Ti 0,8 s → P0.1 entre 1,0 y 2,1 (8·sin(π·0,1/1,6) = 1,56 sin variación).
