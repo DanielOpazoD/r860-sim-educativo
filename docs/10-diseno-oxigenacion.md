@@ -74,7 +74,7 @@ La oxigenación **no realimenta la mecánica**: lee el estado del motor y public
 - **Panel lateral**, en la tarjeta de gasometría (`src/ui/gasView.ts`): PaO₂, SaO₂ y PaO₂/FiO₂ junto a PaCO₂ y pH,
   rotulados «modelo», con su valor al inicio como hoy.
 - **«Datos del modelo»**: shunt, fracción de V/Q bajo, PAO₂, gradiente A-a y CvO₂.
-- **Desarrollo del caso** («Lo que el modelo sabía»): PaO₂/FiO₂ y shunt al entregar.
+- **Desarrollo del caso** («Lo que el modelo sabía»): PaO₂/FiO₂ y shunt al aprobar o con «Ver solución».
 - **Nada en el monitor del ventilador.**
 
 ### Casos

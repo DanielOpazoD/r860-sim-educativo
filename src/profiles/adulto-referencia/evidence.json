@@ -1178,11 +1178,11 @@
     },
     {
       "id": "E-083",
-      "claim": "Sólo se evalúa lo que el alumno ve: las prácticas guiadas antiguas quedan como datos para futuros casos y no cuentan objetivos ni los anuncian (un aviso de un objetivo invisible confundía); los casos clínicos se juzgan al entregar. Una sesión importada no se evalúa como el caso que estaba abierto, porque no dice de qué caso es: el panel lo avisa y ofrece reiniciar el caso en vez de Entregar.",
+      "claim": "Sólo se evalúa lo que el alumno ve: las prácticas guiadas antiguas quedan como datos para futuros casos y no cuentan objetivos ni los anuncian (un aviso de un objetivo invisible confundía); los casos clínicos se juzgan al comprobar. Una sesión importada no se evalúa como el caso que estaba abierto, porque no dice de qué caso es: el panel lo avisa y ofrece reiniciar el caso en vez de Comprobar.",
       "status": "P (didáctica; decisión del proyecto)",
       "source": "—",
       "locator": "—",
-      "implemented": "src/ui/lessonTracker.ts (evaluate, sessionImported); src/ui/caseView.ts (caseBriefNodes, sesión importada); src/ui/caseSpace.ts (submitCase)",
+      "implemented": "src/ui/lessonTracker.ts (evaluate, sessionImported); src/ui/caseView.ts (caseBriefNodes, sesión importada); src/ui/caseSpace.ts (checkCase, showSolution)",
       "tests": [
         "tests/unit/uiDom.test.ts (sesiones importadas)",
         "tests/e2e/interaction.spec.ts (IMP · sesión importada)"
@@ -1338,11 +1338,11 @@
     },
     {
       "id": "E-097",
-      "claim": "Caso clínico: escenario sintético con viñeta, pregunta y criterios de RESULTADO evaluados al entregar (varias soluciones válidas), no de acciones. El panel Paciente sigue operativo durante el caso, a discreción (una línea avisa que cambiarlo altera el caso); al entregar se revelan el veredicto por criterio, la verdad del modelo y la explicación. Cada caso lleva referencias temáticas visibles, abiertas y leídas en PubMed (registro en docs/08-casos-clinicos.md); los números de su viñeta salen del motor con esa mecánica y una prueba lo comprueba.",
+      "claim": "Caso clínico: escenario sintético con viñeta, pregunta y criterios de RESULTADO evaluados al comprobar (varias soluciones válidas), no de acciones. El panel Paciente sigue operativo durante el caso, a discreción (una línea avisa que cambiarlo altera el caso). «Comprobar» da el veredicto por criterio con su pista y no revela nada; al aprobar, o con «Ver solución», se revelan la solución, la verdad del modelo y la explicación. Cada caso lleva referencias temáticas visibles, abiertas y leídas en PubMed (registro en docs/08-casos-clinicos.md); los números de su viñeta salen del motor con esa mecánica y una prueba lo comprueba.",
       "status": "P (formato docente; los umbrales clínicos de cada criterio citan su fuente en el caso)",
       "source": "—",
       "locator": "—",
-      "implemented": "src/scenarios/cases.ts; src/scenarios/index.ts (ClinicalCase); src/ui/caseEvaluation.ts; src/ui/caseView.ts; src/ui/caseProgress.ts; src/ui/caseSpace.ts (submitCase, bloqueo del panel); tests/unit/casosClinicos.test.ts; tests/e2e/clinicalCases.spec.ts"
+      "implemented": "src/scenarios/cases.ts; src/scenarios/index.ts (ClinicalCase); src/ui/caseEvaluation.ts; src/ui/caseView.ts; src/ui/caseProgress.ts; src/ui/caseSpace.ts (checkCase, showSolution, bloqueo del panel); tests/unit/casosClinicos.test.ts; tests/e2e/clinicalCases.spec.ts"
     },
     {
       "id": "E-098",

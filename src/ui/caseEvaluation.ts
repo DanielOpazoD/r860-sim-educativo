@@ -82,7 +82,7 @@ export const CASE_TESTS: Record<string, CaseTest> = {
   },
   /**
    * Hay una Cstat medida (bloqueo pasivo, anotado en la titulación) antes de la primera apertura completa. Se lee de la
-   * historia: al entregar, el último bloqueo ya es el posterior a la apertura.
+   * historia: al comprobar, el último bloqueo ya es el posterior a la apertura.
    */
   cstatBeforeOpening: (c) => {
     const hist = (c.flags.titulacion as { t?: number }[] | undefined) ?? [];
