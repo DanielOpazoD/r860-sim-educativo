@@ -180,12 +180,23 @@ test.describe('VIS · motor vivo con pausa automática determinista', () => {
     await expect(page.locator('#loop-reference-label')).toContainText('Referencia');
     await screenshot(page, info, 'vis-05-loops');
     await page.click('[data-view="data"]');
-    // Las veinte mediciones se ven a la vez, en dos columnas: con una sola tabla nueve quedaban bajo el pliegue
-    // sin ninguna señal, entre ellas la Cstat, la ΔP y el índice de estrés.
-    await expect(page.locator('#data-table-body tr[data-row], #data-table-body-2 tr[data-row]')).toHaveCount(20);
+    // Las veinte mediciones del equipo y del cálculo se ven a la vez, en dos columnas: con una sola tabla nueve quedaban
+    // bajo el pliegue sin ninguna señal, entre ellas la Cstat, la ΔP y el índice de estrés. Las tres de la esofágica
+    // simulada (modelo) van al final y se leen desplazando la tabla, pero su encabezado queda a la vista como señal.
+    await expect(page.locator('#data-table-body tr[data-row], #data-table-body-2 tr[data-row]')).toHaveCount(23);
     const caben = await page.evaluate(() => {
       const c = document.querySelector('.data-tables') as HTMLElement;
-      return c.scrollHeight <= c.clientHeight;
+      const fondo = c.getBoundingClientRect().bottom + 0.5;
+      const delEquipo = [...c.querySelectorAll<HTMLElement>('tr[data-row]')].filter(
+        (tr) => !['plPlat', 'plEe', 'deltaPl'].includes(tr.dataset.row ?? ''),
+      );
+      const senal = [...c.querySelectorAll<HTMLElement>('.group-row')].find((tr) => tr.textContent?.includes('Esofágica simulada'));
+      return (
+        delEquipo.length === 20 &&
+        delEquipo.every((tr) => tr.getBoundingClientRect().bottom <= fondo) &&
+        !!senal &&
+        senal.getBoundingClientRect().bottom <= fondo
+      );
     });
     // En móvil las dos columnas se apilan y el desplazamiento es inevitable y correcto; ahí no se exige.
     if ((page.viewportSize()?.width ?? 0) >= 900) expect(caben, 'la tabla de mediciones no puede esconder filas').toBe(true);

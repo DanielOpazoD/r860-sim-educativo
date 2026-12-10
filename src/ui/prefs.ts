@@ -18,6 +18,8 @@ export type Prefs = {
   variableDescriptions?: boolean;
   waveGuides?: boolean;
   waveAnnotations?: boolean;
+  /** Curva Pes/PL del modelo bajo las tres del equipo (apagada si falta). */
+  pesPlCurve?: boolean;
   instructorVisible?: boolean;
   welcomed?: boolean;
 };
@@ -51,6 +53,7 @@ function normalize(value: unknown): Prefs {
     ...(typeof source.variableDescriptions === 'boolean' ? { variableDescriptions: source.variableDescriptions } : {}),
     ...(typeof source.waveGuides === 'boolean' ? { waveGuides: source.waveGuides } : {}),
     ...(typeof source.waveAnnotations === 'boolean' ? { waveAnnotations: source.waveAnnotations } : {}),
+    ...(typeof source.pesPlCurve === 'boolean' ? { pesPlCurve: source.pesPlCurve } : {}),
     ...(typeof source.welcomed === 'boolean' ? { welcomed: source.welcomed } : {}),
   };
 }

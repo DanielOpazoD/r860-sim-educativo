@@ -412,7 +412,7 @@ describe('edición, medición y navegación de diálogos', () => {
     metrics.updateMetrics();
     expect($('#data-table-body [data-metric="ppeak"]')).toBe(boton);
     expect($('tr[data-row="ppeak"] td:nth-child(2)').textContent).not.toBe(antes);
-    expect($$('#data-table-body tr[data-row], #data-table-body-2 tr[data-row]').length).toBe(20);
+    expect($$('#data-table-body tr[data-row], #data-table-body-2 tr[data-row]').length).toBe(23); // 20 del equipo y del cálculo, 3 de la esofágica simulada
   });
 
   it('VMesp y FiO2 baja no se apagan, como en el equipo: el campo vacío es un error con el mínimo', async () => {

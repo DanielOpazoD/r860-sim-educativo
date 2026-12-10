@@ -102,6 +102,9 @@ export interface PlotsView {
   setWaveStyle(style: 'sweep' | 'scroll'): void;
   setWaveScaleMode(mode: 'auto' | 'fixed'): void;
   setWaveAids(on: boolean): void;
+  /** Curva Pes/PL del modelo (presión esofágica y transpulmonar simuladas): un cuarto panel, apagado por omisión. */
+  readonly pesPl: boolean;
+  setPesPl(on: boolean): void;
   /** Deslizador de historia (0–1000) con las curvas congeladas. */
   slideHistory(value: number): void;
   /** Deslizadores A/B (0–1000) sobre la ventana congelada. */
@@ -118,6 +121,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     lastTriggerSeq = 0;
   let waveWindow = 12,
     waveAids = true,
+    pesPl = false,
     waveStyle: 'sweep' | 'scroll' = 'sweep',
     waveScaleMode: 'auto' | 'fixed' = 'auto';
   let frozen = false,
@@ -311,6 +315,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         triggerDetectionsS: disparos,
         reference: waveAids ? waveReference : null,
         aids: waveAids,
+        pesPl,
       });
     else if (view === 'basic')
       drawWave($<HTMLCanvasElement>('#basic-wave-canvas'), ondas, end, peep, vtMl, {
@@ -483,6 +488,13 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     },
     get waveAids() {
       return waveAids;
+    },
+    get pesPl() {
+      return pesPl;
+    },
+    setPesPl(on) {
+      pesPl = on;
+      dirty = true;
     },
     setWaveAids(on) {
       waveAids = on;

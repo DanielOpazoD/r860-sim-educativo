@@ -68,8 +68,8 @@ test.describe('Controles exteriores coherentes', () => {
       }));
     // Primero la descripción encendida y luego apagada: lo que debe sobrevivir es la elección, no el valor por omisión.
     await openPersonalization(page);
-    await page.locator('.view-description-toggle').click();
-    await page.locator('.view-description-toggle').click();
+    await page.locator('.view-description-toggle:has(#variable-descriptions)').click();
+    await page.locator('.view-description-toggle:has(#variable-descriptions)').click();
     await expect(page.locator('#variable-descriptions')).not.toBeChecked();
     const esperado = {
       descripcion: false,

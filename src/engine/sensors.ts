@@ -95,25 +95,43 @@ export class O2Sensor {
   }
 }
 
+/**
+ * Canales del anillo. `pes` y `pl` son la presión esofágica y la transpulmonar simuladas: un canal derivado del modelo,
+ * que el equipo no mide y que sólo dibuja la curva Pes/PL (apagada por omisión).
+ */
+export interface RingSamples {
+  t: Float64Array;
+  paw: Float32Array;
+  flow: Float32Array;
+  vol: Float32Array;
+  pmus: Float32Array;
+  breath: Float32Array;
+  pes: Float32Array;
+  pl: Float32Array;
+}
+const canales = (n: number): RingSamples => ({
+  t: new Float64Array(n),
+  paw: new Float32Array(n),
+  flow: new Float32Array(n),
+  vol: new Float32Array(n),
+  pmus: new Float32Array(n),
+  breath: new Float32Array(n),
+  pes: new Float32Array(n),
+  pl: new Float32Array(n),
+});
+
 /** Anillo de muestras para curvas (Float32) en unidades internas; la UI convierte al dibujar. */
 export class SampleRing {
   readonly capacity: number;
-  private buf: { t: Float64Array; paw: Float32Array; flow: Float32Array; vol: Float32Array; pmus: Float32Array; breath: Float32Array };
+  private buf: RingSamples;
   private head = 0;
   private count = 0;
   private total = 0;
   constructor(capacity: number) {
     this.capacity = capacity;
-    this.buf = {
-      t: new Float64Array(capacity),
-      paw: new Float32Array(capacity),
-      flow: new Float32Array(capacity),
-      vol: new Float32Array(capacity),
-      pmus: new Float32Array(capacity),
-      breath: new Float32Array(capacity),
-    };
+    this.buf = canales(capacity);
   }
-  push(tMs: number, paw: number, flow: number, vol: number, pmus = 0, breath = 0): void {
+  push(tMs: number, paw: number, flow: number, vol: number, pmus = 0, breath = 0, pes = 0, pl = 0): void {
     const i = this.head;
     this.buf.t[i] = tMs;
     this.buf.paw[i] = paw;
@@ -121,6 +139,8 @@ export class SampleRing {
     this.buf.vol[i] = vol;
     this.buf.pmus[i] = pmus;
     this.buf.breath[i] = breath;
+    this.buf.pes[i] = pes;
+    this.buf.pl[i] = pl;
     this.head = (i + 1) % this.capacity;
     this.count = Math.min(this.count + 1, this.capacity);
     this.total += 1;
@@ -129,16 +149,9 @@ export class SampleRing {
     return this.total;
   }
   /** Devuelve las últimas `n` muestras en orden temporal (copias). */
-  last(n: number): { t: Float64Array; paw: Float32Array; flow: Float32Array; vol: Float32Array; pmus: Float32Array; breath: Float32Array } {
+  last(n: number): RingSamples {
     const m = Math.min(n, this.count);
-    const out = {
-      t: new Float64Array(m),
-      paw: new Float32Array(m),
-      flow: new Float32Array(m),
-      vol: new Float32Array(m),
-      pmus: new Float32Array(m),
-      breath: new Float32Array(m),
-    };
+    const out = canales(m);
     for (let k = 0; k < m; k++) {
       const idx = (this.head - m + k + this.capacity) % this.capacity;
       out.t[k] = this.buf.t[idx] as number;
@@ -147,6 +160,8 @@ export class SampleRing {
       out.vol[k] = this.buf.vol[idx] as number;
       out.pmus[k] = this.buf.pmus[idx] as number;
       out.breath[k] = this.buf.breath[idx] as number;
+      out.pes[k] = this.buf.pes[idx] as number;
+      out.pl[k] = this.buf.pl[idx] as number;
     }
     return out;
   }
