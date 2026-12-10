@@ -10,12 +10,15 @@
  */
 import { SCENARIOS } from '../scenarios';
 import { checkWaitMs, diagnosticoPendiente, evaluateCase, respuestaJuzgada, type CaseResult } from './caseEvaluation';
-import { loadCaseProgress, recordCaseCheck, recordSolutionSeen, recordValuesShown } from './caseProgress';
+import { loadCaseProgress, loadCurvasProgress, recordCaseCheck, recordSolutionSeen, recordValuesShown } from './caseProgress';
 import { caseBriefNodes, caseDevelopmentNodes, caseListNodes, updateCheckButton } from './caseView';
 import type { AppContext } from './context';
 import { $ } from './dom';
 import { createGasView } from './gasView';
+import type { CargaEscenario } from './instructorPanel';
 import { createLazyView } from './lazyView';
+import type { PlotsView } from './plotsView';
+import { createReconocerCurvas } from './reconocerCurvas';
 
 export type LearnBlock = 'case' | 'theory' | 'reflection';
 
@@ -40,13 +43,25 @@ export interface CaseSpace {
   showValues(): void;
   /** Desplaza la página al bloque del espacio educativo, cargando los Fundamentos si hace falta. */
   scrollTo(block: LearnBlock): void;
+  /** Práctica «Reconocer curvas» en el panel: empezar una serie, responder o pasar a la curva siguiente. */
+  curves(paso: 'iniciar' | 'responder' | 'siguiente'): void;
 }
 
 export function createCaseSpace(
   ctx: AppContext,
-  deps: { loadScenario(id: string): void; switchTab(tab: 'patient' | 'case'): void },
+  deps: {
+    loadScenario(id: string, carga?: CargaEscenario): void;
+    switchTab(tab: 'patient' | 'case'): void;
+    /** Las curvas, para la práctica «Reconocer curvas»; sin ellas (pruebas de DOM) la práctica no ve lecturas. */
+    plots?: Pick<PlotsView, 'lecturasLeidas' | 'setPracticaCurvas'>;
+  },
 ): CaseSpace {
   const cases = SCENARIOS.filter((sc) => sc.clinical);
+  // La práctica carga sus escenarios por el mismo camino que un caso; mientras dura, ocupa el panel de Casos.
+  const curvas = createReconocerCurvas(ctx, {
+    plots: deps.plots ?? { lecturasLeidas: { lecturas: [], finesEsp: [] }, setPracticaCurvas: () => {} },
+    loadScenario: deps.loadScenario,
+  });
   let scenarioId = '';
   let listing = !ctx.scenario.clinical;
   let paneSignature = '';
@@ -76,25 +91,26 @@ export function createCaseSpace(
     const activo = document.activeElement as HTMLElement | null;
     const dentro = !!activo && host.contains(activo);
     const accion = dentro ? activo.dataset.action : undefined;
-    const opcion = dentro ? activo.dataset.caseOption : undefined;
+    const opcion = dentro ? (activo.dataset.caseOption ?? activo.dataset.curva) : undefined;
     const desplegado = host.querySelector<HTMLDetailsElement>('details.case-goal-more')?.open ?? false;
     host.replaceChildren(...nodes);
     const objetivo = host.querySelector<HTMLDetailsElement>('details.case-goal-more');
     if (objetivo && desplegado) objetivo.open = true;
     if (!accion && !opcion) return;
     const nuevo = [...host.querySelectorAll<HTMLElement>('button')].find((b) =>
-      accion ? b.dataset.action === accion : b.dataset.caseOption === opcion,
+      accion ? b.dataset.action === accion : (b.dataset.caseOption ?? b.dataset.curva) === opcion,
     );
     nuevo?.focus({ preventScroll: true });
   }
 
   function render(): void {
     theory.render();
+    curvas.tick();
     if (scenarioId !== ctx.scenario.id) {
       scenarioId = ctx.scenario.id;
       listing = !ctx.scenario.clinical;
-      // Un caso abre en su pestaña; sin caso, el panel vuelve a Paciente.
-      deps.switchTab(ctx.scenario.clinical ? 'case' : 'patient');
+      // Un caso abre en su pestaña, y la práctica sigue en ella; sin caso, el panel vuelve a Paciente.
+      deps.switchTab(ctx.scenario.clinical || curvas.activa ? 'case' : 'patient');
       $<HTMLTextAreaElement>('#reflection-notes').value = '';
       $<HTMLDetailsElement>('#reflection').open = false;
     }
@@ -118,17 +134,22 @@ export function createCaseSpace(
       reveal?.vista ?? null,
       reveal?.result.atSimMs ?? null,
       ctx.lesson.sessionImported,
+      curvas.firma,
     ]);
     // La cuenta atrás cambia cada segundo: se escribe en el botón que ya está, sin rehacer el panel.
     const boton = $('#instructor-case').querySelector<HTMLElement>('[data-action="checkCase"]');
     if (boton) updateCheckButton(boton, waitS);
+    // En el teléfono el panel es una hoja sobre el equipo: durante la práctica se hace más baja (CSS) para dejar ver la curva.
+    $('#instructor').classList.toggle('curvas-activa', curvas.activa);
     if (firma === paneSignature) return;
     paneSignature = firma;
     replaceKeepingFocus(
       $('#instructor-case'),
-      listing || !clinical
-        ? caseListNodes(cases, ctx.scenario.id, loadCaseProgress())
-        : caseBriefNodes(ctx.scenario, { answer, check, solutionSeen: visto, waitS }, ctx.lesson.sessionImported),
+      curvas.activa
+        ? curvas.nodes()
+        : listing || !clinical
+          ? caseListNodes(cases, ctx.scenario.id, loadCaseProgress(), loadCurvasProgress())
+          : caseBriefNodes(ctx.scenario, { answer, check, solutionSeen: visto, waitS }, ctx.lesson.sessionImported),
     );
     $('#learn-case').hidden = !clinical;
     if (clinical) {
@@ -159,6 +180,8 @@ export function createCaseSpace(
   }
 
   function show(nextListing: boolean): void {
+    // Volver a la lista desde la práctica la termina: el escenario de la última curva queda cargado.
+    if (nextListing) curvas.salir();
     listing = nextListing || !ctx.scenario.clinical;
     render();
   }
@@ -192,6 +215,11 @@ export function createCaseSpace(
       $('#instructor-case').addEventListener('click', (event) => {
         const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
         if (!button || button.disabled) return;
+        if (button.dataset.curva) {
+          curvas.elegir(button.dataset.curva);
+          render();
+          return;
+        }
         const option = button.dataset.caseOption;
         if (option && ctx.scenario.clinical && !solved()) {
           ctx.lesson.flags.caseAnswer = option;
@@ -260,5 +288,11 @@ export function createCaseSpace(
       ctx.updateUI();
     },
     scrollTo,
+    curves(paso) {
+      if (paso === 'iniciar') curvas.iniciar();
+      else if (paso === 'responder') curvas.responder();
+      else curvas.siguiente();
+      render();
+    },
   };
 }

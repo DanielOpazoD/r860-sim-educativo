@@ -10,7 +10,7 @@ import { DEFAULT_GAS } from '../engine/gasExchange';
 import type { EngineFrame } from '../engine/simulator';
 import type { CaseStep, ClinicalCase, Scenario } from '../scenarios';
 import type { CaseResult } from './caseEvaluation';
-import { progressLabel, type CaseProgress } from './caseProgress';
+import { progressLabel, type CaseProgress, type CurvasProgress } from './caseProgress';
 import { autoPeepFigure } from './autoPeepFigure';
 import { element, iconNode } from './dom';
 import { unitText } from './format';
@@ -42,13 +42,32 @@ function referencias(c: ClinicalCase): HTMLElement {
   return element('p', 'case-refs', ...nodos);
 }
 
-/** Lista de casos del panel: código, tema, título y estado. */
-export function caseListNodes(cases: Scenario[], currentId: string, progress: Record<string, CaseProgress>): HTMLElement[] {
+/** La práctica «Reconocer curvas» en la lista: seis curvas, y la mejor serie si ya hay una. */
+function practicaCurvas(curvas: CurvasProgress | undefined): HTMLElement {
+  const mejor = curvas?.mejor ? `Mejor ${curvas.mejor.aciertos} de ${curvas.mejor.total}` : '';
+  const b = element(
+    'button',
+    'case-item practice',
+    element('span', 'aula-kicker', ['Práctica', 'Seis curvas', mejor].filter(Boolean).join(' · ')),
+    element('strong', '', 'Reconocer curvas'),
+  );
+  b.dataset.action = 'curves';
+  return b;
+}
+
+/** Lista de casos del panel: la práctica «Reconocer curvas» y cada caso con su código, tema, título y estado. */
+export function caseListNodes(
+  cases: Scenario[],
+  currentId: string,
+  progress: Record<string, CaseProgress>,
+  curvas?: CurvasProgress,
+): HTMLElement[] {
   return [
     element('p', 'case-panel-lead', 'Elige un caso. Cada uno prepara el paciente y el ventilador, y te dice qué debes lograr.'),
     element(
       'div',
       'case-list',
+      practicaCurvas(curvas),
       ...cases.map((sc) => {
         const estado = progressLabel(progress[sc.id]);
         const b = element(

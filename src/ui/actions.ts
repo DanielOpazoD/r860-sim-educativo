@@ -96,6 +96,14 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
     showValues: () => fx.cases.showValues(),
     restartCase: () => instructor.loadScenario(ctx.scenario.id),
     palette: () => fx.openPalette(),
+    // Práctica «Reconocer curvas», en la pestaña Casos del panel lateral.
+    curves: () => {
+      ctx.dialog.close();
+      instructor.showPanel('case');
+      fx.cases.curves('iniciar');
+    },
+    curvesAnswer: () => fx.cases.curves('responder'),
+    curvesNext: () => fx.cases.curves('siguiente'),
     home: () => {
       ctx.dialog.close();
       ctx.switchView('waves');

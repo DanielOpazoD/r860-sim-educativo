@@ -13,6 +13,10 @@ export const COMMAND_IDS = [
   'restartCase',
   'freeExplore',
   'palette',
+  // práctica «Reconocer curvas»
+  'curves',
+  'curvesAnswer',
+  'curvesNext',
   // monitor y diálogos del equipo
   'home',
   'menu',
@@ -112,6 +116,11 @@ export const PALETTE_COMMANDS: readonly PaletteEntry[] = [
   { id: 'fullscreen', label: 'Pantalla completa', keywords: 'completa maximizar' },
   { id: 'modes', label: 'Modo y ajustes del ventilador', keywords: 'modo ventilación parámetros configuración' },
   { id: 'scenarios', label: 'Elegir caso clínico', keywords: 'casos clínicos práctica simulación escenario catálogo' },
+  {
+    id: 'curves',
+    label: 'Práctica: reconocer curvas',
+    keywords: 'asincronía doble disparo esfuerzo inefectivo autodisparo aire atrapado hambre flujo ciclado precoz tardío reverso lectura',
+  },
   { id: 'inspiratory', label: 'Bloqueo inspiratorio', keywords: 'pausa pplat meseta' },
   { id: 'expiratory', label: 'Bloqueo espiratorio', keywords: 'autopeep peep intrinseca' },
   { id: 'exam', label: 'Modo examen', keywords: 'evaluación estimaciones' },
