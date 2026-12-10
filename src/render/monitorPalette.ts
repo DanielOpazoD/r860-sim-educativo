@@ -100,6 +100,9 @@ export const AYUDA = {
   cursor: alfa(MON_CSS.texto, 'd0'),
   tendenciaPeep: '#64d7c4',
   tendenciaFr: '#e8d397',
+  /** Panel Pes/PL (apagado por omisión): la esofágica en celeste y la transpulmonar en rosa, ninguna del equipo. */
+  pes: CELESTE,
+  pl: '#ffb8dd',
 } as const;
 
 /**
@@ -178,6 +181,10 @@ export const PLOT_TEXT_COLORS = {
   lineaPeep: AYUDA.peep,
   /** Rótulo de la línea de VT en los bucles. */
   lineaVt: AYUDA.vt,
+  /** Curva y rótulo de la presión esofágica simulada (modelo, no del equipo). */
+  pes: AYUDA.pes,
+  /** Curva y rótulo de la presión transpulmonar simulada. */
+  pl: AYUDA.pl,
 } as const;
 
 /**

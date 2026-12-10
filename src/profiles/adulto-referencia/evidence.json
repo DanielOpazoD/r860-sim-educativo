@@ -1798,6 +1798,20 @@
         "tests/unit/lecturaEnVivo.test.ts (LEC-V)",
         "tests/e2e/interaction.spec.ts (LEC-E)"
       ]
+    },
+    {
+      "id": "E-135",
+      "claim": "Pulmón y pared torácica por separado como canal DERIVADO del modelo: el motor sigue integrando el sistema respiratorio entero y, sin realimentarlo, publica la presión esofágica simulada Pes = pesOffset + V/Ccw − Pmus (con el latido dentro de la Pmus) y la transpulmonar PL = Palv − Pes, con Palv = Pel − Pmus. La Pmus y el latido se cancelan en la PL. La compliance de la pared es un solo parámetro (circulation.chestWallComplianceL, 200 mL/cmH₂O por omisión), el mismo de la transmisión pleural del corazón-pulmón (E-131), cuyos números no cambian. Los bloqueos publican PL,ee = PEEPtot − Pes,ee (método directo), PL,plat = Pplat·(1 − ΔPes/ΔP) (cociente de elastancias, rotulada así porque difiere de la directa Pplat − Pes,plat = PL,ee + ΔPL, la de la curva, en PEEPtot·ΔPes/ΔP − Pes,ee) y ΔPL = ΔP − ΔPes; sin bloqueo espiratorio previo la referencia de ΔPes es la Pes del volumen de inicio de la inspiración con el músculo relajado, también si el paciente la disparó. Con músculo activo durante la oclusión o con Crs/Ccw o ΔPes/ΔP ≥ 0,9 no se publican, y con Crs/Ccw local ≥ 0,9 el canal de la curva tampoco (NaN, rótulo «pared fuera del modelo»). pesOffset = −3 cmH₂O: Pes a volumen de relajación del sistema y sin músculo, negativa (subatmosférica), elegida entre los ≈ −5 de un adulto erguido y la subida de la presión pleural en decúbito; con ella y una pared lineal la PL,ee del modelo no sale negativa, a diferencia de lo que se mide en algunos pacientes críticos en decúbito. Pared lineal y sin gradiente gravitatorio: una sola presión pleural para todo el pulmón (la Pes del modelo no distingue regiones dependientes de no dependientes). Con dos unidades alveolares la Palv es la de la principal. Banco lineal pasivo: ΔPL = ΔP·(1 − Crs/Ccw) con error < 1e-9. CC-03 con VT 600: Pplat 33,3 y PL,plat 29,0 con la pared de 200 y 20,4 con la de 67. PS 5 con Pmus 15 (banco): ΔPva 5,0 y ΔPL 11,0. El ventilador no mide presión esofágica: los valores van rotulados como del modelo en la tabla de mediciones y en una curva Pes/PL apagada por omisión.",
+      "status": "P (pesOffset −3 cmH₂O; pared lineal; sin gradiente gravitatorio; canal derivado sin realimentación; tope 0,9 del cociente) / D-secundario (PL = Palv − Ppl, método directo PEEPtot − Pes,ee y cociente de elastancias EL/Ers = 1 − ΔPes/ΔPva: libro de texto, no verificado en esta sesión) / D-secundario (compliance de la pared, E-131)",
+      "source": "C19",
+      "locator": "C19 sólo para la compliance de la pared que ya usa E-131; los métodos de la PL, libro de texto sin fuente verificada en esta sesión",
+      "implemented": "src/engine/patient.ts (PES_OFFSET_CMH2O, MAX_PES_PAW_RATIO, chestWallOutOfModel, chestWallCompliance, cardiacPressure, esophagealPressure, alveolarPressure, transpulmonaryPressure); src/engine/simulator.ts (esofagica, truth.pes, truth.pl, truth.chestWallL); src/engine/sensors.ts (RingSamples.pes, RingSamples.pl); src/engine/procedures.ts (transpulmonarEspiratoria, transpulmonarInspiratoria); src/ui/metricsTable.ts (plPlat, plEe, deltaPl); src/render/waves.ts (pesPl, pesPlBounds); src/ui/plotsView.ts (setPesPl); src/ui/exports.ts (signalRows sin Pes ni PL); docs/03-fisiologia-curvas.md",
+      "tests": [
+        "tests/bench/transpulmonar.test.ts (BM-PL-01, BM-PL-02, BM-PL-03, BM-PL-04, BM-PL-05, BM-PL-06, BM-PL-07, BM-PL-08, BM-PL-09, BM-PL-10)",
+        "tests/unit/transpulmonarUi.test.ts (PLU-01, PLU-02, PLU-03, PLU-04)",
+        "tests/e2e/transpulmonar.spec.ts (PLU-E2E-01, PLU-E2E-02)",
+        "tests/unit/huella.test.ts (HUE-01)"
+      ]
     }
   ]
 }

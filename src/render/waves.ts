@@ -344,6 +344,27 @@ export interface WaveOptions {
    * que no cuenta para la escala y puede quedar recortada (es una ayuda).
    */
   patientChanges?: number[];
+  /**
+   * Cuarto panel con la presión esofágica y la transpulmonar SIMULADAS (canal del modelo; el equipo no las mide).
+   * Apagado por omisión: se enciende en «Personalizar vista».
+   */
+  pesPl?: boolean;
+}
+
+/**
+ * Escala del panel Pes/PL (cmH₂O): de 5 en 5, con el cero siempre a la vista, al menos de −5 a 20. Sale de lo visible; la
+ * Pes de un paciente que respira baja de cero, y la PL de un pulmón distendido pasa de 20.
+ */
+export function pesPlBounds(points: Point[]): { min: number; max: number } {
+  let lo = -5,
+    hi = 20;
+  for (const p of points)
+    for (const v of [p[6], p[7]])
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        lo = Math.min(lo, Math.floor(v / 5) * 5);
+        hi = Math.max(hi, Math.ceil(v / 5) * 5);
+      }
+  return { min: lo, max: hi };
 }
 
 export interface ModeChangeMark {
@@ -373,12 +394,13 @@ export function drawWave(
   type Spec = {
     label: string;
     unit: string;
-    index: 1 | 2 | 3;
+    index: 1 | 2 | 3 | 6;
     min: number;
     max: number;
     ticks: number[];
     color: string;
-    fill: 'pressure' | 'flow' | 'volume';
+    /** 'none': el panel Pes/PL del modelo, sólo líneas. */
+    fill: 'pressure' | 'flow' | 'volume' | 'none';
   };
   const specs: Spec[] = single
     ? [
@@ -428,6 +450,19 @@ export function drawWave(
           fill: 'volume',
         },
       ];
+  if (options.pesPl && !single) {
+    const esc = pesPlBounds(points);
+    specs.push({
+      label: 'Pes · PL',
+      unit: 'cmH₂O',
+      index: 6,
+      min: esc.min,
+      max: esc.max,
+      ticks: [esc.min, 0, esc.max],
+      color: PLOT_TEXT_COLORS.pes,
+      fill: 'none',
+    });
+  }
   const left = WAVE_MARGIN.left,
     right = WAVE_MARGIN.right,
     plotW = w - left - right,
@@ -439,9 +474,24 @@ export function drawWave(
       ph = ybottom - ytop;
     const yf = (v: number): number => ybottom - ((v - sp.min) / (sp.max - sp.min)) * ph;
     // Rótulo blanco en negrita y unidad gris, como en las capturas del manual; rejilla discreta y línea de cero clara.
-    text(ctx, sp.label, left + 1, i * rowH + 16, 'sm', MON_CSS.texto, 'left', '700');
+    if (sp.fill === 'none') {
+      // Cada rótulo en el color de su traza; «simulada» dice que no es del equipo.
+      text(ctx, 'Pes', left + 1, i * rowH + 16, 'sm', PLOT_TEXT_COLORS.pes, 'left', '700');
+      text(ctx, 'PL', left + 31, i * rowH + 16, 'sm', PLOT_TEXT_COLORS.pl, 'left', '700');
+      // Con la pared más distensible que el sistema el motor no publica la PL (NaN): el rótulo dice por qué falta.
+      const fuera = points.some((p) => p[7] !== undefined && !Number.isFinite(p[7]));
+      text(
+        ctx,
+        fuera ? 'simuladas · modelo · pared fuera del modelo' : 'simuladas · modelo',
+        left + 54,
+        i * rowH + 16,
+        '2xs',
+        PLOT_TEXT_COLORS.tickCurvas,
+        'left',
+      );
+    } else text(ctx, sp.label, left + 1, i * rowH + 16, 'sm', MON_CSS.texto, 'left', '700');
     text(ctx, sp.unit, w - right, i * rowH + 16, '2xs', PLOT_TEXT_COLORS.tickCurvas, 'right');
-    if (options.scaleRaised?.includes(sp.fill)) {
+    if (sp.fill !== 'none' && options.scaleRaised?.includes(sp.fill)) {
       ctx.font = `700 ${MON_FS.sm}px Arial,sans-serif`;
       text(ctx, 'escala ↑', left + 1 + ctx.measureText(sp.label).width + 6, i * rowH + 16, '2xs', PLOT_TEXT_COLORS.lectura);
     }
@@ -454,22 +504,37 @@ export function drawWave(
     line(ctx, left, ytop, left, ybottom, MON.marco);
     line(ctx, w - right, ytop, w - right, ybottom, MON.marco);
     line(ctx, left, ybottom, w - right, ybottom, MON.marco);
-    const segments: { x: number; y: number }[][] = [];
-    let segment: { x: number; y: number }[] = [];
-    let prevX = -1,
-      prevId: number | null = null;
-    for (const p of points) {
-      const x = xfn(p[0]);
-      if (x < left - 0.5 || x > w - right + 0.5) continue;
-      if (segment.length && (x < prevX - plotW * 0.5 || (sp.index === 3 && prevId !== p[5]))) {
-        segments.push(segment);
-        segment = [];
+    /** Tramos de la traza del canal `idx`: se cortan al volver el barrido y, en el volumen, al cambiar de respiración. */
+    const trazos = (idx: 1 | 2 | 3 | 6 | 7): { x: number; y: number }[][] => {
+      const out: { x: number; y: number }[][] = [];
+      let segment: { x: number; y: number }[] = [];
+      let prevX = -1,
+        prevId: number | null = null;
+      for (const p of points) {
+        const x = xfn(p[0]);
+        const v = p[idx];
+        if (x < left - 0.5 || x > w - right + 0.5 || v === undefined) continue;
+        // Un valor no finito (NaN: el canal del modelo apagado con la pared fuera del modelo) corta la traza: no se
+        // une a través del hueco.
+        if (!Number.isFinite(v)) {
+          if (segment.length) out.push(segment);
+          segment = [];
+          continue;
+        }
+        if (segment.length && (x < prevX - plotW * 0.5 || (idx === 3 && prevId !== p[5]))) {
+          out.push(segment);
+          segment = [];
+        }
+        segment.push({ x, y: yf(v) });
+        prevX = x;
+        prevId = p[5];
       }
-      segment.push({ x, y: yf(p[sp.index]) });
-      prevX = x;
-      prevId = p[5];
-    }
-    if (segment.length) segments.push(segment);
+      if (segment.length) out.push(segment);
+      return out;
+    };
+    const segments = trazos(sp.index);
+    // El panel Pes/PL lleva dos trazas: la esofágica (la principal) y la transpulmonar.
+    const segmentsPl = sp.fill === 'none' ? trazos(7) : [];
     ctx.save();
     ctx.beginPath();
     ctx.rect(left, ytop, plotW, ph);
@@ -516,7 +581,8 @@ export function drawWave(
       gradient.addColorStop(0, MON.volumen[0]);
       gradient.addColorStop(1, MON.volumen[1]);
     }
-    for (const seg of segments) {
+    // El panel del modelo va sin relleno: dos líneas que no se confunden con las curvas del equipo.
+    for (const seg of sp.fill === 'none' ? [] : segments) {
       if (seg.length < 2) continue;
       ctx.beginPath();
       ctx.moveTo(seg[0]!.x, yf(0));
@@ -529,7 +595,7 @@ export function drawWave(
     // Respiración de referencia: atenuada, sobre el relleno y bajo el trazo de la curva actual, como el fantasma de
     // los monitores. Se compara de forma, no de fase — si el ciclo actual cambió de duración la referencia no se
     // estira, y esa diferencia es justo lo que se quiere ver.
-    if (ref && refShift !== null) {
+    if (ref && refShift !== null && sp.fill !== 'none') {
       ctx.save();
       ctx.setLineDash([4, 4]);
       ctx.strokeStyle = AYUDA.referenciaCurva;
@@ -540,7 +606,7 @@ export function drawWave(
       for (const p of ref) {
         const x = xfn(p[0] + refShift);
         if (x < left - 0.5 || x > w - right + 0.5) continue;
-        const y = yf(p[sp.index]);
+        const y = yf(p[sp.index] as number);
         if (!refStarted || x < refPrevX - plotW * 0.5) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
         refStarted = true;
@@ -553,15 +619,19 @@ export function drawWave(
         text(ctx, 'Después', left + 44, ytop + 11, '2xs', sp.color);
       }
     }
-    for (const seg of segments) {
-      if (seg.length < 2) continue;
-      ctx.strokeStyle = sp.color;
-      ctx.lineWidth = 1.8;
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      seg.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-      ctx.stroke();
-    }
+    for (const [lista, color] of [
+      [segments, sp.color],
+      [segmentsPl, PLOT_TEXT_COLORS.pl],
+    ] as const)
+      for (const seg of lista) {
+        if (seg.length < 2) continue;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        seg.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.stroke();
+      }
     const escritos: LabelBox[] = [];
     const rotular = (s: string, x: number, y: number, color: string): void => {
       text(ctx, s, x, y, '2xs', color);

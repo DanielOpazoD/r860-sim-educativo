@@ -1154,11 +1154,12 @@ test.describe('DEN · densidad de la columna numérica', () => {
     await chooseRadio(page, 'numeric-density', '13');
     await expect(page.locator('#numeric-grid .numeric:visible')).toHaveCount(13);
     await expect(page.locator('#numeric-density input[value="13"]')).toBeChecked();
-    // La tabla «Datos» completa no cambia: sigue con las veinte filas repartidas en dos tablas.
+    // La tabla «Datos» completa no cambia con las casillas: diez filas en la primera tabla y trece en la segunda (las tres
+    // últimas, de la esofágica simulada).
     await closePersonalization(page);
     await page.locator('.monitor-nav [data-view="data"]').click();
     await expect(page.locator('#data-table-body tr[data-row]')).toHaveCount(10);
-    await expect(page.locator('#data-table-body-2 tr[data-row]')).toHaveCount(10);
+    await expect(page.locator('#data-table-body-2 tr[data-row]')).toHaveCount(13);
   });
 });
 

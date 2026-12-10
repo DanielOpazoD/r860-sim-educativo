@@ -1,6 +1,9 @@
-/** La señal que se dibuja: puntos [t s, Paw cmH2O, flujo L/min, volumen mL, Pmus cmH2O, ciclo], su búfer y su selección. */
-
-export type Point = [number, number, number, number, number, number];
+/**
+ * La señal que se dibuja: puntos [t s, Paw cmH2O, flujo L/min, volumen mL, Pmus cmH2O, ciclo, Pes cmH2O, PL cmH2O], su
+ * búfer y su selección. Pes y PL son la esofágica y la transpulmonar SIMULADAS (canal del modelo, no del equipo);
+ * faltan en las trazas que no las traen.
+ */
+export type Point = [number, number, number, number, number, number, number?, number?];
 
 export interface TrendRow {
   t: number;
@@ -24,6 +27,9 @@ export interface SampleBuffers {
   vol: ArrayLike<number>;
   pmus: ArrayLike<number>;
   breath: ArrayLike<number>;
+  /** Esofágica y transpulmonar simuladas (cmH2O); opcionales. */
+  pes?: ArrayLike<number>;
+  pl?: ArrayLike<number>;
 }
 
 /**
@@ -46,14 +52,16 @@ export function appendSamples(points: Point[], s: SampleBuffers, cap = TRACE_CAP
     // minuto 21 y la curva quedaba plana con Ppico 40 y la banda roja. 0,1 ms sigue por debajo del paso mínimo (0,5 ms).
     if (tMuestra < lastT - TOLERANCIA_ORDEN_S) continue;
     const t = Math.max(tMuestra, lastT);
-    points.push([
+    const punto: Point = [
       t,
       s.paw[i] as number,
       (s.flow[i] as number) * 60,
       (s.vol[i] as number) * 1000,
       s.pmus[i] as number,
       s.breath[i] as number,
-    ]);
+    ];
+    if (s.pes && s.pl && i < s.pes.length && i < s.pl.length) punto.push(s.pes[i] as number, s.pl[i] as number);
+    points.push(punto);
     lastT = t;
   }
   if (points.length > cap) points.splice(0, points.length - cap);

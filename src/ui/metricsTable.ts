@@ -11,7 +11,8 @@ export interface MetricSpec {
   unit: string;
   factor: number;
   decimals: number;
-  source: 'metric' | 'hold';
+  /** 'hold': del último bloqueo inspiratorio; 'holdExp': del último bloqueo espiratorio. */
+  source: 'metric' | 'hold' | 'holdExp';
 }
 export const METRICS: MetricSpec[] = [
   { key: 'ppeak', label: 'Ppico', unit: 'cmH₂O', factor: 1, decimals: 0, source: 'metric' },
@@ -39,7 +40,14 @@ export const EXTRA_METRICS: MetricSpec[] = [
   { key: 'leakPct', label: 'Fuga volumétrica', unit: '%', factor: 100, decimals: 1, source: 'metric' },
   { key: 'pplatCycle', label: 'Pplat de ciclo (pausa)', unit: 'cmH₂O', factor: 1, decimals: 0, source: 'metric' },
   { key: 'vteSpont', label: 'VTesp espontáneo', unit: 'mL', factor: 1000, decimals: 0, source: 'metric' },
+  // Presión transpulmonar: sale de una presión esofágica SIMULADA por el modelo, no de un sensor del equipo. Sólo en la
+  // tabla, en su propio grupo rotulado como del modelo; el monitor no la muestra.
+  { key: 'plPlat', label: 'PL de meseta (cociente)', unit: 'cmH₂O', factor: 1, decimals: 1, source: 'hold' },
+  { key: 'plEe', label: 'PL teleespiratoria', unit: 'cmH₂O', factor: 1, decimals: 1, source: 'holdExp' },
+  { key: 'deltaPl', label: 'ΔPL', unit: 'cmH₂O', factor: 1, decimals: 1, source: 'hold' },
 ];
+/** Claves que salen de la presión esofágica simulada (modelo): su estado lo dice. */
+export const MODEL_PES_METRICS: readonly string[] = ['plPlat', 'plEe', 'deltaPl'];
 export const ALL_METRICS: MetricSpec[] = [...METRICS, ...EXTRA_METRICS];
 export const DATA_TABLE_GROUPS: { title: string; keys: string[] }[][] = [
   [
@@ -50,6 +58,8 @@ export const DATA_TABLE_GROUPS: { title: string; keys: string[] }[][] = [
     { title: 'Mecánica por bloqueo', keys: ['pplat', 'cstat', 'driving', 'raw'] },
     { title: 'Índices derivados', keys: ['stressIndex', 'tauExp', 'mechPower'] },
     { title: 'Respiración espontánea', keys: ['vteSpont', 'mveSpont', 'rrSpont'] },
+    // Al final y bajo el pliegue: lo del equipo se sigue leyendo sin desplazar; lo del modelo, desplazando la tabla.
+    { title: 'Esofágica simulada · modelo', keys: ['plPlat', 'plEe', 'deltaPl'] },
   ],
 ];
 /** Las seis casillas de la vista reducida, como en la pantalla del equipo real. */
@@ -84,6 +94,9 @@ export const METRIC_HELP: Record<string, string> = {
   tauExp: 'metric.tauExp',
   mechPower: 'metric.mechPower',
   stressIndex: 'metric.stressIndex',
+  plPlat: 'metric.plPlat',
+  plEe: 'metric.plEe',
+  deltaPl: 'metric.deltaPl',
 };
 /** Límites de alarma que colorean cada casilla numérica. */
 export const ALARM_IDS_BY_METRIC: Record<string, string[]> = {
@@ -96,12 +109,18 @@ export const ALARM_IDS_BY_METRIC: Record<string, string[]> = {
 };
 
 export function metricSample(frame: EngineFrame, key: string): MetricSample | null {
-  if (key === 'pplat' || key === 'cstat' || key === 'driving' || key === 'raw') {
+  if (key === 'pplat' || key === 'cstat' || key === 'driving' || key === 'raw' || key === 'plPlat' || key === 'deltaPl') {
     const h = frame.procedure.last.inspHold;
     return h?.values[key] ?? null;
   }
+  if (key === 'plEe') return frame.procedure.last.expHold?.values[key] ?? null;
   return frame.metrics[key] ?? null;
 }
+/** El bloqueo del que sale una medición de maniobra: el inspiratorio o el espiratorio. */
+const bloqueoDe = (frame: EngineFrame, spec: MetricSpec) =>
+  spec.source === 'holdExp' ? frame.procedure.last.expHold : frame.procedure.last.inspHold;
+/** Sufijo del estado de las mediciones que salen de la presión esofágica simulada. */
+const DEL_MODELO = ' · esofágica simulada (modelo)';
 /** Valor en unidades de pantalla o null (en espera, sin dato o no medido). */
 export function metricValue(frame: EngineFrame | null, spec: MetricSpec): number | null {
   if (!frame || frame.ventilation === 'standby') return null;
@@ -138,12 +157,13 @@ export function metricQuality(frame: EngineFrame | null, spec: MetricSpec): stri
   if (frame.ventilation === 'standby') return 'En espera';
   const s = metricSample(frame, spec.key);
   if (!s) return 'Sin dato';
-  if (spec.source === 'hold') {
-    const h = frame.procedure.last.inspHold;
-    if (!h) return 'Requiere un bloqueo inspiratorio válido';
+  if (spec.source === 'hold' || spec.source === 'holdExp') {
+    const h = bloqueoDe(frame, spec);
+    if (!h) return spec.source === 'holdExp' ? 'Requiere un bloqueo espiratorio válido' : 'Requiere un bloqueo inspiratorio válido';
     // También con la medición válida: el motivo dice de dónde sale (qué PEEP resta ΔP, si es aproximada).
     const motivo = humanReason(s.reason, spec.key);
-    return `Bloqueo a las ${wallDate(h.wallTimeMs ?? 0).slice(-8)} · hace ${clock(frame.simTimeMs / 1000 - (h.completedAtMs ?? 0) / 1000)}${motivo ? ` · ${motivo}` : ''}`;
+    const modelo = MODEL_PES_METRICS.includes(spec.key) && !motivo.includes('esofágica simulada') ? DEL_MODELO : '';
+    return `Bloqueo a las ${wallDate(h.wallTimeMs ?? 0).slice(-8)} · hace ${clock(frame.simTimeMs / 1000 - (h.completedAtMs ?? 0) / 1000)}${motivo ? ` · ${motivo}` : ''}${modelo}`;
   }
   return `${QUALITY[s.quality]}${s.reason ? ' · ' + humanReason(s.reason, spec.key) : ''} · ${SOURCE[s.source]}${s.breathId ? ' · respiración ' + s.breathId.replace('b', '') : ''}${s.windowMs ? ' · ventana ' + (s.windowMs / 1000).toFixed(1) + ' s' : ''}`;
 }
@@ -163,13 +183,16 @@ export function metricStatus(frame: EngineFrame | null, spec: MetricSpec): Metri
   });
   if (!frame) return status('off', '');
   if (frame.ventilation === 'standby') return status('off', 'En espera');
-  if (spec.source === 'hold') {
-    const hold = frame.procedure.last.inspHold;
-    if (!hold) return status('off', 'Requiere bloqueo');
+  if (spec.source === 'hold' || spec.source === 'holdExp') {
+    const hold = bloqueoDe(frame, spec);
+    // Las mediciones de la esofágica simulada llevan su procedencia a la vista: son del modelo, no del equipo.
+    const modelo = MODEL_PES_METRICS.includes(spec.key) ? 'Modelo' : '';
+    if (!hold) return status('off', spec.source === 'holdExp' ? 'Requiere bloqueo esp.' : 'Requiere bloqueo', modelo);
     const sample = metricSample(frame, spec.key);
-    if (!sample) return status('off', 'Sin dato');
-    if (hold.quality !== 'valid' || sample.quality !== 'valid') return status('warn', 'Bloqueo no válido');
-    return status('ok', `Bloqueo · hace ${clock(frame.simTimeMs / 1000 - (hold.completedAtMs ?? 0) / 1000)}`);
+    if (!sample) return status('off', 'Sin dato', modelo);
+    if (hold.quality !== 'valid') return status('warn', 'Bloqueo no válido', modelo);
+    if (sample.quality !== 'valid') return status('warn', modelo ? 'No válido' : 'Bloqueo no válido', modelo);
+    return status('ok', `Bloqueo · hace ${clock(frame.simTimeMs / 1000 - (hold.completedAtMs ?? 0) / 1000)}`, modelo);
   }
   const sample = metricSample(frame, spec.key);
   if (!sample) return status('off', 'Sin dato');

@@ -29,7 +29,11 @@ export const TRENDS_HEADER = [
   'Pplat_bloqueo_cmH2O',
   'Cstat_bloqueo_mL_cmH2O',
 ];
-export const signalRows = (points: Point[]): unknown[][] => points.map((p) => [...p]);
+/**
+ * Filas de la señal del EQUIPO: las seis columnas de `SIGNAL_HEADER`. Los puntos de la curva llevan además la Pes y la
+ * PL simuladas (canal del modelo, que el ventilador no mide); no van a este archivo, o saldrían como columnas sin nombre.
+ */
+export const signalRows = (points: Point[]): unknown[][] => points.map((p) => p.slice(0, SIGNAL_HEADER.length));
 export const trendsRows = (fr: EngineFrame): unknown[][] =>
   fr.trends.map((t) => [
     t.tMs / 1000,

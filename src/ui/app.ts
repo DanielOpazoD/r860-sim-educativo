@@ -515,6 +515,9 @@ export function startApp(opts: AppOptions): void {
   metrics.init();
   $<HTMLInputElement>('#variable-descriptions').checked = prefs?.variableDescriptions ?? false;
   $('#variable-legend').hidden = !(prefs?.variableDescriptions ?? false);
+  // La curva Pes/PL es del modelo, no del equipo: apagada salvo que se haya pedido.
+  $<HTMLInputElement>('#pes-pl-curve').checked = prefs?.pesPlCurve ?? false;
+  plots.setPesPl(prefs?.pesPlCurve ?? false);
   // Las ayudas se encienden y apagan juntas; de preferencias antiguas con valores distintos, manda el apagado.
   plots.setWaveAids((prefs?.waveGuides ?? true) && (prefs?.waveAnnotations ?? true));
   ctx.setTileDensity(tileDensity);
@@ -606,6 +609,10 @@ export function startApp(opts: AppOptions): void {
     /** Escala de la última curva dibujada, hasta dónde llega su señal y los ejes que avisan «escala ↑». */
     get waveBounds() {
       return plots.waveScaleState;
+    },
+    /** Curva Pes/PL del modelo encendida. */
+    get pesPl() {
+      return plots.pesPl;
     },
     get exam() {
       return { active: examMode, estimates: metrics.examEstimateCount };

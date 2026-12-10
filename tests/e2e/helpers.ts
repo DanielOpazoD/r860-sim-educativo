@@ -52,6 +52,8 @@ declare global {
       waveScale: 'auto' | 'fixed';
       /** Escala de la última curva dibujada, los extremos de la señal que se ve y los ejes que avisan «escala ↑». */
       waveBounds: { bounds: EscalaCurvas; alcance: EscalaCurvas; avisos: ('pressure' | 'flow' | 'volume')[] } | null;
+      /** Curva Pes/PL del modelo (esofágica y transpulmonar simuladas) encendida. */
+      pesPl: boolean;
       /** Modo examen: activo y cuántas mediciones ya se estimaron. */
       exam: { active: boolean; estimates: number };
       /** Evento súbito del paciente (apnea, obstruction, leak, disconnect); ya no tiene botón en el panel. */

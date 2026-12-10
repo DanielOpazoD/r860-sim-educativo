@@ -39,6 +39,14 @@ export interface HoldOutcome {
   constantFlowInsp: boolean;
   /** Bloqueo esp: PEEPe medida justo antes de ocluir. */
   peepeBeforeOcclusion: number;
+  /**
+   * Para el canal esofágico simulado (derivado, no realimenta nada): volumen pulmonar absoluto y Pmus del músculo (sin
+   * latido) al terminar la oclusión, y volumen al empezar la respiración de la oclusión. De ese inicio no se guarda la
+   * Pmus: si el paciente disparó la respiración ya era > 0, y la referencia de ΔPes es la del músculo relajado.
+   */
+  vAbsEndL: number;
+  pmusEnd: number;
+  vAbsBreathStartL: number;
 }
 
 export type ControllerEvent =
@@ -63,6 +71,8 @@ export interface BreathAccum {
   type: BreathType;
   startSimT: number;
   vStart: number;
+  /** Volumen pulmonar absoluto (todas las unidades) al empezar: referencia de la Pes simulada. */
+  vAbsStart: number;
   pawStart: number;
   ppeak: number;
   pawIntegral: number;

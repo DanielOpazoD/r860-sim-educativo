@@ -103,6 +103,8 @@
   overflow: auto;
   scrollbar-color: var(--mon-grafito-claro) var(--mon-cabecera);
   align-content: start;
+  /* Cada tabla con su alto: la más larga (la de la esofágica simulada) no estira las filas de la otra. */
+  align-items: start;
   padding: 0 4px;
 }
 .device-table td:nth-child(2) small {
@@ -133,7 +135,8 @@
   color: var(--mon-gris);
 }
 .device-table td {
-  /* Diecinueve filas en 425 px sin esconder ninguna: con 8 px arriba y abajo las dos últimas quedaban fuera. */
+  /* Las filas del equipo caben en 425 px sin esconder ninguna (con 8 px arriba y abajo las dos últimas quedaban fuera);
+     el grupo de la esofágica simulada, al final, se lee desplazando la tabla. */
   padding: 6px 10px;
   border-bottom: 1px solid #7d93ad45;
 }
