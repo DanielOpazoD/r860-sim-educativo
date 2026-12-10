@@ -493,6 +493,33 @@ export const EXP_HOLD_RULE: SettingRule = {
   evidence: { sourceId: 'R03', locator: 'p.3 «Bloqueo espiratorio: 2 a 20 seg (1 seg); 20 a 60 seg (5 seg)»', status: 'D' },
   policyEvidence: { status: 'P', note: 'Secuencia de oclusión propuesta.' },
 };
+/**
+ * P0.1 (presión de oclusión): el equipo tiene el procedimiento (URM SW10 7-10 «Measuring P 0.1», R21; E-123), pero su
+ * página no se ha leído. Lo de aquí es P: la vía se ocluye en la espiración, cuando el flujo ya casi no sale, y el equipo
+ * espera el esfuerzo como mucho este tiempo; con el esfuerzo, la oclusión dura 100 ms desde su inicio y la ventilación
+ * sigue (E-135). La espera cubre un ciclo de un paciente a 6/min.
+ */
+export const P01_RULE: SettingRule = {
+  key: 'p01WaitS',
+  label: 'Espera máx.',
+  unit: 's',
+  displayUnit: 's',
+  displayFactor: 1,
+  decimals: 0,
+  allowedPatientTypes: ['adult'],
+  allowedModes: ['AC_VC', 'AC_PC', 'CPAP_PS'],
+  domain: [{ min: 2, max: 10, step: 1 }],
+  allowOff: false,
+  dependencies: [],
+  applyPolicy: 'immediate',
+  evidence: {
+    sourceId: 'R21',
+    locator: 'URM SW10 7-10 «Measuring P 0.1» (existencia del procedimiento; la página no se ha leído)',
+    status: 'P',
+    note: 'Espera máxima propuesta por el proyecto.',
+  },
+  policyEvidence: { status: 'P', note: 'Oclusión con flujo espiratorio ≈ 0; 100 ms desde el inicio del esfuerzo.' },
+};
 
 /**
  * Valores iniciales del paciente sintético «nuevo» en esta etapa.

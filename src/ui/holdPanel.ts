@@ -11,7 +11,7 @@ import { isMobile } from './labels';
 import type { PuntoTitulacion } from './teaching';
 import type { QuickEditor } from './quickEditor';
 
-export type HoldKind = 'inspHold' | 'expHold';
+export type HoldKind = 'inspHold' | 'expHold' | 'p01';
 
 export interface HoldPanel {
   readonly isOpen: boolean;

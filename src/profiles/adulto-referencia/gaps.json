@@ -438,6 +438,15 @@
       "policy": "P: se conserva. La subida senoidal del esfuerzo (A·sin(πτ/2Ti)) no permite un P0.1 alto con una inspiración neural larga, que es lo que provoca el doble disparo; y retocar amplitud y Ti (11 cmH₂O, 1,6 s, coherente) rompe el objetivo de la lección del escenario (measurementFidelity). Recalibrarlo pide decidir antes una subida más rápida al principio (otra forma del pulso) o rehacer la lección.",
       "status": "nueva (2026-10-14)",
       "blocks": []
+    },
+    {
+      "id": "U-56",
+      "question": "La Pmus del modelo no pierde fuerza con el flujo: falta la relación fuerza-velocidad del músculo (y la de longitud-tensión), así que el diafragma hace la misma presión con la vía ocluida que mientras entra gas.",
+      "policy": "P: se conserva; la P0.1 y la ΔPocc (E-135) se miden sobre esta física sin cambiarla. Consecuencia: con la vía ocluida la ΔPocc es la Pmus entera (−8,00 con Pmus 8 en el banco), Pocc/Pmus = 1, mientras que en pacientes el esfuerzo ocluido no equivale a la Pmus de una respiración con flujo y Bertoni 2019 (C20) deriva un factor de conversión entre ellos. Por eso no se publican una Pmus ni una presión transpulmonar estimadas desde la ΔPocc: con el factor clínico, la estimación quedaría por debajo de la Pmus del modelo. La P0.1 se afecta poco: a los 100 ms el músculo apenas se ha acortado. Cerrarlo pide una Pmus que dependa del flujo y del volumen, y una versión nueva del motor.",
+      "status": "nueva (2026-12-10)",
+      "blocks": [
+        "estimación de Pmus y de presión transpulmonar dinámica desde la ΔPocc"
+      ]
     }
   ],
   "disabledFeatures": [

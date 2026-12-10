@@ -265,6 +265,12 @@
       "title": "Corazón-pulmón: Mahmood SS, Pinsky MR. Heart-lung interactions during mechanical ventilation: the basics. Ann Transl Med 2018;6(18):349 (doi 10.21037/atm.2018.04.29); Jardin F et al. Influence of positive end-expiratory pressure on left ventricular performance. N Engl J Med 1981;304(7):387–92 (PMID 7005679); Suter PM, Fairley HB, Isenberg MD. Optimum end-expiratory airway pressure in patients with acute pulmonary failure. N Engl J Med 1975;292(6):284–9 (doi 10.1056/NEJM197502062920604)",
       "kind": "literatura clínica",
       "note": "NO es documentación del fabricante. Mahmood y Pinsky: página de la revista leída a través de un resumen automático (2026-11-05), no el texto completo: gradiente de retorno «normalmente 4–8 mmHg», la presión abdominal sube la Pmsf y amortigua la caída, y con el pulmón poco distensible el efecto de la presión alveolar «a menudo se amortigua»; no da una fracción numérica de transmisión. Jardin y Suter: sólo lo que dicen sus resúmenes, en buscadores (PubMed y Europe PMC no respondían): Jardin, 10 pacientes con SDRA, PEEP de 0 a 30 cmH₂O, caída progresiva del gasto, la PAM y las dimensiones del VI, atribuida al desplazamiento del septo; sin cifras. Suter, 15 pacientes: la PEEP de máximo transporte de O₂ (gasto × CaO₂) coincidía con la de mayor compliance y menor espacio muerto, entre 0 y 15 cmH₂O."
+    },
+    {
+      "id": "C20",
+      "title": "Bertoni M, Telias I, Urner M, et al. A novel non-invasive method to detect excessively high respiratory effort and dynamic transpulmonary driving pressure during mechanical ventilation. Crit Care 2019;23(1):346 (PMID 31694692; PMC6836358; doi 10.1186/s13054-019-2617-0)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Sólo el resumen, leído en Europe PMC (2026-12-10); el texto completo no se pudo abrir (PMC pidió una verificación de navegador y Springer, iniciar sesión). Define ΔPocc como la oscilación de la presión de la vía aérea que genera el esfuerzo muscular con la vía ocluida brevemente en ventilación asistida; 16 pacientes, 52 registros diarios; la ΔPocc detectó Pmus > 10 cmH₂O (AUROC 0,92) y presión transpulmonar dinámica > 15 cmH₂O (AUROC 0,93), y los autores derivan un factor de conversión de ΔPocc a Pmus. Los coeficientes no están en el resumen: no se usan."
     }
   ],
   "claims": [
@@ -1652,7 +1658,7 @@
     },
     {
       "id": "E-123",
-      "claim": "Los esfuerzos de los escenarios son coherentes con su impulso respiratorio. El P0.1 implícito de cada esfuerzo (la Pmus a los 100 ms de empezar) y su producto presión-tiempo por minuto caen en la misma franja de Telias 2020 —bajo: P0.1 ≤ 1,0 y PTP ≤ 50 cmH₂O·s/min; alto: P0.1 > 3,5 y PTP ≥ 200—: SC-05 (esfuerzo débil) P0.1 0,13 y PTP 6, bajo; SC-10, SC-19, SC-20, CC-06 y CC-08 intermedios (P0.1 1,3–2,1; PTP 64–169). SC-18 (doble disparo) queda fuera: PTP 205 con P0.1 0,94, ambos en el borde (U-55). El simulador no mide P0.1: el equipo tiene ese procedimiento (URM SW10 7-10) y no se implementa.",
+      "claim": "Los esfuerzos de los escenarios son coherentes con su impulso respiratorio. El P0.1 implícito de cada esfuerzo (la Pmus a los 100 ms de empezar) y su producto presión-tiempo por minuto caen en la misma franja de Telias 2020 —bajo: P0.1 ≤ 1,0 y PTP ≤ 50 cmH₂O·s/min; alto: P0.1 > 3,5 y PTP ≥ 200—: SC-05 (esfuerzo débil) P0.1 0,13 y PTP 6, bajo; SC-10, SC-19, SC-20, CC-06 y CC-08 intermedios (P0.1 1,3–2,1; PTP 64–169). SC-18 (doble disparo) queda fuera: PTP 205 con P0.1 0,94, ambos en el borde (U-55). Aquí se comprueba el P0.1 implícito del perfil; la maniobra que lo mide con la vía ocluida, como el equipo (URM SW10 7-10), es E-135.",
       "status": "D (umbrales, C15; procedimiento del equipo, R21) / P (los esfuerzos de cada escenario)",
       "source": "C15, R21",
       "locator": "Telias 2020, resumen: P0.1 > 3,5 cmH₂O para PTPes ≥ 200 cmH₂O·s/min y ≤ 1,0 para PTPes ≤ 50; URM SW10 7-10 «Measuring P 0.1»",
@@ -1797,6 +1803,18 @@
       "tests": [
         "tests/unit/lecturaEnVivo.test.ts (LEC-V)",
         "tests/e2e/interaction.spec.ts (LEC-E)"
+      ]
+    },
+    {
+      "id": "E-135",
+      "claim": "Maniobra P0.1 y ΔPocc, sobre la física existente (sin tocar el esfuerzo ni el pulmón). La P0.1 es un bloqueo más —misma cola, elegibilidad, cancelación y paso a espera; en CPAP/PS antes del primer ciclo se rechaza «sin respiración en curso»—: en cola, el equipo ocluye la vía en la espiración en cuanto el flujo que sale es menor de 0,1 L/s y no entra gas, pasados 0,5 s; si la espiración la cierra el temporizador antes, ocluye al final, como el bloqueo espiratorio; si la cierra un disparo, espera a la siguiente, hasta 3 (U-28: la orden en cola no se pierde). Con la vía ocluida busca el esfuerzo en la Pva: lo detecta cuando cae 1 cmH₂O bajo su máximo (más que los 0,9 de pico a pico del latido), retrocede mientras baje a más de 0,5 cmH₂O/s y sitúa el inicio dentro del paso prolongando la pendiente del siguiente; la P0.1 es la caída en los 100 ms que siguen, y la oclusión termina ahí con la respiración que dispara el paciente. Un esfuerzo que ya estaba en curso al ocluir no cuenta. Sin esfuerzo en la espera máxima (2–10 s), «sin esfuerzo detectado». En el bloqueo espiratorio con esfuerzo la PEEP total y la PEEPi siguen inválidas («meseta perturbada») y se publica válida la ΔPocc: la mayor caída de la Pva bajo la PEEP total previa. Medido en el banco (C 50 mL/cmH₂O, R 10, sin compliance de circuito), con un inicio que cae entre dos pasos del motor: riseRelax de 8 cmH₂O y Ti 0,8 s, P0.1 1,5607 frente a 8·sin(π·0,1/1,6) = 1,5607; halfSine, 3,0615 frente a 8·sin(π·0,1/0,8) = 3,0615, en A/C VC y en CPAP/PS; bloqueo espiratorio con Pmus 8, ΔPocc −8,00 (Pocc/Pmus = 1, U-56). No se publican estimaciones de Pmus ni de presión transpulmonar desde la ΔPocc: el factor clínico (C20) no está en el resumen leído y el modelo no lo reproduciría (U-56).",
+      "status": "D (el procedimiento existe en el equipo, R21; definición de la P0.1 a 100 ms y sus franjas, C15; definición de la ΔPocc, C20) / P (secuencia de oclusión, umbrales de detección, espera máxima, y alarmas no habilitadas durante la maniobra: las del bloqueo espiratorio)",
+      "source": "R21, C15, C20",
+      "locator": "URM SW10 7-10 «Measuring P 0.1» (existencia; página no leída); Telias 2020, resumen; Bertoni 2019, resumen",
+      "implemented": "src/engine/breathAnalysis.ts (occlusionEffortOnset, readP01, occlusionPressureSwing); src/engine/controller.ts (vigilarOclusionP01, vigilarEsfuerzoOcluido, reanudarTrasP01); src/engine/procedures.ts (finishP01, dPocc); src/engine/ventilatorConstants.ts (P01_FLUJO_OCLUSION_LPS, P01_ESPIRACION_MIN_S, P01_ESPIRACIONES_MAX); src/profiles/adulto-referencia/settings.ts (P01_RULE)",
+      "tests": [
+        "tests/unit/esfuerzoP01.test.ts (P01-02)",
+        "tests/unit/esfuerzoP01.test.ts (P01-03)"
       ]
     }
   ]

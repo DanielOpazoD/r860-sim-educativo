@@ -292,3 +292,114 @@ export function constanteEspiratoria(b: BreathAccum, omegaCardiaca = 0): { tauEx
   if (r.r2 < TAU_EXP_MIN_R2) return { tauExpS: null, tauExpReason: 'vaciamientoNoExponencial' };
   return { tauExpS: r.tau, tauExpReason: null };
 }
+
+/**
+ * Esfuerzo con la vía ocluida (P0.1 y ΔPocc, E-135). Sin flujo el volumen no cambia y la Pva = Pel(V) − Pmus: cada
+ * cmH2O que cae es esfuerzo. El equipo sólo ve la presión, así que el inicio se busca en ella y no en el Pmus del modelo.
+ *
+ * Caída de la Pva bajo su máximo en la oclusión (cmH2O) con la que el esfuerzo queda detectado, P. Supera los 0,9 cmH2O
+ * de pico a pico del latido de los casos (`CARDIAC_REFERENCE`, ±0,45): con menos, el latido sin esfuerzo pasaba por uno.
+ * Un esfuerzo de amplitud menor (SC-05, 0,6 cmH2O) queda «sin esfuerzo detectado».
+ */
+export const OCCLUSION_EFFORT_DROP_CMH2O = 1;
+/**
+ * Pendiente de bajada (cmH2O/s) que aún cuenta como esfuerzo al retroceder desde la detección hasta su inicio, P. Los
+ * pulsos del modelo empiezan mucho más empinados (riseRelax de 8 cmH2O y Ti 0,8 s: 15,7 cmH2O/s), y la deriva de una
+ * oclusión espiratoria pasiva que ya se asentó queda bajo 0,04 (`PLATEAU_DRIFT_RATE_EXP_CMH2O_S`).
+ */
+export const OCCLUSION_ONSET_SLOPE_CMH2O_S = 0.5;
+/** La P0.1 es la caída de la Pva a los 100 ms del inicio del esfuerzo ocluido (definición; Telias 2020, C15). */
+export const P01_WINDOW_S = 0.1;
+
+export interface OcclusionEffortOnset {
+  /** Índice de la última muestra antes de la bajada. */
+  index: number;
+  /** Inicio del esfuerzo (s desde el inicio de la oclusión), entre esa muestra y la siguiente. */
+  tS: number;
+  /** Pva al inicio del esfuerzo: la de la última muestra antes de la bajada (cmH2O). */
+  pawCmH2O: number;
+  /** Instante en que la caída superó el umbral de detección (s). */
+  detectedAtS: number;
+}
+
+/**
+ * Inicio del primer esfuerzo de una oclusión: la primera muestra que cae `OCCLUSION_EFFORT_DROP_CMH2O` bajo el máximo
+ * previo lo detecta, y desde ahí se retrocede mientras la Pva siga bajando a más de `OCCLUSION_ONSET_SLOPE_CMH2O_S`.
+ * El inicio cae dentro del paso que sigue a la última muestra quieta; se sitúa prolongando hacia atrás la pendiente del
+ * paso siguiente. Sin eso la P0.1 se leía hasta un paso antes (4 ms) y, con una subida de 15,7 cmH2O/s, salía hasta
+ * 0,06 cmH2O baja; con la extrapolación el error es de segundo orden (< 0,005 con los pulsos del modelo).
+ * null si la Pva nunca cae el umbral, o si la bajada ya venía desde la primera muestra: la oclusión empezó con el
+ * esfuerzo en curso (o en su primer paso) y su inicio no se vio.
+ */
+export function occlusionEffortOnset(samples: readonly { t: number; paw: number }[]): OcclusionEffortOnset | null {
+  let max = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i]!;
+    if (s.paw > max) max = s.paw;
+    if (max - s.paw < OCCLUSION_EFFORT_DROP_CMH2O) continue;
+    let j = i;
+    while (j > 0) {
+      const a = samples[j - 1]!,
+        b = samples[j]!;
+      const dt = b.t - a.t;
+      if (!(dt > 0) || a.paw - b.paw <= OCCLUSION_ONSET_SLOPE_CMH2O_S * dt) break;
+      j--;
+    }
+    // La bajada venía desde la primera muestra: la oclusión empezó con el esfuerzo en curso y su inicio no se vio. Se
+    // descarta y se espera el siguiente, que tendrá que caer el umbral desde un máximo nuevo.
+    if (j === 0) {
+      max = s.paw;
+      continue;
+    }
+    const a = samples[j]!,
+      b = samples[j + 1]!,
+      c = samples[j + 2];
+    let tS = a.t;
+    const pendiente = c && c.t > b.t ? (b.paw - c.paw) / (c.t - b.t) : 0;
+    if (pendiente > 0) tS = Math.min(b.t, Math.max(a.t, b.t - (a.paw - b.paw) / pendiente));
+    return { index: j, tS, pawCmH2O: a.paw, detectedAtS: s.t };
+  }
+  return null;
+}
+
+/** Pva interpolada en el instante t (s), buscando desde la muestra `desde`; null fuera de las muestras. */
+function pawEn(samples: readonly { t: number; paw: number }[], t: number, desde = 0): number | null {
+  for (let i = Math.max(1, desde); i < samples.length; i++) {
+    const a = samples[i - 1]!,
+      b = samples[i]!;
+    if (b.t + 1e-9 < t) continue;
+    if (a.t - 1e-9 > t) return null;
+    const u = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1;
+    return a.paw + u * (b.paw - a.paw);
+  }
+  return null;
+}
+
+/**
+ * P0.1 (cmH2O, positiva): lo que cae la Pva en los 100 ms que siguen al inicio del esfuerzo. null si la oclusión no
+ * duró esos 100 ms después del inicio.
+ */
+export function readP01(samples: readonly { t: number; paw: number }[], onset: OcclusionEffortOnset): number | null {
+  const fin = pawEn(samples, onset.tS + P01_WINDOW_S, onset.index);
+  return fin === null ? null : onset.pawCmH2O - fin;
+}
+
+/**
+ * ΔPocc de una oclusión espiratoria con esfuerzo (la oscilación de la Pva que produce el esfuerzo con la vía ocluida,
+ * Bertoni 2019, C20): la mayor caída de la Pva bajo la PEEP total que había antes de ella —el máximo previo—. Negativa.
+ * No basta el mínimo absoluto: si la oclusión empieza con el esfuerzo ya en curso (la cierra un disparo), la Pva parte
+ * hundida y el primer mínimo es el de un esfuerzo a medias, medido desde una base que no es la PEEP total.
+ * null si la caída no llega al umbral de detección: sin esfuerzo no hay ΔPocc.
+ */
+export function occlusionPressureSwing(
+  samples: readonly { t: number; paw: number }[],
+): { deltaCmH2O: number; peepTotCmH2O: number; minCmH2O: number; tMinS: number } | null {
+  if (samples.length < 2) return null;
+  let max = Number.NEGATIVE_INFINITY,
+    mejor: { deltaCmH2O: number; peepTotCmH2O: number; minCmH2O: number; tMinS: number } | null = null;
+  for (const s of samples) {
+    if (s.paw > max) max = s.paw;
+    if (!mejor || s.paw - max < mejor.deltaCmH2O) mejor = { deltaCmH2O: s.paw - max, peepTotCmH2O: max, minCmH2O: s.paw, tMinS: s.t };
+  }
+  return mejor && -mejor.deltaCmH2O >= OCCLUSION_EFFORT_DROP_CMH2O ? mejor : null;
+}

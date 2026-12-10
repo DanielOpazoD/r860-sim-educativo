@@ -343,7 +343,7 @@ export interface BreathRecord {
   effortDuringPause?: boolean;
 }
 
-export type ProcedureKind = 'inspHold' | 'expHold' | 'manualBreath' | 'increaseO2';
+export type ProcedureKind = 'inspHold' | 'expHold' | 'p01' | 'manualBreath' | 'increaseO2';
 export type ProcedurePhase = 'queued' | 'running' | 'completed' | 'cancelled' | 'invalid';
 
 export interface ProcedureResult {

@@ -15,6 +15,7 @@ const REASONS: Record<string, string> = {
   disturbed: 'meseta perturbada (esfuerzo o fuga)',
   mesetaInestable: 'la presión aún no se asienta (oclusión demasiado corta)',
   mesetaPerturbada: 'meseta perturbada (esfuerzo o fuga)',
+  sinEsfuerzoDetectado: 'sin esfuerzo detectado',
   noOcclusion: 'en presión control no hay oclusión: requiere bloqueo',
   plimitReached: 'Plimit alcanzada: la pausa no fue una oclusión',
   endedByPmax: 'inspiración terminada por Pmáx',
@@ -238,7 +239,16 @@ function eventSentenceBody(e: SessionEvent, rules: Record<SettingsKey, SettingRu
       if (p.limits) return `${who} cambió límites de alarma`;
       return 'Alarma';
     case 'procedure':
-      if (p.type === 'holdStarted') return `Bloqueo ${p.kind === 'inspHold' ? 'inspiratorio' : 'espiratorio'} en curso`;
+      if (p.type === 'holdStarted')
+        return p.kind === 'p01'
+          ? 'P0.1 en curso: vía ocluida'
+          : `Bloqueo ${p.kind === 'inspHold' ? 'inspiratorio' : 'espiratorio'} en curso`;
+      if (p.kind === 'p01') {
+        const d = typeof p.durationS === 'number' && Number.isFinite(p.durationS) ? ` (espera máx. ${p.durationS} s)` : '';
+        if (p.type === 'rejected') return `P0.1 no elegible: ${humanReason(String(p.reason))}`;
+        if (p.cancel) return `${who} canceló la P0.1`;
+        return `${who} solicitó la P0.1${d}`;
+      }
       if (p.kind === 'inspHold' || p.kind === 'expHold') {
         const which = p.kind === 'inspHold' ? 'inspiratorio' : 'espiratorio';
         const d = typeof p.durationS === 'number' && Number.isFinite(p.durationS) ? ` de ${p.durationS} s` : '';

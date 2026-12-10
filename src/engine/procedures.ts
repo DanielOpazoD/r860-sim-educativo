@@ -1,5 +1,12 @@
 import type { MetricSample, ProcedureKind, ProcedureResult, Quality } from '../domain/types';
-import { PLATEAU_REVERSAL_CMH2O, PLATEAU_DRIFT_RATE_CMH2O_S, PLATEAU_DRIFT_RATE_EXP_CMH2O_S } from './breathAnalysis';
+import {
+  occlusionEffortOnset,
+  occlusionPressureSwing,
+  PLATEAU_REVERSAL_CMH2O,
+  PLATEAU_DRIFT_RATE_CMH2O_S,
+  PLATEAU_DRIFT_RATE_EXP_CMH2O_S,
+  readP01,
+} from './breathAnalysis';
 import type { ControllerEvent, HoldKind, HoldOutcome } from './controllerTypes';
 import type { VcController } from './controller';
 import { msToS, sToMs } from '../domain/units';
@@ -66,7 +73,7 @@ export class ProcedureManager {
   /** Procedimiento en cola o en curso (bloqueo). */
   current: ProcedureResult | null = null;
   /** Último resultado por tipo (persistente; puede ser antiguo: la hora forma parte del dato). */
-  last: Record<ProcedureKind, ProcedureResult | null> = { inspHold: null, expHold: null, manualBreath: null, increaseO2: null };
+  last: Record<ProcedureKind, ProcedureResult | null> = { inspHold: null, expHold: null, p01: null, manualBreath: null, increaseO2: null };
   o2: O2ProcedureState | null = null;
 
   constructor(
@@ -146,8 +153,55 @@ export class ProcedureManager {
     return this.hasSecondUnit() ? 'twoCompartments;' : '';
   }
 
+  /**
+   * P0.1 (E-135): la caída de la Pva en los 100 ms que siguen al inicio del esfuerzo, buscado en la propia Pva ocluida.
+   * No juzga una meseta: la presión tiene que caer. Sin caída que pase el umbral, «sin esfuerzo detectado».
+   */
+  private finishP01(o: HoldOutcome, cur: ProcedureResult | null): void {
+    const simTimeMs = sToMs(o.endSimTimeS);
+    const base = { simTimeMs, breathId: o.breathId, procedureId: o.procedureId, windowMs: sToMs(o.actualDurationS) };
+    const inicio = o.cancelled ? null : occlusionEffortOnset(o.samples);
+    const p01 = inicio ? readP01(o.samples, inicio) : null;
+    let quality: Quality = 'valid';
+    let reason: string | null = 'caída de la Pva en los 100 ms desde el inicio del esfuerzo';
+    if (o.cancelled) {
+      quality = 'invalid';
+      reason = o.cancelReason === 'standby' ? 'cancelledByStandby' : 'canceladoPorUsuario';
+    } else if (!inicio) {
+      quality = 'invalid';
+      reason = 'sinEsfuerzoDetectado';
+    } else if (p01 === null) {
+      quality = 'invalid';
+      reason = 'duracionInsuficiente';
+    }
+    const values: Record<string, MetricSample> = {
+      p01: mkSample('p01Hold', quality === 'valid' ? p01 : null, 'cmH2O', { ...base, quality, reason }),
+    };
+    // Cuándo empezó el esfuerzo dentro de la oclusión: la espera es parte del dato (cuánto tardó el paciente).
+    if (inicio && quality === 'valid')
+      values.p01OnsetS = mkSample('p01OnsetS', inicio.tS, 's', { ...base, quality, reason: 'inicio del esfuerzo desde la oclusión' });
+    this.last.p01 = {
+      procedureId: o.procedureId,
+      kind: 'p01',
+      phase: o.cancelled ? 'cancelled' : quality === 'valid' ? 'completed' : 'invalid',
+      requestedAtMs: cur?.requestedAtMs ?? simTimeMs,
+      startedAtMs: sToMs(o.startSimTimeS),
+      completedAtMs: simTimeMs,
+      wallTimeMs: this.wallTimeOf(simTimeMs),
+      requestedDurationS: o.requestedDurationS,
+      actualDurationS: o.actualDurationS,
+      breathId: o.breathId,
+      quality,
+      reason: quality === 'valid' ? null : reason,
+      values,
+      passiveMechanicsValid: !o.effortDuringHold,
+    };
+    this.current = null;
+  }
+
   private finishHold(o: HoldOutcome): void {
     const cur = this.current && this.current.procedureId === o.procedureId ? this.current : null;
+    if (o.kind === 'p01') return this.finishP01(o, cur);
     const simTimeMs = sToMs(o.endSimTimeS); // hora exacta del fin de la maniobra, no la del paso del reloj
     const base = { simTimeMs, breathId: o.breathId, procedureId: o.procedureId, windowMs: sToMs(o.actualDurationS) };
     let quality: Quality = 'valid';
@@ -261,6 +315,19 @@ export class ProcedureManager {
         ...base,
         quality,
         reason,
+      });
+      // ΔPocc (E-135): con esfuerzo la meseta no vale para la PEEPi, pero la caída que produce el músculo con la vía
+      // ocluida es justo lo que se mide (Bertoni 2019, C20). Se publica válida aunque la PEEPtot siga inválida con motivo.
+      const interrumpido = o.cancelled || o.pmaxHit || o.actualDurationS < o.requestedDurationS - 1e-6;
+      const oscilacion = interrumpido ? null : occlusionPressureSwing(o.samples);
+      values.dPocc = mkSample('dPoccHold', oscilacion?.deltaCmH2O ?? null, 'cmH2O', {
+        ...base,
+        quality: oscilacion ? 'valid' : 'invalid',
+        reason: oscilacion
+          ? 'Pva mínima − PEEP total antes del esfuerzo (oclusión espiratoria)'
+          : interrumpido
+            ? reason
+            : 'sinEsfuerzoDetectado',
       });
     }
     const result: ProcedureResult = {

@@ -8,6 +8,7 @@ import {
   DEFAULT_VC_SETTINGS,
   EXP_HOLD_RULE,
   INSP_HOLD_RULE,
+  P01_RULE,
   VC_ADULT_CROSS_LIMITS,
   VC_ADULT_RULES,
 } from './adulto-referencia/settings';
@@ -21,7 +22,7 @@ export const REFERENCE_PROFILE: ProfileSpec = {
   rules: VC_ADULT_RULES,
   crossLimits: VC_ADULT_CROSS_LIMITS,
   alarmLimitRules: ALARM_LIMIT_RULES,
-  holdRules: { inspHold: INSP_HOLD_RULE, expHold: EXP_HOLD_RULE },
+  holdRules: { inspHold: INSP_HOLD_RULE, expHold: EXP_HOLD_RULE, p01: P01_RULE },
   defaults: { settings: DEFAULT_VC_SETTINGS, alarmLimits: DEFAULT_ALARM_LIMITS },
   enabledModes: PROFILE.enabledModes,
   audioPauseMs: PROFILE.audioPauseMs,
