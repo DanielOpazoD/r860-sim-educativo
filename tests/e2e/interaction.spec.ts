@@ -923,6 +923,66 @@ test.describe('CUR · comparación antes/después', () => {
   });
 });
 
+test.describe('CUR-07 · con la referencia a la vista, los ejes no se mueven salvo para no recortar', () => {
+  const escala = (page: Page) => page.evaluate(() => window.__ventila.waveBounds!);
+  const simMs = (page: Page, ms: number) =>
+    page.waitForFunction((t) => (window.__ventila.frame?.simTimeMs ?? 0) >= t, ms, { timeout: 40_000 });
+
+  test('SC-01: de VT 500 a 625 los ejes se mantienen y el pico de volumen sube ≥ 1,2× en el panel', async ({ page }) => {
+    await open(page, { scenario: 'SC-01', speed: 4, instructor: 0, autopause: 20_000 });
+    await simMs(page, 20_000);
+    await openPersonalization(page);
+    await page.click('#wave-ref-button');
+    await closePersonalization(page);
+    await expect.poll(() => page.evaluate(() => window.__ventila.waveRef)).not.toBeNull();
+    const antes = await escala(page);
+    expect(antes.bounds).toMatchObject({ pressure: 25, flow: 60, volume: 600 });
+    await page.click('[data-setting-quick="vt"]');
+    for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowUp');
+    await expect(page.locator('#quick-value')).toHaveValue('625');
+    await page.keyboard.press('Enter');
+    // 625 mL no caben bajo el techo de 600: el eje de volumen crece al confirmar, antes de que la curva se recorte, y
+    // lo avisa. Presión y flujo siguen cabiendo y no se mueven.
+    await expect.poll(async () => (await escala(page)).bounds.volume).toBe(800);
+    const alConfirmar = await escala(page);
+    expect(alConfirmar.avisos).toEqual(['volume']);
+    await page.locator('#sim-pause').click();
+    await simMs(page, 33_000);
+    const despues = await escala(page);
+    expect(despues.alcance.volume, 'ya se ven respiraciones de 625 mL').toBeGreaterThan(620);
+    expect(despues.bounds, 'los ejes no se movieron con las respiraciones nuevas').toEqual(alConfirmar.bounds);
+    expect({ pressure: despues.bounds.pressure, flow: despues.bounds.flow }).toEqual({
+      pressure: antes.bounds.pressure,
+      flow: antes.bounds.flow,
+    });
+    // Altura del pico de volumen en el panel, desde su suelo: 500 mL al confirmar, 625 mL después, con los mismos ejes.
+    const altura = (e: typeof antes, picoMl: number) => (picoMl - e.bounds.minVolume) / (e.bounds.volume - e.bounds.minVolume);
+    expect(altura(despues, despues.alcance.volume) / altura(alConfirmar, alConfirmar.alcance.volume)).toBeGreaterThanOrEqual(1.2);
+  });
+
+  test('«Restrictivo»: la respiración de transición no lleva el eje de flujo más allá de ±120', async ({ page }) => {
+    // Al empezar la espiración (29,06 s) el transitorio es el mayor: con la escala de antes, ±160 durante una ventana.
+    await open(page, { scenario: 'SC-01', speed: 4, instructor: 1, autopause: 29_060 });
+    await simMs(page, 29_060);
+    await showPanel(page, 'patient');
+    await page.locator('#patient-profiles [data-profile="stiff"]').click();
+    await expect
+      .poll(() => page.evaluate(() => (window.__ventila.frame as unknown as { truth: { patient: { crs: number } } }).truth.patient.crs))
+      .toBe(0.025);
+    await page.evaluate(() => {
+      const w = window as unknown as { __maxFlujo: number };
+      w.__maxFlujo = 0;
+      setInterval(() => (w.__maxFlujo = Math.max(w.__maxFlujo, window.__ventila.waveBounds?.bounds.flow ?? 0)), 20);
+    });
+    await page.locator('#sim-pause').click();
+    await simMs(page, 43_500);
+    const maxFlujo = await page.evaluate(() => (window as unknown as { __maxFlujo: number }).__maxFlujo);
+    expect(maxFlujo).toBeLessThanOrEqual(120);
+    // El paciente nuevo sí hace crecer el eje: su flujo espiratorio (≈ 82 L/min) no cabía en ±60.
+    expect((await escala(page)).bounds.flow).toBe(100);
+  });
+});
+
 test.describe('EXM · modo examen', () => {
   test('los valores medidos se ocultan hasta que el alumno los estima', async ({ page }) => {
     await open(page, { speed: 4 });
