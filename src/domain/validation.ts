@@ -273,7 +273,14 @@ export function validatePatientParams(p: {
   eVisc?: number;
   tauViscS?: number;
   sigmoid?: { b: number; c: number; d: number };
-  recruit?: { frac: number; pOpen: number; pClose: number; tauOpenS: number; tauCloseS: number };
+  recruit?: {
+    frac: number;
+    pOpen: number;
+    pClose: number;
+    tauOpenS: number;
+    tauCloseS: number;
+    dist?: { n: number; pOpenSd: number; pCloseSd: number };
+  };
   efl?: { pcrit: number; rusFraction: number };
   rExpVolumeDep?: { gain: number; vRefL: number };
   second?: { crs: number; rInsp: number; rExp: number };
@@ -442,6 +449,17 @@ export function validatePatientParams(p: {
       if (rc.pClose < 0 || rc.pClose >= rc.pOpen) r.push('Presión de cierre debe quedar entre 0 y la de apertura');
       if (rc.tauOpenS < 0.05 || rc.tauOpenS > 60) r.push('Constante de reclutamiento fuera de 0.05–60 s');
       if (rc.tauCloseS < 0.05 || rc.tauCloseS > 600) r.push('Constante de desreclutamiento fuera de 0.05–600 s');
+      const d = rc.dist;
+      if (d !== undefined) {
+        if (!d || typeof d !== 'object' || ![d.n, d.pOpenSd, d.pCloseSd].every((x) => typeof x === 'number' && Number.isFinite(x)))
+          r.push('Distribución del reclutamiento inválida');
+        else {
+          // 12 clases: el tope de `MAX_RECRUIT_CLASSES` del motor (el dominio no lo importa).
+          if (!Number.isInteger(d.n) || d.n < 1 || d.n > 12) r.push('Número de clases reclutables fuera de 1–12');
+          if (d.pOpenSd < 0 || d.pOpenSd > 15) r.push('Dispersión de la apertura fuera de 0–15 cmH2O');
+          if (d.pCloseSd < 0 || d.pCloseSd > 15) r.push('Dispersión del cierre fuera de 0–15 cmH2O');
+        }
+      }
     }
   }
   if (Math.min(p.rInsp, p.rExp) * p.crs < 1e-3) r.push('tau = R·C menor que 1 ms');

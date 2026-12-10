@@ -135,8 +135,21 @@ export interface PatientParams {
    * la fracción reclutada (0–1): reclutar suma compliance y baja el retroceso elástico al mismo volumen.
    * Sólo la unidad principal; la segunda queda lineal fija (simplificación declarada). Ausente = sin
    * reclutamiento, exactamente el modelo de siempre.
+   *
+   * `dist` reparte la capacidad ganable en `n` clases de igual peso con umbrales dispersos: aperturas en los cuantiles
+   * de una normal de media `pOpen` y desviación `pOpenSd`, cierres en los de una de media `pClose` y desviación
+   * `pCloseSd`, emparejados de forma comonótona (lo que abre tarde cierra pronto). Cada clase abre y cierra con la
+   * misma regla y las mismas constantes de tiempo; la capacidad efectiva usa la fracción abierta media. Sin `dist`
+   * (o con n = 1), un solo par de umbrales: exactamente el modelo anterior.
    */
-  recruit?: { frac: number; pOpen: CmH2O; pClose: CmH2O; tauOpenS: number; tauCloseS: number };
+  recruit?: {
+    frac: number;
+    pOpen: CmH2O;
+    pClose: CmH2O;
+    tauOpenS: number;
+    tauCloseS: number;
+    dist?: { n: number; pOpenSd: CmH2O; pCloseSd: CmH2O };
+  };
   /**
    * Limitación al flujo espiratorio (resistor de Starling). Cuando la presión en la vía aérea cae por debajo de
    * `pcrit`, el segmento colapsable se estrecha y el flujo deja de depender de la presión aguas abajo: queda fijado

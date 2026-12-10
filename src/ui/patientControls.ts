@@ -152,6 +152,8 @@ export const PHYS: Record<string, PhysSpec> = {
                 pClose: fr.truth.patient.recruit?.pClose ?? 10,
                 tauOpenS: fr.truth.patient.recruit?.tauOpenS ?? 0.5,
                 tauCloseS: fr.truth.patient.recruit?.tauCloseS ?? 5,
+                // Los umbrales dispersos del escenario (CC-10) se conservan al mover la capacidad.
+                ...(fr.truth.patient.recruit?.dist ? { dist: fr.truth.patient.recruit.dist } : {}),
               },
       },
     }),
