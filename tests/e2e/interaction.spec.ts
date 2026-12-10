@@ -988,6 +988,24 @@ test.describe('EXM · modo examen', () => {
   });
 });
 
+test.describe('LEC-E · lectura en vivo', () => {
+  test('SC-24 nombra el disparo reverso bajo el equipo; en examen y con las ayudas apagadas se oculta', async ({ page }) => {
+    await open(page, { scenario: 'SC-24', speed: 4 });
+    const lectura = page.locator('#live-reading');
+    // Antes de los 40 s todas las respiraciones son de la máquina: la única lectura es la contracción evocada.
+    await expect(lectura).toBeVisible({ timeout: 20_000 });
+    await expect(lectura).toContainText('Disparo reverso');
+    await expect(lectura).toContainText('sedación');
+    await toggleExam(page);
+    await expect(lectura).toBeHidden();
+    await toggleExam(page);
+    await expect(lectura).toBeVisible();
+    await page.locator('#wave-aids-toggle').click();
+    await expect(page.locator('#wave-aids-toggle')).toHaveAttribute('aria-pressed', 'false');
+    await expect(lectura).toBeHidden();
+  });
+});
+
 test.describe('EXM · ubicación del modo examen', () => {
   test('el interruptor vive en el menú «…» y no en el monitor', async ({ page }) => {
     await open(page);
