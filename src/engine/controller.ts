@@ -3,7 +3,16 @@ import { deriveVcTiming, type DerivedTiming } from '../domain/validation';
 import { sToMs } from '../domain/units';
 import type { EffortGenerator } from './effort';
 import { cardiacPressure, type PatientModel } from './patient';
-import { constanteEspiratoria, indiceDeEstres, PLATEAU_DRIFT_RATE_CMH2O_S, PLATEAU_REVERSAL_CMH2O, plateauQuality } from './breathAnalysis';
+import {
+  constanteEspiratoria,
+  indiceDeEstres,
+  OCCLUSION_EFFORT_DROP_CMH2O,
+  occlusionEffortOnset,
+  P01_WINDOW_S,
+  PLATEAU_DRIFT_RATE_CMH2O_S,
+  PLATEAU_REVERSAL_CMH2O,
+  plateauQuality,
+} from './breathAnalysis';
 import type { BreathAccum, ControllerEvent, HoldKind, HoldOutcome, HoldRequest, HoldRun } from './controllerTypes';
 import {
   PEEP_REGULATOR_DROOP_CMH2O_S_L,
@@ -36,6 +45,9 @@ import {
   PEEPE_TRACE_S,
   RISE_TIME_TAU_FRACTION,
   VC_COMPENSACION_PASO_MAX,
+  P01_FLUJO_OCLUSION_LPS,
+  P01_ESPIRACION_MIN_S,
+  P01_ESPIRACIONES_MAX,
 } from './ventilatorConstants';
 
 const EPS = 1e-9;
@@ -72,6 +84,8 @@ export class VcController {
   /** Última Pva de una espiración SIN ocluir: es la PEEPe de referencia de la respiración siguiente. */
   private lastExpPaw: number | null = null;
   private hold: HoldRun | null = null;
+  /** Espiraciones que terminaron con la P0.1 en cola sin haber podido ocluir (disparó el paciente con flujo saliendo). */
+  private p01Intentos = 0;
   private manualRequested = false;
   /** Disparo detectado y pendiente de servir cuando pase el retardo de respuesta. */
   private triggerPending: { atS: number; next: BreathType; delayS: number } | null = null;
@@ -270,7 +284,10 @@ export class VcController {
     // dejaba la orden en cola para siempre, sin ventilar y con el flujo en NaN (auditoría).
     if (req.kind === 'expHold' && !this.breath)
       return { accepted: false, reason: 'Sin respiración en curso: pide el bloqueo espiratorio después del primer ciclo' };
+    if (req.kind === 'p01' && !this.breath)
+      return { accepted: false, reason: 'Sin respiración en curso: pide la P0.1 después del primer ciclo' };
     this.holdRequest = req;
+    this.p01Intentos = 0;
     return { accepted: true };
   }
 
@@ -401,7 +418,8 @@ export class VcController {
         return Math.max(0, (this.breath?.tInspTargetS ?? t.tInspS) - this.tBreath);
       case 'holdInsp':
       case 'holdExp':
-        return Math.max(0, (this.hold?.req.durationS ?? 0) - this.tPhase);
+        // P0.1 con esfuerzo detectado: la oclusión acaba 100 ms después de su inicio, aunque pase de la espera máxima.
+        return Math.max(0, (this.hold?.p01FinS ?? this.hold?.req.durationS ?? 0) - this.tPhase);
       // El temporizador de FR gobierna la siguiente obligatoria: el tiempo no usado por una inspiración acortada (Pmáx) va a la espiración (P).
       case 'exp': {
         const pendiente = this.triggerPending
@@ -486,10 +504,14 @@ export class VcController {
    * El punto de partida es el gas que de verdad hay en el circuito (`vCirc`), no la Pva del paso anterior: con tejido
    * viscoelástico esa Pva incluye Pvisc, que no es presión del gas comprimido, y cada paso de una oclusión creaba o
    * destruía Cc·Pvisc de gas hasta divergir (auditoría: +1,6 L en un bloqueo de 2 s con Cc 2 y E2 3).
+   *
+   * Devuelve lo que el latido baja la Pva en este paso: sin circuito, el latido entero; con circuito, la diferencia entre
+   * el equilibrio sin latido y con él, con el mismo gas (≈ latido/(1 + Cc·E): el circuito reparte también el latido).
    */
-  private occludeCircuit(h: number): void {
+  private occludeCircuit(h: number): number {
+    const latido = this.cardiacAt(this.simT + h);
     const cc = this.patient.circuitComplianceL;
-    if (cc <= 0 || !(h > 0)) return;
+    if (cc <= 0 || !(h > 0)) return latido;
     const p = this.patient;
     const gas = this.vCirc;
     const pm = this.pmusAt(this.simT + h);
@@ -497,23 +519,27 @@ export class VcController {
     // (cuerpo de Maxwell: un salto de volumen carga el resorte E2); con dos, absorbCompressed relaja al instante y queda
     // la estática equilibrada.
     const pAlv = (dV: number): number => (p.hasSecond ? p.equilibratedPressure(p.v + dV, p.v2) : p.pel(p.v + dV));
-    const f = (py: number): number => pAlv(gas - cc * py) - pm - py;
-    const py0 = gas / cc;
-    let lo = py0 - 20,
-      hi = py0 + 20;
-    for (let i = 0; i < 60 && f(lo) < 0; i++) lo -= Math.max(1, Math.abs(lo));
-    for (let i = 0; i < 60 && f(hi) > 0; i++) hi += Math.max(1, Math.abs(hi));
-    for (let i = 0; i < 48; i++) {
-      const mid = (lo + hi) / 2;
-      if (f(mid) > 0) lo = mid;
-      else hi = mid;
-    }
-    const py = (lo + hi) / 2;
+    const equilibrio = (pmus: number): number => {
+      const f = (py: number): number => pAlv(gas - cc * py) - pmus - py;
+      const py0 = gas / cc;
+      let lo = py0 - 20,
+        hi = py0 + 20;
+      for (let i = 0; i < 60 && f(lo) < 0; i++) lo -= Math.max(1, Math.abs(lo));
+      for (let i = 0; i < 60 && f(hi) > 0; i++) hi += Math.max(1, Math.abs(hi));
+      for (let i = 0; i < 48; i++) {
+        const mid = (lo + hi) / 2;
+        if (f(mid) > 0) lo = mid;
+        else hi = mid;
+      }
+      return (lo + hi) / 2;
+    };
+    const py = equilibrio(pm);
     const dV = gas - cc * py;
     if (Math.abs(dV) > 1e-12) {
       p.absorbCompressed(dV);
       this.vCirc = gas - dV; // lo que sale del circuito es exactamente lo que entra al pulmón
     }
+    return latido === 0 ? 0 : equilibrio(pm - latido) - py;
   }
 
   /** Integra hasta h segundos en la fase actual; devuelve el tiempo efectivamente integrado (menor si hubo cruce de umbral). */
@@ -737,7 +763,7 @@ export class VcController {
     const effortStart = this.effortAt(this.simT);
     const pmusStart = effortStart + this.cardiacAt(this.simT);
     p.integrateFlowSource(0, h, pmusStart); // oclusión del ventilador: puede salir gas por fuga y redistribuirse entre unidades
-    this.occludeCircuit(h); // el gas comprimido en el circuito pasa al pulmón y la meseta cae un poco más
+    const latidoEnPva = this.occludeCircuit(h); // el gas comprimido en el circuito pasa al pulmón y la meseta cae un poco más
     // Con dos unidades la presión de la vía aérea es la del NODO (media ponderada por conductancias), no la de una de ellas.
     const effortEnd = this.effortAt(this.simT + h);
     const pmusEnd = effortEnd + this.cardiacAt(this.simT + h);
@@ -748,13 +774,70 @@ export class VcController {
       if (effortDuringOcclusion) this.breath.effortDuringPause = true;
     }
     if (this.hold) {
-      this.hold.samples.push({ t: this.tPhase + h, paw: this.paw });
+      // Con lo que el latido baja la Pva en ese instante: el simulador lo conoce y la lectura del esfuerzo lo resta (un
+      // equipo real, no). Con circuito compresible no es el latido entero: el circuito lo reparte como al músculo.
+      this.hold.samples.push({ t: this.tPhase + h, paw: this.paw, latido: latidoEnPva });
       // Toda la maniobra, incluido el arranque que el filtro de estabilidad descarta.
       if (effortDuringOcclusion) this.hold.effortDuringHold = true;
       if (this.paw >= s.pmax) this.hold.pmaxHit = true;
+      if (this.hold.req.kind === 'p01') this.vigilarEsfuerzoOcluido(this.hold);
     }
     if (this.phase === 'inspPause' && this.paw >= s.pmax) this.transition = () => this.onPmax();
     return h;
+  }
+
+  /**
+   * P0.1 en curso: se busca el esfuerzo en la Pva ocluida, sólo con lo que vería el equipo (la presión). Con un inicio
+   * visible, la oclusión termina 100 ms después (o ya, si la detección llegó más tarde: un esfuerzo lento cruza el
+   * umbral pasados los 100 ms), aunque su base no valga: entonces la lectura sale inválida con el motivo. Ese inicio se
+   * guarda en `p01Scan` y es el que se publica.
+   */
+  private vigilarEsfuerzoOcluido(hold: HoldRun): void {
+    if (hold.p01FinS !== null) return;
+    const ultima = hold.samples.at(-1);
+    const pva = ultima ? ultima.paw + (ultima.latido ?? 0) : this.paw; // sin latido
+    hold.pawMax = Math.max(hold.pawMax, pva);
+    if (hold.pawMax - pva < OCCLUSION_EFFORT_DROP_CMH2O) return;
+    const scan = occlusionEffortOnset(hold.samples);
+    hold.p01Scan = scan;
+    if (scan.onset) hold.p01FinS = Math.max(this.tPhase + EPS, scan.onset.tS + P01_WINDOW_S);
+    // Esfuerzo que ya venía en curso al ocluir: se espera otra caída desde aquí. Si la caída sólo está pendiente de
+    // confirmar (sin latido ni deriva aún no llega a 1 cmH₂O), el máximo no se toca: rebajarlo a la Pva ya hundida dejaba
+    // al resto de un esfuerzo de 1,2–1,5 cmH₂O sin volver a caer el umbral, y la P0.1 acababa «sin esfuerzo detectado».
+    else if (!scan.pendingConfirmation) hold.pawMax = pva;
+  }
+
+  /**
+   * Esfuerzo de la oclusión para publicar. La P0.1 publica el inicio con el que se cerró (el mismo, no otro buscado
+   * ahora); si no lo hubo, la oclusión entera dice por qué (fuga, esfuerzo en curso al ocluir o ninguno). El bloqueo
+   * espiratorio lo busca ahora en toda la oclusión.
+   */
+  private esfuerzoDeLaOclusion(hold: HoldRun): HoldOutcome['occlusion'] {
+    if (hold.req.kind === 'inspHold') return null;
+    if (hold.req.kind === 'p01' && hold.p01FinS !== null && hold.p01Scan) return hold.p01Scan;
+    if (hold.req.kind === 'p01') return { ...occlusionEffortOnset(hold.samples), onset: null };
+    return occlusionEffortOnset(hold.samples, true);
+  }
+
+  /**
+   * P0.1 en cola: se ocluye en la espiración en cuanto el flujo que sale es casi nulo (secuencia P del simulador, que
+   * mira el flujo sin saber del músculo), antes de que el esfuerzo siguiente empiece; así la oclusión ve el esfuerzo
+   * desde su inicio. Si el flujo se anula porque el esfuerzo ya tira del gas, la oclusión empieza con él en curso y la
+   * lectura lo dice («esfuerzo en curso al ocluir» o base inválida).
+   */
+  private vigilarOclusionP01(h: number): void {
+    if (this.holdRequest?.kind !== 'p01' || !this.breath || this.transition || this.triggerPending || this.manualRequested) return;
+    // Flujo saliendo casi nulo, y nada entrando: con el paciente ya tirando de gas la oclusión empezaría a mitad del esfuerzo.
+    if (this.tPhase + h < P01_ESPIRACION_MIN_S || this.q < -P01_FLUJO_OCLUSION_LPS || this.q > 0) return;
+    this.transition = () => {
+      // Lo que endExpiration hace al cerrar una espiración: la PEEPe es la Pva de este instante, sin disparo.
+      if (this.breath) this.breath.peepeEnd = this.paw;
+      this.lastExpPaw = this.paw;
+      this.qDemandFilt = 0;
+      this.expPawTrace = [];
+      this.lastTriggerDetectedS = null;
+      this.beginHold();
+    };
   }
 
   /** Espiración: fuente de presión a PEEP, apertura de la válvula y detección del disparo. */
@@ -824,6 +907,7 @@ export class VcController {
     this.expPawTrace.push({ t: this.simT + h, paw: this.paw });
     while (this.expPawTrace.length && (this.expPawTrace[0] as { t: number }).t < this.simT + h - PEEPE_TRACE_S) this.expPawTrace.shift();
     this.vigilarDisparo(h, peep, qEnd);
+    this.vigilarOclusionP01(h);
     return h;
   }
 
@@ -1043,6 +1127,32 @@ export class VcController {
         simTimeS: this.simT,
       });
     }
+    // P0.1 en cola que no encontró el flujo anulado: si la espiración la cierra el temporizador, se ocluye al final, como
+    // el bloqueo espiratorio; si la cierra el paciente, su esfuerzo ya empezó y la P0.1 espera a la espiración siguiente
+    // (U-28: la orden en cola no se pierde), hasta P01_ESPIRACIONES_MAX; después se rechaza con motivo.
+    if (this.holdRequest?.kind === 'p01') {
+      const req = this.holdRequest;
+      if (!this.breath) {
+        this.holdRequest = null;
+        this.events.push({
+          type: 'rejected',
+          what: `hold:${req.procedureId}`,
+          reason: 'Sin respiración en curso: P0.1 no elegible',
+          simTimeS: this.simT,
+        });
+      } else if (next === 'mandatory' || next === 'backup') {
+        this.beginHold();
+        return;
+      } else if (++this.p01Intentos >= P01_ESPIRACIONES_MAX) {
+        this.holdRequest = null;
+        this.events.push({
+          type: 'rejected',
+          what: `hold:${req.procedureId}`,
+          reason: `El paciente disparó antes de que el flujo espiratorio se anulara en ${P01_ESPIRACIONES_MAX} espiraciones: P0.1 no elegible`,
+          simTimeS: this.simT,
+        });
+      }
+    }
     this.startBreath(next);
   }
 
@@ -1086,6 +1196,9 @@ export class VcController {
       pmaxHit: false,
       peepeBefore: this.paw,
       effortDuringHold: Math.abs(this.effortAt(this.simT)) > 0.05,
+      p01FinS: null,
+      pawMax: Number.NEGATIVE_INFINITY,
+      p01Scan: null,
     };
     this.phase = req.kind === 'inspHold' ? 'holdInsp' : 'holdExp';
     this.tPhase = 0;
@@ -1133,6 +1246,8 @@ export class VcController {
       // resta y el resultado ya no es del pulmón.
       constantFlowInsp: b.flowSamples.length > 0 && !b.plimitReached && !b.effortInFlow,
       peepeBeforeOcclusion: hold.peepeBefore,
+      samples: hold.samples,
+      occlusion: this.esfuerzoDeLaOclusion(hold),
       vAbsEndL: this.patient.vTotal,
       pmusEnd: this.effortAt(this.simT),
       vAbsBreathStartL: b.vAbsStart,
@@ -1144,7 +1259,19 @@ export class VcController {
       this.tPhase = 0;
       this.peepHeldS = 0;
       this.peepDemostrada = false;
-    } else this.startBreath('mandatory');
+    } else if (hold.req.kind === 'p01' && hold.p01FinS !== null && !cancelled) this.reanudarTrasP01();
+    else this.startBreath('mandatory');
+  }
+
+  /** Tras una P0.1 con esfuerzo, el paciente está a mitad de su inspiración: la respiración que sigue es la que dispara. */
+  private reanudarTrasP01(): void {
+    const s = this.settings;
+    const next: BreathType = s.mode === 'CPAP_PS' ? 'spontaneous' : s.assistControl ? 'assisted' : 'mandatory';
+    if (this.apnea && next === 'spontaneous') {
+      this.apnea = false;
+      this.events.push({ type: 'apneaEnded', simTimeS: this.simT, breathId: `b${this.breathSeq + 1}` });
+    }
+    this.startBreath(next);
   }
 
   private startBreath(type: BreathType): void {

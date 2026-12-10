@@ -117,9 +117,11 @@ export const RETARDOS_S = {
  * Alarmas que no se habilitan mientras dura un bloqueo (D, URM SW10 8-8, notas 1 y 2 de la lista): apnea, VMesp bajo y
  * FR baja en los dos; Ppico baja sólo en el espiratorio.
  */
-const NO_HABILITADAS_EN_BLOQUEO: Record<'inspHold' | 'expHold', readonly string[]> = {
+const NO_HABILITADAS_EN_BLOQUEO: Record<'inspHold' | 'expHold' | 'p01', readonly string[]> = {
   inspHold: ['apnea', 'mveLow', 'rrLow'],
   expHold: ['apnea', 'mveLow', 'rrLow', 'ppeakLow'],
+  // La P0.1 es una oclusión espiratoria: se le aplica lo del bloqueo espiratorio (P; la lista del equipo no la nombra).
+  p01: ['apnea', 'mveLow', 'rrLow', 'ppeakLow'],
 };
 /** Filtros del equipo (D, URM SW10 8-25 y 8-26, «Alarm filters»): con la primera activa, las otras salen de la lista. */
 export const FILTROS: Record<string, readonly string[]> = {
@@ -160,7 +162,7 @@ export class AlarmEngine {
   /** Hasta cuándo (ms de simulación) cada alarma no puede activarse por un retardo del equipo. */
   private retenidaHasta = new Map<string, number>();
   /** Bloqueo en curso: sus alarmas no habilitadas no se activan. */
-  private bloqueo: 'inspHold' | 'expHold' | null = null;
+  private bloqueo: 'inspHold' | 'expHold' | 'p01' | null = null;
   /** VTesp medido de las últimas respiraciones (L), para la persistencia de VTesp bajo. */
   private vteRecientes: number[] = [];
   /** Respiraciones de volumen seguidas con el VT inspirado corto, para «VT no entregado». */
@@ -220,7 +222,7 @@ export class AlarmEngine {
   }
 
   /** Empieza un bloqueo: sus alarmas no habilitadas quedan fuera mientras dura. */
-  onHoldStart(kind: 'inspHold' | 'expHold'): void {
+  onHoldStart(kind: 'inspHold' | 'expHold' | 'p01'): void {
     this.bloqueo = kind;
   }
   /** Termina un bloqueo: VMesp bajo, FR baja y FiO2 esperan 60 s. */

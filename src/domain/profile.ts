@@ -17,7 +17,8 @@ export interface ProfileSpec {
   rules: Record<SettingsKey, SettingRule>;
   crossLimits: CrossLimits;
   alarmLimitRules: Record<keyof AlarmLimits, SettingRule>;
-  holdRules: { inspHold: SettingRule; expHold: SettingRule };
+  /** Duración de cada bloqueo; en la P0.1, la espera máxima del esfuerzo con la vía ocluida. */
+  holdRules: { inspHold: SettingRule; expHold: SettingRule; p01: SettingRule };
   defaults: { settings: VcSettings; alarmLimits: AlarmLimits };
   enabledModes: readonly VentMode[];
   /** Pausa de audio (ms). */

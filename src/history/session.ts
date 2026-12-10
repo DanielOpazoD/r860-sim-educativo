@@ -1,4 +1,4 @@
-import { COMMAND_TYPES, type Command, type CommandLogEntry } from '../domain/commands';
+import { COMMAND_TYPES, HOLD_KINDS, type Command, type CommandLogEntry } from '../domain/commands';
 import type { Actor, BreathRecord } from '../domain/types';
 import { Simulator, type SimulatorInit } from '../engine/simulator';
 import { ACCEPTED_ENGINE_VERSIONS, ENGINE_VERSION, SESSION_SCHEMA_VERSION } from '../engine/version';
@@ -224,7 +224,10 @@ export function importSession(text: string): ImportResult {
         errors.push(`commands[${i}]: params ausente`);
       else if (['setPatient', 'setEffort'].includes(cmd.type) && cmd.replace !== undefined && typeof cmd.replace !== 'boolean')
         errors.push(`commands[${i}]: replace debe ser booleano`);
-      else if (cmd.type === 'requestHold' && (typeof cmd.durationS !== 'number' || !['inspHold', 'expHold'].includes(String(cmd.kind))))
+      else if (
+        cmd.type === 'requestHold' &&
+        (typeof cmd.durationS !== 'number' || !(HOLD_KINDS as readonly string[]).includes(String(cmd.kind)))
+      )
         errors.push(`commands[${i}]: bloqueo inválido`);
       if (!['learner', 'instructor', 'scenario', 'system', 'controller'].includes(String(e.actor)))
         errors.push(`commands[${i}].actor inválido`);
