@@ -34,6 +34,10 @@
   color: inherit;
   text-decoration: underline;
 }
+/* Mecánica oculta (examen o caso sin resolver): el número dice «?» y el deslizador no se ve, porque su posición diría el valor. */
+.phys-field.masked input[type='range'] {
+  visibility: hidden;
+}
 .aula-kicker {
   font-size: var(--type-2xs);
   font-weight: 600;

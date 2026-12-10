@@ -1119,6 +1119,50 @@ test.describe('LEC-D · la lectura en vivo no responde por el alumno', () => {
   });
 });
 
+test.describe('EXM · la mecánica del paciente no se ve en el examen ni durante un caso', () => {
+  test('CC-01 en examen: el panel Paciente y «Datos del modelo» muestran «?» en la mecánica (ni R 25 ni τ)', async ({ page }) => {
+    await open(page, { scenario: 'CC-01', speed: 4 });
+    await expect.poll(async () => (await frame(page)).simTimeMs, { timeout: 20_000 }).toBeGreaterThan(2000);
+    await toggleExam(page);
+    await showPanel(page, 'patient');
+    const controles = page.locator('#patient-controls');
+    const valores = (): Promise<string[]> => controles.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    await expect(controles).not.toContainText('25');
+    expect(await valores()).not.toContain('25');
+    expect(await controles.locator('[data-phys-number]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual([
+      '?',
+      '?',
+      '?',
+      '?',
+    ]);
+    await expect(page.locator('#mech-hidden-note')).toContainText('Modo examen');
+    // En el examen no hay «Mostrar valores».
+    await expect(page.locator('#show-values')).toBeHidden();
+    await openModelData(page);
+    for (const id of ['#truth-tauin', '#truth-tau', '#truth-auto', '#truth-clocal']) await expect(page.locator(id)).toHaveText('?');
+    await expect(page.locator('#flyout-model')).not.toContainText(/\d,\d\d s/);
+    await expect(page.locator('#flyout-model .mini-muscle')).toBeHidden();
+  });
+
+  test('CC-01 fuera del examen: la mecánica queda tras «Mostrar valores», que cuenta como ayuda', async ({ page }) => {
+    await open(page, { scenario: 'CC-01', speed: 4 });
+    await expect.poll(async () => (await frame(page)).simTimeMs, { timeout: 20_000 }).toBeGreaterThan(2000);
+    await showPanel(page, 'patient');
+    const resistencia = page.locator('#patient-controls [data-phys-number="resistance"]');
+    await expect(resistencia).toHaveValue('?');
+    await expect(resistencia).not.toBeEditable();
+    await expect(page.locator('#patient-controls [data-phys-range="resistance"]')).toBeDisabled();
+    await page.locator('#show-values').click();
+    await expect(resistencia).toHaveValue('25');
+    await expect(page.locator('#mech-hidden-note')).toBeHidden();
+    const progreso = await page.evaluate(() => JSON.parse(localStorage.getItem('ventila.cases') ?? '{}'));
+    expect(progreso['CC-01']).toMatchObject({ valoresVistos: true });
+    // Fuera de un caso, sin examen, la mecánica está a la vista.
+    await page.locator('#case-lock-note [data-action="freeExplore"]').click();
+    await expect(page.locator('#patient-controls [data-phys-number="resistance"]')).toHaveValue('10');
+  });
+});
+
 test.describe('EXM · ubicación del modo examen', () => {
   test('el interruptor vive en el menú «…» y no en el monitor', async ({ page }) => {
     await open(page);
