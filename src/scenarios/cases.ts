@@ -411,14 +411,14 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'Presión motriz < 15 cmH₂O',
           test: 'drivingBelow',
           params: { max: 15 },
-          hint: 'Presión motriz alta o sin medir: mira VT y si la FR deja vaciar.',
+          hint: 'Presión motriz alta o sin medir: mira el VT y la FR.',
         },
         {
           id: 'ph',
           text: 'pH de equilibrio entre 7,30 y 7,45',
           test: 'phEqRange',
           params: { min: 7.3, max: 7.45 },
-          hint: 'pH fuera de rango (por arriba o por abajo): ajusta VT y FR.',
+          hint: 'pH de equilibrio fuera de rango: ajusta VT y FR.',
         },
         { id: 'fr', text: 'FR de 35 o menos', test: 'rrMax', params: { max: 35 }, hint: 'La frecuencia pasa del máximo del protocolo.' },
         {
@@ -479,19 +479,19 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'antes',
           text: 'Mediste la Cstat a PEEP 5, antes de abrir',
           test: 'cstatBeforeOpening',
-          hint: 'Falta una Cstat antes de abrir; si ya abriste, reinicia.',
+          hint: 'Sin Cstat antes de abrir; si ya abriste, reinicia.',
         },
         {
           id: 'abre',
           text: 'Abriste el pulmón con una PEEP alta sostenida',
           test: 'lesson:recruitedFull',
-          hint: 'Pulmón cerrado ahora: ábrelo con PEEP alta y no bajes de más.',
+          hint: 'Pulmón cerrado ahora: ábrelo y no bajes de más.',
         },
         {
           id: 'despues',
           text: 'Tras abrir, a PEEP 9–12, Cstat ≥ 1,3 × la inicial',
           test: 'lesson:cstatDecremental',
-          hint: 'Falta una Cstat tras abrir, a la PEEP pedida, bien sobre la inicial.',
+          hint: 'Falta tras abrir una Cstat bien mayor que la inicial.',
         },
         {
           id: 'peep',
@@ -512,7 +512,7 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'DO₂ de equilibrio > 970 mL/min con FiO₂ 0,5 (arranca en ≈ 955)',
           test: 'do2EqMin',
           params: { min: 970, fio2Max: 0.5 },
-          hint: 'DO₂ baja: la PEEP más baja que deje el pulmón abierto, sin más FiO₂.',
+          hint: 'DO₂ baja: pulmón abierto, menor PEEP, sin subir FiO₂.',
         },
       ],
       reveal:
@@ -763,7 +763,7 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'pH de equilibrio ≥ 7,25',
           test: 'phEqRange',
           params: { min: 7.25, max: 7.6 },
-          hint: 'pH fuera de rango: ciclar antes no debe costar ventilación.',
+          hint: 'pH fuera de rango: ciclar no debe costar ventilación.',
         },
         {
           id: 'ets',

@@ -280,6 +280,13 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
         await page.locator('#instructor-case [data-action="checkCase"]').click();
         await expect(page.locator('#instructor-case .case-verdict')).toBeVisible();
         expect(await cabe(), `${id} comprobado a ${viewport.width}×${viewport.height}`).toEqual({ panel: true, titulo: true });
+        // Cada pista en una línea: una que salta a dos se come el margen del panel (CC-04 tiene seis criterios).
+        const enDosLineas = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('#instructor-case .case-checks li.no')]
+            .filter((li) => li.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(li).lineHeight))
+            .map((li) => li.textContent),
+        );
+        expect(enDosLineas, `${id} a ${viewport.width}×${viewport.height}`).toEqual([]);
         await page.locator('#instructor-case [data-action="showSolution"]').click();
         await expect(page.locator('#learn-case .case-solution')).toBeAttached();
         expect(await cabe(), `${id} con la solución a ${viewport.width}×${viewport.height}`).toEqual({ panel: true, titulo: true });
