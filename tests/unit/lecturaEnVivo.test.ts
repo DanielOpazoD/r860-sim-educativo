@@ -7,6 +7,7 @@ import type { EffortParams } from '../../src/domain/types';
 import { PATIENT_PROFILES, profileState } from '../../src/ui/patientProfiles';
 import {
   flujoAlFinalDeLaEspiracion,
+  HISTORIAL_LECTURA,
   lecturaAutoPeep,
   lecturasDeRespiracion,
   type ContextoLectura,
@@ -43,6 +44,7 @@ function leer(sim: Simulator, hastaMs: number, perturbar?: (sim: Simulator) => v
     pmax: fr.settings.pmax,
     expTriggerPct: fr.settings.expTriggerPct,
     peepi: fr.truth.peepiEndExp,
+    contraccionEvocada: (fr.truth.effort.reverse?.amplitude ?? 0) > 0,
   };
   const respiraciones: WaveBreath[] = sim.breaths.map((b) => ({
     breathId: b.breathId,
@@ -65,7 +67,7 @@ function leer(sim: Simulator, hastaMs: number, perturbar?: (sim: Simulator) => v
         puntos,
         disparos,
         c,
-        respiraciones.slice(Math.max(0, i - 3), Math.max(0, i - 1)),
+        respiraciones.slice(Math.max(0, i - 1 - HISTORIAL_LECTURA), Math.max(0, i - 1)),
       ),
     );
     flujoFinal.push(flujoAlFinalDeLaEspiracion(b, puntos));
@@ -191,8 +193,8 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     const conReverso = new Set(r.lecturas.filter((l) => l.kind === 'reverso').map((l) => l.breathId));
     expect(mandatorias.filter((b) => conReverso.has(b.breathId)).length).toBeGreaterThanOrEqual(0.8 * mandatorias.length);
     // Latencia 0,5 s y, tras la perturbación de los 40 s, 0,8 s: la frase da la de esa respiración.
-    expect(r.lecturas.find((l) => l.kind === 'reverso' && l.t < 40)!.porque).toMatch(/0,5\d s después.*sedación/);
-    expect(r.lecturas.find((l) => l.kind === 'reverso' && l.t > 42)!.porque).toMatch(/0,8\d s después/);
+    expect(r.lecturas.find((l) => l.kind === 'reverso' && l.t < 40)!.porque).toMatch(/0,5\d s tras cada insuflación.*sedación/);
+    expect(r.lecturas.find((l) => l.kind === 'reverso' && l.t > 42)!.porque).toMatch(/0,8\d s tras cada insuflación/);
     // Tras los 40 s la contracción sobrevive al ciclado y dispara apiladas: doble disparo, por disparo reverso.
     const dobles = r.lecturas.filter((l) => l.kind === 'doble');
     expect(dobles.length).toBeGreaterThanOrEqual(3);
@@ -264,6 +266,33 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     }
   });
 
+  it('el disparo reverso no se afirma sobre esfuerzos propios que caen a latencia fija al tocar la FR; con acoplamiento 1:2 sí', () => {
+    // Ninguno de estos pacientes tiene contracciones evocadas: con la FR igual o conmensurable con la del paciente, sus
+    // esfuerzos caen siempre a la misma latencia tras la mandatoria, igual que un reflejo, y la curva no los distingue.
+    const { patient, effort } = profileState(PATIENT_PROFILES.find((p) => p.id === 'weak')!);
+    const base = defaultInit({});
+    const casos: [string, Simulator][] = [
+      ['SC-05 FR 18 VC', escenario('SC-05', { rr: 18 })],
+      ['SC-05 FR 18 PC', escenario('SC-05', { mode: 'AC_PC', rr: 18 })],
+      ['SC-18 FR 18', escenario('SC-18', { rr: 18 })],
+      ['SC-19 A/C VC FR 16', escenario('SC-19', { mode: 'AC_VC', rr: 16 })],
+      ['CC-08 A/C VC FR 22', escenario('CC-08', { mode: 'AC_VC', rr: 22 })],
+      [
+        'Esfuerzo débil FR 20',
+        new Simulator(defaultInit({ patient, effort, settings: { ...base.settings, rr: 20, flowTrigger: 2 / 60 } }), REFERENCE_PROFILE),
+      ],
+    ];
+    for (const [nombre, sim] of casos) {
+      const r = leer(sim, 90_000);
+      expect(r.sim.breaths.filter((b) => b.type === 'mandatory').length, nombre).toBeGreaterThanOrEqual(15);
+      expect(cuenta(r.lecturas, 'reverso'), nombre).toBe(0);
+    }
+    // Con una contracción evocada en una de cada dos mandatorias, las mandatorias sin contracción no rompen la cadena.
+    const mitad = leer(escenario('SC-24', {}, { reverse: { amplitude: 8, delayS: 0.5, ratio: 2 } }), 60_000);
+    const mandatorias = mitad.sim.breaths.filter((b) => b.type === 'mandatory').length;
+    expect(respiracionesCon(mitad.lecturas, 'reverso')).toBeGreaterThanOrEqual(0.8 * (mandatorias / 2));
+  });
+
   it('el frenazo del flujo espiratorio con el esfuerzo vivo también delata el ciclado precoz (traza sintética)', () => {
     // Soporte que cicla a los 0,5 s con la Pmus aún en el 38 % de un pico que llega a los 1,5 s: el flujo sale a −30 L/min
     // y el esfuerzo lo frena hasta −10 (67 %). Ningún escenario lo produce hoy sin cumplir antes la regla del 50 %.
@@ -285,7 +314,15 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
       cyclingCause: 'flow',
       type: 'spontaneous',
     };
-    const c: ContextoLectura = { mode: 'CPAP_PS', peep: 5, flowTriggerLpm: 2, pmax: 40, expTriggerPct: 0.5, peepi: 0 };
+    const c: ContextoLectura = {
+      mode: 'CPAP_PS',
+      peep: 5,
+      flowTriggerLpm: 2,
+      pmax: 40,
+      expTriggerPct: 0.5,
+      peepi: 0,
+      contraccionEvocada: false,
+    };
     const ls = lecturasDeRespiracion(b, null, puntos, [0], c);
     expect(ls.map((l) => l.kind)).toEqual(['cicladoPrecoz']);
     expect(ls[0]!.porque).toMatch(/se frenó un 67 %.*Baja el % de ciclado/);

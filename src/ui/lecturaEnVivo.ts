@@ -36,6 +36,12 @@ export interface ContextoLectura {
   expTriggerPct: number;
   /** Auto-PEEP verdadera del modelo al final de la espiración (cmH₂O). */
   peepi: number;
+  /**
+   * El modelo tiene contracciones evocadas por la insuflación (disparo reverso programado). La forma de onda no basta
+   * para saberlo: un esfuerzo propio a la misma frecuencia que la FR cae a latencia fija tras cada mandatoria igual que
+   * uno evocado. Sin esto no se afirma un disparo reverso.
+   */
+  contraccionEvocada: boolean;
 }
 
 /** Un pulso de Pmus por encima de esto cuenta como esfuerzo (el perfil «Esfuerzo débil» mueve 3 cmH₂O; SC-05, 0,6). */
@@ -50,7 +56,7 @@ export const SIN_ESFUERZO_CMH2O = 0.2;
 // escenarios con esfuerzo; los dos que el pedido fijaba y daban falsos positivos están explicados donde se usan.
 /** Hambre de flujo: Pmus que cuenta como demanda mientras el equipo entrega su flujo fijo (cmH₂O). */
 export const HAMBRE_PMUS_CMH2O = 2;
-/** Hambre de flujo: cuánto tiene que caer la Pva bajo su valor al iniciar el flujo para no ser ruido (cmH₂O). */
+/** Hambre de flujo: cuánto tiene que caer la Pva bajo lo que ya había subido con el flujo para no ser ruido (cmH₂O). */
 export const HAMBRE_CAIDA_CMH2O = 1;
 /** Ciclado precoz: al ciclar, la Pmus sigue por encima de esta fracción de su pico… */
 export const PRECOZ_PMUS_FRAC = 0.5;
@@ -69,6 +75,15 @@ export const FIN_NEURAL_FRAC = 0.2;
 export const TARDIO_RETRASO_S = 0.3;
 /** Disparo reverso: latencia del pulso evocado tras el inicio de la insuflación mandatoria (s). */
 export const REVERSO_LATENCIA_S: readonly [number, number] = [0.2, 1.0];
+/** Disparo reverso: pulsos seguidos atados a la máquina con la misma latencia (el de esta respiración incluido). */
+export const REVERSO_CADENA = 3;
+/** Disparo reverso: cuánto puede variar la latencia entre esos pulsos (s). */
+export const REVERSO_LATENCIA_DELTA_S = 0.15;
+/**
+ * Respiraciones anteriores a la previa que necesita la lectura (`antes`): con acoplamiento 1:3 los dos pulsos evocados
+ * anteriores están 3 y 6 respiraciones de máquina atrás.
+ */
+export const HISTORIAL_LECTURA = 8;
 
 /** Flujo espiratorio que aún sale cuando empieza la inspiración siguiente (L/min): aire atrapado. */
 export const FLUJO_FIN_ESP_LPM = 3;
@@ -215,24 +230,38 @@ const esMaquina = (b: WaveBreath): boolean => b.type === 'mandatory' || b.type =
  * después de arrancar la insuflación. Devuelve el inicio y el pico del pulso evocado, o null.
  *
  * La latencia sola no basta: quien respira a su ritmo entre las respiraciones de la máquina tiene esfuerzos que caen en
- * esa ventana por azar (SC-18, con Rexp 60) o por ser su frecuencia un múltiplo de la programada (SC-10: 30/min sobre
- * 15/min). Lo que distingue al reflejo es que va atado a la máquina: el pulso anterior también empezó entre 0,2 y 1,0 s
- * después de una respiración de máquina (`historial`, las respiraciones anteriores a `b`, la última al final). Sin
- * historial no se lee.
+ * esa ventana por azar (SC-18, con Rexp 60; SC-19 en A/C, cuyo período varía ±20 %) o por ser su frecuencia
+ * conmensurable con la programada (SC-10: 30/min sobre 15/min; SC-18 con FR 18). Lo que distingue al reflejo es que va
+ * atado a la máquina a latencia fija: los `cadena` − 1 pulsos anteriores (`historial`, las respiraciones anteriores a
+ * `b`, la última al final) empezaron también tras una respiración de máquina, con la misma latencia ± 0,15 s. Cuentan
+ * los pulsos, no las respiraciones: con acoplamiento 1:2 o 1:3 las mandatorias sin contracción no rompen la cadena.
+ *
+ * Ni así se distingue un esfuerzo propio a la misma frecuencia que la FR (SC-05 con FR 18, «Esfuerzo débil» con FR 20):
+ * su latencia también es fija. Por eso quien llama exige además que el modelo tenga contracciones evocadas.
  */
-function pulsoEvocado(b: WaveBreath, historial: readonly WaveBreath[], puntos: Point[]): { inicio: number; pico: number } | null {
-  const previa = historial.at(-1);
-  if (!previa || !esMaquina(b)) return null;
+function pulsoEvocado(
+  b: WaveBreath,
+  historial: readonly WaveBreath[],
+  puntos: Point[],
+  cadena = REVERSO_CADENA,
+): { inicio: number; pico: number } | null {
+  if (historial.length === 0 || !esMaquina(b)) return null;
   const inicio = b.startSimTimeMs / 1000;
   const [lat0, lat1] = REVERSO_LATENCIA_S;
-  const tras = (p: { inicio: number }, h: WaveBreath): boolean =>
-    p.inicio - h.startSimTimeMs / 1000 >= lat0 && p.inicio - h.startSimTimeMs / 1000 <= lat1;
   // La cola de un pulso que aún se relaja al abrir una ventana no es un esfuerzo nuevo: pulsos() la descarta.
   const primero = pulsos(puntos, inicio - 0.5, inicio + lat1)[0];
-  if (!primero || !tras(primero, b)) return null;
-  const desdeS = (historial.at(-2) ?? previa).startSimTimeMs / 1000 - 0.5;
-  const anterior = pulsos(puntos, desdeS, inicio - 0.5).at(-1);
-  if (anterior && !historial.slice(-2).some((h) => esMaquina(h) && tras(anterior, h))) return null;
+  const latencia = primero ? primero.inicio - inicio : Number.NaN;
+  if (!primero || !(latencia >= lat0 && latencia <= lat1)) return null;
+  if (cadena > 1) {
+    const maquina = historial.filter(esMaquina).map((h) => h.startSimTimeMs / 1000);
+    const atado = (p: { inicio: number }): boolean =>
+      maquina.some((m) => {
+        const l = p.inicio - m;
+        return l >= lat0 && l <= lat1 && Math.abs(l - latencia) <= REVERSO_LATENCIA_DELTA_S;
+      });
+    const anteriores = pulsos(puntos, (historial[0] as WaveBreath).startSimTimeMs / 1000 - 0.5, inicio - 0.5).slice(-(cadena - 1));
+    if (anteriores.length < cadena - 1 || !anteriores.every(atado)) return null;
+  }
   return { inicio: primero.inicio, pico: pmusMax(puntos, primero.inicio, primero.inicio + 1.5) };
 }
 
@@ -245,7 +274,7 @@ function remedioCiclado(mode: VentMode, alargar: boolean): string {
 /**
  * Lecturas de la respiración `b` recién terminada, mirando también la espiración de la anterior (`previa`), donde
  * viven los esfuerzos que no dispararon. `disparosS`: instantes en que el sensor detectó un disparo. `antes`: las
- * respiraciones anteriores a `previa`, la más reciente al final (bastan dos); el disparo reverso las necesita para ver
+ * respiraciones anteriores a `previa`, la más reciente al final (bastan HISTORIAL_LECTURA); el disparo reverso las necesita para ver
  * que el pulso va atado a la máquina, también cuando `b` sale apilada sobre una mandatoria.
  */
 export function lecturasDeRespiracion(
@@ -283,14 +312,14 @@ export function lecturasDeRespiracion(
 
   const fin = b.endSimTimeMs / 1000;
 
-  const evocado = previa ? pulsoEvocado(b, [...antes, previa], puntos) : null;
+  const evocado = previa && c.contraccionEvocada ? pulsoEvocado(b, [...antes, previa], puntos) : null;
   if (evocado)
     out.push({
       kind: 'reverso',
       t: evocado.inicio,
       breathId: b.breathId,
       titulo: 'Disparo reverso',
-      porque: `La insuflación de la máquina evocó una contracción ${f(evocado.inicio - inicio, 2)} s después (Pmus ${f(evocado.pico, 1)} cmH₂O) que el paciente no inició: revisa la sedación.`,
+      porque: `Contracción a latencia fija, ${f(evocado.inicio - inicio, 2)} s tras cada insuflación (Pmus ${f(evocado.pico, 1)} cmH₂O): la evoca la máquina, no el paciente; si cambias la FR, la sigue. Revisa la sedación.`,
     });
 
   if (c.mode === 'AC_VC') {
@@ -317,8 +346,9 @@ export function lecturasDeRespiracion(
       });
     else if (previa && tExpS(previa) < TEXP_APILADA_S) {
       // Si lo que disparó `b` es la contracción que evocó la mandatoria anterior, el origen es un disparo reverso: el
-      // paciente no «seguía inspirando» un esfuerzo propio.
-      const evocadoPrevio = pulsoEvocado(previa, antes, puntos);
+      // paciente no «seguía inspirando» un esfuerzo propio. Basta la latencia de ese pulso (cadena 1): el modelo ya
+      // dice que hay contracciones evocadas, y la cadena se rompe justo cuando cambia la latencia (SC-24 a los 40 s).
+      const evocadoPrevio = c.contraccionEvocada ? pulsoEvocado(previa, antes, puntos, 1) : null;
       const reverso = evocadoPrevio !== null && inicio - evocadoPrevio.inicio <= PLAZO_DISPARO_S;
       out.push({
         kind: 'doble',

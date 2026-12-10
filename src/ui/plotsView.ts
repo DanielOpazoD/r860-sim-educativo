@@ -35,7 +35,14 @@ import {
 } from '../render/plots';
 import type { AppContext } from './context';
 import { $, element, icon, put } from './dom';
-import { flujoAlFinalDeLaEspiracion, lecturaAutoPeep, lecturasDeRespiracion, type ContextoLectura, type Lectura } from './lecturaEnVivo';
+import {
+  flujoAlFinalDeLaEspiracion,
+  HISTORIAL_LECTURA,
+  lecturaAutoPeep,
+  lecturasDeRespiracion,
+  type ContextoLectura,
+  type Lectura,
+} from './lecturaEnVivo';
 import { clock } from './format';
 import { MODE_LABEL } from './labels';
 
@@ -568,6 +575,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
           pmax: fr.settings.pmax,
           expTriggerPct: fr.settings.expTriggerPct,
           peepi: fr.truth.peepiEndExp,
+          contraccionEvocada: (fr.truth.effort.reverse?.amplitude ?? 0) > 0,
         };
         for (const b of nuevas) {
           const i = breaths.indexOf(b);
@@ -578,7 +586,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
               points,
               triggerDetectionsS,
               contexto,
-              breaths.slice(Math.max(0, i - 3), Math.max(0, i - 1)),
+              breaths.slice(Math.max(0, i - 1 - HISTORIAL_LECTURA), Math.max(0, i - 1)),
             ),
           );
           autoPeepTexto = lecturaAutoPeep(flujoAlFinalDeLaEspiracion(b, points));
