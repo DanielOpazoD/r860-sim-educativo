@@ -988,6 +988,43 @@ test.describe('EXM · modo examen', () => {
   });
 });
 
+test.describe('LEC-E · lectura en vivo', () => {
+  test('SC-24 nombra el disparo reverso bajo el equipo; en examen y con las ayudas apagadas se oculta', async ({ page }) => {
+    await open(page, { scenario: 'SC-24', speed: 4 });
+    const lectura = page.locator('#live-reading');
+    // Antes de los 40 s todas las respiraciones son de la máquina: la única lectura es la contracción evocada.
+    await expect(lectura).toBeVisible({ timeout: 20_000 });
+    await expect(lectura).toContainText('Disparo reverso');
+    await expect(lectura).toContainText('sedación');
+    await toggleExam(page);
+    await expect(lectura).toBeHidden();
+    await toggleExam(page);
+    await expect(lectura).toBeVisible();
+    await page.locator('#wave-aids-toggle').click();
+    await expect(page.locator('#wave-aids-toggle')).toHaveAttribute('aria-pressed', 'false');
+    await expect(lectura).toBeHidden();
+  });
+
+  test('CC-08: la línea sigue nombrando el esfuerzo inefectivo aunque la misma respiración cicle tarde', async ({ page }) => {
+    await open(page, { scenario: 'CC-08', speed: 4 });
+    // Se anotan los rótulos que pasan por la línea: el ciclado tardío de una respiración no debe tapar al inefectivo
+    // de su espiración previa, que se lee a la vez.
+    await page.evaluate(() => {
+      const vistos = new Set<string>();
+      (window as unknown as { __rotulos: Set<string> }).__rotulos = vistos;
+      const caja = document.getElementById('live-reading')!;
+      new MutationObserver(() => caja.querySelectorAll('p > b').forEach((b) => vistos.add(b.textContent ?? ''))).observe(caja, {
+        childList: true,
+        subtree: true,
+      });
+    });
+    const rotulos = (): Promise<string[]> => page.evaluate(() => [...(window as unknown as { __rotulos: Set<string> }).__rotulos]);
+    await expect
+      .poll(rotulos, { timeout: 45_000, intervals: [1000] })
+      .toEqual(expect.arrayContaining(['Esfuerzo inefectivo', 'Ciclado tardío']));
+  });
+});
+
 test.describe('EXM · ubicación del modo examen', () => {
   test('el interruptor vive en el menú «…» y no en el monitor', async ({ page }) => {
     await open(page);
