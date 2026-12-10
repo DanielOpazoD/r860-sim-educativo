@@ -20,7 +20,8 @@ export type MainToEngine =
   | { type: 'requestFrame' }
   | { type: 'exportSession'; id: number }
   | { type: 'importSession'; id: number; text: string }
-  | { type: 'loadScenario'; scenario: Scenario; keepSettings: boolean };
+  /** `seed`: semilla del ruido de sensores y de la variabilidad del esfuerzo; sin ella se conserva la de la sesión. */
+  | { type: 'loadScenario'; scenario: Scenario; keepSettings: boolean; seed?: number };
 
 export type EngineToMain =
   | {

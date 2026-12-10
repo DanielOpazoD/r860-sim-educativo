@@ -1,4 +1,4 @@
-import { planSteps } from '../engine/clock';
+import { planSteps, warmUpEndMs } from '../engine/clock';
 import { Simulator, type SimulatorInit } from '../engine/simulator';
 import { profileFor } from '../profiles';
 import { exportSession, importSession, replaySession } from '../history/session';
@@ -150,7 +150,7 @@ export class EngineHost {
       }
       case 'loadScenario':
         try {
-          this.loadScenario(m.scenario, m.keepSettings);
+          this.loadScenario(m.scenario, m.keepSettings, m.seed);
         } catch (e) {
           this.post({ type: 'initError', reason: `escenario ${m.scenario?.id ?? '?'}: ${(e as Error).message}` });
         }
@@ -160,11 +160,13 @@ export class EngineHost {
     }
   }
 
-  private loadScenario(sc: Scenario, keepSettings: boolean): void {
+  private loadScenario(sc: Scenario, keepSettings: boolean, seed?: number): void {
+    if (seed !== undefined && !Number.isSafeInteger(seed)) throw new Error(`semilla inválida: ${String(seed)}`);
     const prev = this.sim;
     const base: SimulatorInit = prev ? { ...prev.init } : ({} as SimulatorInit);
     const init: SimulatorInit = {
       ...base,
+      ...(seed !== undefined ? { seed } : {}),
       patient: { ...sc.patient },
       effort: { ...sc.effort },
       sensors: { ...sc.sensors },
@@ -203,8 +205,7 @@ export class EngineHost {
   /** Adelanta tres ciclos (12–20 s), respetando perturbaciones y autopausa desde t=0. */
   private warmUp(sim: Simulator): void {
     if (sim.ventilationState !== 'ventilating') return;
-    const cycleMs = 60_000 / sim.controller.settings.rr;
-    const endMs = Math.min(Math.max(cycleMs * 3, 12_000), 20_000, this.autopauseAtMs ?? Infinity);
+    const endMs = Math.min(warmUpEndMs(sim.controller.settings.rr), this.autopauseAtMs ?? Infinity);
     while (sim.simTimeMs < endMs) {
       this.applyDuePerturbations();
       sim.step();

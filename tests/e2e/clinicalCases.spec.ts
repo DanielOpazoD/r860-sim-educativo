@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { findScenario } from '../../src/scenarios';
 import { CLINICAL_CASES } from '../../src/scenarios/cases';
+import { juzgarCurva, NOMBRE_CURVA, serieDeCurvas, TIPOS_CURVA } from '../../src/ui/reconocerCurvas';
 import { frame, hidePanel, open, showPanel } from './helpers';
 
 /** La pista que el caso declara para un criterio: la que «Comprobar» debe mostrar si no se cumple. */
@@ -294,5 +296,94 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
         expect(await cabe(), `${id} con la solución a ${viewport.width}×${viewport.height}`).toEqual({ panel: true, titulo: true });
       }
     }
+  });
+});
+
+test.describe('LEC-RC-E2E · práctica «Reconocer curvas»', () => {
+  test('seis curvas con la lectura en vivo apagada; al responder, la marca sobre la curva y la frase; al terminar, la puntuación guardada', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const SEMILLA = 7;
+    const serie = serieDeCurvas(SEMILLA);
+    await open(page, { speed: 4, semilla: SEMILLA });
+    await page.locator('.app-context').click();
+    await page.locator('#instructor-case [data-action="curves"]').click();
+    for (const [i, item] of serie.entries()) {
+      await expect(page.locator('#instructor-case .case-top .aula-kicker')).toHaveText(`Práctica · Curva ${i + 1} de 6`);
+      // El nombre de varios escenarios es la respuesta («Disparo reverso»): la barra dice sólo que es la práctica.
+      await expect(page.locator('#scenario-name')).toHaveText('Práctica · Reconocer curvas');
+      await expect(page.locator('#scenario-name')).not.toHaveText(findScenario(item.escenario)!.name);
+      await expect(page.locator('#reflection-question')).toHaveText('¿Qué ves en la curva?');
+      // El primer cuadro del ítem ya trae el calentamiento del motor: la curva y lo que la lectura leyó en ella.
+      // (El calentamiento es el de warmUpEndMs: tres ciclos de la FR programada, entre 12 y 20 s.)
+      await page.waitForFunction(() => {
+        const v = window.__ventila;
+        const rr = Number(v.frame?.settings.rr ?? 15);
+        return v.running && (v.frame?.simTimeMs ?? 0) >= Math.min(Math.max(180_000 / rr, 12_000), 20_000) + 500;
+      });
+      // Mientras pregunta, ni la línea bajo el equipo ni las marcas sobre la curva: darían la respuesta.
+      await expect(page.locator('#live-reading')).toBeHidden();
+      expect(await page.evaluate(() => window.__ventila.lecturaLabels)).toEqual([]);
+      const responder = page.locator('#instructor-case [data-action="curvesAnswer"]');
+      await expect(responder).toBeDisabled();
+      // La primera, mal a propósito; las demás, bien.
+      const respuesta = i === 0 ? TIPOS_CURVA.find((t) => juzgarCurva(item, t) === 'no')! : item.tipo;
+      await page.locator(`#instructor-case [data-curva="${respuesta}"]`).click();
+      await responder.click();
+      await expect(page.locator('#instructor-case .case-verdict')).toContainText(i === 0 ? `Era ${NOMBRE_CURVA[item.tipo]}` : 'Correcto');
+      // La frase de la lectura en vivo con las cifras de esa respiración, y su marca sobre la curva, ya quieta.
+      await expect(page.locator('#instructor-case .curvas-frase')).toContainText(/\d/);
+      await expect.poll(() => page.evaluate(() => window.__ventila.lecturaLabels)).toContain(NOMBRE_CURVA[item.tipo]);
+      expect(await page.evaluate(() => window.__ventila.running)).toBe(false);
+      await expect(page.locator('#instructor-case [data-curva]').first()).toBeDisabled();
+      await page.locator('#instructor-case [data-action="curvesNext"]').click();
+    }
+    await expect(page.locator('#instructor-case .case-title')).toHaveText('Serie terminada');
+    await expect(page.locator('#instructor-case .case-verdict')).toHaveText('5 de 6');
+    const guardado = await page.evaluate(() => JSON.parse(localStorage.getItem('ventila.curvas') ?? 'null') as unknown);
+    expect(guardado).toEqual({ series: 1, mejor: { aciertos: 5, total: 6 }, fallos: { [serie[0]!.tipo]: 1 } });
+    await expect(page.locator('#instructor-case')).toContainText(`Para repasar: ${NOMBRE_CURVA[serie[0]!.tipo]} (1)`);
+    // De vuelta en la lista, la práctica dice la mejor serie; la lectura en vivo vuelve a la curva.
+    await page.locator('#instructor-case [data-action="scenarios"]').click();
+    await expect(page.locator('#instructor-case [data-action="curves"]')).toContainText('Mejor 5 de 6');
+    await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(8);
+  });
+
+  test('la pregunta y la respuesta caben en el panel sin desplazarse', async ({ page }, info) => {
+    test.skip(info.project.name === 'desktop-1440', 'medición a 1280 y en el teléfono');
+    await open(page, { speed: 4, semilla: 3 });
+    await showPanel(page, 'case');
+    await page.locator('#instructor-case [data-action="curves"]').click();
+    // En escritorio el panel entero sin desplazarse. En el teléfono el panel es una hoja sobre el equipo: durante la práctica
+    // baja a media altura para que la curva quede a la vista encima, y la práctica se lee desplazando la
+    // hoja; a lo ancho, nada sale de la pantalla.
+    const movil = info.project.name === 'mobile';
+    const cabe = () =>
+      page.evaluate(() => {
+        const panel = document.querySelector('#instructor') as HTMLElement;
+        const practica = document.querySelector('#instructor-case') as HTMLElement;
+        const ancho = [...practica.querySelectorAll<HTMLElement>('*')].every((el) => el.getBoundingClientRect().right <= innerWidth + 0.5);
+        const alto = panel.scrollHeight <= panel.clientHeight + 1;
+        return { alto, ancho };
+      });
+    await expect(page.locator('#instructor-case [data-curva]')).toHaveCount(8);
+    if (movil) {
+      await expect(page.locator('#case-gas')).toBeHidden();
+      // Con la página desplazada hasta el equipo, las curvas por encima del borde de la hoja.
+      await page.locator('#device-shell').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      const vista = await page.evaluate(() => {
+        const hoja = document.querySelector('#instructor')!.getBoundingClientRect().top;
+        const ondas = [...document.querySelectorAll<HTMLElement>('#monitor canvas')].filter((c) => c.offsetParent !== null);
+        return { hoja, fondoOndas: Math.max(...ondas.map((c) => c.getBoundingClientRect().bottom)), n: ondas.length };
+      });
+      expect(vista.n).toBeGreaterThan(0);
+      expect(vista.fondoOndas, JSON.stringify(vista)).toBeLessThanOrEqual(vista.hoja);
+    }
+    expect(await cabe(), 'pregunta').toMatchObject(movil ? { ancho: true } : { alto: true, ancho: true });
+    await page.locator('#instructor-case [data-curva="doble"]').click();
+    await page.locator('#instructor-case [data-action="curvesAnswer"]').click();
+    await expect(page.locator('#instructor-case .curvas-frase')).toBeVisible();
+    expect(await cabe(), 'respuesta').toMatchObject(movil ? { ancho: true } : { alto: true, ancho: true });
   });
 });
