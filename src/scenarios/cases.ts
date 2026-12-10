@@ -1139,7 +1139,7 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'Tres minutos después del último ajuste, lo abierto sigue abierto',
           test: 'recruitedMin',
           params: { min: 0.85, afterS: 180 },
-          hint: 'Lo abierto se cerró, o aún no esperaste unos minutos.',
+          hint: 'Se cerró lo abierto, o falta esperar unos minutos.',
         },
         {
           id: 'oxigena',
