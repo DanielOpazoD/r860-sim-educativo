@@ -426,6 +426,35 @@ export const PRIORIDAD_LINEA: readonly LecturaKind[] = [
   'cicladoTardio',
   'tiMax',
 ];
+/** Lecturas que son asincronías paciente-ventilador: las que un caso de diagnóstico pide nombrar. */
+export const ASINCRONIAS: ReadonlySet<LecturaKind> = new Set<LecturaKind>([
+  'doble',
+  'inefectivo',
+  'autodisparo',
+  'hambre',
+  'cicladoPrecoz',
+  'cicladoTardio',
+  'reverso',
+]);
+/** Rótulo de una asincronía mientras el caso espera que el alumno la nombre. */
+export const ROTULO_SIN_NOMBRE = 'Asincronía';
+
+/**
+ * La misma lectura sin nombre: mientras un caso pide nombrar el problema, la marca sigue en la curva —dónde mirar—, pero
+ * dice «Asincronía» y no cuál, ni por qué ni el remedio. En CC-06 la línea decía «Esfuerzo inefectivo… con auto-PEEP» en
+ * menos de 20 s: respondía por el alumno. Las lecturas del equipo (corte por Pmáx, Ti máximo) no son el diagnóstico y no
+ * cambian.
+ */
+export function lecturaSinNombre(l: Lectura): Lectura {
+  if (!ASINCRONIAS.has(l.kind)) return l;
+  return {
+    ...l,
+    titulo: ROTULO_SIN_NOMBRE,
+    porque:
+      'El paciente y el equipo no van juntos en esta respiración: busca la marca en las curvas. Su nombre aparece cuando respondas el caso.',
+  };
+}
+
 /** Lecturas que caben a la vez en la línea bajo el equipo. */
 export const LINEA_MAX = 2;
 
@@ -457,6 +486,15 @@ export function flujoAlFinalDeLaEspiracion(b: WaveBreath, puntos: Point[]): numb
   if (i < 0) return null;
   const p = puntos[i] as Point;
   return p[0] >= b.startSimTimeMs / 1000 + b.tInspS ? p[2] : null;
+}
+
+/**
+ * Lo mismo que `lecturaAutoPeep`, sin nombrarlo ni decir qué medir: lo que se ve en la curva de flujo, para un caso que
+ * pide nombrar el problema (CC-02).
+ */
+export function lecturaFinEspiracion(flujoFinalLpm: number | null): string | null {
+  if (flujoFinalLpm === null || flujoFinalLpm > -FLUJO_FIN_ESP_LPM) return null;
+  return `El flujo espiratorio no vuelve a 0 (${f(flujoFinalLpm, 0)} L/min al empezar la inspiración).`;
 }
 
 /** Estado de atrapamiento que se lee en la curva de flujo: no vuelve a cero antes de la inspiración siguiente. */
