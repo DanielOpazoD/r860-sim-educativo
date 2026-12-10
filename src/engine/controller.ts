@@ -1136,7 +1136,6 @@ export class VcController {
       vAbsEndL: this.patient.vTotal,
       pmusEnd: this.effortAt(this.simT),
       vAbsBreathStartL: b.vAbsStart,
-      pmusBreathStart: b.pmusStart,
     };
     this.events.push({ type: 'holdEnded', outcome });
     if (!resume) return; // espera: el llamador fija la fase
@@ -1179,7 +1178,6 @@ export class VcController {
       startSimT: this.simT,
       vStart: this.patient.v,
       vAbsStart: this.patient.vTotal,
-      pmusStart: this.effortAt(this.simT),
       // La PEEPe de la respiración se toma de la espiración sin ocluir: si acaba de terminar un bloqueo espiratorio,
       // `this.paw` todavía es la presión de la oclusión (PEEP total) y contaminaría el ΔP y la Cstat.
       pawStart: this.lastExpPaw ?? this.paw,

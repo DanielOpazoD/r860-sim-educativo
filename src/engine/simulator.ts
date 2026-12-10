@@ -38,6 +38,7 @@ import {
   alveolarPressure,
   cardiacPressure,
   chestWallCompliance,
+  chestWallOutOfModel,
   equilibriumVolumeFor,
   esophagealPressure,
   PatientModel,
@@ -250,6 +251,7 @@ export class Simulator {
         }),
       // La misma pared que lee la circulación: la Pes de las oclusiones sale de ella.
       () => chestWallCompliance(this.patient.params),
+      () => this.paredFueraDelModelo(),
     );
     // Un primer equilibrio sin avanzar el tiempo: el cuadro de t = 0 ya lleva oxigenación, como lleva gasometría.
     const gp0 = gasParams(this.patient.params.gas);
@@ -587,9 +589,16 @@ export class Simulator {
    * suma el latido, porque la ecuación de movimiento los suma. Con dos unidades la Palv es la de la principal.
    */
   private esofagica(tS: number, vAbsL: number, pel: number, pmusMusculo: number): { pes: number; pl: number } {
+    // Con la pared más distensible que el sistema la PL bajaría al inflar: el canal se apaga (NaN; la curva no lo dibuja).
+    if (this.paredFueraDelModelo()) return { pes: Number.NaN, pl: Number.NaN };
     const pmus = pmusMusculo + cardiacPressure(this.patient.params, tS);
     const pes = esophagealPressure(vAbsL, chestWallCompliance(this.patient.params), pmus);
     return { pes, pl: transpulmonaryPressure(alveolarPressure(pel, pmus), pes) };
+  }
+
+  /** La pared queda fuera del modelo para la compliance local del sistema (Crs/Ccw ≥ 0,9): el mismo tope de la tabla. */
+  private paredFueraDelModelo(): boolean {
+    return chestWallOutOfModel(this.patient.compliance(), chestWallCompliance(this.patient.params));
   }
 
   /** Avanza `ms` de tiempo simulado (múltiplo de dt). */

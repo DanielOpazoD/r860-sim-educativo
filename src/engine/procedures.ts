@@ -4,7 +4,9 @@ import type { ControllerEvent, HoldKind, HoldOutcome } from './controllerTypes';
 import type { VcController } from './controller';
 import { msToS, sToMs } from '../domain/units';
 import { guardFiniteness } from './metrics';
-import { esophagealPressure } from './patient';
+import { esophagealPressure, MAX_PES_PAW_RATIO } from './patient';
+
+export { MAX_PES_PAW_RATIO };
 
 /** Deriva admitida según lo que la maniobra publica: ver `PLATEAU_DRIFT_RATE_EXP_CMH2O_S`. */
 const driftLimit = (kind: HoldKind): number => (kind === 'expHold' ? PLATEAU_DRIFT_RATE_EXP_CMH2O_S : PLATEAU_DRIFT_RATE_CMH2O_S);
@@ -17,12 +19,6 @@ export const MIN_CSTAT_DENOMINATOR = 1;
  * ningún ventilador de adultos está entregando una rampa.
  */
 export const MIN_FLOW_FOR_RAW_LPS = 0.1;
-/**
- * Tope del cociente ΔPes/ΔPva para publicar la PL por cociente de elastancias, P. Es el mismo 0,9 con que la
- * circulación acota la transmisión pleural: por encima, la pared sería casi tan distensible como el sistema entero y la
- * elastancia del pulmón (Ers − Ecw) se haría cero o negativa, algo que el modelo lineal de la pared no representa.
- */
-export const MAX_PES_PAW_RATIO = 0.9;
 
 /** Lo común a todas las muestras de una maniobra (hora, respiración, procedimiento y ventana). */
 type ContextoMuestra = { simTimeMs: number; breathId: string | null; procedureId: string; windowMs: number | null };
@@ -89,6 +85,8 @@ export class ProcedureManager {
     private readonly contextSig: () => string = () => '',
     /** Compliance de la pared del paciente (L/cmH₂O), para la presión esofágica simulada; null = sin canal esofágico. */
     private readonly chestWallL: () => number | null = () => null,
+    /** true si la pared queda fuera del modelo para la mecánica vigente (Crs/Ccw ≥ 0,9): la PL no se publica. */
+    private readonly paredFuera: () => boolean = () => false,
   ) {}
 
   private nextId(): string {
@@ -325,6 +323,8 @@ export class ProcedureManager {
   private motivoTranspulmonar(quality: Quality, reason: string | null, pasiva: boolean, pes: number | null): string | null {
     if (quality !== 'valid') return reason;
     if (pes === null) return 'sinPresionEsofagica';
+    // Mismo criterio que la curva: con la pared más distensible que el sistema la PL no es de un pulmón posible.
+    if (this.paredFuera()) return 'paredFueraDelModelo';
     // Con músculo la oclusión no separa pulmón y pared: el cociente de elastancias y la PL,ee exigen un paciente pasivo.
     if (!pasiva) return 'esfuerzoDuranteBloqueo';
     return null;
@@ -357,9 +357,13 @@ export class ProcedureManager {
   /**
    * PL del bloqueo inspiratorio por cociente de elastancias (Gattinoni; Chiumello): EL/Ers = 1 − ΔPes/ΔPva, con ΔPva la
    * misma resta que la presión motriz y ΔPes la Pes de la meseta menos la de su referencia —la Pes,ee del bloqueo
-   * espiratorio previo si la presión motriz usó su PEEPtot, o la del inicio de esa respiración si no—:
+   * espiratorio previo si la presión motriz usó su PEEPtot, o si no la del volumen del inicio de esa respiración CON EL
+   * MÚSCULO RELAJADO: una respiración disparada por el paciente empieza con Pmus > 0, y restarla bajaría la referencia,
+   * inflaría ΔPes y hundiría la ΔPL de una oclusión pasiva (con Pmus 4 daba 6,06 en vez de 7,53)—:
    *   PL,plat = Pplat · EL/Ers        ΔPL = ΔPva · EL/Ers = ΔPva − ΔPes
-   * Con el banco pasivo y lineal es exacto: ΔPes/ΔPva = Crs/Ccw (BM-PL).
+   * Con el banco pasivo y lineal es exacto: ΔPes/ΔPva = Crs/Ccw (BM-PL). La ΔPL es la misma por los dos métodos; la PL
+   * de meseta NO: la directa, Pplat − Pes,plat, es PL,ee + ΔPL y la que dibuja la curva, y difiere de ésta en
+   * PEEPtot·ΔPes/ΔP − Pes,ee (BM-PL-09). La tabla rotula la suya «(cociente)», y su ayuda da las dos cifras.
    */
   private transpulmonarInspiratoria(
     o: HoldOutcome,
@@ -372,7 +376,7 @@ export class ProcedureManager {
     expPrevio: ProcedureResult | null,
   ): Record<string, MetricSample> {
     const pesPlat = this.pesAt(o.vAbsEndL, o.pmusEnd);
-    const pesRef = expPrevio ? (expPrevio.values.pesEe?.value ?? null) : this.pesAt(o.vAbsBreathStartL, o.pmusBreathStart);
+    const pesRef = expPrevio ? (expPrevio.values.pesEe?.value ?? null) : this.pesAt(o.vAbsBreathStartL, 0);
     let motivo = this.motivoTranspulmonar(quality, reason, pasiva, pesPlat);
     if (motivo === null && pesRef === null) motivo = 'sinPresionEsofagica';
     if (motivo === null && !(dPaw >= MIN_CSTAT_DENOMINATOR)) motivo = 'denominadorInsuficiente';

@@ -220,13 +220,34 @@ describe('BM-PL-06 · la transmisión pleural de la circulación no cambia', () 
 });
 
 describe('BM-PL-07 · la PL no se publica cuando la oclusión no separa pulmón y pared', () => {
-  it('con músculo durante la oclusión: la PEEPtot del equipo sí, la PL no (esfuerzoDuranteBloqueo)', () => {
-    const sim = benchSim({ effort: { enabled: true, amplitude: 0.5, ratePerMin: 60, tiS: 0.5, phaseS: 0, shape: 'halfSine' } });
+  // Un esfuerzo débil y lento: la oclusión sale VÁLIDA para el equipo (la presión no se mueve lo bastante para
+  // rechazarla) pero el músculo estuvo activo, así que sólo la regla `esfuerzoDuranteBloqueo` frena la PL. Con un esfuerzo
+  // fuerte el propio bloqueo sale inválido y la prueba no distinguiría si la regla existe.
+  const debil = { enabled: true, amplitude: 0.1, ratePerMin: 10, tiS: 0.5, phaseS: 0, shape: 'halfSine' } as const;
+  it('bloqueo espiratorio válido con músculo: la PEEPtot del equipo sí, la PL,ee no (esfuerzoDuranteBloqueo)', () => {
+    const sim = benchSim({ effort: debil });
     sim.run(10_000);
     const b = bloqueo(sim, 'expHold', 3);
+    expect(b.quality).toBe('valid');
     expect(b.passiveMechanicsValid).toBe(false);
-    expect(b.values.plEe!.value).toBeNull();
-    expect(b.values.plEe!.reason).toBe(b.quality === 'valid' ? 'esfuerzoDuranteBloqueo' : b.reason);
+    expect(b.values.peepTot!.value).not.toBeNull();
+    for (const k of ['pesEe', 'plEe']) {
+      expect(b.values[k]!.value, k).toBeNull();
+      expect(b.values[k]!.reason, k).toBe('esfuerzoDuranteBloqueo');
+    }
+  });
+  it('bloqueo inspiratorio válido con músculo: la Pplat sí, la PL de meseta y la ΔPL no (esfuerzoDuranteBloqueo)', () => {
+    // A 30/min el esfuerzo de 0,5 s cae dentro de cada oclusión de 2 s (a 10 o 20/min, con FR 15, cae siempre fuera).
+    const sim = benchSim({ effort: { ...debil, ratePerMin: 30 } });
+    sim.run(10_000);
+    const b: Bloqueo | null = bloqueo(sim, 'inspHold', 2);
+    expect(b!.quality).toBe('valid');
+    expect(b!.passiveMechanicsValid).toBe(false);
+    expect(b!.values.pplat!.value).not.toBeNull();
+    for (const k of ['pesPlat', 'plPlat', 'deltaPl']) {
+      expect(b!.values[k]!.value, k).toBeNull();
+      expect(b!.values[k]!.reason, k).toBe('esfuerzoDuranteBloqueo');
+    }
   });
   it('con una pared tan distensible como el sistema entero: paredFueraDelModelo', () => {
     const sim = benchSim({ patient: { ...BENCH_PATIENT, circulation: { chestWallComplianceL: 0.05 } } });
@@ -235,5 +256,90 @@ describe('BM-PL-07 · la PL no se publica cuando la oclusión no separa pulmón 
     expect(ins.values.pplat!.quality).toBe('valid');
     expect(ins.values.deltaPl!.value).toBeNull();
     expect(ins.values.plPlat!.reason).toBe('paredFueraDelModelo');
+  });
+});
+
+describe('BM-PL-08 · VC disparada por el paciente: la referencia de la Pes es la del músculo relajado', () => {
+  // Sin bloqueo espiratorio previo, ΔPes se toma contra la Pes del inicio de la inspiración. Esa respiración la disparó
+  // un esfuerzo, así que en ese instante la Pmus ya es > 0: la referencia debe leerse con el músculo relajado al mismo
+  // volumen (la Pes,ee basal que toma el clínico), no con la Pmus del disparo, que inflaría ΔPes y hundiría la ΔPL.
+  for (const amplitude of [4, 8])
+    it(`Pmus ${amplitude}, oclusión pasiva de una respiración asistida: ΔPL = ΔP·(1 − Crs/Ccw)`, () => {
+      const ccw = 0.2;
+      const sim = benchSim({
+        patient: { ...BENCH_PATIENT, circulation: { chestWallComplianceL: ccw } },
+        settings: { ...BENCH_SETTINGS, assistControl: true, rr: 4, vt: 0.5, peep: 5 },
+        effort: { enabled: true, amplitude, ratePerMin: 6, tiS: 0.5, phaseS: 0, shape: 'halfSine' },
+      });
+      sim.run(30_000);
+      let ins: Bloqueo | null = null;
+      for (let i = 0; i < 6 && !(ins?.quality === 'valid' && ins.passiveMechanicsValid); i++) ins = bloqueo(sim, 'inspHold', 2);
+      expect(ins!.passiveMechanicsValid).toBe(true);
+      sim.run(16_000); // el registro de la respiración se cierra al terminar su espiración
+      expect(sim.breaths.find((r) => r.breathId === ins!.breathId)?.type).toBe('assisted');
+      expect(ins!.values.deltaPl!.reason).toContain('inicio de esa inspiración');
+      const dp = valor(ins!, 'driving');
+      const cociente = 1 - BENCH_PATIENT.crs / ccw;
+      // La diferencia que queda es la del volumen que el esfuerzo movió antes del disparo (centésimas).
+      expect(Math.abs(valor(ins!, 'deltaPl') - dp * cociente)).toBeLessThan(0.1);
+      expect(Math.abs(valor(ins!, 'plPlat') - valor(ins!, 'pplat') * cociente)).toBeLessThan(0.15);
+    });
+});
+
+describe('BM-PL-09 · PL,ee + ΔPL es la PL de meseta directa; la de cociente de elastancias es otra cifra', () => {
+  // Los dos métodos clínicos dan cifras distintas y la tabla lo dice. La PL,ee (directa) más la ΔPL es la PL de meseta
+  // DIRECTA, Pplat − Pes,plat, la que dibuja la curva al final de la oclusión; la PL de meseta de la tabla es la del
+  // cociente de elastancias, Pplat·(1 − ΔPes/ΔP), menor mientras la Pes,ee no sea cero.
+  for (const ccw of [0.2, 0.067])
+    it(`CC-03, VT 600, Ccw ${Math.round(ccw * 1000)}: identidad exacta y la curva coincide con la directa`, () => {
+      const sim = cc03(ccw);
+      sim.run(20_000);
+      const esp = bloqueo(sim, 'expHold', 4);
+      sim.run(2_000);
+      const ins = bloqueo(sim, 'inspHold', 3);
+      const directa = valor(ins, 'pplat') - valor(ins, 'pesPlat');
+      expect(valor(esp, 'plEe') + valor(ins, 'deltaPl')).toBeCloseTo(directa, 9);
+      expect(valor(ins, 'plPlat')).toBeLessThan(directa - 0.5);
+      // La curva al final de la oclusión es la directa salvo el latido (CC-03 late con 0,45 cmH₂O).
+      expect(Math.abs(sim.frame().truth.pl - directa)).toBeLessThan(0.5);
+      // Las cifras que citan la ayuda de la PL de meseta y docs/03 §8.
+      const [plEe, dPl, dir, coc] = ccw === 0.2 ? [11.6, 20.0, 31.6, 29.2] : [7.5, 14.0, 21.5, 20.4];
+      expect(valor(esp, 'plEe')).toBeCloseTo(plEe, 1);
+      expect(valor(ins, 'deltaPl')).toBeCloseTo(dPl, 1);
+      expect(directa).toBeCloseTo(dir, 1);
+      expect(valor(ins, 'plPlat')).toBeCloseTo(coc, 1);
+    });
+});
+
+describe('BM-PL-10 · con una pared más distensible que el sistema, la curva no publica un pulmón imposible', () => {
+  // Pared lineal con Ccw ≤ Crs: la PL bajaría al inflar (compliance pulmonar negativa). El canal se apaga (NaN, la
+  // curva no lo dibuja) con el mismo tope que la tabla y la transmisión pleural: Crs/Ccw ≥ 0,9.
+  for (const ccw of [0.03, 0.05])
+    it(`Crs 50, Ccw ${ccw * 1000}: Pes y PL son NaN en el cuadro y en el anillo; la PL,ee tampoco se publica`, () => {
+      const sim = benchSim({ patient: { ...BENCH_PATIENT, circulation: { chestWallComplianceL: ccw } } });
+      sim.run(8_000);
+      const f = sim.frame();
+      expect(Number.isNaN(f.truth.pl)).toBe(true);
+      expect(Number.isNaN(f.truth.pes)).toBe(true);
+      expect(Array.from(f.samples.pl).every((x) => Number.isNaN(x))).toBe(true);
+      expect(Array.from(f.samples.pes).every((x) => Number.isNaN(x))).toBe(true);
+      const esp = bloqueo(sim, 'expHold', 3);
+      expect(esp.values.peepTot!.value).not.toBeNull();
+      expect(esp.values.plEe!.value).toBeNull();
+      expect(esp.values.plEe!.reason).toBe('paredFueraDelModelo');
+    });
+  it('en el límite de dentro (Crs/Ccw < 0,9) la PL sube con el volumen en toda la respiración', () => {
+    const sim = benchSim({ patient: { ...BENCH_PATIENT, circulation: { chestWallComplianceL: 0.06 } } });
+    sim.run(8_000);
+    const pares: [number, number][] = [];
+    for (let i = 0; i < 4_000 / sim.clock.dtMs; i++) {
+      sim.step();
+      pares.push([sim.frame().truth.vAbsL, sim.frame().truth.pl]);
+    }
+    pares.sort((a, b) => a[0] - b[0]);
+    const [vMin, plMin] = pares[0]!,
+      [vMax, plMax] = pares[pares.length - 1]!;
+    expect(vMax - vMin).toBeGreaterThan(0.3);
+    expect(plMax).toBeGreaterThan(plMin);
   });
 });

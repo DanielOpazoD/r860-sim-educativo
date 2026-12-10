@@ -89,6 +89,22 @@ export function chestWallCompliance(params: Pick<PatientParams, 'circulation'>):
   return circulationParams(params.circulation).chestWallComplianceL;
 }
 
+/**
+ * Tope de la fracción de la presión alveolar que llega a la pleura, Crs/Ccw (= ΔPes/ΔPva en una oclusión pasiva), P. Es
+ * el mismo 0,9 con que la circulación acota la transmisión pleural (`pleuralTransmission`): por encima, la pared sería
+ * casi tan distensible como el sistema entero, y con Ccw ≤ Crs la elastancia del pulmón (Ers − Ecw) se haría cero o
+ * negativa —una PL que BAJA al inflar—, algo que la pared lineal del modelo no representa. Ahí el canal no se publica.
+ */
+export const MAX_PES_PAW_RATIO = 0.9;
+
+/**
+ * true si la pared queda fuera del modelo para la compliance local del sistema `complianceL` (L/cmH₂O): Crs/Ccw ≥ 0,9.
+ * Con la sigmoide se juzga la pendiente local, porque es la que reparte un cambio de volumen entre pulmón y pared.
+ */
+export function chestWallOutOfModel(complianceL: number, chestWallL: number): boolean {
+  return !(chestWallL > 0) || !(complianceL / chestWallL < MAX_PES_PAW_RATIO);
+}
+
 /** Oscilación cardiogénica (cmH₂O): la presión sinusoidal que el latido suma a la Pmus. 0 sin latido. */
 export function cardiacPressure(params: Pick<PatientParams, 'cardiac'>, tS: number): number {
   const c = params.cardiac;
