@@ -34,9 +34,18 @@ import { GasExchange, gasParams, type GasState } from './gasExchange';
 import { Oxygenation, oxygenContent, type OxygenState } from './oxygenation';
 import { Circulation, circulationParams, type CirculationState } from './circulation';
 import { MetricEngine } from './metrics';
-import { equilibriumVolumeFor, PatientModel, recruitmentAtRest } from './patient';
+import {
+  alveolarPressure,
+  cardiacPressure,
+  chestWallCompliance,
+  equilibriumVolumeFor,
+  esophagealPressure,
+  PatientModel,
+  recruitmentAtRest,
+  transpulmonaryPressure,
+} from './patient';
 import { ProcedureManager, type O2ProcedureState } from './procedures';
-import { FlowSensor, O2Sensor, SampleRing } from './sensors';
+import { FlowSensor, O2Sensor, SampleRing, type RingSamples } from './sensors';
 import { ENGINE_VERSION } from './version';
 
 export interface SimulatorInit {
@@ -77,6 +86,15 @@ export interface Truth {
   /** Fracción reclutada de la capacidad ganable (0–1); 0 sin `recruit`. */
   recruited: number;
   pmus: number;
+  /**
+   * Presión esofágica simulada (cmH₂O): pesOffset + V/Ccw − Pmus, con el latido en la Pmus. Canal derivado del modelo
+   * (no realimenta la mecánica); el equipo no la mide.
+   */
+  pes: number;
+  /** Presión transpulmonar simulada (cmH₂O): Palv − Pes. Canal derivado, como la Pes. */
+  pl: number;
+  /** Compliance de la pared torácica (L/cmH₂O): la misma que usa la transmisión pleural de la circulación. */
+  chestWallL: number;
   /** Gas comprimido en el circuito (L): Cc·Py del nodo; 0 sin compliance del circuito. */
   vCircL: number;
   /** PEEP intrínseca verdadera al fin de la última espiración: Pel(V al inicio de la respiración en curso) − PEEP. */ peepiEndExp: number;
@@ -129,7 +147,7 @@ export interface EngineFrame {
   breathCount: number;
   audioPauseUntilMs: number | null;
   truth: Truth;
-  samples: { t: Float64Array; paw: Float32Array; flow: Float32Array; vol: Float32Array; pmus: Float32Array; breath: Float32Array };
+  samples: RingSamples;
   eventsTail: SessionEvent[];
   trends: TrendPoint[];
 }
@@ -230,6 +248,8 @@ export class Simulator {
           r: Math.round(this.patient.recruited * 100) / 100,
           s: { ...this.controller.settings, fio2: 0 },
         }),
+      // La misma pared que lee la circulación: la Pes de las oclusiones sale de ella.
+      () => chestWallCompliance(this.patient.params),
     );
     // Un primer equilibrio sin avanzar el tiempo: el cuadro de t = 0 ya lleva oxigenación, como lleva gasometría.
     const gp0 = gasParams(this.patient.params.gas);
@@ -540,19 +560,36 @@ export class Simulator {
     // volumen verdadero del pulmón (que sigue en `truth`). Primero los instantes de transición resueltos dentro del paso,
     // en orden, para que la curva pase por ellos.
     for (const m of this.controller.substepSamples) {
-      this.ring.push(m.tS * 1000, m.paw, m.q, m.vMedidoL, this.effort.pmusAt(m.tS), this.controller.currentBreathSequence);
+      const pmus = this.effort.pmusAt(m.tS);
+      const e = this.esofagica(m.tS, m.vAbsL, m.pel, pmus);
+      this.ring.push(m.tS * 1000, m.paw, m.q, m.vMedidoL, pmus, this.controller.currentBreathSequence, e.pes, e.pl);
       this.samplesSinceFrame += 1;
     }
     const vol = this.controller.volumenMedidoL;
+    const tFin = this.clock.simTimeMs / 1000;
+    const pmusFin = this.effort.pmusAt(tFin);
+    const fin = this.esofagica(tFin, this.patient.vTotal, this.patient.pel(), pmusFin);
     this.ring.push(
       this.clock.simTimeMs,
       this.controller.paw,
       this.controller.q,
       vol,
-      this.effort.pmusAt(this.clock.simTimeMs / 1000),
+      pmusFin,
       this.controller.currentBreathSequence,
+      fin.pes,
+      fin.pl,
     );
     this.samplesSinceFrame += 1;
+  }
+
+  /**
+   * Canal esofágico simulado (derivado: lee el estado, no lo cambia). `pmusMusculo` es el músculo sin el latido; aquí se
+   * suma el latido, porque la ecuación de movimiento los suma. Con dos unidades la Palv es la de la principal.
+   */
+  private esofagica(tS: number, vAbsL: number, pel: number, pmusMusculo: number): { pes: number; pl: number } {
+    const pmus = pmusMusculo + cardiacPressure(this.patient.params, tS);
+    const pes = esophagealPressure(vAbsL, chestWallCompliance(this.patient.params), pmus);
+    return { pes, pl: transpulmonaryPressure(alveolarPressure(pel, pmus), pes) };
   }
 
   /** Avanza `ms` de tiempo simulado (múltiplo de dt). */
@@ -605,6 +642,8 @@ export class Simulator {
         cLocal: this.patient.compliance(),
         recruited: this.patient.recruited,
         pmus: this.effort.pmusAt(t / 1000),
+        ...this.esofagica(t / 1000, this.patient.vTotal, this.patient.pel(), this.effort.pmusAt(t / 1000)),
+        chestWallL: chestWallCompliance(this.patient.params),
         vCircL: this.controller.vCirc,
         peepiEndExp: Math.max(0, this.patient.equilibratedPressure(this.breathVStart, this.breathV2Start) - this.controller.peepTarget),
         patient: { ...this.patient.params },

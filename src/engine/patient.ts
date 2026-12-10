@@ -1,4 +1,5 @@
 import type { PatientParams } from '../domain/types';
+import { circulationParams } from './circulation';
 
 /** Constante de tiempo viscoelástica por omisión (s) cuando se activa E2 sin declararla. */
 export const DEFAULT_TAU_VISC_S = 1.2;
@@ -56,6 +57,61 @@ export const DISCONNECT_CONDUCTANCE_LPS_PER_CMH2O = 2;
  * ajustan con n = 0,562 y 0,557, con error ≤ 1,8 % entre 3 y 40 cmH2O, cuando una ley lineal yerra en más del 50 %.
  */
 export const LEAK_ORIFICE_EXPONENT = 0.56;
+
+/**
+ * Pulmón y pared torácica por separado: un canal DERIVADO, no un modelo nuevo. La mecánica sigue integrando el sistema
+ * respiratorio entero (Pva + Pmus = Pel(V) + R·Q); de su estado se lee, sin realimentarlo, cuánto de la presión elástica
+ * es de la pared y cuánto del pulmón. La pared es lineal, sin gradiente gravitatorio (una sola presión pleural para
+ * todo el pulmón) y su compliance es la del paciente, la misma que lee la transmisión pleural de la circulación:
+ *   Pes = pesOffset + V/Ccw − Pmus             (Pmus: músculo más latido, lo que la ecuación de movimiento suma a Pva)
+ *   Palv = Pel(V) − Pmus                        (la presión alveolar: Pva menos la caída resistiva)
+ *   PL = Palv − Pes = Pel(V) − V/Ccw − pesOffset
+ * Pmus y el latido se cancelan en la PL: actúan sobre la pleura, y lo que el pulmón siente de ellos es el volumen que
+ * mueven. Con Pel lineal, PL = (P0 − pesOffset) + V·(1/Crs − 1/Ccw): la elastancia del pulmón es la del sistema menos
+ * la de la pared, y un cambio pasivo de presión se reparte como ΔPL = ΔP·(1 − Crs/Ccw).
+ */
+/**
+ * Presión esofágica (pleural) a volumen de relajación del sistema respiratorio, sin músculo (cmH₂O). Signo: negativa,
+ * subatmosférica, porque en reposo el retroceso del pulmón tira de la pleura hacia dentro y el de la pared hacia fuera;
+ * con P0 = 0 la PL de reposo es entonces +3. Origen: P, propuesta del simulador entre los ≈ −5 de un adulto erguido a
+ * volumen de reposo (libro de texto) y la subida de la presión pleural en decúbito; no se calibra con pacientes.
+ * Límite declarado: en el paciente crítico en decúbito la Pes teleespiratoria medida suele ser mayor (peso del
+ * mediastino, presión abdominal), y con una pared lineal y este valor la PL teleespiratoria del modelo no sale negativa.
+ */
+export const PES_OFFSET_CMH2O = -3;
+
+/**
+ * Compliance de la pared torácica del paciente (L/cmH₂O). Es un solo parámetro, `circulation.chestWallComplianceL` (con
+ * el valor del adulto por omisión si falta): lo leen la transmisión pleural del corazón-pulmón y la presión esofágica
+ * simulada, de modo que endurecer la pared mueve a la vez el gasto y la Pes.
+ */
+export function chestWallCompliance(params: Pick<PatientParams, 'circulation'>): number {
+  return circulationParams(params.circulation).chestWallComplianceL;
+}
+
+/** Oscilación cardiogénica (cmH₂O): la presión sinusoidal que el latido suma a la Pmus. 0 sin latido. */
+export function cardiacPressure(params: Pick<PatientParams, 'cardiac'>, tS: number): number {
+  const c = params.cardiac;
+  return c && c.amplitude > 0 ? c.amplitude * Math.sin(2 * Math.PI * c.hz * tS) : 0;
+}
+
+/**
+ * Presión esofágica simulada (cmH₂O): Pes = pesOffset + V/Ccw − Pmus. `vAbsL` es el volumen pulmonar absoluto sobre
+ * el de relajación (todas las unidades); `pmusTotal`, el músculo más el latido. Pura.
+ */
+export function esophagealPressure(vAbsL: number, chestWallL: number, pmusTotal: number, offset = PES_OFFSET_CMH2O): number {
+  return offset + vAbsL / chestWallL - pmusTotal;
+}
+
+/** Presión alveolar (cmH₂O): la presión elástica menos la que aplican el músculo y el latido. Pura. */
+export function alveolarPressure(pel: number, pmusTotal: number): number {
+  return pel - pmusTotal;
+}
+
+/** Presión transpulmonar (cmH₂O): PL = Palv − Pes. Pura. */
+export function transpulmonaryPressure(palv: number, pes: number): number {
+  return palv - pes;
+}
 
 export function equilibriumVolumeFor(
   params: { crs: number; p0: number; sigmoid?: SigmoidPV; recruit?: { frac: number } },
