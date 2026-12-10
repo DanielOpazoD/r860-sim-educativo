@@ -12,6 +12,7 @@ import {
   phaseBaseline,
   nearestSample,
   referenceShift,
+  signalExtent,
   stableBounds,
   sweepCut,
   timeAxisLabels,
@@ -531,5 +532,88 @@ describe('CUR-06 · un cambio de modo se ve como uno solo: marcado y sin la pasa
   it('confirmar el modo vigente (como para salir del respaldo) no es un cambio', () => {
     const { leidos } = cambiar('AC_VC', 'AC_VC', 6_000);
     expect(leidos.changes).toEqual([]);
+  });
+});
+
+describe('CUR-07 · con la respiración de referencia a la vista, los ejes no se mueven salvo para no recortar', () => {
+  const win = 12;
+  /** Simulador de un escenario sin sus perturbaciones, para cambiarlo a mano en un instante exacto. */
+  function simulador(id: string): Simulator {
+    const e = SCENARIOS.find((s) => s.id === id)!;
+    const base = defaultInit({});
+    return new Simulator(
+      defaultInit({
+        patient: { ...e.patient },
+        effort: { ...e.effort },
+        sensors: { ...e.sensors },
+        settings: { ...base.settings, ...(e.settings ?? {}) },
+        initialV: e.initialV ?? 'equilibrium',
+      }),
+      REFERENCE_PROFILE,
+    );
+  }
+  const fuera = (p: Point, b: Bounds): boolean =>
+    p[1] > b.pressure || p[1] < b.minPressure || Math.abs(p[2]) > b.flow || p[3] > b.volume || p[3] < b.minVolume;
+
+  it('la regla: sin tocar un borde nada se mueve; al tocarlo crece sólo ese eje, en el acto; y no encoge', () => {
+    const antes: Bounds = { pressure: 25, flow: 60, volume: 600, minPressure: -1.25, minVolume: -30 };
+    // Lo que pediría getBounds con la señal de VT 625: el margen de siempre, que hacía la curva nueva más baja.
+    const conMargen: Bounds = { pressure: 30, flow: 80, volume: 800, minPressure: -1.5, minVolume: -40 };
+    const alcance: Bounds = { pressure: 23.9, flow: 55, volume: 590, minPressure: 4.5, minVolume: -2 };
+    let s = stableBounds(null, antes, 20, win, 'sweep');
+    s = stableBounds(s, conMargen, 20.04, win, 'sweep', alcance);
+    expect(s.bounds, 'la señal sube pero cabe: los ejes quedan').toEqual(antes);
+    expect(s.crecidos).toEqual([]);
+    s = stableBounds(s, conMargen, 20.08, win, 'sweep', { ...alcance, flow: 60 });
+    expect(s.bounds, 'el flujo toca su techo: crece él solo, en el mismo cuadro').toEqual({ ...antes, flow: 80 });
+    expect(s.crecidos).toEqual(['flow']);
+    s = stableBounds(s, conMargen, 20.12, win, 'sweep', { ...alcance, minPressure: -3 });
+    expect(s.bounds.minPressure, 'también el suelo: un esfuerzo bajo cero').toBe(-1.5);
+    expect(s.crecidos).toEqual(['pressure']);
+    const chico: Bounds = { pressure: 20, flow: 40, volume: 400, minPressure: -1, minVolume: -20 };
+    for (const t of [30, 36.02, 48.02, 60.02]) s = stableBounds(s, chico, t, win, 'sweep', { ...alcance, flow: 30, volume: 300 });
+    expect(s.bounds, 'congelados no encogen, aunque pasen ventanas enteras').toEqual({ ...antes, flow: 80, minPressure: -1.5 });
+  });
+
+  it('un pico que iba a recortarse hace crecer la escala en el acto, y no antes', () => {
+    // SC-01 con la referencia a la vista desde los 20 s; VT de 500 a 700 sin anticipar el VT: sólo mira la señal.
+    const sim = simulador('SC-01');
+    const pts: Point[] = [];
+    let escala: ScaleState | null = null;
+    const crecimientos: string[] = [];
+    const antesDeTocar: string[] = [];
+    let recortes = 0;
+    while (sim.simTimeMs < 40_000) {
+      if (sim.simTimeMs === 20_000) expect(sim.command({ type: 'confirmSettings', changes: { vt: 0.7 } }).accepted).toBe(true);
+      for (let k = 0; k < 10; k++) sim.step();
+      const fr = sim.frame();
+      appendSamples(pts, fr.samples);
+      const end = fr.simTimeMs / 1000;
+      const vis = visiblePoints(pts, end, win);
+      const medido = getBounds(vis, 5, fr.settings.vt * 1000);
+      const alcance = signalExtent(vis);
+      const previo: Bounds | null = escala === null ? null : (escala as ScaleState).bounds;
+      escala = stableBounds(escala, medido, end, win, 'sweep', fr.simTimeMs >= 20_000 ? alcance : null);
+      if (fr.simTimeMs < 20_000 || !previo) continue;
+      if (vis.some((p) => fuera(p, escala!.bounds))) recortes++;
+      for (const k of escala.crecidos ?? []) {
+        crecimientos.push(`${k}@${end.toFixed(2)}`);
+        const tocaba =
+          k === 'pressure'
+            ? alcance.pressure >= previo.pressure || alcance.minPressure <= previo.minPressure
+            : k === 'flow'
+              ? alcance.flow >= previo.flow
+              : alcance.volume >= previo.volume || alcance.minVolume <= previo.minVolume;
+        if (!tocaba) antesDeTocar.push(`${k}@${end.toFixed(2)}`);
+      }
+      const crecio = (['pressure', 'flow', 'volume'] as const).some((k) => escala!.bounds[k] !== previo[k]);
+      if (crecio && !escala.crecidos?.length) antesDeTocar.push(`sin aviso @${end.toFixed(2)}`);
+    }
+    expect(recortes, 'ningún cuadro recorta la señal').toBe(0);
+    expect(
+      crecimientos.some((c) => c.startsWith('volume')),
+      crecimientos.join(' · '),
+    ).toBe(true);
+    expect(antesDeTocar, 'un eje crece sólo cuando la señal toca su borde').toEqual([]);
   });
 });

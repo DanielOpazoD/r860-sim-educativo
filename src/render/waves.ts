@@ -147,14 +147,17 @@ export function waveMarkers(
 
 const ESCALA_VOLUMEN = [300, 400, 600, 800, 1000, 1500, 2000, 2500, 4000];
 
-export function getBounds(points: Point[], peep: number, vtMl: number): Bounds {
-  let maxP = Math.max(peep + 10, 16),
-    maxF = 40,
-    maxV = vtMl || 450,
-    minP = 0,
-    minV = 0;
-  // Un valor no finito no entra en la escala: Math.max(x, NaN) es NaN, y con la histéresis de stableBounds el eje se
-  // quedaba en NaN aun después de que el dato volviera a ser finito.
+/**
+ * Hasta dónde llega la señal: sus extremos crudos, sin margen ni redondeo, en la misma forma que `Bounds` (el flujo,
+ * en valor absoluto). Es lo que decide si un eje congelado tiene que crecer: un pico que toca el techo se recorta.
+ * Un valor no finito no cuenta.
+ */
+export function signalExtent(points: Point[]): Bounds {
+  let maxP = -Infinity,
+    minP = Infinity,
+    maxF = 0,
+    maxV = -Infinity,
+    minV = Infinity;
   for (const p of points) {
     if (Number.isFinite(p[1])) {
       maxP = Math.max(maxP, p[1]);
@@ -166,6 +169,18 @@ export function getBounds(points: Point[], peep: number, vtMl: number): Bounds {
       minV = Math.min(minV, p[3]);
     }
   }
+  return { pressure: maxP, flow: maxF, volume: maxV, minPressure: minP, minVolume: minV };
+}
+
+export function getBounds(points: Point[], peep: number, vtMl: number): Bounds {
+  // Un valor no finito no entra en la escala (`signalExtent` lo salta): Math.max(x, NaN) es NaN, y con la histéresis
+  // de stableBounds el eje se quedaba en NaN aun después de que el dato volviera a ser finito.
+  const alcance = signalExtent(points);
+  const maxP = Math.max(peep + 10, 16, alcance.pressure),
+    maxF = Math.max(40, alcance.flow),
+    maxV = Math.max(vtMl || 450, alcance.volume),
+    minP = Math.min(0, alcance.minPressure),
+    minV = Math.min(0, alcance.minVolume);
   const volume = nice(maxV * 1.1, ESCALA_VOLUMEN);
   // El suelo del eje de volumen tiene que caber el mínimo REAL, no un porcentaje fijo de la escala superior. La traza
   // es el volumen desde el inicio de la respiración, así que baja de cero cuando el pulmón devuelve gas que no
@@ -187,12 +202,17 @@ export function getBounds(points: Point[], peep: number, vtMl: number): Bounds {
 }
 
 /** Estado de la escala de dibujo de un lienzo entre un cuadro y el siguiente. */
+/** Panel de las curvas cuyo eje puede crecer: el de presión, el de flujo o el de volumen. */
+export type PanelCurva = 'pressure' | 'flow' | 'volume';
+
 export interface ScaleState {
   bounds: Bounds;
   /** Desde qué instante (s de simulación) lo visible cabría en una escala menor; null mientras no quepa. */
   shrinkSinceS: number | null;
   /** Instante del cuadro anterior: para saber si el barrido acaba de volver al origen. */
   lastEndS: number;
+  /** Con los ejes congelados, los paneles cuyo eje tuvo que crecer en este cuadro: su rótulo lo avisa. */
+  crecidos?: PanelCurva[];
 }
 
 /**
@@ -205,11 +225,40 @@ export interface ScaleState {
  *   - crecer SIEMPRE en el acto: una señal recortada contra el techo se lee como una meseta que no existe;
  *   - encoger sólo cuando lo visible lleva una ventana entera cabiendo en una escala menor, y en barrido además al
  *     volver el cursor al origen, que es cuando la traza empieza a redibujarse desde la izquierda.
+ *
+ * Con `alcance` (hasta dónde llega la señal, `signalExtent`) los ejes quedan **congelados**: es lo que pide la
+ * comparación «Antes/Después». Si el eje creciera con el margen de `getBounds` cada vez que la señal sube, la curva
+ * más alta ocuparía menos panel que la de antes: al subir el VT un 25 % en SC-01 los ejes pasaban de 25/60/600 a
+ * 30/80/800 y el pico de volumen bajaba del 83 % al 78 % del panel. Congelados, ningún eje encoge, y uno crece —en el
+ * acto, hasta la escala de lo que se ve— sólo si la señal toca su techo o su suelo; los paneles que crecieron quedan en
+ * `crecidos`.
  */
-export function stableBounds(prev: ScaleState | null, measured: Bounds, endS: number, win: number, style: 'sweep' | 'scroll'): ScaleState {
+export function stableBounds(
+  prev: ScaleState | null,
+  measured: Bounds,
+  endS: number,
+  win: number,
+  style: 'sweep' | 'scroll',
+  alcance: Bounds | null = null,
+): ScaleState {
   // Sin historia, o con el tiempo hacia atrás (escenario nuevo, sesión importada): la escala de lo que se ve.
   if (!prev || endS < prev.lastEndS) return { bounds: measured, shrinkSinceS: null, lastEndS: endS };
   const p = prev.bounds;
+  if (alcance) {
+    // Tocar el borde ya recorta (el trazo se pinta dentro del marco): basta con llegar, no hace falta pasarse.
+    const b: Bounds = {
+      pressure: alcance.pressure >= p.pressure ? Math.max(p.pressure, measured.pressure) : p.pressure,
+      flow: alcance.flow >= p.flow ? Math.max(p.flow, measured.flow) : p.flow,
+      volume: alcance.volume >= p.volume ? Math.max(p.volume, measured.volume) : p.volume,
+      minPressure: alcance.minPressure <= p.minPressure ? Math.min(p.minPressure, measured.minPressure) : p.minPressure,
+      minVolume: alcance.minVolume <= p.minVolume ? Math.min(p.minVolume, measured.minVolume) : p.minVolume,
+    };
+    const crecidos: PanelCurva[] = [];
+    if (b.pressure !== p.pressure || b.minPressure !== p.minPressure) crecidos.push('pressure');
+    if (b.flow !== p.flow) crecidos.push('flow');
+    if (b.volume !== p.volume || b.minVolume !== p.minVolume) crecidos.push('volume');
+    return { bounds: b, shrinkSinceS: null, lastEndS: endS, crecidos };
+  }
   const grown: Bounds = {
     pressure: Math.max(p.pressure, measured.pressure),
     flow: Math.max(p.flow, measured.flow),
@@ -288,6 +337,8 @@ export interface WaveOptions {
   aids?: boolean;
   /** Instantes en que el equipo empezó a ventilar en otro modo, con el nombre del modo nuevo (es una ayuda: el equipo no lo marca). */
   modeChanges?: ModeChangeMark[];
+  /** Paneles cuyo eje congelado acaba de crecer: su rótulo dice «escala ↑», para que la curva más baja no engañe. */
+  scaleRaised?: PanelCurva[];
 }
 
 export interface ModeChangeMark {
@@ -385,6 +436,10 @@ export function drawWave(
     // Rótulo blanco en negrita y unidad gris, como en las capturas del manual; rejilla discreta y línea de cero clara.
     text(ctx, sp.label, left + 1, i * rowH + 16, 'sm', MON_CSS.texto, 'left', '700');
     text(ctx, sp.unit, w - right, i * rowH + 16, '2xs', PLOT_TEXT_COLORS.tickCurvas, 'right');
+    if (options.scaleRaised?.includes(sp.fill)) {
+      ctx.font = `700 ${MON_FS.sm}px Arial,sans-serif`;
+      text(ctx, 'escala ↑', left + 1 + ctx.measureText(sp.label).width + 6, i * rowH + 16, '2xs', PLOT_TEXT_COLORS.lectura);
+    }
     for (let k = 0; k <= 6; k++) line(ctx, left + (k * plotW) / 6, ytop, left + (k * plotW) / 6, ybottom, MON.rejilla, 0.65);
     for (const val of sp.ticks) {
       const y = yf(val);

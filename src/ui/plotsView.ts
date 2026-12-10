@@ -21,6 +21,7 @@ import {
   getBounds,
   cursorMeasurements,
   nearestSample,
+  signalExtent,
   stableBounds,
   sweepCut,
   visiblePoints,
@@ -28,6 +29,7 @@ import {
   WAVE_MARGIN,
   type Bounds,
   type ModeChangeMark,
+  type PanelCurva,
   type Point,
   type ScaleState,
   type WaveBreath,
@@ -98,6 +100,8 @@ export interface PlotsView {
   clearWaveReference(): void;
   /** Instante de inicio de la respiración guardada como referencia (s), o null. */
   readonly waveRefAt: number | null;
+  /** Escala de la última curva dibujada, los extremos de la señal que se ve y los paneles que avisan «escala ↑» (para las pruebas). */
+  readonly waveScaleState: { bounds: Bounds; alcance: Bounds; avisos: PanelCurva[] } | null;
   setWaveWindow(s: number): void;
   setWaveStyle(style: 'sweep' | 'scroll'): void;
   setWaveScaleMode(mode: 'auto' | 'fixed'): void;
@@ -184,7 +188,17 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
   const resetScales = (): void => {
     scales.waves = null;
     scales.basic = null;
+    avisoEscala = { pressure: -Infinity, flow: -Infinity, volume: -Infinity };
   };
+  /**
+   * Instante (s de simulación) en que cada eje congelado creció por última vez: su rótulo dice «escala ↑» durante
+   * `AVISO_ESCALA_S`. En tiempo de simulación y no de pared, para que una captura en un instante fijo sea siempre la misma.
+   */
+  const AVISO_ESCALA_S = 1;
+  let avisoEscala: Record<PanelCurva, number> = { pressure: -Infinity, flow: -Infinity, volume: -Infinity };
+  let ultimaEscala: { bounds: Bounds; alcance: Bounds; avisos: PanelCurva[] } | null = null;
+  const avisosVigentes = (end: number): PanelCurva[] =>
+    (['pressure', 'flow', 'volume'] as const).filter((k) => end >= avisoEscala[k] && end - avisoEscala[k] < AVISO_ESCALA_S);
   // Amortiguación de presentación del manómetro (P): la apertura de la válvula espiratoria dura unas decenas de ms,
   // menos que el refresco de la pantalla, así que la columna se amortigua al bajar (0,07 s) para que la transición se
   // vea como un movimiento. Sólo afecta a la columna: curvas, métricas y alarmas usan la señal sin amortiguar.
@@ -235,16 +249,35 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     if (!h || typeof value !== 'number' || h.completedAtMs === null || h.completedAtMs < (end - waveWindow) * 1000) return null;
     return { kind: 'peeptot', t: h.completedAtMs / 1000 - 0.4, label: `PEEPtot ${f(value, 0)}`, value };
   }
+  /** VT al que va la señal en volumen controlado: el vigente o, si ya se confirmó otro, el que entrará. null en presión. */
+  function vtObjetivoMl(fr: EngineFrame): number | null {
+    const modo = fr.pending?.mode ?? fr.settings.mode;
+    if (modo !== 'AC_VC') return null;
+    return Math.max(fr.settings.vt, fr.pending?.vt ?? 0) * 1000;
+  }
   function waveBounds(canvas: 'waves' | 'basic', pts: Point[], end: number, peep: number, vtMl: number): Bounds {
-    const measured = getBounds(visiblePoints(pts, end, waveWindow), peep, vtMl);
+    const visibles = visiblePoints(pts, end, waveWindow);
+    // Con la respiración de referencia a la vista, los ejes se congelan: lo que se compara es la altura de la curva.
+    const comparando = waveAids && waveReference !== null && !frozen && waveScaleMode === 'auto';
+    const vtObjetivo = comparando && ctx.frame ? vtObjetivoMl(ctx.frame) : null;
+    const measured = getBounds(visibles, peep, vtObjetivo ?? vtMl);
+    const alcance = signalExtent(visibles);
     if (waveScaleMode === 'fixed') {
       fixedBounds[canvas] = fixedBounds[canvas] ? expandBounds(fixedBounds[canvas], measured) : (scales[canvas]?.bounds ?? measured);
+      ultimaEscala = { bounds: fixedBounds[canvas], alcance, avisos: [] };
       return fixedBounds[canvas];
     }
     // Congeladas no se mueven: la escala es la de lo que se ve, sin memoria.
-    if (frozen) return measured;
-    const s = stableBounds(scales[canvas], measured, end, waveWindow, waveStyle);
+    if (frozen) {
+      ultimaEscala = { bounds: measured, alcance, avisos: [] };
+      return measured;
+    }
+    // Un VT confirmado que no cabe va a tocar el techo: el eje crece al confirmarlo, antes de que la curva se recorte.
+    const techo = comparando ? { ...alcance, volume: Math.max(alcance.volume, vtObjetivo ?? -Infinity) } : null;
+    const s = stableBounds(scales[canvas], measured, end, waveWindow, waveStyle, techo);
     scales[canvas] = s;
+    for (const k of s.crecidos ?? []) avisoEscala[k] = end;
+    ultimaEscala = { bounds: s.bounds, alcance, avisos: avisosVigentes(end) };
     return s.bounds;
   }
   function renderPlots(): void {
@@ -307,6 +340,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         markers,
         modeChanges,
         bounds: waveBounds('waves', ondas, end, peep, vtMl),
+        scaleRaised: ultimaEscala?.avisos ?? [],
         pmax: fr.settings.pmax,
         triggerDetectionsS: disparos,
         reference: waveAids ? waveReference : null,
@@ -320,6 +354,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         markers,
         modeChanges,
         bounds: waveBounds('basic', ondas, end, peep, vtMl),
+        scaleRaised: ultimaEscala?.avisos ?? [],
         pmax: fr.settings.pmax,
         triggerDetectionsS: disparos,
         reference: waveAids ? waveReference : null,
@@ -651,6 +686,9 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       loopReference = null;
       put('#loop-reference-label', 'Sin referencia');
       dirty = true;
+    },
+    get waveScaleState() {
+      return ultimaEscala;
     },
     get waveRefAt() {
       return waveReference?.length ? waveReference[0]![0] : null;

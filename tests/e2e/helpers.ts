@@ -27,6 +27,14 @@ export interface FrameLike {
     hold: unknown;
   };
 }
+/** Ejes de las curvas (como `Bounds` de src/render/waves.ts). */
+export interface EscalaCurvas {
+  pressure: number;
+  flow: number;
+  volume: number;
+  minPressure: number;
+  minVolume: number;
+}
 declare global {
   interface Window {
     __ventila: {
@@ -42,6 +50,8 @@ declare global {
       /** Inicio (s de simulación) de la respiración guardada como referencia, o null. */
       waveRef: number | null;
       waveScale: 'auto' | 'fixed';
+      /** Escala de la última curva dibujada, los extremos de la señal que se ve y los ejes que avisan «escala ↑». */
+      waveBounds: { bounds: EscalaCurvas; alcance: EscalaCurvas; avisos: ('pressure' | 'flow' | 'volume')[] } | null;
       /** Modo examen: activo y cuántas mediciones ya se estimaron. */
       exam: { active: boolean; estimates: number };
       /** Evento súbito del paciente (apnea, obstruction, leak, disconnect); ya no tiene botón en el panel. */
