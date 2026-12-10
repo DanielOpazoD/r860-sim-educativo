@@ -1,13 +1,16 @@
 /**
  * Lectura en vivo de las curvas: nombra lo que acaba de pasar en la respiración que terminó —doble disparo, esfuerzo
- * inefectivo, autodisparo, corte por Pmáx, ciclado por Ti máximo— y dice por qué, en una frase. Es una ayuda docente,
+ * inefectivo, autodisparo, hambre de flujo, ciclado precoz o tardío, disparo reverso, corte por Pmáx, ciclado por Ti
+ * máximo— y dice por qué, en una frase, con el remedio cuando lo hay. Es una ayuda docente,
  * no una función del equipo: se calcula aquí, sobre lo que el motor ya publica (la traza con la Pmus del modelo, las
  * respiraciones terminadas y las detecciones de disparo), sin tocar la física. En examen y sin ayudas no se muestra.
  */
 import { formatTexto as f } from '../domain/units';
+import type { VentMode } from '../domain/types';
 import type { Point, WaveBreath } from '../render/plots';
 
-export type LecturaKind = 'doble' | 'inefectivo' | 'autodisparo' | 'pmax' | 'tiMax';
+export type LecturaKind =
+  'doble' | 'inefectivo' | 'autodisparo' | 'hambre' | 'cicladoPrecoz' | 'cicladoTardio' | 'reverso' | 'pmax' | 'tiMax';
 
 export interface Lectura {
   kind: LecturaKind;
@@ -22,6 +25,10 @@ export interface Lectura {
 
 /** Lo que la explicación necesita saber del equipo y del modelo en ese momento. */
 export interface ContextoLectura {
+  /** Modo vigente: el hambre de flujo es de VC, y el remedio del ciclado depende de quién lo decide. */
+  mode: VentMode;
+  /** PEEP programada (cmH₂O; 0 si está en Off). */
+  peep: number;
   /** Umbral de disparo por flujo (L/min), o null si el disparo es por presión. */
   flowTriggerLpm: number | null;
   pmax: number;
@@ -29,6 +36,12 @@ export interface ContextoLectura {
   expTriggerPct: number;
   /** Auto-PEEP verdadera del modelo al final de la espiración (cmH₂O). */
   peepi: number;
+  /**
+   * El modelo tiene contracciones evocadas por la insuflación (disparo reverso programado). La forma de onda no basta
+   * para saberlo: un esfuerzo propio a la misma frecuencia que la FR cae a latencia fija tras cada mandatoria igual que
+   * uno evocado. Sin esto no se afirma un disparo reverso.
+   */
+  contraccionEvocada: boolean;
 }
 
 /** Un pulso de Pmus por encima de esto cuenta como esfuerzo (el perfil «Esfuerzo débil» mueve 3 cmH₂O; SC-05, 0,6). */
@@ -39,6 +52,39 @@ export const PLAZO_DISPARO_S = 1.0;
 export const TEXP_APILADA_S = 0.8;
 /** Sin Pmus por encima de esto alrededor del disparo, nadie lo pidió: fuga u oscilación cardíaca. */
 export const SIN_ESFUERZO_CMH2O = 0.2;
+// Umbrales de las cuatro asincronías leídas sobre la Pmus (P, E-134): medidos en SC-19, SC-20, SC-24, CC-08 y los
+// escenarios con esfuerzo; los dos que el pedido fijaba y daban falsos positivos están explicados donde se usan.
+/** Hambre de flujo: Pmus que cuenta como demanda mientras el equipo entrega su flujo fijo (cmH₂O). */
+export const HAMBRE_PMUS_CMH2O = 2;
+/** Hambre de flujo: cuánto tiene que caer la Pva bajo lo que ya había subido con el flujo para no ser ruido (cmH₂O). */
+export const HAMBRE_CAIDA_CMH2O = 1;
+/** Ciclado precoz: al ciclar, la Pmus sigue por encima de esta fracción de su pico… */
+export const PRECOZ_PMUS_FRAC = 0.5;
+/**
+ * …y el pico llega al menos este tiempo después del ciclado (s): la inspiración neural aún subía. Sin esta condición,
+ * cada respiración de SC-19 salía precoz: cicla 0,06 s después del pico, con la relajación aún en el 62–69 %.
+ */
+export const PRECOZ_PICO_TRAS_CICLADO_S = 0.1;
+/** Ciclado precoz: el flujo espiratorio se frena esta fracción de su pico mientras el esfuerzo sigue. */
+export const PRECOZ_FRENO_FRAC = 0.4;
+/** Pico espiratorio mínimo para leer un frenazo (L/min): por debajo es ruido del flujo de base. */
+export const PRECOZ_FLUJO_MIN_LPM = 5;
+/** Fin de la inspiración neural: la Pmus cae bajo esta fracción de su pico (o bajo 0). */
+export const FIN_NEURAL_FRAC = 0.2;
+/** Ciclado tardío: el equipo sigue insuflando al menos este tiempo después del fin neural (s). */
+export const TARDIO_RETRASO_S = 0.3;
+/** Disparo reverso: latencia del pulso evocado tras el inicio de la insuflación mandatoria (s). */
+export const REVERSO_LATENCIA_S: readonly [number, number] = [0.2, 1.0];
+/** Disparo reverso: pulsos seguidos atados a la máquina con la misma latencia (el de esta respiración incluido). */
+export const REVERSO_CADENA = 3;
+/** Disparo reverso: cuánto puede variar la latencia entre esos pulsos (s). */
+export const REVERSO_LATENCIA_DELTA_S = 0.15;
+/**
+ * Respiraciones anteriores a la previa que necesita la lectura (`antes`): con acoplamiento 1:3 los dos pulsos evocados
+ * anteriores están 3 y 6 respiraciones de máquina atrás.
+ */
+export const HISTORIAL_LECTURA = 8;
+
 /** Flujo espiratorio que aún sale cuando empieza la inspiración siguiente (L/min): aire atrapado. */
 export const FLUJO_FIN_ESP_LPM = 3;
 
@@ -94,9 +140,145 @@ function pulsos(puntos: Point[], t0: number, t1: number): { inicio: number; tPic
   return out;
 }
 
+/** El esfuerzo que disparó una respiración: su pico (aunque llegue tras el ciclado) y cuándo terminó. */
+interface EsfuerzoDelDisparo {
+  pico: number;
+  tPico: number;
+  /** Fin de la inspiración neural: Pmus bajo FIN_NEURAL_FRAC del pico o negativa; null si no terminó antes de `t1`. */
+  tFin: number | null;
+}
+
+/**
+ * Sigue el esfuerzo que trajo la respiración desde su mayor Pmus alrededor del disparo hasta que se relaja (o hasta
+ * `t1`). El pico puede caer después del ciclado: es lo que delata un ciclado precoz.
+ */
+function esfuerzoDelDisparo(puntos: Point[], inicio: number, t1: number): EsfuerzoDelDisparo | null {
+  let i = desde(puntos, inicio - 0.5);
+  let pico = 0,
+    tPico = inicio;
+  for (; i < puntos.length && (puntos[i] as Point)[0] <= inicio + 0.15; i++) {
+    const [t, , , , pmus] = puntos[i] as Point;
+    if (pmus > pico) {
+      pico = pmus;
+      tPico = t;
+    }
+  }
+  if (pico < SIN_ESFUERZO_CMH2O) return null;
+  for (i = desde(puntos, tPico); i < puntos.length && (puntos[i] as Point)[0] <= t1; i++) {
+    const [t, , , , pmus] = puntos[i] as Point;
+    if (pmus > pico) {
+      pico = pmus;
+      tPico = t;
+    } else if (pmus < FIN_NEURAL_FRAC * pico || pmus < 0) return { pico, tPico, tFin: t };
+  }
+  return { pico, tPico, tFin: null };
+}
+
+/** Pmus de la primera muestra en `t` o después. */
+function pmusEn(puntos: Point[], t: number): number {
+  const p = puntos[desde(puntos, t)];
+  return p ? p[4] : 0;
+}
+
+/**
+ * Cuánto se frena el flujo espiratorio, como fracción de su pico, mientras el esfuerzo sigue vivo en [t0, t1]: el
+ * flujo sale y vuelve hacia cero (o pasa a inspiratorio) porque el paciente todavía inspira. 0 si no hay frenazo.
+ */
+function frenoEspiratorio(puntos: Point[], t0: number, t1: number, pmusMin: number): number {
+  let minimo = 0,
+    freno = 0;
+  for (let i = desde(puntos, t0); i < puntos.length && (puntos[i] as Point)[0] <= t1; i++) {
+    const [, , flujo, , pmus] = puntos[i] as Point;
+    if (pmus < pmusMin) break;
+    if (flujo < minimo) minimo = flujo;
+    else if (minimo <= -PRECOZ_FLUJO_MIN_LPM) freno = Math.max(freno, (flujo - minimo) / -minimo);
+  }
+  return freno;
+}
+
+/**
+ * Hambre de flujo en VC: mientras el equipo entrega su flujo (≥ la mitad del pico inspiratorio) el paciente tira con
+ * Pmus ≥ HAMBRE_PMUS_CMH2O y la Pva cae bajo lo más alto que había llegado con ese flujo, o bajo la PEEP. Devuelve el
+ * déficit mayor (cmH₂O) y el instante del valle, o null.
+ *
+ * La referencia es el máximo acumulado de la Pva y no su valor tras el escalón de los primeros 0,1 s: si el esfuerzo
+ * llega ya avanzada la insuflación (SC-10, 0,2 s después), la Pva ha subido antes con la carga elástica y se hunde
+ * desde ahí (12,99 → 11,31 cmH₂O), aunque apenas baje del valor inicial. Con flujo cuadrado y sin esfuerzo la Pva sólo
+ * sube, así que el máximo acumulado no da lecturas en pasivo.
+ */
+function hambreDeFlujo(puntos: Point[], inicio: number, ciclado: number, peep: number): { deficit: number; t: number } | null {
+  let flujoPico = 0;
+  for (let i = desde(puntos, inicio); i < puntos.length && (puntos[i] as Point)[0] <= ciclado; i++)
+    flujoPico = Math.max(flujoPico, (puntos[i] as Point)[2]);
+  if (flujoPico <= 0) return null;
+  let pawMax = Number.NEGATIVE_INFINITY,
+    valle: { deficit: number; t: number } | null = null;
+  for (let i = desde(puntos, inicio); i < puntos.length && (puntos[i] as Point)[0] <= ciclado; i++) {
+    const [t, paw, flujo, , pmus] = puntos[i] as Point;
+    if (flujo < 0.5 * flujoPico) continue;
+    // Los primeros 0,1 s son el escalón resistivo: sólo fijan desde dónde se mide.
+    if (t > inicio + 0.1 && pmus >= HAMBRE_PMUS_CMH2O) {
+      const deficit = Math.max(pawMax, peep) - paw;
+      if (deficit >= HAMBRE_CAIDA_CMH2O && (!valle || deficit > valle.deficit)) valle = { deficit, t };
+    }
+    pawMax = Math.max(pawMax, paw);
+  }
+  return valle;
+}
+
+const esMaquina = (b: WaveBreath): boolean => b.type === 'mandatory' || b.type === 'backup';
+
+/**
+ * Disparo reverso: en una respiración mandatoria sin esfuerzo previo, el primer pulso de Pmus empieza entre 0,2 y 1,0 s
+ * después de arrancar la insuflación. Devuelve el inicio y el pico del pulso evocado, o null.
+ *
+ * La latencia sola no basta: quien respira a su ritmo entre las respiraciones de la máquina tiene esfuerzos que caen en
+ * esa ventana por azar (SC-18, con Rexp 60; SC-19 en A/C, cuyo período varía ±20 %) o por ser su frecuencia
+ * conmensurable con la programada (SC-10: 30/min sobre 15/min; SC-18 con FR 18). Lo que distingue al reflejo es que va
+ * atado a la máquina a latencia fija: los `cadena` − 1 pulsos anteriores (`historial`, las respiraciones anteriores a
+ * `b`, la última al final) empezaron también tras una respiración de máquina, con la misma latencia ± 0,15 s. Cuentan
+ * los pulsos, no las respiraciones: con acoplamiento 1:2 o 1:3 las mandatorias sin contracción no rompen la cadena.
+ *
+ * Ni así se distingue un esfuerzo propio a la misma frecuencia que la FR (SC-05 con FR 18, «Esfuerzo débil» con FR 20):
+ * su latencia también es fija. Por eso quien llama exige además que el modelo tenga contracciones evocadas.
+ */
+function pulsoEvocado(
+  b: WaveBreath,
+  historial: readonly WaveBreath[],
+  puntos: Point[],
+  cadena = REVERSO_CADENA,
+): { inicio: number; pico: number } | null {
+  if (historial.length === 0 || !esMaquina(b)) return null;
+  const inicio = b.startSimTimeMs / 1000;
+  const [lat0, lat1] = REVERSO_LATENCIA_S;
+  // La cola de un pulso que aún se relaja al abrir una ventana no es un esfuerzo nuevo: pulsos() la descarta.
+  const primero = pulsos(puntos, inicio - 0.5, inicio + lat1)[0];
+  const latencia = primero ? primero.inicio - inicio : Number.NaN;
+  if (!primero || !(latencia >= lat0 && latencia <= lat1)) return null;
+  if (cadena > 1) {
+    const maquina = historial.filter(esMaquina).map((h) => h.startSimTimeMs / 1000);
+    const atado = (p: { inicio: number }): boolean =>
+      maquina.some((m) => {
+        const l = p.inicio - m;
+        return l >= lat0 && l <= lat1 && Math.abs(l - latencia) <= REVERSO_LATENCIA_DELTA_S;
+      });
+    const anteriores = pulsos(puntos, (historial[0] as WaveBreath).startSimTimeMs / 1000 - 0.5, inicio - 0.5).slice(-(cadena - 1));
+    if (anteriores.length < cadena - 1 || !anteriores.every(atado)) return null;
+  }
+  return { inicio: primero.inicio, pico: pmusMax(puntos, primero.inicio, primero.inicio + 1.5) };
+}
+
+/** Remedio del ciclado según quién decide el final de la inspiración: el flujo en soporte, el Ti programado si no. */
+function remedioCiclado(mode: VentMode, alargar: boolean): string {
+  if (mode === 'CPAP_PS') return alargar ? 'Baja el % de ciclado' : 'Sube el % de ciclado';
+  return alargar ? 'Alarga el Ti (I:E)' : 'Acorta el Ti (I:E)';
+}
+
 /**
  * Lecturas de la respiración `b` recién terminada, mirando también la espiración de la anterior (`previa`), donde
- * viven los esfuerzos que no dispararon. `disparosS`: instantes en que el sensor detectó un disparo.
+ * viven los esfuerzos que no dispararon. `disparosS`: instantes en que el sensor detectó un disparo. `antes`: las
+ * respiraciones anteriores a `previa`, la más reciente al final (bastan HISTORIAL_LECTURA); el disparo reverso las necesita para ver
+ * que el pulso va atado a la máquina, también cuando `b` sale apilada sobre una mandatoria.
  */
 export function lecturasDeRespiracion(
   b: WaveBreath,
@@ -104,6 +286,7 @@ export function lecturasDeRespiracion(
   puntos: Point[],
   disparosS: readonly number[],
   c: ContextoLectura,
+  antes: readonly WaveBreath[] = [],
 ): Lectura[] {
   const out: Lectura[] = [];
   const inicio = b.startSimTimeMs / 1000;
@@ -130,6 +313,30 @@ export function lecturasDeRespiracion(
     }
   }
 
+  const fin = b.endSimTimeMs / 1000;
+
+  const evocado = previa && c.contraccionEvocada ? pulsoEvocado(b, [...antes, previa], puntos) : null;
+  if (evocado)
+    out.push({
+      kind: 'reverso',
+      t: evocado.inicio,
+      breathId: b.breathId,
+      titulo: 'Disparo reverso',
+      porque: `Contracción a latencia fija, ${f(evocado.inicio - inicio, 2)} s tras cada insuflación (Pmus ${f(evocado.pico, 1)} cmH₂O): la evoca la máquina, no el paciente; si cambias la FR, la sigue. Revisa la sedación.`,
+    });
+
+  if (c.mode === 'AC_VC') {
+    const hambre = hambreDeFlujo(puntos, inicio, ciclado, c.peep);
+    if (hambre)
+      out.push({
+        kind: 'hambre',
+        t: hambre.t,
+        breathId: b.breathId,
+        titulo: 'Hambre de flujo',
+        porque: `El paciente pide más flujo del programado: la Pva se hunde ${f(hambre.deficit, 1)} cmH₂O mientras tira. Sube el flujo (acorta el Ti) o pasa a presión control.`,
+      });
+  }
+
   if (disparada(b)) {
     const conEsfuerzo = pmusMax(puntos, inicio - 0.5, inicio + 0.15) >= SIN_ESFUERZO_CMH2O;
     if (!conEsfuerzo)
@@ -140,14 +347,48 @@ export function lecturasDeRespiracion(
         titulo: 'Autodisparo',
         porque: `Disparo sin esfuerzo del paciente: una fuga o el latido cruzaron el umbral de ${umbral}.`,
       });
-    else if (previa && tExpS(previa) < TEXP_APILADA_S)
+    else if (previa && tExpS(previa) < TEXP_APILADA_S) {
+      // Si lo que disparó `b` es la contracción que evocó la mandatoria anterior, el origen es un disparo reverso: el
+      // paciente no «seguía inspirando» un esfuerzo propio. Basta la latencia de ese pulso (cadena 1): el modelo ya
+      // dice que hay contracciones evocadas, y la cadena se rompe justo cuando cambia la latencia (SC-24 a los 40 s).
+      const evocadoPrevio = c.contraccionEvocada ? pulsoEvocado(previa, antes, puntos, 1) : null;
+      const reverso = evocadoPrevio !== null && inicio - evocadoPrevio.inicio <= PLAZO_DISPARO_S;
       out.push({
         kind: 'doble',
         t: inicio,
         breathId: b.breathId,
         titulo: 'Doble disparo',
-        porque: `El paciente seguía inspirando cuando el equipo cicló: disparó otra respiración ${f(tExpS(previa), 2)} s después y apiló dos volúmenes.`,
+        porque: reverso
+          ? `La contracción que evocó la insuflación anterior (disparo reverso) sobrevivió al ciclado y disparó otra respiración ${f(tExpS(previa), 2)} s después: dos volúmenes apilados. Revisa la sedación.`
+          : `El paciente seguía inspirando cuando el equipo cicló: disparó otra respiración ${f(tExpS(previa), 2)} s después y apiló dos volúmenes.`,
       });
+    }
+
+    // El ciclado frente al esfuerzo que trajo la respiración: sólo cuando la pidió el paciente.
+    const esfuerzo = conEsfuerzo ? esfuerzoDelDisparo(puntos, inicio, fin) : null;
+    if (esfuerzo && esfuerzo.tFin !== null && ciclado - esfuerzo.tFin >= TARDIO_RETRASO_S)
+      out.push({
+        kind: 'cicladoTardio',
+        t: ciclado,
+        breathId: b.breathId,
+        titulo: 'Ciclado tardío',
+        porque: `El esfuerzo terminó ${f(ciclado - esfuerzo.tFin, 2)} s antes de que el equipo ciclara: el paciente ya espiraba contra la insuflación. ${remedioCiclado(c.mode, false)}.`,
+      });
+    else if (esfuerzo) {
+      const pmusAlCiclar = pmusEn(puntos, ciclado);
+      const subia = pmusAlCiclar >= PRECOZ_PMUS_FRAC * esfuerzo.pico && esfuerzo.tPico - ciclado >= PRECOZ_PICO_TRAS_CICLADO_S;
+      const freno = frenoEspiratorio(puntos, ciclado, esfuerzo.tFin ?? fin, Math.max(ESFUERZO_MIN_CMH2O, FIN_NEURAL_FRAC * esfuerzo.pico));
+      if (subia || freno >= PRECOZ_FRENO_FRAC)
+        out.push({
+          kind: 'cicladoPrecoz',
+          t: ciclado,
+          breathId: b.breathId,
+          titulo: 'Ciclado precoz',
+          porque: subia
+            ? `El equipo cicló con la Pmus aún en ${f(pmusAlCiclar, 1)} cmH₂O, ${f((100 * pmusAlCiclar) / esfuerzo.pico, 0)} % de un pico que llegó ${f(esfuerzo.tPico - ciclado, 2)} s después: el paciente seguía inspirando. ${remedioCiclado(c.mode, true)}.`
+            : `El flujo espiratorio se frenó un ${f(100 * Math.min(freno, 1), 0)} % porque el paciente seguía inspirando: el equipo cicló antes que él. ${remedioCiclado(c.mode, true)}.`,
+        });
+    }
   }
 
   if (b.cyclingCause === 'pmax')
@@ -167,6 +408,46 @@ export function lecturasDeRespiracion(
       porque: `El flujo no cayó al ${f(c.expTriggerPct * 100, 0)} % del pico: el soporte terminó por el tiempo inspiratorio máximo (fuga o espiración lenta).`,
     });
 
+  return out;
+}
+
+/**
+ * Orden en la línea bajo el equipo cuando una respiración da varias lecturas: primero lo que pide actuar ya (el corte
+ * por Pmáx) y las asincronías de disparo, después las de flujo y de ciclado.
+ */
+export const PRIORIDAD_LINEA: readonly LecturaKind[] = [
+  'pmax',
+  'doble',
+  'autodisparo',
+  'inefectivo',
+  'reverso',
+  'hambre',
+  'cicladoPrecoz',
+  'cicladoTardio',
+  'tiMax',
+];
+/** Lecturas que caben a la vez en la línea bajo el equipo. */
+export const LINEA_MAX = 2;
+
+/**
+ * Lo que muestra la línea bajo el equipo: las lecturas de la última respiración leída que aún son recientes (`t` a
+ * menos de `recienteS` de `ahoraS`), una por tipo, por PRIORIDAD_LINEA y como mucho LINEA_MAX. Sólo la última
+ * lectura no basta: el esfuerzo inefectivo de la espiración anterior y el ciclado de la propia respiración salen a la
+ * vez, y el segundo tapaba al primero (CC-08 dejaba de decir «Esfuerzo inefectivo»).
+ */
+export function lecturasDeLaLinea(lecturas: readonly Lectura[], ahoraS: number, recienteS: number): Lectura[] {
+  const ultima = lecturas.at(-1);
+  if (!ultima) return [];
+  const vistas = new Set<LecturaKind>();
+  const out: Lectura[] = [];
+  const candidatas = lecturas
+    .filter((l) => l.breathId === ultima.breathId && ahoraS - l.t <= recienteS)
+    .sort((a, b) => PRIORIDAD_LINEA.indexOf(a.kind) - PRIORIDAD_LINEA.indexOf(b.kind));
+  for (const l of candidatas) {
+    if (vistas.has(l.kind) || out.length >= LINEA_MAX) continue;
+    vistas.add(l.kind);
+    out.push(l);
+  }
   return out;
 }
 

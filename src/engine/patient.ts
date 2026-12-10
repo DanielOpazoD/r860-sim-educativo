@@ -74,7 +74,7 @@ export const LEAK_ORIFICE_EXPONENT = 0.56;
  * Presión esofágica (pleural) a volumen de relajación del sistema respiratorio, sin músculo (cmH₂O). Signo: negativa,
  * subatmosférica, porque en reposo el retroceso del pulmón tira de la pleura hacia dentro y el de la pared hacia fuera;
  * con P0 = 0 la PL de reposo es entonces +3. Origen: P, propuesta del simulador entre los ≈ −5 de un adulto erguido a
- * volumen de reposo (libro de texto) y la subida de la presión pleural en decúbito; no se calibra con pacientes (E-134).
+ * volumen de reposo (libro de texto) y la subida de la presión pleural en decúbito; no se calibra con pacientes (E-135).
  * Límite declarado: en el paciente crítico en decúbito la Pes teleespiratoria medida suele ser mayor (peso del
  * mediastino, presión abdominal), y con una pared lineal y este valor la PL teleespiratoria del modelo no sale negativa.
  */
