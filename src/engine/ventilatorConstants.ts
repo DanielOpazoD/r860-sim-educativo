@@ -96,7 +96,7 @@ export const RISE_TIME_TAU_FRACTION = Math.LN10;
 export const VC_COMPENSACION_PASO_MAX = 1.5;
 
 /**
- * P0.1 (E-135): el equipo ocluye en la espiración cuando el flujo que sale ya es menor que éste (L/s), P. 0,1 L/s son
+ * P0.1 (E-136): el equipo ocluye en la espiración cuando el flujo que sale ya es menor que éste (L/s), P. 0,1 L/s son
  * 6 L/min: con la vía ocluida a ese flujo la Pva sube R·Q ≈ 1 cmH2O y se asienta en un paso; esperar al cero exacto
  * dejaba sin oclusión a los pulmones que aún vacían cuando llega el esfuerzo.
  */

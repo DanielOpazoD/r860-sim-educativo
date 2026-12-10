@@ -320,6 +320,7 @@ export const HELP: Record<string, HelpEntry> = {
     text: [
       'Fija qué fracción de la presión alveolar llega a la pleura: compliance del pulmón / (compliance del pulmón + la de la pared). Con un pulmón rígido llega menos, y la PEEP cuesta menos gasto.',
       'Una pared rígida (obesidad, distensión abdominal) hace lo contrario: llega más presión a la pleura.',
+      'Es la misma pared de la presión esofágica simulada: endurecerla sube la Pes y baja la presión transpulmonar con la misma meseta.',
     ],
   },
   'patient.effortVariability': {
@@ -443,6 +444,31 @@ export const HELP: Record<string, HelpEntry> = {
       'Usa la PEEP total si antes mediste un bloqueo espiratorio con los mismos ajustes; si no, la PEEPe, y con auto-PEEP sobrestima ΔP. No es Ppico menos PEEP.',
     ],
     equation: 'ΔP = Pplat − PEEP total (o PEEPe)',
+  },
+  'metric.plPlat': {
+    title: 'PL de meseta (cociente de elastancias) · esofágica simulada',
+    text: [
+      'Presión transpulmonar al final de la inspiración: la parte de la meseta que distiende el pulmón, sin la que se gasta en la pared torácica. Sale de una presión esofágica SIMULADA por el modelo; el ventilador no la mide.',
+      'Se calcula por cociente de elastancias en el bloqueo inspiratorio: la misma Pplat pesa menos sobre el pulmón si la pared es rígida (obesidad, abdomen distendido). Pared lineal, sin gradiente gravitatorio: una sola presión pleural para todo el pulmón.',
+      'No es la misma cifra que el método directo, Pplat − Pes,plat, que es la PL teleespiratoria más la ΔPL y la que dibuja la curva Pes/PL al final de la meseta. En CC-03 con VT 600 y la pared normal: 11,6 + 20,0 = 31,6 por el método directo y 29,2 por cociente. La ΔPL es la misma por los dos métodos; la PL de meseta difiere en PEEPtot·ΔPes/ΔP − Pes,ee.',
+    ],
+    equation: 'PL,plat = Pplat · (1 − ΔPes / ΔP)',
+  },
+  'metric.plEe': {
+    title: 'PL teleespiratoria · esofágica simulada',
+    text: [
+      'Presión transpulmonar al final de la espiración, por el método directo en el bloqueo espiratorio: PEEP total menos la presión esofágica. Positiva, el pulmón queda distendido al final de la espiración. Es el mismo método que la curva Pes/PL: sumándole la ΔPL sale la PL de meseta directa, no la de cociente de la fila de arriba.',
+      'La presión esofágica es del modelo, con un valor de reposo supuesto (−3 cmH₂O a volumen de relajación): el número absoluto enseña el método, no reproduce a un paciente en decúbito.',
+    ],
+    equation: 'PL,ee = PEEP total − Pes,ee',
+  },
+  'metric.deltaPl': {
+    title: 'ΔPL · presión transpulmonar de distensión',
+    text: [
+      'Lo que sube la presión transpulmonar del final de la espiración al de la inspiración: la parte de la ΔP estática que soporta el pulmón, ΔPL/ΔP = 1 − Crs/Ccw. Con la pared normal, de dos tercios a casi toda según lo rígido que sea el pulmón (tres cuartos en el paciente por omisión; 87 % en el SDRA de CC-03); con una pared rígida, bastante menos.',
+      'Con esfuerzo del paciente la presión de la vía aérea subestima lo que ve el pulmón: la curva Pes/PL lo muestra respiración a respiración. Sale de la presión esofágica simulada.',
+    ],
+    equation: 'ΔPL = ΔP − ΔPes',
   },
   'metric.leak': {
     title: 'Fuga volumétrica estimada',

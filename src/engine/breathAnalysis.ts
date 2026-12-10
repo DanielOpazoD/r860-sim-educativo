@@ -294,7 +294,7 @@ export function constanteEspiratoria(b: BreathAccum, omegaCardiaca = 0): { tauEx
 }
 
 /**
- * Esfuerzo con la vía ocluida (P0.1 y ΔPocc, E-135). Sin flujo el volumen no cambia y la Pva = Pel(V) − Pmus: cada
+ * Esfuerzo con la vía ocluida (P0.1 y ΔPocc, E-136). Sin flujo el volumen no cambia y la Pva = Pel(V) − Pmus: cada
  * cmH2O que cae es esfuerzo. El equipo sólo ve la presión, así que el inicio se busca en ella y no en el Pmus del modelo.
  *
  * Caída de la Pva bajo su máximo en la oclusión (cmH2O) con la que el esfuerzo queda detectado, P. Supera los 0,9 cmH2O

@@ -45,7 +45,7 @@ describe('P01-01 · el P0.1 implícito y el trabajo del esfuerzo cuentan lo mism
   });
 });
 
-// P01-02 · la maniobra P0.1 del equipo (URM SW10 7-10, E-135): la vía se ocluye en la espiración con el flujo casi
+// P01-02 · la maniobra P0.1 del equipo (URM SW10 7-10, E-136): la vía se ocluye en la espiración con el flujo casi
 // anulado, el inicio del esfuerzo se busca en la Pva y la P0.1 es lo que cae en los 100 ms siguientes. Sin flujo la Pva
 // es Pel(V) − Pmus con V constante, así que la P0.1 medida debe ser la del perfil del esfuerzo a 100 ms de su inicio.
 const PS: VcSettings = { ...BENCH_SETTINGS, mode: 'CPAP_PS', psupport: 10, biasFlow: 4 / 60 };

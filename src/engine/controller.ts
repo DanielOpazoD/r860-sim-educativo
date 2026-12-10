@@ -2,7 +2,7 @@ import type { BreathRecord, BreathType, ControllerPhase, CyclingCause, VcSetting
 import { deriveVcTiming, type DerivedTiming } from '../domain/validation';
 import { sToMs } from '../domain/units';
 import type { EffortGenerator } from './effort';
-import type { PatientModel } from './patient';
+import { cardiacPressure, type PatientModel } from './patient';
 import {
   constanteEspiratoria,
   indiceDeEstres,
@@ -319,7 +319,7 @@ export class VcController {
    * métrica Ppico publicaba un valor que no aparecía en ninguna muestra de la pantalla. Con Pmáx 7 y PEEP 5 el equipo
    * mostraba Ppico 7 con la curva plana en 5. Aquí se recogen esos instantes para que el simulador los dibuje.
    */
-  readonly substepSamples: { tS: number; paw: number; q: number; vAbsL: number; vMedidoL: number }[] = [];
+  readonly substepSamples: { tS: number; paw: number; q: number; vAbsL: number; vMedidoL: number; pel: number }[] = [];
 
   /**
    * Volumen que mide el equipo desde el inicio de la respiración en curso (L): la integral con signo del flujo de su
@@ -349,7 +349,14 @@ export class VcController {
       remaining -= used;
       // Sólo los cortes interiores: el final del paso lo publica el simulador como muestra regular.
       if (remaining > EPS)
-        this.substepSamples.push({ tS: this.simT, paw: this.paw, q: this.q, vAbsL: this.patient.vTotal, vMedidoL: this.volumenMedidoL });
+        this.substepSamples.push({
+          tS: this.simT,
+          paw: this.paw,
+          q: this.q,
+          vAbsL: this.patient.vTotal,
+          vMedidoL: this.volumenMedidoL,
+          pel: this.patient.pel(),
+        });
       if (this.transition) {
         const fn = this.transition;
         this.transition = null;
@@ -429,10 +436,7 @@ export class VcController {
   /** Sólo el músculo: lo que decide si hubo esfuerzo durante una maniobra o una fase. */
   private effortAt = (tS: number): number => this.effort.pmusAt(tS);
   /** Latido: presión sinusoidal a la frecuencia cardíaca, si el paciente la tiene (los casos clínicos). */
-  private cardiacAt = (tS: number): number => {
-    const c = this.patient.params.cardiac;
-    return c && c.amplitude > 0 ? c.amplitude * Math.sin(2 * Math.PI * c.hz * tS) : 0;
-  };
+  private cardiacAt = (tS: number): number => cardiacPressure(this.patient.params, tS);
   /** Frecuencia angular del latido (rad/s), 0 sin latido. */
   private omegaCardiaca(): number {
     const c = this.patient.params.cardiac;
@@ -1210,6 +1214,9 @@ export class VcController {
       constantFlowInsp: b.flowSamples.length > 0 && !b.plimitReached && !b.effortInFlow,
       peepeBeforeOcclusion: hold.peepeBefore,
       samples: hold.samples,
+      vAbsEndL: this.patient.vTotal,
+      pmusEnd: this.effortAt(this.simT),
+      vAbsBreathStartL: b.vAbsStart,
     };
     this.events.push({ type: 'holdEnded', outcome });
     if (!resume) return; // espera: el llamador fija la fase
@@ -1263,6 +1270,7 @@ export class VcController {
       type,
       startSimT: this.simT,
       vStart: this.patient.v,
+      vAbsStart: this.patient.vTotal,
       // La PEEPe de la respiración se toma de la espiración sin ocluir: si acaba de terminar un bloqueo espiratorio,
       // `this.paw` todavía es la presión de la oclusión (PEEP total) y contaminaría el ΔP y la Cstat.
       pawStart: this.lastExpPaw ?? this.paw,

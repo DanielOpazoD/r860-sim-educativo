@@ -497,7 +497,7 @@ export const EXP_HOLD_RULE: SettingRule = {
  * P0.1 (presión de oclusión): el equipo tiene el procedimiento (URM SW10 7-10 «Measuring P 0.1», R21; E-123), pero su
  * página no se ha leído. Lo de aquí es P: la vía se ocluye en la espiración, cuando el flujo ya casi no sale, y el equipo
  * espera el esfuerzo como mucho este tiempo; con el esfuerzo, la oclusión dura 100 ms desde su inicio y la ventilación
- * sigue (E-135). La espera cubre un ciclo de un paciente a 6/min.
+ * sigue (E-136). La espera cubre un ciclo de un paciente a 6/min.
  */
 export const P01_RULE: SettingRule = {
   key: 'p01WaitS',
