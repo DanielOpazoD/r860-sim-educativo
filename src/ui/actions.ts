@@ -149,6 +149,7 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
       hold.closeHoldPanel();
     },
     runHold: () => hold.runHold(),
+    measureNow: () => hold.measureNow(),
     cancelHold: () => hold.cancelHold(),
     manual: async () => {
       await ctx.send({ type: 'manualBreath' });

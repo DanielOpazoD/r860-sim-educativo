@@ -5,7 +5,8 @@ import type { AppContext } from './context';
 import { parseDecimal } from './numericSteps';
 import { CANCEL_BTN, CLOSE_BTN } from './dialogHost';
 import { $, $$, btn, element, esc, icon, iconNode, put } from './dom';
-import { clock } from './format';
+import { clock, haceTiempo } from './format';
+import { DEFINICION_BREVE } from './help';
 import { helpContent, helpEntry, infoButton, infoPanel } from './helpPanels';
 import { eventSentence, humanReason, learnerText, shortReason } from './humanize';
 import {
@@ -40,6 +41,9 @@ const EVENT_KIND: Record<string, string> = {
   rejected: 'rechazo',
   mode: 'modo',
 };
+
+/** Casillas que sólo da un bloqueo inspiratorio: sin valor, su ficha ofrece «Medir ahora (bloqueo 3 s)». */
+export const MEDIBLES_AHORA: readonly string[] = ['pplat', 'cstat', 'driving'];
 
 function setAttributeIfChanged(el: Element, name: string, value: string): void {
   if (el.getAttribute(name) !== value) el.setAttribute(name, value);
@@ -84,6 +88,90 @@ export function createMetricsView(ctx: AppContext): MetricsView {
   const quality = (spec: MetricSpec): string => metricQuality(ctx.frame, spec);
   /** El dato existe pero en examen todavía no se estimó: la casilla enseña «?» en su lugar. */
   const oculto = (key: string): boolean => ctx.examMasked(key);
+  /**
+   * Definición de una línea de la casilla bajo el puntero o con el foco. Va fuera de la columna de casillas —a su
+   * izquierda, sobre el borde de las curvas, o encima de la rejilla si a la izquierda no hay sitio (teléfono)— para no
+   * tapar las cifras vecinas. Una casilla sin dato añade cómo obtenerlo.
+   */
+  let refrescarDefinicion: () => void = () => {};
+  function montarDefiniciones(): void {
+    let tip = document.getElementById('numeric-tip');
+    if (!tip) {
+      tip = element('div', 'numeric-tip');
+      tip.id = 'numeric-tip';
+      tip.setAttribute('role', 'tooltip');
+      tip.hidden = true;
+      document.body.append(tip);
+    }
+    const caja = tip;
+    let actual: HTMLElement | null = null;
+    const ocultar = (): void => {
+      actual = null;
+      caja.hidden = true;
+    };
+    const mostrar = (casilla: HTMLElement): void => {
+      const key = casilla.dataset.metric ?? '';
+      const spec = ALL_METRICS.find((x) => x.key === key);
+      const definicion = DEFINICION_BREVE[METRIC_HELP[key] ?? ''];
+      if (!spec || !definicion) return ocultar();
+      actual = casilla;
+      const sinDato = casilla.querySelector('.sin-dato') !== null;
+      const pista = sinDato
+        ? spec.source === 'hold' && ctx.frame?.ventilation !== 'standby'
+          ? 'Sin valor: pulsa y «Medir ahora».'
+          : casilla.dataset.motivo
+            ? `Sin valor: ${casilla.dataset.motivo}.`
+            : ''
+        : '';
+      // Se repinta en cada cuadro mientras se ve (la casilla pudo recibir su dato): sólo si cambió lo que dice.
+      const firma = `${key}|${definicion}|${pista}`;
+      if (caja.dataset.firma !== firma) {
+        caja.dataset.firma = firma;
+        caja.replaceChildren(
+          element('b', '', spec.label),
+          ` · ${definicion}`,
+          ...(pista ? [element('span', 'numeric-tip-pista', ` ${pista}`)] : []),
+        );
+      }
+      caja.hidden = false;
+      const r = casilla.getBoundingClientRect();
+      const columna = (casilla.closest('.numeric-column, .big-metrics') as HTMLElement | null)?.getBoundingClientRect() ?? r;
+      const ancho = Math.min(460, window.innerWidth - 16);
+      caja.style.maxWidth = `${ancho}px`;
+      const t = caja.getBoundingClientRect();
+      if (columna.left - t.width - 8 >= 8) {
+        caja.style.left = `${columna.left - t.width - 8}px`;
+        caja.style.top = `${Math.max(8, Math.min(window.innerHeight - t.height - 8, r.top + (r.height - t.height) / 2))}px`;
+      } else {
+        caja.style.left = `${Math.max(8, Math.min(window.innerWidth - t.width - 8, columna.left))}px`;
+        caja.style.top = `${Math.max(8, columna.top - t.height - 6)}px`;
+      }
+    };
+    for (const rejilla of [$('#numeric-grid'), $('#big-metrics')]) {
+      rejilla.addEventListener('pointerover', (e) => {
+        const casilla = (e.target as HTMLElement).closest<HTMLElement>('[data-metric]');
+        if (casilla && casilla !== actual && (e as PointerEvent).pointerType !== 'touch') mostrar(casilla);
+      });
+      rejilla.addEventListener('pointerleave', () => {
+        if (actual && actual !== document.activeElement) ocultar();
+      });
+      // Sólo el foco del teclado: el que devuelve un diálogo al cerrarse tras un clic dejaba la definición abierta.
+      rejilla.addEventListener('focusin', (e) => {
+        const casilla = (e.target as HTMLElement).closest<HTMLElement>('[data-metric]');
+        if (casilla?.matches(':focus-visible')) mostrar(casilla);
+      });
+      rejilla.addEventListener('focusout', ocultar);
+    }
+    // Al pulsar se abre la ficha, y al desplazar la casilla se mueve: la definición sobra en los dos casos.
+    refrescarDefinicion = () => {
+      if (actual && !caja.hidden) mostrar(actual);
+    };
+    window.addEventListener('scroll', ocultar, { passive: true });
+    document.addEventListener('pointerdown', ocultar, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') ocultar();
+    });
+  }
   /** Celdas vivas de la tabla de mediciones, por clave: se crean una vez y se actualizan en cada cuadro. */
   const filasTabla = new Map<string, { valor: HTMLTableCellElement; estado: HTMLTableCellElement }>();
   function construirTabla(): void {
@@ -122,13 +210,14 @@ export function createMetricsView(ctx: AppContext): MetricsView {
       // «Fuga % N» encabeza el grupo de volumen y frecuencia, como en la foto P1 y en las pantallas del manual (E-025).
       $('#numeric-grid').innerHTML = METRICS.map(
         (m, i) =>
-          `<button class="numeric" data-metric="${m.key}" data-core="${CORE_METRICS.includes(m.key)}" tabindex="${i === 0 ? 0 : -1}" title="${m.label}: información y medición" aria-label="${m.label}. Información y medición"><span class="numeric-label">${m.label}</span><strong class="numeric-value"><span>—</span></strong><span class="numeric-unit">${m.unit}</span><span class="numeric-age"></span></button>` +
+          `<button class="numeric" data-metric="${m.key}" data-core="${CORE_METRICS.includes(m.key)}" tabindex="${i === 0 ? 0 : -1}" aria-label="${m.label}. Información y medición" aria-describedby="numeric-tip"><span class="numeric-label">${m.label}</span><strong class="numeric-value"><span>—</span></strong><span class="numeric-unit">${m.unit}</span><span class="numeric-age"></span></button>` +
           (m.key === 'pmean' ? '<div class="numeric-leak" id="numeric-leak">Fuga % <b>—</b></div>' : ''),
       ).join('');
       $('#big-metrics').innerHTML = BIG_METRICS.map(
         ([k, l, u], i) =>
-          `<button class="big-numeric" data-metric="${k}" tabindex="${i === 0 ? 0 : -1}"><span>${l}</span><b>—</b><em>${u}</em></button>`,
+          `<button class="big-numeric" data-metric="${k}" tabindex="${i === 0 ? 0 : -1}" aria-describedby="numeric-tip"><span>${l}</span><b>—</b><em>${u}</em></button>`,
       ).join('');
+      montarDefiniciones();
     },
     updateMetrics() {
       const fr = ctx.frame as EngineFrame;
@@ -161,20 +250,19 @@ export function createMetricsView(ctx: AppContext): MetricsView {
           }
           valor.classList.add('sin-dato');
           put(valor, '—');
-          const accesible = `${m.label}: ${motivoCompleto}. Información y medición`;
-          setAttributeIfChanged(el, 'title', accesible);
-          setAttributeIfChanged(el, 'aria-label', accesible);
+          setAttributeIfChanged(el, 'aria-label', `${m.label}: ${motivoCompleto}. Información y medición`);
+          el.dataset.motivo = motivoCompleto;
         } else {
+          delete el.dataset.motivo;
           valor.classList.remove('sin-dato');
           put(valor, oculto(m.key) ? '?' : f(medido, decimalesMostrados(m, medido)));
+          // Sin `title`: el globo nativo tapaba las casillas vecinas. El motivo va al nombre accesible y a la definición
+          // que aparece al pasar el puntero o enfocar la casilla.
           if (muestra?.quality === 'invalid') {
             motivoCorto = 'Mecánica no válida';
-            setAttributeIfChanged(el, 'title', `${m.label}: presión observada · ${razon}`);
             setAttributeIfChanged(el, 'aria-label', `${m.label}: presión observada · ${razon}`);
-          } else {
-            setAttributeIfChanged(el, 'title', `${m.label}: información y medición`);
-            setAttributeIfChanged(el, 'aria-label', `${m.label}. Información y medición`);
-          }
+            el.dataset.motivo = `presión observada · ${razon}`;
+          } else setAttributeIfChanged(el, 'aria-label', `${m.label}. Información y medición`);
         }
         el.classList.toggle('exam-masked', !sinDato && oculto(m.key));
         el.classList.toggle('alarm-value', metricInAlarm(fr, m.key));
@@ -196,10 +284,12 @@ export function createMetricsView(ctx: AppContext): MetricsView {
             (est
               ? `Est. ${f(est.guess, m.decimals)}`
               : m.source === 'hold' && h && h.quality === 'valid' && metricSample(fr, m.key)?.value !== null
-                ? `Med. ${clock((h.completedAtMs ?? 0) / 1000)}`
+                ? // Relativo y en tiempo de simulación: «Med. 00:39» se confundía con el reloj del monitor.
+                  haceTiempo(fr.simTimeMs / 1000, (h.completedAtMs ?? 0) / 1000)
                 : ''),
         );
       }
+      refrescarDefinicion();
       for (const e of $$('#big-metrics [data-metric]')) {
         const spec = METRICS.find((m) => m.key === e.dataset.metric) as MetricSpec;
         put(e.querySelector('b'), oculto(spec.key) && value(spec) !== null ? '?' : f(value(spec), decimalesMostrados(spec, value(spec))));
@@ -308,11 +398,19 @@ export function createMetricsView(ctx: AppContext): MetricsView {
       if (metric) {
         const entry = ALL_METRICS.find((x) => x.key === metric);
         if (!entry) return;
+        // Pplat, Cstat y ΔP sin valor: la ficha ofrece medirlas ya, con el bloqueo inspiratorio de 3 s (en frío, de la
+        // casilla a la cifra en dos clics). El bloqueo es el mismo que el del panel: misma solicitud, mismo resultado.
+        const medible =
+          MEDIBLES_AHORA.includes(entry.key) && value(entry) === null && ctx.frame?.ventilation !== 'standby' && !ctx.frame?.procedure.hold;
         ctx.dialog.open(
           'measurement',
           helpEntry(METRIC_HELP[metric] ?? '')?.title ?? entry.label,
-          `<div class="measurement-summary"><strong>${f(value(entry), entry.decimals)} <small>${entry.unit}</small></strong><span>${esc(quality(entry))}</span></div><div class="measurement-explanation">${helpContent(METRIC_HELP[metric] ?? '')}</div>`,
-          CLOSE_BTN,
+          `<div class="measurement-summary"><strong>${f(value(entry), entry.decimals)} <small>${entry.unit}</small></strong><span>${esc(quality(entry))}</span></div>` +
+            (medible
+              ? `<p class="measurement-now">Se obtiene con un bloqueo inspiratorio: el flujo se detiene al final de la inspiración y la presión cae a la meseta.</p>`
+              : '') +
+            `<div class="measurement-explanation">${helpContent(METRIC_HELP[metric] ?? '')}</div>`,
+          medible ? CLOSE_BTN + btn('Medir ahora (bloqueo 3 s)', 'measureNow') : CLOSE_BTN,
           'compact',
         );
         return;

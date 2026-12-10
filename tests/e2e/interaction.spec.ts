@@ -240,8 +240,10 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await expect(page.locator('#hold-value')).toHaveText('15', { timeout: 20_000 });
     await expect(page.locator('#hold-second')).toHaveText('50');
     await expect(pplat.locator('.numeric-value')).not.toHaveText('—');
-    await expect(pplat.locator('.numeric-age')).toContainText('Med.');
-    await expect(pplat).toHaveAttribute('title', 'Pplat: información y medición');
+    // Sello relativo en tiempo de simulación («hace 3 s»), no una hora que se confunda con el reloj del monitor.
+    await expect(pplat.locator('.numeric-age')).toHaveText(/^hace \d+ (s|min)$/);
+    // Sin globo nativo (tapaba las casillas vecinas): la definición de una línea la pone la propia interfaz.
+    await expect(pplat).not.toHaveAttribute('title', /./);
     await expect(pplat).toHaveAttribute('aria-label', 'Pplat. Información y medición');
     const status = await page.locator('#hold-status').textContent();
     const wallTimeMs = (await frame(page)).procedure.last.inspHold?.wallTimeMs as number;
@@ -257,7 +259,7 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await page.click('[data-action="inspiratory"]');
     await expect(page.locator('#hold-value')).toHaveText('15');
     expect(await page.locator('#hold-status').textContent()).toBe(status);
-    await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-age')).toContainText('Med.');
+    await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-age')).toContainText('hace');
     expect((await frame(page)).procedure.last.inspHold?.quality).toBe('valid');
   });
   test('P01-E · P0.1 desde el panel de bloqueos en SC-19: un valor con su hora', async ({ page }) => {

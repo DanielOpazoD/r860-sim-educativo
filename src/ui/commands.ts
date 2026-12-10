@@ -42,6 +42,7 @@ export const COMMAND_IDS = [
   'p01',
   'closeHold',
   'runHold',
+  'measureNow',
   'cancelHold',
   'manual',
   'oxygen',
