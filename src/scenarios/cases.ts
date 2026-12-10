@@ -411,14 +411,14 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'Presión motriz < 15 cmH₂O',
           test: 'drivingBelow',
           params: { max: 15 },
-          hint: 'Presión motriz alta o sin medir: mira VT y compliance.',
+          hint: 'Presión motriz alta o sin medir: mira VT y si la FR deja vaciar.',
         },
         {
           id: 'ph',
           text: 'pH de equilibrio entre 7,30 y 7,45',
           test: 'phEqRange',
           params: { min: 7.3, max: 7.45 },
-          hint: 'pH fuera de rango: con menos VT cae la ventilación.',
+          hint: 'pH fuera de rango (por arriba o por abajo): ajusta VT y FR.',
         },
         { id: 'fr', text: 'FR de 35 o menos', test: 'rrMax', params: { max: 35 }, hint: 'La frecuencia pasa del máximo del protocolo.' },
         {
@@ -479,19 +479,19 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'antes',
           text: 'Mediste la Cstat a PEEP 5, antes de abrir',
           test: 'cstatBeforeOpening',
-          hint: 'Falta medir la Cstat antes de abrir el pulmón.',
+          hint: 'Falta una Cstat antes de abrir; si ya abriste, reinicia.',
         },
         {
           id: 'abre',
           text: 'Abriste el pulmón con una PEEP alta sostenida',
           test: 'lesson:recruitedFull',
-          hint: 'Falta abrir: PEEP alta sostenida el tiempo pedido.',
+          hint: 'Pulmón cerrado ahora: ábrelo con PEEP alta y no bajes de más.',
         },
         {
           id: 'despues',
           text: 'Tras abrir, a PEEP 9–12, Cstat ≥ 1,3 × la inicial',
           test: 'lesson:cstatDecremental',
-          hint: 'Falta volver a medir la Cstat tras abrir y bajar.',
+          hint: 'Falta una Cstat tras abrir, a la PEEP pedida, bien sobre la inicial.',
         },
         {
           id: 'peep',
@@ -512,7 +512,7 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'DO₂ de equilibrio > 970 mL/min con FiO₂ 0,5 (arranca en ≈ 955)',
           test: 'do2EqMin',
           params: { min: 970, fio2Max: 0.5 },
-          hint: 'DO₂ baja, o subiste la FiO₂: la PEEP frena el retorno.',
+          hint: 'DO₂ baja: la PEEP más baja que deje el pulmón abierto, sin más FiO₂.',
         },
       ],
       reveal:
@@ -619,7 +619,7 @@ export const CLINICAL_CASES: Scenario[] = [
       vignette:
         'Hombre de 66 años, 170 cm, con EPOC, en destete con presión de soporte 20 cmH₂O y PEEP 5. Respira con esfuerzo: cuentas 26 esfuerzos por minuto en el tórax, pero el ventilador marca una frecuencia menor y avisa de un volumen espirado alto.',
       question:
-        'Ajusta el soporte para que todos los esfuerzos disparen el ventilador sin dejar un volumen corriente insuficiente (≥ 5 mL/kg de peso predicho). Espera un minuto tras tu último cambio antes de entregar.',
+        'Ajusta el soporte para que todos los esfuerzos disparen el ventilador sin dejar un volumen corriente insuficiente (≥ 5 mL/kg de peso predicho). Espera un minuto tras tu último cambio antes de comprobar.',
       kind: 'ajuste',
       criteria: [
         {
@@ -739,7 +739,7 @@ export const CLINICAL_CASES: Scenario[] = [
       vignette:
         'Mujer de 69 años con EPOC, en presión de soporte 12 cmH₂O y FiO₂ 0,3, con criterio de ciclado espiratorio del 5 % del flujo pico. Está incómoda: el ventilador sigue insuflando cuando ella ya quiere espirar, y algunos esfuerzos no disparan.',
       question:
-        'Ajusta el ciclado para que la inspiración del ventilador termine con la de la paciente (retraso ≤ 0,3 s) y todos los esfuerzos disparen, sin dejarla en acidosis. Espera un minuto tras tu último cambio antes de entregar.',
+        'Ajusta el ciclado para que la inspiración del ventilador termine con la de la paciente (retraso ≤ 0,3 s) y todos los esfuerzos disparen, sin dejarla en acidosis. Espera un minuto tras tu último cambio antes de comprobar.',
       kind: 'ajuste',
       criteria: [
         {
@@ -763,7 +763,7 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'pH de equilibrio ≥ 7,25',
           test: 'phEqRange',
           params: { min: 7.25, max: 7.6 },
-          hint: 'Acidosis: no recortes la ventilación para ciclar antes.',
+          hint: 'pH fuera de rango: ciclar antes no debe costar ventilación.',
         },
         {
           id: 'ets',

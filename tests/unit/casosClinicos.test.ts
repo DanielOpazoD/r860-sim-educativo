@@ -829,3 +829,78 @@ describe('CP-08 · CC-04: la mejor PEEP por entrega de O₂', () => {
     expect(do2(k)).toBe(false);
   });
 });
+
+describe('CAS-PIS · cada pista es cierta en el estado en que se muestra', () => {
+  /** Pistas de los criterios que fallan, por id. */
+  const pistas = (k: Caso): Record<string, string> =>
+    Object.fromEntries(k.resultado().criteria.filter((c) => !c.ok).map((c) => [c.id, c.hint]));
+
+  it('un criterio de rango con mínimo y máximo no da la dirección: el alumno puede estar por arriba o por abajo', () => {
+    // CC-03 lo permite: con VT 400 y FR 35 el pH de equilibrio pasa de 7,45 (alcalosis), y la pista decía que con menos
+    // VT «cae la ventilación», empujando a ventilar más.
+    const direccion = /acidosis|alcalosis|\bcae\b|\bsube\b|\bbaj[oa]\b|\balt[oa]\b|hiper|hipo/i;
+    let rangos = 0;
+    for (const sc of SCENARIOS.filter((s) => s.clinical))
+      for (const cr of sc.clinical!.criteria)
+        if (/Range$/.test(cr.test) && cr.params?.min !== undefined && cr.params.max !== undefined) {
+          rangos++;
+          expect(cr.hint, `${sc.id}/${cr.id}`).not.toMatch(direccion);
+        }
+    // pH de CC-02, CC-03 y CC-08; PaCO₂ de CC-05; PEEP final de CC-04.
+    expect(rangos).toBe(5);
+  });
+
+  it('el texto que el alumno lee no nombra «Entregar», que ya no existe: el botón es «Comprobar»', () => {
+    for (const sc of SCENARIOS.filter((s) => s.clinical)) {
+      const c = sc.clinical!;
+      const textos = [c.vignette, c.question, ...c.criteria.flatMap((cr) => [cr.text, cr.hint]), c.answerHint ?? ''];
+      for (const t of textos) expect(t, sc.id).not.toMatch(/\bentregar\b/i);
+    }
+  });
+
+  it('CC-03 con VT 400 y FR 35: el pH sale alto y la presión motriz falla por la FR; las pistas lo nombran', () => {
+    const k = caso('CC-03');
+    k.ajustar({ vt: 0.4, rr: 35 });
+    k.correr(90_000);
+    k.bloqueo('inspHold');
+    expect(phEq(k)).toBeGreaterThan(7.45);
+    const p = pistas(k);
+    expect(Object.keys(p).sort()).toEqual(['dp', 'ph']);
+    // Con el mismo VT y FR 28 la presión motriz cumple: lo que la sube aquí es la FR (auto-PEEP).
+    expect(p.dp).toMatch(/\bFR\b/);
+    expect(p.ph).toMatch(/\bFR\b/);
+  });
+
+  it('CC-04 al empezar: la DO₂ es baja porque el pulmón está cerrado, y la pista no culpa a la PEEP de sobrar', () => {
+    const k = caso('CC-04');
+    expect(k.sim.frame().settings.peep).toBe(5);
+    expect(k.sim.frame().truth.recruited).toBeLessThan(0.5);
+    const p = pistas(k);
+    expect(p.do2).toBeDefined();
+    expect(p.do2).not.toMatch(/frena|sobra|baja la PEEP/i);
+    expect(p.do2).toMatch(/abiert/);
+  });
+
+  it('CC-04 abierto, medido y vuelto a cerrar: las pistas no lo mandan a repetir lo que ya hizo', () => {
+    // Mide a PEEP 5, abre con PEEP 20, baja de más (PEEP 6: bajo la presión de cierre), vuelve a PEEP 11 y mide.
+    const k = caso('CC-04');
+    k.bloqueo('inspHold');
+    k.ajustar({ peep: 20 });
+    k.correr(30_000);
+    k.ajustar({ peep: 6 });
+    k.correr(30_000);
+    k.ajustar({ peep: 11 });
+    k.correr(20_000);
+    k.bloqueo('inspHold');
+    expect((k.flags.titulacion as { peep: number }[]).map((x) => x.peep)).toEqual([5, 11]);
+    expect(k.flags.recruitedAltaMs).toBeDefined();
+    expect(k.sim.frame().truth.recruited).toBeLessThan(0.5);
+    const p = pistas(k);
+    expect(Object.keys(p).sort()).toEqual(['abre', 'despues', 'do2', 'oxigena']);
+    // Abrió y volvió a medir: la pista describe el estado (el pulmón está cerrado ahora), no una acción que falte.
+    expect(p.abre).not.toMatch(/^Falta abrir/);
+    expect(p.abre).toMatch(/ahora/);
+    expect(p.despues).not.toMatch(/volver a medir/);
+    expect(p.do2).not.toMatch(/frena/);
+  });
+});
