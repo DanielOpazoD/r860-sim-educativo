@@ -404,6 +404,10 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
         $('#variable-legend').hidden = !el.checked;
         if (!ctx.fixtureId) savePrefs({ variableDescriptions: el.checked });
       }
+      if (el instanceof HTMLInputElement && el.id === 'pes-pl-curve') {
+        plots.setPesPl(el.checked);
+        if (!ctx.fixtureId) savePrefs({ pesPlCurve: el.checked });
+      }
       if ((el as HTMLInputElement).dataset.physRange || (el as HTMLInputElement).dataset.physNumber) instructor.physChange(el);
       if (el.dataset.physPreset) instructor.presetChange(el as HTMLSelectElement);
       if (el.id === 'scenario-topic') {

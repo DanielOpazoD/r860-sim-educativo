@@ -42,6 +42,8 @@ declare global {
       /** Inicio (s de simulación) de la respiración guardada como referencia, o null. */
       waveRef: number | null;
       waveScale: 'auto' | 'fixed';
+      /** Curva Pes/PL del modelo (esofágica y transpulmonar simuladas) encendida. */
+      pesPl: boolean;
       /** Modo examen: activo y cuántas mediciones ya se estimaron. */
       exam: { active: boolean; estimates: number };
       /** Evento súbito del paciente (apnea, obstruction, leak, disconnect); ya no tiene botón en el panel. */
