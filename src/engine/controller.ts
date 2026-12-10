@@ -442,7 +442,6 @@ export class VcController {
     const c = this.patient.params.cardiac;
     return c && c.amplitude > 0 ? 2 * Math.PI * c.hz : 0;
   }
-  /** Período del latido (s), 0 sin latido: el equipo lo resta de la Pva ocluida antes de buscar el esfuerzo. */
   /** Lo que mueve el pulmón: músculo más latido. */
   private pmusAt = (tS: number): number => this.effort.pmusAt(tS) + this.cardiacAt(tS);
   /**
@@ -505,10 +504,14 @@ export class VcController {
    * El punto de partida es el gas que de verdad hay en el circuito (`vCirc`), no la Pva del paso anterior: con tejido
    * viscoelástico esa Pva incluye Pvisc, que no es presión del gas comprimido, y cada paso de una oclusión creaba o
    * destruía Cc·Pvisc de gas hasta divergir (auditoría: +1,6 L en un bloqueo de 2 s con Cc 2 y E2 3).
+   *
+   * Devuelve lo que el latido baja la Pva en este paso: sin circuito, el latido entero; con circuito, la diferencia entre
+   * el equilibrio sin latido y con él, con el mismo gas (≈ latido/(1 + Cc·E): el circuito reparte también el latido).
    */
-  private occludeCircuit(h: number): void {
+  private occludeCircuit(h: number): number {
+    const latido = this.cardiacAt(this.simT + h);
     const cc = this.patient.circuitComplianceL;
-    if (cc <= 0 || !(h > 0)) return;
+    if (cc <= 0 || !(h > 0)) return latido;
     const p = this.patient;
     const gas = this.vCirc;
     const pm = this.pmusAt(this.simT + h);
@@ -516,23 +519,27 @@ export class VcController {
     // (cuerpo de Maxwell: un salto de volumen carga el resorte E2); con dos, absorbCompressed relaja al instante y queda
     // la estática equilibrada.
     const pAlv = (dV: number): number => (p.hasSecond ? p.equilibratedPressure(p.v + dV, p.v2) : p.pel(p.v + dV));
-    const f = (py: number): number => pAlv(gas - cc * py) - pm - py;
-    const py0 = gas / cc;
-    let lo = py0 - 20,
-      hi = py0 + 20;
-    for (let i = 0; i < 60 && f(lo) < 0; i++) lo -= Math.max(1, Math.abs(lo));
-    for (let i = 0; i < 60 && f(hi) > 0; i++) hi += Math.max(1, Math.abs(hi));
-    for (let i = 0; i < 48; i++) {
-      const mid = (lo + hi) / 2;
-      if (f(mid) > 0) lo = mid;
-      else hi = mid;
-    }
-    const py = (lo + hi) / 2;
+    const equilibrio = (pmus: number): number => {
+      const f = (py: number): number => pAlv(gas - cc * py) - pmus - py;
+      const py0 = gas / cc;
+      let lo = py0 - 20,
+        hi = py0 + 20;
+      for (let i = 0; i < 60 && f(lo) < 0; i++) lo -= Math.max(1, Math.abs(lo));
+      for (let i = 0; i < 60 && f(hi) > 0; i++) hi += Math.max(1, Math.abs(hi));
+      for (let i = 0; i < 48; i++) {
+        const mid = (lo + hi) / 2;
+        if (f(mid) > 0) lo = mid;
+        else hi = mid;
+      }
+      return (lo + hi) / 2;
+    };
+    const py = equilibrio(pm);
     const dV = gas - cc * py;
     if (Math.abs(dV) > 1e-12) {
       p.absorbCompressed(dV);
       this.vCirc = gas - dV; // lo que sale del circuito es exactamente lo que entra al pulmón
     }
+    return latido === 0 ? 0 : equilibrio(pm - latido) - py;
   }
 
   /** Integra hasta h segundos en la fase actual; devuelve el tiempo efectivamente integrado (menor si hubo cruce de umbral). */
@@ -756,7 +763,7 @@ export class VcController {
     const effortStart = this.effortAt(this.simT);
     const pmusStart = effortStart + this.cardiacAt(this.simT);
     p.integrateFlowSource(0, h, pmusStart); // oclusión del ventilador: puede salir gas por fuga y redistribuirse entre unidades
-    this.occludeCircuit(h); // el gas comprimido en el circuito pasa al pulmón y la meseta cae un poco más
+    const latidoEnPva = this.occludeCircuit(h); // el gas comprimido en el circuito pasa al pulmón y la meseta cae un poco más
     // Con dos unidades la presión de la vía aérea es la del NODO (media ponderada por conductancias), no la de una de ellas.
     const effortEnd = this.effortAt(this.simT + h);
     const pmusEnd = effortEnd + this.cardiacAt(this.simT + h);
@@ -767,8 +774,9 @@ export class VcController {
       if (effortDuringOcclusion) this.breath.effortDuringPause = true;
     }
     if (this.hold) {
-      // Con el latido de ese instante: el simulador lo conoce y la lectura del esfuerzo lo resta (un equipo real, no).
-      this.hold.samples.push({ t: this.tPhase + h, paw: this.paw, latido: this.cardiacAt(this.simT + h) });
+      // Con lo que el latido baja la Pva en ese instante: el simulador lo conoce y la lectura del esfuerzo lo resta (un
+      // equipo real, no). Con circuito compresible no es el latido entero: el circuito lo reparte como al músculo.
+      this.hold.samples.push({ t: this.tPhase + h, paw: this.paw, latido: latidoEnPva });
       // Toda la maniobra, incluido el arranque que el filtro de estabilidad descarta.
       if (effortDuringOcclusion) this.hold.effortDuringHold = true;
       if (this.paw >= s.pmax) this.hold.pmaxHit = true;

@@ -7,6 +7,7 @@ import {
   PLATEAU_DRIFT_RATE_CMH2O_S,
   PLATEAU_DRIFT_RATE_EXP_CMH2O_S,
   readP01,
+  P01_BIAS_FRACTION,
 } from './breathAnalysis';
 import type { ControllerEvent, HoldKind, HoldOutcome } from './controllerTypes';
 import type { VcController } from './controller';
@@ -200,6 +201,10 @@ export class ProcedureManager {
     } else if (p01 === null) {
       quality = 'invalid';
       reason = 'duracionInsuficiente';
+    } else if (Math.abs(inicio!.sesgoCmH2O) > P01_BIAS_FRACTION * Math.abs(p01)) {
+      // La curvatura de la base movería la lectura más que una parte pequeña de ella (véase P01_BIAS_FRACTION).
+      quality = 'invalid';
+      reason = 'baseEnAscenso';
     }
     const values: Record<string, MetricSample> = {
       p01: mkSample('p01Hold', quality === 'valid' ? p01 : null, 'cmH2O', { ...base, quality, reason }),

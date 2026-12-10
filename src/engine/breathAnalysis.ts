@@ -320,7 +320,7 @@ export const P01_WINDOW_S = 0.1;
  */
 export const OCCLUSION_BASE_S = 0.2;
 /**
- * Oscilación que se tolera en la base, ya sin latido (cmH₂O de pico a pico), P. Con el latido de los casos sin restar
+ * Oscilación que se tolera en la base, ya sin latido (cmH₂O de pico a pico alrededor de la parábola ajustada), P. Con el latido de los casos sin restar
  * (0,9 de pico a pico) la P0.1 se equivocaba hasta 1,3 cmH₂O.
  */
 export const OCCLUSION_BASE_RIPPLE_CMH2O = 0.3;
@@ -338,12 +338,20 @@ export const OCCLUSION_BASE_DRIFT_CMH2O_S = 0.1;
  */
 export const OCCLUSION_RISE_SLOPE_CMH2O_S = 0.5;
 /**
- * Curvatura de la base que ya no es asentamiento (cmH₂O/s², frenándose), P. El tejido se asienta con su constante de
- * tiempo (≈ 1 s): medido en las bases válidas, hasta −0,35 (CC-06), −0,26 (CC-08) y −0,25 (banco viscoelástico). La
- * cola de relajación de un esfuerzo (τ 0,15 s) se frena mucho más deprisa: sobre ella la base parece quieta, o subiendo
- * despacio, y con una fuga de 4,4 L/min la bajada que sigue salía como P0.1 válida (0,07–0,12 con esfuerzos de 0,3–1,5).
+ * Sesgo que la curvatura de la base puede meter en la P0.1 (cmH₂O), P: cuánto se aparta, en los 100 ms de la lectura, la
+ * parábola ajustada a la base de la recta que se resta. Lo que importa es ese error, no la curvatura en sí: la cola de
+ * un esfuerzo anterior que aún se relaja (SC-10, a 30/min: curvatura −1,3 cmH₂O/s², 0,02 cmH₂O en la lectura) o el
+ * tejido que se asienta (hasta −0,35 en CC-06) apenas la mueven; una espiración activa que se relaja justo antes, sí
+ * (con 1 cmH₂O, ≈ 0,4). Con una fuga de 4,4 L/min, la bajada que sigue a la cola de un esfuerzo de 0,3–1,5 salía como
+ * P0.1 válida (0,07–0,12) sin este límite.
  */
-export const OCCLUSION_BASE_CURVATURE_CMH2O_S2 = 0.6;
+export const OCCLUSION_BASE_BIAS_CMH2O = 0.05;
+/**
+ * El mismo sesgo frente a la P0.1 leída, P: una P0.1 pequeña no aguanta 0,05 cmH₂O de error. Con una fuga de 4,4 L/min y
+ * un esfuerzo de 0,3 cmH₂O la base (la cola del esfuerzo anterior sobre la fuga) daba un sesgo de 0,034 y la lectura
+ * salía 0,078 frente a 0,059. Con el 5 %, SC-10 (1,3 %) y las bases que se asientan (< 1 %) siguen valiendo.
+ */
+export const P01_BIAS_FRACTION = 0.05;
 /** Tramo en que se juzga si el nivel de reposo de la oclusión cae (s), P. */
 export const OCCLUSION_REST_WINDOW_S = 1;
 /** ΔPocc: fracción de la caída que la Pva tiene que recuperar antes del fin de la oclusión, P. Sin ella es una fuga. */
@@ -363,6 +371,8 @@ export interface OcclusionEffortOnset {
   detectedAtS: number;
   /** Base: recta a + b·(t − tRefS) de la Pva sin latido (b, deriva en cmH2O/s). */
   base: { a: number; b: number; tRefS: number };
+  /** Lo que la curvatura de la base movería la lectura en los 100 ms siguientes (cmH2O; `OCCLUSION_BASE_BIAS_CMH2O`). */
+  sesgoCmH2O: number;
   /** null si la base es buena; si no, por qué la lectura no vale. El inicio sigue sirviendo para cerrar la oclusión. */
   motivo: OcclusionReason | null;
 }
@@ -417,20 +427,23 @@ function ajustarBase(samples: readonly Muestra[], tA: number, tB: number) {
   );
   if (!coef) return null;
   const base = { a: coef[0]!, b: coef[1]!, tRefS: tB };
-  let rMin = Infinity,
-    rMax = -Infinity;
-  for (const m of ventana) {
-    const r = sinLatido(m) - nivelBase(base, m.t);
-    rMin = Math.min(rMin, r);
-    rMax = Math.max(rMax, r);
-  }
-  // Curvatura de la base (cmH₂O/s², la segunda derivada de una parábola ajustada): muy negativa, la Pva se frena al
-  // final de una subida (la relajación de un esfuerzo o de una espiración activa), no es una base quieta.
+  // La parábola ajustada (x = t − tB) da dos cosas: la ondulación alrededor de ella (lo que no es ni recta ni curva
+  // suave: el ruido de la base) y el sesgo, cuánto se aparta de la recta entre el fin de la base y P01_WINDOW_S
+  // después. Una base que se frena mucho (la relajación de una espiración activa) no es quieta.
   const parabola = minimosCuadrados(
     ventana.map((m) => ({ x: [1, m.t - tB, (m.t - tB) ** 2], y: sinLatido(m) })),
     3,
   );
-  return { base, ondulacion: rMax - rMin, curvatura: parabola ? 2 * parabola[2]! : 0 };
+  const curva = (x: number): number => (parabola ? parabola[0]! + parabola[1]! * x + parabola[2]! * x * x : base.a + base.b * x);
+  let rMin = Infinity,
+    rMax = -Infinity;
+  for (const m of ventana) {
+    const r = sinLatido(m) - curva(m.t - tB);
+    rMin = Math.min(rMin, r);
+    rMax = Math.max(rMax, r);
+  }
+  const desvio = (x: number): number => curva(x) - (base.a + base.b * x);
+  return { base, ondulacion: rMax - rMin, sesgo: desvio(P01_WINDOW_S) - desvio(0) };
 }
 const nivelBase = (base: OcclusionEffortOnset['base'], t: number): number => base.a + base.b * (t - base.tRefS);
 
@@ -444,8 +457,8 @@ const nivelBase = (base: OcclusionEffortOnset['base'], t: number): number => bas
  * Si el retroceso llega a la primera muestra, la oclusión empezó con el esfuerzo en curso: se descarta y se espera el
  * siguiente. La base decide el motivo: bajando (fuga: el gas se escapa, a más de `OCCLUSION_BASE_DRIFT_CMH2O_S`),
  * subiendo de más o frenándose (espiración activa: al relajarse la Pva cae sin que haya esfuerzo inspiratorio; un
- * esfuerzo que se relaja; la presión que aún se equilibra), a más de `OCCLUSION_RISE_SLOPE_CMH2O_S` o con curvatura
- * bajo −`OCCLUSION_BASE_CURVATURE_CMH2O_S2`, oscilante (más de
+ * esfuerzo que se relaja; la presión que aún se equilibra), a más de `OCCLUSION_RISE_SLOPE_CMH2O_S` o con una curvatura
+ * que movería la lectura más de `OCCLUSION_BASE_BIAS_CMH2O`, oscilante (más de
  * `OCCLUSION_BASE_RIPPLE_CMH2O`) o más corta de lo pedido. Una base que sube despacio (el tejido que se asienta) es
  * válida y su recta se resta. Con `seguirTrasBaseInvalida` (bloqueo espiratorio, que no se cierra con el primer
  * esfuerzo) un inicio con base inválida no detiene la búsqueda: se devuelve el primero con base válida y, si no lo hay,
@@ -497,11 +510,13 @@ export function occlusionEffortOnset(samples: readonly Muestra[], seguirTrasBase
       if (pendienteInicio > 0) tS = Math.min(b.t, Math.max(a.t, b.t - (nivel - valor(jq + 1)) / pendienteInicio));
       let motivo: OcclusionReason | null = null;
       if (base.b < -OCCLUSION_BASE_DRIFT_CMH2O_S) motivo = 'fugaEnOclusion';
-      else if (base.b > OCCLUSION_RISE_SLOPE_CMH2O_S || ajuste.curvatura < -OCCLUSION_BASE_CURVATURE_CMH2O_S2) motivo = 'baseEnAscenso';
+      else if (base.b > OCCLUSION_RISE_SLOPE_CMH2O_S) motivo = 'baseEnAscenso';
+      // Antes que el sesgo: con una base ruidosa la parábola tampoco dice nada.
       else if (ajuste.ondulacion > OCCLUSION_BASE_RIPPLE_CMH2O) motivo = 'baseOscilante';
+      else if (Math.abs(ajuste.sesgo) > OCCLUSION_BASE_BIAS_CMH2O) motivo = 'baseEnAscenso';
       else if (a.t - t0 < OCCLUSION_BASE_S - 1e-9) motivo = 'baseCortaAntesDelEsfuerzo';
       lectura = {
-        onset: { index: jq, tS, pawCmH2O: nivelBase(base, tS), detectedAtS: samples[k]!.t, base, motivo },
+        onset: { index: jq, tS, pawCmH2O: nivelBase(base, tS), detectedAtS: samples[k]!.t, base, sesgoCmH2O: ajuste.sesgo, motivo },
       };
       break;
     }

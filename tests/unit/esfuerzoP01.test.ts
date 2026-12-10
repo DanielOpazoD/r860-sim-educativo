@@ -353,6 +353,15 @@ describe('P01-05 · con fuga la presión ocluida baja sola: «fuga», no esfuerz
         }
   });
 
+  it('una P0.1 pequeña no aguanta el sesgo de la base: fuga de 4,4 L/min y esfuerzo de 0,3 en CPAP/PS, inválida', () => {
+    // La cola del esfuerzo anterior sobre la fuga deja una base que se frena: su sesgo en la lectura (0,034) es pequeño en
+    // cmH₂O pero no frente a 0,06; sin el límite relativo la P0.1 salía válida, 0,078 frente a 0,059.
+    const effort = { ...A8, amplitude: 0.3, phaseS: 2.5 + 2 * 0.61 };
+    const { dato } = medirOclusion(benchSim({ effort, settings: { ...PS }, patient: { ...CON_FUGA, cardiac: CARDIAC_REFERENCE } }), 'p01');
+    expect(dato.quality, `${dato.value}`).toBe('invalid');
+    expect(dato.reason).toBe('baseEnAscenso');
+  });
+
   it('esfuerzo de 8 cmH₂O con fuga en CPAP/PS: la P0.1 no sale válida (antes, 0,077 válida)', () => {
     esFuga(medirOclusion(benchSim({ effort: A8, settings: { ...PS }, patient: { ...CON_FUGA } }), 'p01').dato);
   });
@@ -455,6 +464,51 @@ describe('P01-06 · la Pva que sube antes de caer no es esfuerzo inspiratorio', 
     expect(analisis.occlusionEffortOnset(muestras(0)).onset?.motivo).toBeNull();
     expect(analisis.occlusionEffortOnset(muestras(0.3)).onset?.motivo).toBe('fugaEnOclusion');
   });
+
+  it('una base recta que sube a más de 0,5 cmH₂O/s invalida el inicio aunque no se frene: «subía antes de caer»', () => {
+    // Pva sintética: base recta, sin curvatura ni ruido (sólo juzga la pendiente), y desde 1,5 s un esfuerzo de 3 cmH₂O.
+    // A 0,3 cmH₂O/s es el tejido que se asienta (hasta 0,38 medido); a 0,8, ya no.
+    const muestras = (pendiente: number) =>
+      Array.from({ length: 500 }, (_, i) => {
+        const t = i * 0.004;
+        const pmus = t >= 1.5 ? 3 * Math.sin((Math.PI / 2) * Math.min(1, (t - 1.5) / 0.3)) : 0;
+        return { t, paw: 10 + pendiente * t - pmus };
+      });
+    expect(analisis.occlusionEffortOnset(muestras(0.3)).onset?.motivo).toBeNull();
+    expect(analisis.occlusionEffortOnset(muestras(0.8)).onset?.motivo).toBe('baseEnAscenso');
+  });
+
+  it('una base que se frena tanto que movería la lectura más de 0,05 cmH₂O invalida el inicio; una que se frena poco, no', () => {
+    // Pva sintética: base con su máximo en medio de los 0,2 s de antes del esfuerzo (recta ajustada plana, sin ruido) y
+    // desde 1,5 s un esfuerzo de 3 cmH₂O. La parábola −q·(t − 1,4)² se aparta de la recta 0,03·q en los 100 ms de la
+    // lectura: con q = 1 (curvatura −2, como la cola de SC-10) 0,03; con q = 2, 0,06.
+    const muestras = (q: number) =>
+      Array.from({ length: 500 }, (_, i) => {
+        const t = i * 0.004;
+        const pmus = t >= 1.5 ? 3 * Math.sin((Math.PI / 2) * Math.min(1, (t - 1.5) / 0.3)) : 0;
+        return { t, paw: 10 - q * (Math.min(t, 1.5) - 1.4) ** 2 - pmus };
+      });
+    const leve = analisis.occlusionEffortOnset(muestras(1)).onset!;
+    expect(leve.motivo).toBeNull();
+    expect(Math.abs(leve.sesgoCmH2O)).toBeCloseTo(0.03, 2);
+    expect(analisis.occlusionEffortOnset(muestras(2)).onset?.motivo).toBe('baseEnAscenso');
+  });
+
+  it('SC-10 (30/min: la cola del esfuerzo anterior aún se relaja en la base): P0.1 y ΔPocc válidas en 10 fases', () => {
+    // Antes, 0/10 y 0/10 «subía o se frenaba»: la curvatura de esa cola (−1,3 cmH₂O/s²) superaba el límite, aunque en
+    // la lectura sólo mueve 0,02 cmH₂O. Ahora se juzga ese sesgo, no la curvatura.
+    const e = findScenario('SC-10')!.effort!;
+    const referencia = new EffortGenerator({ ...e, variability: undefined }, 1).pmusAt(e.phaseS + 0.1);
+    for (let k = 0; k < 10; k++) {
+      const sim = () => escenario('SC-10', { effort: { variability: undefined } });
+      const p01 = medirOclusion(sim(), 'p01', { antesMs: 6_000 + k * 137 }).dato;
+      expect(p01.quality, `P0.1, fase ${k}: ${p01.reason}`).toBe('valid');
+      expect(Math.abs(p01.value! - referencia) / referencia, `P0.1, fase ${k}`).toBeLessThanOrEqual(0.01);
+      const { dato, pmus } = medirOclusion(sim(), 'expHold', { antesMs: 6_000 + k * 137 });
+      expect(dato.quality, `ΔPocc, fase ${k}: ${dato.reason}`).toBe('valid');
+      expect(Math.abs(dato.value! + Math.max(...pmus)), `ΔPocc, fase ${k}`).toBeLessThanOrEqual(0.01);
+    }
+  });
 });
 
 describe('P01-07 · ΔPocc: sólo con el esfuerzo entero a la vista, desde la PEEP total sin latido', () => {
@@ -523,6 +577,24 @@ describe('P01-08 · circuito, espera y fin de la maniobra', () => {
     const { dato } = medirOclusion(benchSim({ effort: A8, patient: { ...BENCH_PATIENT, circuitComplianceLPerCmH2O: 0.002 } }), 'p01');
     expect(dato.quality).toBe('valid');
     expect(Math.abs(dato.value! - P01_A8 / (1 + 0.002 / 0.05))).toBeLessThanOrEqual(0.005);
+  });
+
+  it('con circuito y latido (Cc 2 y 5 mL/cmH₂O, esfuerzos de 1,5 y 3, 8 fases): válida y la del músculo por 1/(1 + Cc·E)', () => {
+    // El latido también se reparte con el circuito: la Pva sólo recibe latido/(1 + Cc·E). Antes se restaba entero y
+    // quedaba un rizo de 0,02–0,04 cmH₂O con pendiente de hasta 0,34 cmH₂O/s: «fuga» sin fuga, «subía o se frenaba» y
+    // errores de hasta el 14 %.
+    for (const cc of [0.002, 0.005])
+      for (const amplitude of [1.5, 3]) {
+        const referencia = new EffortGenerator({ ...A8, amplitude }, 1).pmusAt(A8.phaseS + 0.1) / (1 + cc / BENCH_PATIENT.crs);
+        for (let k = 0; k < 8; k++) {
+          const effort = { ...A8, amplitude, phaseS: 2.5 + k * 0.095 };
+          const patient = { ...CON_LATIDO, circuitComplianceLPerCmH2O: cc };
+          const { dato } = medirOclusion(benchSim({ effort, patient }), 'p01');
+          const caso = `Cc ${cc * 1000}, A ${amplitude}, fase ${k}`;
+          expect(dato.quality, `${caso}: ${dato.reason}`).toBe('valid');
+          expect(Math.abs(dato.value! - referencia) / referencia, caso).toBeLessThanOrEqual(0.01);
+        }
+      }
   });
 
   it('pasar a espera con una P0.1 o un bloqueo en cola lo cierra «detenido al pasar a espera»; después se puede pedir otro', () => {
