@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { Simulator } from '../../src/engine/simulator';
 import { REFERENCE_PROFILE, defaultInit } from '../../src/profiles';
 import { SCENARIOS, findScenario, type Scenario } from '../../src/scenarios';
-import { CASE_TESTS, evaluateCase, type CaseContext, type CaseResult } from '../../src/ui/caseEvaluation';
+import { CASE_TESTS, CHECK_INTERVAL_MS, checkWaitMs, evaluateCase, type CaseContext, type CaseResult } from '../../src/ui/caseEvaluation';
 import { updateLessonFlags } from '../../src/ui/lesson';
 import { CASES_KEY, loadCaseProgress, saveCaseProgress } from '../../src/ui/caseProgress';
 import { caseDevelopmentNodes } from '../../src/ui/caseView';
-import type { VcSettings } from '../../src/domain/types';
+import { displaySetting } from '../../src/ui/labels';
+import type { SettingsKey, VcSettings } from '../../src/domain/types';
 
 /** Simulador con la mecánica y los ajustes del caso, como lo carga la interfaz. */
 function simular(sc: Scenario): Simulator {
@@ -98,6 +99,70 @@ describe('CAS-02 · progreso', () => {
     expect(loadCaseProgress()['CC-01']).toBe('resuelto');
     localStorage.setItem(CASES_KEY, '{"CC-01":"otro","CC-02":"intentado"}');
     expect(loadCaseProgress()).toEqual({ 'CC-02': 'intentado' });
+  });
+});
+
+/** Cifras de la solución de un caso tal como las ve el alumno (en las unidades de la tecla, con coma o punto). */
+function cifrasDeLaSolucion(sc: Scenario): Set<number> {
+  const rules = REFERENCE_PROFILE.rules;
+  const c = sc.clinical!;
+  const ajustes = [...c.solution.steps.flatMap((p) => (p.kind === 'ajuste' ? [p.changes] : [])), ...(c.solution.alternatives ?? [])];
+  const cifras = new Set<number>();
+  for (const cambio of ajustes)
+    for (const [k, v] of Object.entries(cambio) as [SettingsKey, VcSettings[SettingsKey]][]) {
+      if (typeof v !== 'number') continue;
+      for (const n of numeros(displaySetting(rules, k, v))) cifras.add(n);
+    }
+  return cifras;
+}
+const numeros = (texto: string): number[] => [...texto.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(',', '.')));
+
+describe('CAS-PIS · cada criterio tiene una pista que no da la cifra de la solución', () => {
+  const casos = SCENARIOS.filter((s) => s.clinical);
+  it('los ocho casos, con una pista por criterio (y por respuesta en los de diagnóstico)', () => {
+    expect(casos).toHaveLength(8);
+    for (const sc of casos) {
+      for (const cr of sc.clinical!.criteria) expect(cr.hint?.trim().length ?? 0, `${sc.id}/${cr.id}`).toBeGreaterThan(10);
+      if (sc.clinical!.kind === 'diagnostico') expect(sc.clinical!.answerHint?.trim().length ?? 0, sc.id).toBeGreaterThan(10);
+    }
+  });
+  it('ninguna pista contiene una cifra de la solución ni de sus alternativas', () => {
+    // La lista se calcula: CC-03 da 400 y 28; CC-05, 500, 14, 400 y 22; CC-07, 6; CC-08, 25…
+    expect(cifrasDeLaSolucion(findScenario('CC-03')!)).toEqual(new Set([400, 28]));
+    for (const sc of casos) {
+      const prohibidas = cifrasDeLaSolucion(sc);
+      const pistas = [...sc.clinical!.criteria.map((cr) => cr.hint), sc.clinical!.answerHint ?? ''];
+      for (const pista of pistas)
+        expect(
+          numeros(pista).filter((n) => prohibidas.has(n)),
+          `${sc.id}: ${pista}`,
+        ).toEqual([]);
+    }
+  });
+  it('evaluar devuelve la pista de cada criterio y no toca el progreso ni el caso', () => {
+    localStorage.removeItem(CASES_KEY);
+    const sc = findScenario('CC-03')!;
+    const sim = simular(sc);
+    sim.run(20_000);
+    const ctx = contexto(sim);
+    const antes = JSON.stringify(ctx);
+    const r = evaluateCase(sc.clinical!, ctx, null);
+    expect(r.passed).toBe(false);
+    expect(r.criteria.map((x) => x.hint)).toEqual(sc.clinical!.criteria.map((cr) => cr.hint));
+    expect(JSON.stringify(ctx)).toBe(antes);
+    expect(localStorage.getItem(CASES_KEY)).toBeNull();
+  });
+});
+
+describe('CAS-ESP · entre dos comprobaciones hay una espera corta de tiempo simulado', () => {
+  it(`hasta ${CHECK_INTERVAL_MS / 1000} s simulados tras la última comprobación no se puede volver a comprobar`, () => {
+    expect(CHECK_INTERVAL_MS).toBe(5000);
+    expect(checkWaitMs(null, 12_000)).toBe(0);
+    expect(checkWaitMs(10_000, 10_000)).toBe(5000);
+    expect(checkWaitMs(10_000, 13_000)).toBe(2000);
+    expect(checkWaitMs(10_000, 15_000)).toBe(0);
+    // Si el reloj retrocede (caso reiniciado, sesión importada) no queda bloqueado.
+    expect(checkWaitMs(10_000, 1_000)).toBe(0);
   });
 });
 

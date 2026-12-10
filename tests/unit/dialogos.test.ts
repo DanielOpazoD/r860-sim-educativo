@@ -14,7 +14,7 @@ describe('resumen de práctica TXT', () => {
     runUntilBreath(sim, 2);
     const fr = sim.frame();
     const result: CaseResult = {
-      criteria: c.criteria.map((cr) => ({ id: cr.id, text: cr.text, ok: false })),
+      criteria: c.criteria.map((cr) => ({ id: cr.id, text: cr.text, ok: false, hint: cr.hint })),
       answer: { id: mala.id, ok: false },
       passed: false,
       atSimMs: fr.simTimeMs,

@@ -267,7 +267,15 @@ export const CLINICAL_CASES: Scenario[] = [
           why: 'Una fuga baja las presiones y el volumen espirado; no eleva la presión pico.',
         },
       ],
-      criteria: [{ id: 'mide', text: 'Mediste la presión meseta con un bloqueo inspiratorio', test: 'inspHold' }],
+      answerHint: 'Tu respuesta no explica la meseta que mediste.',
+      criteria: [
+        {
+          id: 'mide',
+          text: 'Mediste la presión meseta con un bloqueo inspiratorio',
+          test: 'inspHold',
+          hint: 'Falta medir la meseta con un bloqueo inspiratorio.',
+        },
+      ],
       reveal:
         'Con flujo constante, Paw = PEEP + R·Q + VT/C. El bloqueo inspiratorio detiene el flujo: lo que cae de Ppico a Pplat es la carga resistiva y lo que queda sobre la PEEP es la elástica. La resistencia medida es de ≈ 28 cmH₂O·s/L —su vía aérea, 25, más el tubo de 8,0 mm, que pesa más cuanto mayor es el flujo—, casi el triple del banco de referencia, con compliance normal (50 mL/cmH₂O). El bloqueo da una Cstat de ≈ 44 porque resta la PEEP programada y no la total: la meseta incluye una PEEP intrínseca de ≈ 1,2 cmH₂O, y restando la PEEP total la Cstat vuelve a ≈ 50. En la cabecera, el siguiente paso es buscar la causa: aspirar secreciones, revisar el tubo y valorar broncoespasmo.',
       solution: {
@@ -320,13 +328,25 @@ export const CLINICAL_CASES: Scenario[] = [
         'Reduce el atrapamiento hasta una PEEP total de 10 cmH₂O o menos, sin acidosis ni alcalosis marcadas (pH de equilibrio 7,30–7,50). Mídela con un bloqueo espiratorio.',
       kind: 'ajuste',
       criteria: [
-        { id: 'mide', text: 'Mediste la PEEP total con un bloqueo espiratorio después de tu último ajuste', test: 'expHold' },
-        { id: 'peeptot', text: 'La PEEP total medida queda en 10 cmH₂O o menos', test: 'peepTotMax', params: { max: 10 } },
+        {
+          id: 'mide',
+          text: 'Mediste la PEEP total con un bloqueo espiratorio después de tu último ajuste',
+          test: 'expHold',
+          hint: 'Falta un bloqueo espiratorio tras tu último ajuste.',
+        },
+        {
+          id: 'peeptot',
+          text: 'La PEEP total medida queda en 10 cmH₂O o menos',
+          test: 'peepTotMax',
+          params: { max: 10 },
+          hint: 'La PEEP total sigue alta o sin medir tras el ajuste.',
+        },
         {
           id: 'ph',
           text: 'El pH de equilibrio con tu ventilación queda entre 7,30 y 7,50',
           test: 'phEqRange',
           params: { min: 7.3, max: 7.5 },
+          hint: 'pH fuera de rango: revisa cuánto ventilas.',
         },
       ],
       reveal:
@@ -371,13 +391,43 @@ export const CLINICAL_CASES: Scenario[] = [
           text: `VT ≤ 6,5 mL/kg predicho (≤ ${Math.round(6.5 * pbwHombre(175))} mL)`,
           test: 'vtMaxPerKg',
           params: { mlPerKg: 6.5, pbw: pbwHombre(175) },
+          hint: 'VT alto: el peso predicho sale de la talla.',
         },
-        { id: 'mide', text: 'Mediste la meseta tras tu último ajuste', test: 'inspHold' },
-        { id: 'pplat', text: 'Pplat ≤ 30 cmH₂O', test: 'pplatMax', params: { max: 30 } },
-        { id: 'dp', text: 'Presión motriz < 15 cmH₂O', test: 'drivingBelow', params: { max: 15 } },
-        { id: 'ph', text: 'pH de equilibrio entre 7,30 y 7,45', test: 'phEqRange', params: { min: 7.3, max: 7.45 } },
-        { id: 'fr', text: 'FR de 35 o menos', test: 'rrMax', params: { max: 35 } },
-        { id: 'peep', text: 'PEEP de 10 cmH₂O o más', test: 'peepMin', params: { min: 10 } },
+        {
+          id: 'mide',
+          text: 'Mediste la meseta tras tu último ajuste',
+          test: 'inspHold',
+          hint: 'Falta un bloqueo inspiratorio tras tu último ajuste.',
+        },
+        {
+          id: 'pplat',
+          text: 'Pplat ≤ 30 cmH₂O',
+          test: 'pplatMax',
+          params: { max: 30 },
+          hint: 'Meseta sobre el límite, o sin medir tras el ajuste.',
+        },
+        {
+          id: 'dp',
+          text: 'Presión motriz < 15 cmH₂O',
+          test: 'drivingBelow',
+          params: { max: 15 },
+          hint: 'Presión motriz alta o sin medir: mira VT y compliance.',
+        },
+        {
+          id: 'ph',
+          text: 'pH de equilibrio entre 7,30 y 7,45',
+          test: 'phEqRange',
+          params: { min: 7.3, max: 7.45 },
+          hint: 'pH fuera de rango: con menos VT cae la ventilación.',
+        },
+        { id: 'fr', text: 'FR de 35 o menos', test: 'rrMax', params: { max: 35 }, hint: 'La frecuencia pasa del máximo del protocolo.' },
+        {
+          id: 'peep',
+          text: 'PEEP de 10 cmH₂O o más',
+          test: 'peepMin',
+          params: { min: 10 },
+          hint: 'Bajaste la PEEP: el caso pide mantenerla.',
+        },
       ],
       reveal: `Peso predicho (ARDSNet): 50 + 2,3 × (talla en pulgadas − 60) = ${String(pbwHombre(175)).replace('.', ',')} kg; 6 mL/kg ≈ 425 mL. Este pulmón no es lineal: su curva presión-volumen tiene el codo superior en ≈ 22 cmH₂O (Roupie lo encontró en todos sus SDRA, a 26 ± 6). Con 600 mL la meseta pasa el codo: Pplat ≈ 33, presión motriz ≈ 23 y una Cstat de ≈ 26 mL/cmH₂O, que es la de la parte alta de la curva. Bajar a 425 mL (6 mL/kg) con la FR 28 que pide el pH deja la presión motriz en ≈ 15,5: todavía no baja de 15, la variable que mejor estratificó la supervivencia en el análisis de Amato. Unos 1,5 de esos 15,5 son auto-PEEP: con FR 28 el pulmón no termina de vaciarse, la meseta la incluye y la presión motriz se mide contra la PEEP programada; con FR 16 los mismos 425 mL darían ≈ 14. Terragni mostró que en los SDRA con más pulmón no aireado 6 mL/kg y Pplat ≤ 30 no bastan para evitar la hiperinsuflación, y el protocolo ARDSNet permite bajar hasta 4 mL/kg: con 400 mL (5,7 mL/kg) y FR 28 la presión motriz queda en ≈ 14 y la Pplat en ≈ 24. Subir la PEEP no ayuda en este pulmón poco reclutable: a 14 la presión motriz sube a ≈ 17, porque el volumen corriente cae más arriba en la curva (Grasso). El índice de estrés, la forma de la rampa de presión, va de ≈ 1,08 con 600 mL a ≈ 1,04 con 400: dentro del rango normal, pero subiendo con el VT y con la PEEP. La meseta sigue bajando unas décimas durante el bloqueo: el tejido del SDRA relaja esfuerzos más que el sano (Eissa). El precio es la ventilación alveolar. El espacio muerto del SDRA es sobre todo alveolar —unidades ventiladas con poca perfusión— y Nuckton midió una fracción fisiológica media de 0,58; aquí VD/VT pasa de 0,53 con 600 mL a 0,62 con 400 mL, porque la vía aérea pesa más en un VT pequeño. Con FR 16 la PaCO₂ de equilibrio subiría a ≈ 71 mmHg (pH 7,21, ya con el bicarbonato que sube en la hipercapnia aguda). El protocolo ARDSNet sube la FR hasta 35 para mantener el pH ≥ 7,30: con FR 28 la PaCO₂ de equilibrio vuelve a ≈ 40 y el pH a ≈ 7,40. La oxigenación no se mueve con nada de esto, y es parte de la lección: este pulmón no se recluta y su shunt es del 25 % del gasto. PaO₂ ≈ 71 mmHg con FiO₂ 0,5 (PaO₂/FiO₂ ≈ 142, SDRA moderado de Berlín, dentro del objetivo de ARDSNet de 55–80), igual con 600 o con 400 mL y con PEEP 10 o 14. Bajar la FiO₂ a 0,21 sólo la lleva a ≈ 55: la sangre del shunt no ve el gas inspirado.`,
       solution: {
@@ -425,21 +475,44 @@ export const CLINICAL_CASES: Scenario[] = [
         'Mide la Cstat a PEEP 5, abre el pulmón con PEEP 20 sostenida al menos 30 s, baja a PEEP 9–12 y vuelve a medir. Deja la PEEP final entre 10 y 12, la que dé más entrega de O₂ (DO₂) con FiO₂ 0,5.',
       kind: 'ajuste',
       criteria: [
-        { id: 'antes', text: 'Mediste la Cstat a PEEP 5, antes de abrir', test: 'cstatBeforeOpening' },
-        { id: 'abre', text: 'Abriste el pulmón con una PEEP alta sostenida', test: 'lesson:recruitedFull' },
-        { id: 'despues', text: 'Tras abrir, a PEEP 9–12, Cstat ≥ 1,3 × la inicial', test: 'lesson:cstatDecremental' },
-        { id: 'peep', text: 'La PEEP final queda entre 10 y 12 cmH₂O', test: 'peepRange', params: { min: 10, max: 12 } },
+        {
+          id: 'antes',
+          text: 'Mediste la Cstat a PEEP 5, antes de abrir',
+          test: 'cstatBeforeOpening',
+          hint: 'Falta medir la Cstat antes de abrir el pulmón.',
+        },
+        {
+          id: 'abre',
+          text: 'Abriste el pulmón con una PEEP alta sostenida',
+          test: 'lesson:recruitedFull',
+          hint: 'Falta abrir: PEEP alta sostenida el tiempo pedido.',
+        },
+        {
+          id: 'despues',
+          text: 'Tras abrir, a PEEP 9–12, Cstat ≥ 1,3 × la inicial',
+          test: 'lesson:cstatDecremental',
+          hint: 'Falta volver a medir la Cstat tras abrir y bajar.',
+        },
+        {
+          id: 'peep',
+          text: 'La PEEP final queda entre 10 y 12 cmH₂O',
+          test: 'peepRange',
+          params: { min: 10, max: 12 },
+          hint: 'La PEEP final queda fuera del rango pedido.',
+        },
         {
           id: 'oxigena',
           text: 'P/F de equilibrio ≥ 180 con FiO₂ ≥ 0,5 (arranca en ≈ 125)',
           test: 'pafiEqMin',
           params: { min: 180, fio2Min: 0.5 },
+          hint: 'P/F baja, o bajaste la FiO₂: el shunt no la ve.',
         },
         {
           id: 'do2',
           text: 'DO₂ de equilibrio > 970 mL/min con FiO₂ 0,5 (arranca en ≈ 955)',
           test: 'do2EqMin',
           params: { min: 970, fio2Max: 0.5 },
+          hint: 'DO₂ baja, o subiste la FiO₂: la PEEP frena el retorno.',
         },
       ],
       reveal:
@@ -489,14 +562,27 @@ export const CLINICAL_CASES: Scenario[] = [
       question: 'Normaliza la PaCO₂ de equilibrio (35–45 mmHg) sin superar 8 mL/kg de peso predicho y sin provocar atrapamiento.',
       kind: 'ajuste',
       criteria: [
-        { id: 'paco2', text: 'La PaCO₂ de equilibrio queda entre 35 y 45 mmHg', test: 'paco2EqRange', params: { min: 35, max: 45 } },
+        {
+          id: 'paco2',
+          text: 'La PaCO₂ de equilibrio queda entre 35 y 45 mmHg',
+          test: 'paco2EqRange',
+          params: { min: 35, max: 45 },
+          hint: 'PaCO₂ fuera de rango: cuenta la ventilación alveolar.',
+        },
         {
           id: 'vt',
           text: `VT de 8 mL/kg de peso predicho o menos (≤ ${Math.round(8 * pbwHombre(175))} mL)`,
           test: 'vtMaxPerKg',
           params: { mlPerKg: 8, pbw: pbwHombre(175) },
+          hint: 'VT alto: el peso predicho sale de la talla.',
         },
-        { id: 'peepi', text: 'Sin atrapamiento: PEEP intrínseca de 2 cmH₂O o menos', test: 'autoPeepMax', params: { max: 2 } },
+        {
+          id: 'peepi',
+          text: 'Sin atrapamiento: PEEP intrínseca de 2 cmH₂O o menos',
+          test: 'autoPeepMax',
+          params: { max: 2 },
+          hint: 'Hay atrapamiento: falta tiempo espiratorio.',
+        },
       ],
       reveal:
         'La PaCO₂ depende de la ventilación alveolar, no del volumen minuto: V̇A = (VT − VD) × (1 − f) × FR, con VD el espacio muerto de la vía aérea y f la pequeña fracción alveolar de un pulmón sano (0,12). Con 200 mL de vía aérea (≈ 165 de la anatómica y el tubo, más ≈ 35 del intercambiador y el alargador), 400 mL × 10 dan 4 L/min de volumen minuto pero sólo 1,8 L/min de ventilación alveolar (VD/VT 0,56). Subir la FR a 18 ventila 3,2 L/min de alvéolo y deja la PaCO₂ en ≈ 49. Con VT 500 y FR 14 —casi el mismo volumen minuto, 7 frente a 7,2 L/min— la ventilación alveolar es 3,7 L/min y la PaCO₂ ≈ 42: con un VT mayor se desperdicia una fracción menor. En la cabecera, cambiar el intercambiador por un humidificador activo y quitar el alargador también ayuda, pero no basta: sin esos ≈ 35 mL, con VT 400 y FR 10 la PaCO₂ de equilibrio sólo baja a ≈ 75. Y en un paciente la PaCO₂ tarda 20–30 min en llegar al nuevo equilibrio, que es cuando se pide la gasometría de control; el simulador recorre ese camino unas 10 veces más rápido.',
@@ -541,15 +627,23 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'Durante el último minuto disparan al menos el 95 % de los esfuerzos',
           test: 'effortsTriggered',
           params: { fraction: 0.95 },
+          hint: 'Hay esfuerzos que no disparan, o falta un minuto.',
         },
         {
           id: 'vt',
           text: `VT espirado medio del último minuto de 5 mL/kg de peso predicho o más (≥ ${Math.round(5 * pbwHombre(170))} mL)`,
           test: 'vteMinPerKg',
           params: { mlPerKg: 5, pbw: pbwHombre(170) },
+          hint: 'VT espirado corto, o falta un minuto tras el ajuste.',
         },
         // Con soporte 20 y ciclaje del 80 % todos disparaban, pero la inspiración duraba la mitad que la del paciente.
-        { id: 'ets', text: 'Ciclaje espiratorio del 50 % o menos', test: 'etsMax', params: { max: 0.5 } },
+        {
+          id: 'ets',
+          text: 'Ciclaje espiratorio del 50 % o menos',
+          test: 'etsMax',
+          params: { max: 0.5 },
+          hint: 'Ciclaje alto: cortaría la inspiración antes de tiempo.',
+        },
       ],
       reveal:
         'Con soporte 20 el volumen corriente es grande (≈ 585 mL, 8,9 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330–345 mL, 5,0–5,2 mL/kg); con 14 disparan todos con ≈ 340–355 mL (5,3 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min) porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 39 mmHg (pH 7,48); con 14, en ≈ 50 (pH 7,40), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
@@ -589,12 +683,18 @@ export const CLINICAL_CASES: Scenario[] = [
       question: 'Elimina el autodisparo sin apagar el disparo asistido ni insensibilizarlo de más (por flujo, 6 L/min o menos).',
       kind: 'ajuste',
       criteria: [
-        { id: 'auto', text: 'Las tres últimas respiraciones tras tu ajuste no son disparadas', test: 'noAutotrigger' },
+        {
+          id: 'auto',
+          text: 'Las tres últimas respiraciones tras tu ajuste no son disparadas',
+          test: 'noAutotrigger',
+          hint: 'Aún hay autodisparo, o faltan tres respiraciones.',
+        },
         {
           id: 'trig',
           text: 'Disparo asistido activo, por flujo, de 6 L/min o menos',
           test: 'flowTriggerMax',
           params: { maxLpm: 6 },
+          hint: 'El disparo debe seguir activo, por flujo y bajo el tope.',
         },
       ],
       reveal:
@@ -647,17 +747,31 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'Durante el último minuto, la inspiración del ventilador no dura más de 0,3 s que la de la paciente',
           test: 'cyclingDelayMax',
           params: { maxS: 0.3 },
+          hint: 'Ciclado aún tardío, o falta un minuto tras el ajuste.',
         },
         {
           id: 'disparo',
           text: 'Durante el último minuto disparan al menos el 95 % de los esfuerzos',
           test: 'effortsTriggered',
           params: { fraction: 0.95 },
+          hint: 'Hay esfuerzos que no disparan, o falta un minuto.',
         },
         // Bajar el soporte acorta el Ti en un obstructivo y aprobaba con PS 6 y pH de equilibrio 7,12. 7,25 y no 7,30:
         // el equilibrio sale de tres respiraciones y oscila ±0,03 con la variabilidad del esfuerzo.
-        { id: 'ph', text: 'pH de equilibrio ≥ 7,25', test: 'phEqRange', params: { min: 7.25, max: 7.6 } },
-        { id: 'ets', text: 'Ciclaje espiratorio del 50 % o menos', test: 'etsMax', params: { max: 0.5 } },
+        {
+          id: 'ph',
+          text: 'pH de equilibrio ≥ 7,25',
+          test: 'phEqRange',
+          params: { min: 7.25, max: 7.6 },
+          hint: 'Acidosis: no recortes la ventilación para ciclar antes.',
+        },
+        {
+          id: 'ets',
+          text: 'Ciclaje espiratorio del 50 % o menos',
+          test: 'etsMax',
+          params: { max: 0.5 },
+          hint: 'Ciclaje alto: cortaría la inspiración antes de tiempo.',
+        },
       ],
       reveal:
         'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando ≈ 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y alrededor de uno de cada cuatro esfuerzos siguientes no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',

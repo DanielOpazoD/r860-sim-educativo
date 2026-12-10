@@ -1,7 +1,8 @@
 /**
  * Evaluación de casos clínicos: funciones puras sobre el cuadro, como las pruebas de lección, pero sobre RESULTADOS
  * (varias soluciones válidas) y con umbrales por caso. La verdad del modelo (esfuerzo, auto-PEEP verdadera, gasometría)
- * puede usarse para evaluar: no se muestra hasta entregar.
+ * puede usarse para evaluar: no se muestra hasta aprobar o pedir la solución. Evaluar no tiene efectos: no marca el caso
+ * como intentado ni revela nada; eso lo decide quien llama (`caseSpace.ts`).
  */
 import type { ProcedureResult, VcSettings } from '../domain/types';
 import type { CaseCriterion, ClinicalCase } from '../scenarios';
@@ -148,6 +149,8 @@ export interface CriterionResult {
   id: string;
   text: string;
   ok: boolean;
+  /** Qué falta, sin la cifra de la solución: se muestra en lugar del texto si no se cumple. */
+  hint: string;
 }
 export interface CaseResult {
   criteria: CriterionResult[];
@@ -155,7 +158,7 @@ export interface CaseResult {
   answer: { id: string; ok: boolean } | null;
   passed: boolean;
   atSimMs: number;
-  /** Programación al entregar: el desarrollo la compara con la del inicio y con la solución. */
+  /** Programación al comprobar: el desarrollo la compara con la del inicio y con la solución. */
   settings: VcSettings;
 }
 
@@ -166,10 +169,26 @@ function cumple(criterion: CaseCriterion, c: CaseContext): boolean {
   return test(c, criterion.params ?? {});
 }
 
+/** Evalúa el caso con el cuadro de ahora. Pura: la misma entrada da el mismo resultado, y no toca nada. */
 export function evaluateCase(spec: ClinicalCase, c: CaseContext, answerId: string | null): CaseResult {
-  const criteria = spec.criteria.map((cr) => ({ id: cr.id, text: cr.text, ok: cumple(cr, c) }));
+  const criteria = spec.criteria.map((cr) => ({ id: cr.id, text: cr.text, ok: cumple(cr, c), hint: cr.hint }));
   const option = spec.kind === 'diagnostico' ? spec.options?.find((o) => o.id === answerId) : undefined;
   const answer = option ? { id: option.id, ok: option.correct } : null;
   const passed = criteria.every((x) => x.ok) && (spec.kind === 'ajuste' || !!answer?.ok);
   return { criteria, answer, passed, atSimMs: c.frame.simTimeMs, settings: { ...c.frame.settings } };
+}
+
+/**
+ * Tiempo simulado mínimo entre dos comprobaciones (ms). Comprobar no gasta el caso, así que sin espera se podría acertar
+ * probando a ciegas: cambiar un ajuste, comprobar, cambiar otro. Cinco segundos simulados son dos o tres respiraciones,
+ * lo mínimo para que un ajuste se vea en el monitor; un caso bien resuelto no lo nota.
+ */
+export const CHECK_INTERVAL_MS = 5000;
+
+/** Cuánto falta (ms de simulación) para poder volver a comprobar; 0 si ya se puede o si no se ha comprobado. */
+export function checkWaitMs(lastCheckSimMs: number | null, nowSimMs: number): number {
+  if (lastCheckSimMs === null) return 0;
+  const espera = lastCheckSimMs + CHECK_INTERVAL_MS - nowSimMs;
+  // Si el reloj retrocede (sesión importada, caso reiniciado), no se bloquea: se vuelve a poder comprobar.
+  return espera > 0 && espera <= CHECK_INTERVAL_MS ? espera : 0;
 }
