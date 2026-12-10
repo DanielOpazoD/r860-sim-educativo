@@ -1,6 +1,6 @@
 {
   "name": "ventila-lab",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "private": true,
   "description": "Ventila Lab · Simulador EDUCATIVO web de ventilación mecánica. NO USO CLÍNICO.",
   "type": "module",

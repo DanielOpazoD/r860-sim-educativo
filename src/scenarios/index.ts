@@ -97,6 +97,11 @@ export interface ClinicalCase {
    * medirlo, no cómo resolverlo. `figure` nombra un esquema de la interfaz.
    */
   concept?: { title: string; points: string[]; figure?: 'autoPeep' };
+  /**
+   * El caso se lee en la curva Pes/PL del modelo (CC-09): al abrirlo se enciende, sin guardarlo como preferencia; al
+   * cargar otro escenario vuelve a lo que el alumno tenga elegido en «Personalizar vista».
+   */
+  pesPlCurve?: true;
 }
 
 export interface Scenario {
@@ -1071,6 +1076,8 @@ export const SCENARIO_WAVEFORM_CONTRACTS: Record<string, ScenarioWaveformContrac
   'CC-06': { atSimTimeMs: 18_000, ranges: { ppeak: [24, 26], peakInspFlow: [52, 70] } },
   'CC-07': { atSimTimeMs: 18_000, ranges: { ppeak: [15, 19], maxVolume: [490, 510] } },
   'CC-08': { atSimTimeMs: 18_000, ranges: { ppeak: [16, 18], peakInspFlow: [35, 47] } },
+  // VC con PEEP 14: la Ppico es la de siempre (PEEP + VT/C + R·Q); la pleura alta no la ve el equipo.
+  'CC-09': { atSimTimeMs: 18_000, ranges: { ppeak: [36, 39], peakInspFlow: [22, 26], maxVolume: [390, 410] } },
 };
 
 // Los casos clínicos son escenarios con bloque `clinical`: comparten la carga y el motor, no el catálogo guiado.
