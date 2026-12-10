@@ -75,6 +75,60 @@ export function modeChangesFromEvents(
   return { changes, lastSeq, mode };
 }
 
+/**
+ * Cambios de paciente hechos por la persona (perfil, controles del panel, deshacer, restablecer, eventos súbitos),
+ * leídos del registro: un evento `scenario` con `patient` cuyo actor no es el propio escenario. Las perturbaciones
+ * programadas de un escenario (actor `scenario`) quedan fuera: son la lección, y su primera respiración tiene que poder
+ * hacer crecer la escala como cualquier otra.
+ */
+export function patientChangesFromEvents(events: readonly SessionEvent[], afterSeq: number): { changes: number[]; lastSeq: number } {
+  const changes: number[] = [];
+  let lastSeq = afterSeq;
+  for (const e of events) {
+    if (e.sequence <= afterSeq) continue;
+    lastSeq = Math.max(lastSeq, e.sequence);
+    if (e.kind !== 'scenario' || e.actor === 'scenario') continue;
+    const payload = e.payload as { patient?: unknown } | null;
+    if (payload && typeof payload === 'object' && payload.patient) changes.push(e.simTimeMs / 1000);
+  }
+  return { changes, lastSeq };
+}
+
+/** Cambio de paciente con la respiración que estaba en curso en ese instante (null hasta que llegue su primera muestra). */
+export interface PatientChange {
+  t: number;
+  breathId: number | null;
+}
+
+/**
+ * Resuelve la respiración de transición de cada cambio: la que estaba en curso en el instante del cambio, que es la de
+ * la primera muestra con t ≥ instante del cambio.
+ */
+export function resolveTransitionBreaths(changes: PatientChange[], points: readonly Point[]): void {
+  for (const c of changes) {
+    if (c.breathId !== null) continue;
+    let k = points.length - 1;
+    if (k < 0 || points[k]![0] < c.t) continue;
+    while (k > 0 && points[k - 1]![0] >= c.t) k--;
+    c.breathId = points[k]![5];
+  }
+}
+
+/**
+ * La traza sin las respiraciones de transición, para decidir la escala (se dibujan igual).
+ *
+ * El motor conserva el volumen absoluto al cambiar el paciente: el pulmón que estaba lleno con la compliance de antes
+ * se vacía con la de ahora, y la respiración en curso en ese instante lleva un transitorio que no se repite. Con
+ * «Restrictivo» aplicado al empezar la espiración, el flujo espiratorio de esa respiración llega a ≈ 109 L/min contra
+ * 82 de las siguientes: el eje saltaba a ±160 y aplastaba la curva estable durante una ventana entera. Sólo esa
+ * respiración —desde el instante del cambio hasta que termina— queda fuera; la siguiente ya es el paciente nuevo.
+ */
+export function withoutTransitionBreaths(points: Point[], changes: readonly PatientChange[]): Point[] {
+  const resueltos = changes.filter((c) => c.breathId !== null);
+  if (!resueltos.length) return points;
+  return points.filter((p) => !resueltos.some((c) => p[5] === c.breathId && p[0] >= c.t));
+}
+
 export interface PlotsView {
   readonly points: Point[];
   /** Valor que muestra la columna de presión (con la amortiguación de presentación). */
@@ -178,6 +232,13 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     modoVigente = null;
     lastModeSeq = 0;
   };
+  // Cambios de paciente hechos por la persona, con su respiración de transición: no hace crecer la escala.
+  let patientChanges: PatientChange[] = [],
+    lastPatientSeq = 0;
+  const resetPatientChanges = (): void => {
+    patientChanges = [];
+    lastPatientSeq = 0;
+  };
   const fixedBounds: Record<'waves' | 'basic', Bounds | null> = { waves: null, basic: null };
   let dirty = true,
     lastPlot = 0,
@@ -256,7 +317,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     return Math.max(fr.settings.vt, fr.pending?.vt ?? 0) * 1000;
   }
   function waveBounds(canvas: 'waves' | 'basic', pts: Point[], end: number, peep: number, vtMl: number): Bounds {
-    const visibles = visiblePoints(pts, end, waveWindow);
+    const visibles = withoutTransitionBreaths(visiblePoints(pts, end, waveWindow), patientChanges);
     // Con la respiración de referencia a la vista, los ejes se congelan: lo que se compara es la altura de la curva.
     const comparando = waveAids && waveReference !== null && !frozen && waveScaleMode === 'auto';
     const vtObjetivo = comparando && ctx.frame ? vtObjetivoMl(ctx.frame) : null;
@@ -330,6 +391,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     const markers = waveAids
       ? [...markerCache, ...(peepTot ? [peepTot] : []), ...anotaciones].filter((m) => corte === null || m.t >= corte)
       : [];
+    const cambiosVisibles = patientChanges.map((c) => c.t).filter((t) => corte === null || t >= corte);
     if (view === 'waves')
       drawWave($<HTMLCanvasElement>('#waves-canvas'), ondas, end, peep, vtMl, {
         window: waveWindow,
@@ -341,6 +403,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         modeChanges,
         bounds: waveBounds('waves', ondas, end, peep, vtMl),
         scaleRaised: ultimaEscala?.avisos ?? [],
+        patientChanges: cambiosVisibles,
         pmax: fr.settings.pmax,
         triggerDetectionsS: disparos,
         reference: waveAids ? waveReference : null,
@@ -355,6 +418,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         modeChanges,
         bounds: waveBounds('basic', ondas, end, peep, vtMl),
         scaleRaised: ultimaEscala?.avisos ?? [],
+        patientChanges: cambiosVisibles,
         pmax: fr.settings.pmax,
         triggerDetectionsS: disparos,
         reference: waveAids ? waveReference : null,
@@ -546,6 +610,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         fixedBounds.basic = null;
         resetScales();
         resetModeChanges();
+        resetPatientChanges();
         resetLecturas();
       } else if (
         prev &&
@@ -599,7 +664,12 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         for (const c of leidos.changes) modeChanges.push({ t: c.t, label: `Modo ${MODE_LABEL[c.mode]}` });
         if (modeChanges.length > 20) modeChanges = modeChanges.slice(-20);
       }
+      const cambios = patientChangesFromEvents(fr.eventsTail, lastPatientSeq);
+      lastPatientSeq = cambios.lastSeq;
+      for (const t of cambios.changes) patientChanges.push({ t, breathId: null });
       appendSamples(points, fr.samples);
+      resolveTransitionBreaths(patientChanges, points);
+      if (patientChanges.length > 20) patientChanges = patientChanges.slice(-20);
       // Con la traza ya al día se lee cada respiración terminada: la anterior aporta la espiración donde viven los
       // esfuerzos que no dispararon.
       if (nuevas.length) {
@@ -648,6 +718,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       fixedBounds.basic = null;
       resetScales();
       resetModeChanges();
+      resetPatientChanges();
       resetLecturas();
     },
     clearPoints() {
@@ -662,6 +733,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       fixedBounds.basic = null;
       resetScales();
       resetModeChanges();
+      resetPatientChanges();
       resetLecturas();
       dirty = true;
     },

@@ -959,6 +959,28 @@ test.describe('CUR-07 · con la referencia a la vista, los ejes no se mueven sal
     const altura = (e: typeof antes, picoMl: number) => (picoMl - e.bounds.minVolume) / (e.bounds.volume - e.bounds.minVolume);
     expect(altura(despues, despues.alcance.volume) / altura(alConfirmar, alConfirmar.alcance.volume)).toBeGreaterThanOrEqual(1.2);
   });
+
+  test('«Restrictivo»: la respiración de transición no lleva el eje de flujo más allá de ±120', async ({ page }) => {
+    // Al empezar la espiración (29,06 s) el transitorio es el mayor: con la escala de antes, ±160 durante una ventana.
+    await open(page, { scenario: 'SC-01', speed: 4, instructor: 1, autopause: 29_060 });
+    await simMs(page, 29_060);
+    await showPanel(page, 'patient');
+    await page.locator('#patient-profiles [data-profile="stiff"]').click();
+    await expect
+      .poll(() => page.evaluate(() => (window.__ventila.frame as unknown as { truth: { patient: { crs: number } } }).truth.patient.crs))
+      .toBe(0.025);
+    await page.evaluate(() => {
+      const w = window as unknown as { __maxFlujo: number };
+      w.__maxFlujo = 0;
+      setInterval(() => (w.__maxFlujo = Math.max(w.__maxFlujo, window.__ventila.waveBounds?.bounds.flow ?? 0)), 20);
+    });
+    await page.locator('#sim-pause').click();
+    await simMs(page, 43_500);
+    const maxFlujo = await page.evaluate(() => (window as unknown as { __maxFlujo: number }).__maxFlujo);
+    expect(maxFlujo).toBeLessThanOrEqual(120);
+    // El paciente nuevo sí hace crecer el eje: su flujo espiratorio (≈ 82 L/min) no cabía en ±60.
+    expect((await escala(page)).bounds.flow).toBe(100);
+  });
 });
 
 test.describe('EXM · modo examen', () => {

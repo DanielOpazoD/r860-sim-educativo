@@ -339,6 +339,11 @@ export interface WaveOptions {
   modeChanges?: ModeChangeMark[];
   /** Paneles cuyo eje congelado acaba de crecer: su rótulo dice «escala ↑», para que la curva más baja no engañe. */
   scaleRaised?: PanelCurva[];
+  /**
+   * Instantes (s) en que se cambió el paciente: una línea fina «cambio de paciente» en la respiración de transición,
+   * que no cuenta para la escala y puede quedar recortada (es una ayuda).
+   */
+  patientChanges?: number[];
 }
 
 export interface ModeChangeMark {
@@ -640,6 +645,21 @@ export function drawWave(
         const x0 = x + 3 + ancho <= w - right - 2 ? x + 3 : x - 3 - ancho;
         const base = labelBaseline(escritos, x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
         rotular(cambio.label, x0, base, PLOT_TEXT_COLORS.cambioModo);
+      }
+    // Cambio de paciente: línea fina, más discreta que la del modo; su respiración puede quedar recortada contra el eje.
+    if (options.aids !== false)
+      for (const t of options.patientChanges ?? []) {
+        if (t < end - win || t > end) continue;
+        const x = xfn(t);
+        if (x < left || x > w - right) continue;
+        line(ctx, x, ytop, x, ybottom, AYUDA.marca, 0.8);
+        if (i !== 0) continue;
+        const rotulo = 'cambio de paciente';
+        ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
+        const ancho = ctx.measureText(rotulo).width;
+        const x0 = x + 3 + ancho <= w - right - 2 ? x + 3 : x - 3 - ancho;
+        const base = labelBaseline(escritos, x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
+        rotular(rotulo, x0, base, PLOT_TEXT_COLORS.anotacion);
       }
     if (typeof options.cursorTime === 'number' && Number.isFinite(options.cursorTime)) {
       const x = xfn(options.cursorTime);
