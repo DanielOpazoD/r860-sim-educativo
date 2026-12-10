@@ -20,7 +20,8 @@ const REASONS: Record<string, string> = {
   baseCortaAntesDelEsfuerzo: 'el esfuerzo empezó sin base estable antes',
   baseOscilante: 'base oscilante: la presión ocluida no está quieta',
   fugaEnOclusion: 'fuga: la presión ocluida baja sola',
-  baseEnAscenso: 'la presión ocluida subía antes de caer: espiración activa o esfuerzo anterior aún relajándose',
+  baseEnAscenso:
+    'la presión ocluida aún subía o se frenaba antes de caer: espiración activa, un esfuerzo que se relajaba o la presión que se equilibraba',
   presionNoRecuperada: 'la presión no volvió tras la caída: fuga o esfuerzo que no cupo',
   noOcclusion: 'en presión control no hay oclusión: requiere bloqueo',
   plimitReached: 'Plimit alcanzada: la pausa no fue una oclusión',

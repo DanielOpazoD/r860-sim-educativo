@@ -42,7 +42,7 @@ export interface HoldOutcome {
   /** Bloqueo esp: PEEPe medida justo antes de ocluir. */
   peepeBeforeOcclusion: number;
   /** Pva de la oclusión tal como la ve el equipo (t desde su inicio, s): de ella salen la P0.1 y la ΔPocc. */
-  samples: { t: number; paw: number }[];
+  samples: { t: number; paw: number; latido?: number }[];
   /**
    * P0.1 y bloqueo espiratorio: el esfuerzo encontrado en la Pva ocluida, el mismo con el que el controlador cerró la
    * P0.1 (no se vuelve a buscar al publicar). null en el bloqueo inspiratorio.
@@ -132,7 +132,7 @@ export interface HoldRun {
   req: HoldRequest;
   tStart: number;
   pawStart: number;
-  samples: { t: number; paw: number }[];
+  samples: { t: number; paw: number; latido?: number }[];
   pmaxHit: boolean;
   peepeBefore: number;
   effortDuringHold: boolean;

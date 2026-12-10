@@ -443,10 +443,6 @@ export class VcController {
     return c && c.amplitude > 0 ? 2 * Math.PI * c.hz : 0;
   }
   /** Período del latido (s), 0 sin latido: el equipo lo resta de la Pva ocluida antes de buscar el esfuerzo. */
-  private periodoCardiaco(): number {
-    const c = this.patient.params.cardiac;
-    return c && c.amplitude > 0 && c.hz > 0 ? 1 / c.hz : 0;
-  }
   /** Lo que mueve el pulmón: músculo más latido. */
   private pmusAt = (tS: number): number => this.effort.pmusAt(tS) + this.cardiacAt(tS);
   /**
@@ -771,7 +767,8 @@ export class VcController {
       if (effortDuringOcclusion) this.breath.effortDuringPause = true;
     }
     if (this.hold) {
-      this.hold.samples.push({ t: this.tPhase + h, paw: this.paw });
+      // Con el latido de ese instante: el simulador lo conoce y la lectura del esfuerzo lo resta (un equipo real, no).
+      this.hold.samples.push({ t: this.tPhase + h, paw: this.paw, latido: this.cardiacAt(this.simT + h) });
       // Toda la maniobra, incluido el arranque que el filtro de estabilidad descarta.
       if (effortDuringOcclusion) this.hold.effortDuringHold = true;
       if (this.paw >= s.pmax) this.hold.pmaxHit = true;
@@ -789,13 +786,17 @@ export class VcController {
    */
   private vigilarEsfuerzoOcluido(hold: HoldRun): void {
     if (hold.p01FinS !== null) return;
-    hold.pawMax = Math.max(hold.pawMax, this.paw);
-    if (hold.pawMax - this.paw < OCCLUSION_EFFORT_DROP_CMH2O) return;
-    const scan = occlusionEffortOnset(hold.samples, this.periodoCardiaco());
+    const ultima = hold.samples.at(-1);
+    const pva = ultima ? ultima.paw + (ultima.latido ?? 0) : this.paw; // sin latido
+    hold.pawMax = Math.max(hold.pawMax, pva);
+    if (hold.pawMax - pva < OCCLUSION_EFFORT_DROP_CMH2O) return;
+    const scan = occlusionEffortOnset(hold.samples);
     hold.p01Scan = scan;
     if (scan.onset) hold.p01FinS = Math.max(this.tPhase + EPS, scan.onset.tS + P01_WINDOW_S);
-    // Sin inicio visible (esfuerzo en curso al ocluir, o la caída era el latido): se espera otra caída desde aquí.
-    else hold.pawMax = this.paw;
+    // Esfuerzo que ya venía en curso al ocluir: se espera otra caída desde aquí. Si la caída sólo está pendiente de
+    // confirmar (sin latido ni deriva aún no llega a 1 cmH₂O), el máximo no se toca: rebajarlo a la Pva ya hundida dejaba
+    // al resto de un esfuerzo de 1,2–1,5 cmH₂O sin volver a caer el umbral, y la P0.1 acababa «sin esfuerzo detectado».
+    else if (!scan.pendingConfirmation) hold.pawMax = pva;
   }
 
   /**
@@ -806,8 +807,8 @@ export class VcController {
   private esfuerzoDeLaOclusion(hold: HoldRun): HoldOutcome['occlusion'] {
     if (hold.req.kind === 'inspHold') return null;
     if (hold.req.kind === 'p01' && hold.p01FinS !== null && hold.p01Scan) return hold.p01Scan;
-    if (hold.req.kind === 'p01') return { ...occlusionEffortOnset(hold.samples, this.periodoCardiaco()), onset: null };
-    return occlusionEffortOnset(hold.samples, this.periodoCardiaco(), true);
+    if (hold.req.kind === 'p01') return { ...occlusionEffortOnset(hold.samples), onset: null };
+    return occlusionEffortOnset(hold.samples, true);
   }
 
   /**
