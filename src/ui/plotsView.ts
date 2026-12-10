@@ -35,7 +35,15 @@ import {
 } from '../render/plots';
 import type { AppContext } from './context';
 import { $, element, icon, put } from './dom';
-import { flujoAlFinalDeLaEspiracion, lecturaAutoPeep, lecturasDeRespiracion, type Lectura } from './lecturaEnVivo';
+import {
+  flujoAlFinalDeLaEspiracion,
+  HISTORIAL_LECTURA,
+  lecturaAutoPeep,
+  lecturasDeLaLinea,
+  lecturasDeRespiracion,
+  type ContextoLectura,
+  type Lectura,
+} from './lecturaEnVivo';
 import { clock } from './format';
 import { MODE_LABEL } from './labels';
 
@@ -138,14 +146,13 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     autoPeepTexto = null;
     renderLectura();
   };
-  /** La línea bajo el equipo: la última lectura reciente y, aparte, el atrapamiento mientras dure. */
+  /** La línea bajo el equipo: las lecturas recientes de la última respiración leída y, aparte, el atrapamiento mientras dure. */
   function renderLectura(): void {
     const caja = document.getElementById('live-reading');
     if (!caja) return;
-    const ultima = lecturas.at(-1) ?? null;
-    const reciente = ultima && ctx.simS() - ultima.t <= 2 * waveWindow ? ultima : null;
-    const visible = waveAids && !ctx.examMode && !ctx.fixtureId && (reciente !== null || autoPeepTexto !== null);
-    const clave = visible ? `${reciente?.breathId ?? ''}:${reciente?.kind ?? ''}:${autoPeepTexto ?? ''}` : '';
+    const recientes = lecturasDeLaLinea(lecturas, ctx.simS(), 2 * waveWindow);
+    const visible = waveAids && !ctx.examMode && !ctx.fixtureId && (recientes.length > 0 || autoPeepTexto !== null);
+    const clave = visible ? `${recientes.map((l) => `${l.breathId}:${l.kind}`).join(',')}:${autoPeepTexto ?? ''}` : '';
     if (clave === lecturaPintada) return;
     lecturaPintada = clave;
     caja.hidden = !visible;
@@ -154,7 +161,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       return;
     }
     const lineas: HTMLElement[] = [];
-    if (reciente) lineas.push(element('p', '', element('b', '', reciente.titulo), ` · ${reciente.porque}`));
+    for (const l of recientes) lineas.push(element('p', '', element('b', '', l.titulo), ` · ${l.porque}`));
     if (autoPeepTexto) lineas.push(element('p', '', element('b', '', 'Aire atrapado'), ` · ${autoPeepTexto}`));
     caja.replaceChildren(element('span', 'aula-kicker', 'Lectura en vivo'), ...lineas);
   }
@@ -561,15 +568,27 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       // Con la traza ya al día se lee cada respiración terminada: la anterior aporta la espiración donde viven los
       // esfuerzos que no dispararon.
       if (nuevas.length) {
-        const contexto = {
+        const contexto: ContextoLectura = {
+          mode: fr.settings.mode,
+          peep: fr.settings.peep === 'off' ? 0 : fr.settings.peep,
           flowTriggerLpm: fr.settings.triggerByPressure ? null : fr.settings.flowTrigger * 60,
           pmax: fr.settings.pmax,
           expTriggerPct: fr.settings.expTriggerPct,
           peepi: fr.truth.peepiEndExp,
+          contraccionEvocada: (fr.truth.effort.reverse?.amplitude ?? 0) > 0,
         };
         for (const b of nuevas) {
           const i = breaths.indexOf(b);
-          lecturas.push(...lecturasDeRespiracion(b, i > 0 ? (breaths[i - 1] as WaveBreath) : null, points, triggerDetectionsS, contexto));
+          lecturas.push(
+            ...lecturasDeRespiracion(
+              b,
+              breaths[i - 1] ?? null,
+              points,
+              triggerDetectionsS,
+              contexto,
+              breaths.slice(Math.max(0, i - 1 - HISTORIAL_LECTURA), Math.max(0, i - 1)),
+            ),
+          );
           autoPeepTexto = lecturaAutoPeep(flujoAlFinalDeLaEspiracion(b, points));
         }
         if (lecturas.length > 60) lecturas = lecturas.slice(-60);
