@@ -184,7 +184,7 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     expect(l.porque).toMatch(/Sube el % de ciclado/);
   });
 
-  it('SC-24: cada mandatoria evoca una contracción («disparo reverso»)', () => {
+  it('SC-24: cada mandatoria evoca una contracción («disparo reverso»), y la apilada no se atribuye a que el paciente siguiera inspirando', () => {
     const r = leer(escenario('SC-24'), 60_000, perturbaciones('SC-24'));
     const mandatorias = r.sim.breaths.filter((b) => b.type === 'mandatory');
     expect(mandatorias.length).toBeGreaterThanOrEqual(20);
@@ -193,6 +193,14 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     // Latencia 0,5 s y, tras la perturbación de los 40 s, 0,8 s: la frase da la de esa respiración.
     expect(r.lecturas.find((l) => l.kind === 'reverso' && l.t < 40)!.porque).toMatch(/0,5\d s después.*sedación/);
     expect(r.lecturas.find((l) => l.kind === 'reverso' && l.t > 42)!.porque).toMatch(/0,8\d s después/);
+    // Tras los 40 s la contracción sobrevive al ciclado y dispara apiladas: doble disparo, por disparo reverso.
+    const dobles = r.lecturas.filter((l) => l.kind === 'doble');
+    expect(dobles.length).toBeGreaterThanOrEqual(3);
+    for (const d of dobles) {
+      expect(d.porque).not.toMatch(/seguía inspirando/);
+      expect(d.porque).toMatch(/disparo reverso/);
+    }
+    expect(r.lecturas.some((l) => /seguía inspirando/.test(l.porque))).toBe(false);
   });
 
   it('VC con VT 400 y Pmus 12: el paciente pide más flujo del que entrega el equipo («hambre de flujo»)', () => {

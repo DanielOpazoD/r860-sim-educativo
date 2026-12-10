@@ -246,7 +246,7 @@ function remedioCiclado(mode: VentMode, alargar: boolean): string {
  * Lecturas de la respiración `b` recién terminada, mirando también la espiración de la anterior (`previa`), donde
  * viven los esfuerzos que no dispararon. `disparosS`: instantes en que el sensor detectó un disparo. `antes`: las
  * respiraciones anteriores a `previa`, la más reciente al final (bastan dos); el disparo reverso las necesita para ver
- * que el pulso va atado a la máquina.
+ * que el pulso va atado a la máquina, también cuando `b` sale apilada sobre una mandatoria.
  */
 export function lecturasDeRespiracion(
   b: WaveBreath,
@@ -315,14 +315,21 @@ export function lecturasDeRespiracion(
         titulo: 'Autodisparo',
         porque: `Disparo sin esfuerzo del paciente: una fuga o el latido cruzaron el umbral de ${umbral}.`,
       });
-    else if (previa && tExpS(previa) < TEXP_APILADA_S)
+    else if (previa && tExpS(previa) < TEXP_APILADA_S) {
+      // Si lo que disparó `b` es la contracción que evocó la mandatoria anterior, el origen es un disparo reverso: el
+      // paciente no «seguía inspirando» un esfuerzo propio.
+      const evocadoPrevio = pulsoEvocado(previa, antes, puntos);
+      const reverso = evocadoPrevio !== null && inicio - evocadoPrevio.inicio <= PLAZO_DISPARO_S;
       out.push({
         kind: 'doble',
         t: inicio,
         breathId: b.breathId,
         titulo: 'Doble disparo',
-        porque: `El paciente seguía inspirando cuando el equipo cicló: disparó otra respiración ${f(tExpS(previa), 2)} s después y apiló dos volúmenes.`,
+        porque: reverso
+          ? `La contracción que evocó la insuflación anterior (disparo reverso) sobrevivió al ciclado y disparó otra respiración ${f(tExpS(previa), 2)} s después: dos volúmenes apilados. Revisa la sedación.`
+          : `El paciente seguía inspirando cuando el equipo cicló: disparó otra respiración ${f(tExpS(previa), 2)} s después y apiló dos volúmenes.`,
       });
+    }
 
     // El ciclado frente al esfuerzo que trajo la respiración: sólo cuando la pidió el paciente.
     const esfuerzo = conEsfuerzo ? esfuerzoDelDisparo(puntos, inicio, fin) : null;
