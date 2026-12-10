@@ -81,7 +81,7 @@ function correr(id: string, hastaMs: number, pasosPorCuadro: number | (() => num
 }
 
 /** Máximo de Paw dibujado dentro de cada respiración que Pmáx cortó tras la perturbación. */
-function picosCortados(id: string, desdeMs: number, hastaMs: number, pasosPorCuadro: number, ingerir: Ingerir) {
+function picosCortados(id: string, desdeMs: number, hastaMs: number, pasosPorCuadro: number | (() => number), ingerir: Ingerir) {
   const pts: Point[] = [];
   const sim = correr(id, hastaMs, pasosPorCuadro, (fr) => ingerir(pts, fr.samples));
   return sim.breaths
@@ -98,6 +98,22 @@ describe('CUR-01 · la curva llega a donde dicen el número y la alarma', () => 
     // corta. Cuadros de 13 pasos: el tamaño con el que el diezmado antiguo perdía todos los picos.
     const picos = picosCortados('SC-09', 12_000, 30_000, 13, (pts, s) => appendSamples(pts, s));
     expect(picos.length, 'la perturbación tiene que cortar respiraciones por Pmáx').toBeGreaterThanOrEqual(3);
+    for (const p of picos) expect(p.dibujado, `${p.id}: Ppico ${p.ppeak}`).toBeGreaterThanOrEqual(p.ppeak - 0.5);
+  });
+
+  it('también en una sesión larga: a los 21 min el pico de Pmáx sigue en la curva', () => {
+    // El reloj del controlador suma segundos en coma flotante y el del simulador cuenta pasos: a los 21 min la muestra
+    // de sub-paso del corte llega unos nanosegundos «antes» que la previa y un filtro de 1 ns la descartaba. Desde ahí la
+    // curva quedaba plana en la PEEP con Ppico 40 y la banda roja (auditoría: 11 min de clase a 2×).
+    const desde = 21 * 60_000;
+    let pasos = 0;
+    const cuadros = (): number => {
+      const n = pasos * 4 < desde - 20_000 ? 5000 : 13; // rápido hasta el tramo que se mira, después como el Worker
+      pasos += n;
+      return n;
+    };
+    const picos = picosCortados('SC-09', desde, desde + 20_000, cuadros, (pts, s) => appendSamples(pts, s));
+    expect(picos.length).toBeGreaterThanOrEqual(3);
     for (const p of picos) expect(p.dibujado, `${p.id}: Ppico ${p.ppeak}`).toBeGreaterThanOrEqual(p.ppeak - 0.5);
   });
 

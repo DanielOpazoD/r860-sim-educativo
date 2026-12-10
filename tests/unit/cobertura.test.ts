@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { planSteps } from '../../src/engine/clock';
-import { cstatFromSamples } from '../../src/domain/consistency';
-import type { MetricSample } from '../../src/domain/types';
 import { EditController } from '../../src/app/uiState';
 import { VC_ADULT_CROSS_LIMITS, VC_ADULT_RULES } from '../../src/profiles/adulto-referencia/settings';
 import { exportSession } from '../../src/history/session';
 import { getBounds } from '../../src/render/plots';
 import { clock, ieText, unitText } from '../../src/ui/format';
 import { humanReason } from '../../src/ui/humanize';
-import { BENCH_SETTINGS, benchSim, runUntilBreath } from '../helpers';
+import { BENCH_PATIENT, BENCH_SETTINGS, benchSim, runUntilBreath } from '../helpers';
 
 // Un estudio de mutación introdujo catorce defectos deliberados en el motor y la suite completa —unitaria, banco y
 // Playwright— sólo detectó seis. Este archivo cubre los que sobrevivían: mecanismos documentados sin ninguna prueba,
@@ -39,30 +37,30 @@ describe('TIM-04 · presupuesto de pasos del reloj', () => {
 });
 
 describe('DAT-04 · la guarda del denominador de la Cstat', () => {
-  const m = (key: string, value: number, unit: string): MetricSample => ({
-    key,
-    value,
-    unit,
-    source: 'ventilator',
-    simTimeMs: 0,
-    breathId: 'b1',
-    procedureId: null,
-    quality: 'valid',
-    reason: null,
-    windowMs: null,
-  });
-
+  // La guarda que usa la app es la del motor (procedures.ts, MIN_CSTAT_DENOMINATOR). Antes estas pruebas ejercitaban
+  // un comparador de src/domain que nadie importaba: cambiar el umbral del motor a 0,0001 dejaba 945 pruebas en verde.
   it('con menos de 1 cmH2O de presión motriz no se publica una compliance inventada', () => {
-    // Sin esta prueba, cambiar el umbral a 0,0001 pasaba desapercibido: dividir por 0,3 cmH2O da una Cstat absurda.
-    const r = cstatFromSamples(m('vte', 0.5, 'L'), m('pplat', 15.3, 'cmH2O'), m('peepe', 15, 'cmH2O'));
-    expect(r.ok).toBe(false);
-    expect(r.ok === false && r.reason).toMatch(/denominador/);
+    // C 150 mL/cmH2O y VT 100 mL: la meseta queda 0,7 cmH2O sobre la PEEP. Dividir por ella daría una Cstat absurda.
+    const sim = benchSim({ patient: { ...BENCH_PATIENT, crs: 0.15 }, settings: { ...BENCH_SETTINGS, vt: 0.1 } });
+    runUntilBreath(sim, 3);
+    expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 2 }).accepted).toBe(true);
+    runUntilBreath(sim, 6);
+    const h = sim.procedures.last.inspHold!;
+    expect(h.quality).toBe('valid');
+    expect(h.values.cstat?.quality).toBe('invalid');
+    expect(h.values.cstat?.value).toBeNull();
+    expect(h.values.cstat?.reason).toBe('denominadorInsuficiente');
   });
 
-  it('con presión motriz suficiente devuelve VT dividido por ella, sin redondear', () => {
-    const r = cstatFromSamples(m('vte', 0.5, 'L'), m('pplat', 25, 'cmH2O'), m('peepe', 15, 'cmH2O'));
-    expect(r.ok).toBe(true);
-    expect(r.ok === true && r.value).toBeCloseTo(0.05, 12);
+  it('con presión motriz suficiente devuelve el VT de la misma respiración dividido por ella, sin redondear', () => {
+    const sim = benchSim();
+    runUntilBreath(sim, 3);
+    expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 2 }).accepted).toBe(true);
+    runUntilBreath(sim, 6);
+    const v = sim.procedures.last.inspHold!.values;
+    expect(v.cstat?.quality).toBe('valid');
+    expect(v.cstat!.value!).toBeCloseTo(v.vt!.value! / v.driving!.value!, 12);
+    expect(v.cstat!.value! * 1000).toBeCloseTo(50, 0);
   });
 });
 

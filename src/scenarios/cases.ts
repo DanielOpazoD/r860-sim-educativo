@@ -258,7 +258,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'autopeep',
           text: 'Auto-PEEP por tiempo espiratorio insuficiente',
           correct: false,
-          why: 'El flujo espiratorio vuelve a cero antes del ciclo siguiente y un bloqueo espiratorio no encuentra PEEP intrínseca relevante.',
+          why: 'El flujo espiratorio casi llega a cero y un bloqueo espiratorio encuentra ≈ 1 cmH₂O de PEEP intrínseca: pesa algo en la Cstat, pero no explica una presión pico alta con la meseta normal.',
         },
         {
           id: 'fuga',
@@ -350,7 +350,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Flujo espiratorio que no llega a cero y PEEP total mayor que la programada.',
     caution:
-      'Limitación al flujo como resistor de Starling con presión crítica fija (9 cmH₂O, P); sin la hemodinámica de la hiperinflación.',
+      'Limitación al flujo como resistor de Starling con una presión crítica fija de 9 cmH₂O, valor propuesto por el simulador; sin la hemodinámica de la hiperinflación.',
   },
   {
     id: 'CC-03',
@@ -362,7 +362,7 @@ export const CLINICAL_CASES: Scenario[] = [
     clinical: {
       theme: 'SDRA · ventilación protectora',
       vignette:
-        'Hombre de 52 años, 175 cm, con SDRA por neumonía: PaO₂/FiO₂ 140 con PEEP 10 y FiO₂ 0,5. Lleva VT 600 mL (8,5 mL/kg de peso predicho) y FR 16, con pH 7,40 y PaCO₂ 40 mmHg.',
+        'Hombre de 52 años, 175 cm, con SDRA por neumonía: PaO₂/FiO₂ 140 con PEEP 10 y FiO₂ 0,5. Lleva VT 600 mL (8,5 mL/kg de peso predicho) y FR 16, con pH 7,41 y PaCO₂ 38 mmHg.',
       question: `Programa una ventilación protectora sin bajar la PEEP: VT ≤ 6,5 mL/kg de peso predicho (≤ ${Math.round(6.5 * pbwHombre(175))} mL), Pplat ≤ 30 cmH₂O, presión motriz < 15 cmH₂O y pH de equilibrio 7,30–7,45 con FR ≤ 35. Mide la meseta con un bloqueo.`,
       kind: 'ajuste',
       criteria: [
@@ -408,7 +408,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Presión motriz alta con VT de 8,5 mL/kg.',
     caution:
-      'Curva presión-volumen fija, sin reclutamiento, y fracción de espacio muerto alveolar constante: el SDRA real es heterogéneo, recluta o colapsa según la PEEP y su espacio muerto cambia con la PEEP y el VT. Sin modelo de oxigenación el caso fija la PEEP.',
+      'Curva presión-volumen fija, sin reclutamiento, y fracción de espacio muerto alveolar constante: el SDRA real es heterogéneo, recluta o colapsa según la PEEP y su espacio muerto cambia con la PEEP y el VT. El caso fija la PEEP: este pulmón no se recluta, y subirla no mejora la oxigenación del modelo.',
   },
   {
     id: 'CC-04',
@@ -499,7 +499,7 @@ export const CLINICAL_CASES: Scenario[] = [
         { id: 'peepi', text: 'Sin atrapamiento: PEEP intrínseca de 2 cmH₂O o menos', test: 'autoPeepMax', params: { max: 2 } },
       ],
       reveal:
-        'La PaCO₂ depende de la ventilación alveolar, no del volumen minuto: V̇A = (VT − VD) × (1 − f) × FR, con VD el espacio muerto de la vía aérea y f la pequeña fracción alveolar de un pulmón sano (0,12). Con 200 mL de vía aérea (la anatómica y el tubo, más el intercambiador y el alargador), 400 mL × 10 dan 4 L/min de volumen minuto pero sólo 1,8 L/min de ventilación alveolar (VD/VT 0,56). Subir la FR a 18 ventila 3,2 L/min de alvéolo y deja la PaCO₂ en ≈ 49. Con VT 500 y FR 14 —casi el mismo volumen minuto, 7 frente a 7,2 L/min— la ventilación alveolar es 3,7 L/min y la PaCO₂ ≈ 42: con un VT mayor se desperdicia una fracción menor. En la cabecera, retirar el espacio muerto instrumental innecesario logra lo mismo sin tocar el ventilador. Y en un paciente la PaCO₂ tarda 20–30 min en llegar al nuevo equilibrio, que es cuando se pide la gasometría de control; el simulador recorre ese camino unas 10 veces más rápido.',
+        'La PaCO₂ depende de la ventilación alveolar, no del volumen minuto: V̇A = (VT − VD) × (1 − f) × FR, con VD el espacio muerto de la vía aérea y f la pequeña fracción alveolar de un pulmón sano (0,12). Con 200 mL de vía aérea (≈ 165 de la anatómica y el tubo, más ≈ 35 del intercambiador y el alargador), 400 mL × 10 dan 4 L/min de volumen minuto pero sólo 1,8 L/min de ventilación alveolar (VD/VT 0,56). Subir la FR a 18 ventila 3,2 L/min de alvéolo y deja la PaCO₂ en ≈ 49. Con VT 500 y FR 14 —casi el mismo volumen minuto, 7 frente a 7,2 L/min— la ventilación alveolar es 3,7 L/min y la PaCO₂ ≈ 42: con un VT mayor se desperdicia una fracción menor. En la cabecera, cambiar el intercambiador por un humidificador activo y quitar el alargador también ayuda, pero no basta: sin esos ≈ 35 mL, con VT 400 y FR 10 la PaCO₂ de equilibrio sólo baja a ≈ 75. Y en un paciente la PaCO₂ tarda 20–30 min en llegar al nuevo equilibrio, que es cuando se pide la gasometría de control; el simulador recorre ese camino unas 10 veces más rápido.',
       solution: {
         steps: [{ kind: 'ajuste', changes: { vt: 0.5, rr: 14 }, waitS: 30, note: 'más VT con casi el mismo volumen minuto' }],
         alternatives: [{ vt: 0.4, rr: 22 }],
@@ -548,9 +548,11 @@ export const CLINICAL_CASES: Scenario[] = [
           test: 'vteMinPerKg',
           params: { mlPerKg: 5, pbw: pbwHombre(170) },
         },
+        // Con soporte 20 y ciclaje del 80 % todos disparaban, pero la inspiración duraba la mitad que la del paciente.
+        { id: 'ets', text: 'Ciclaje espiratorio del 50 % o menos', test: 'etsMax', params: { max: 0.5 } },
       ],
       reveal:
-        'Con soporte 20 el volumen corriente es grande (≈ 585 mL, 8,9 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330–345 mL, 5,0–5,2 mL/kg); con 14 disparan todos con ≈ 340–355 mL (5,3 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador se duplica porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 39 mmHg (pH 7,48); con 14, en ≈ 50 (pH 7,40), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
+        'Con soporte 20 el volumen corriente es grande (≈ 585 mL, 8,9 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330–345 mL, 5,0–5,2 mL/kg); con 14 disparan todos con ≈ 340–355 mL (5,3 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min) porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 39 mmHg (pH 7,48); con 14, en ≈ 50 (pH 7,40), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
       solution: {
         steps: [
           { kind: 'ajuste', changes: { psupport: 14 }, waitS: 65, note: 'menos soporte: el VT baja y los esfuerzos vuelven a disparar' },
@@ -571,7 +573,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Frecuencia del ventilador menor que la del paciente.',
     caution:
-      'Esfuerzo sintético periódico de frecuencia fija; limitación al flujo como resistor de Starling (presión crítica 9, P). En el estudio de Thille la PaCO₂ no cambió al bajar el soporte; aquí sube algo más porque la frecuencia del esfuerzo no responde a la PaCO₂.',
+      'Esfuerzo sintético periódico de frecuencia fija; limitación al flujo como resistor de Starling (presión crítica de 9 cmH₂O, propuesta por el simulador). En el estudio de Thille la PaCO₂ no cambió al bajar el soporte; aquí sube algo más porque la frecuencia del esfuerzo no responde a la PaCO₂.',
   },
   {
     id: 'CC-07',
@@ -584,11 +586,16 @@ export const CLINICAL_CASES: Scenario[] = [
       theme: 'Asincronía · autodisparo',
       vignette:
         'Mujer de 80 años, sedada y sin esfuerzo propio tras un paro cardiorrespiratorio, en asistida-controlada por volumen a FR 12 con disparo por flujo de 2 L/min. El monitor marca una frecuencia mayor que la programada y el VT espirado es menor que el inspirado. El balón del tubo pierde aire y el recambio no es inmediato.',
-      question: 'Elimina el autodisparo sin insensibilizar de más el disparo (6 L/min o menos).',
+      question: 'Elimina el autodisparo sin apagar el disparo asistido ni insensibilizarlo de más (por flujo, 6 L/min o menos).',
       kind: 'ajuste',
       criteria: [
         { id: 'auto', text: 'Las tres últimas respiraciones tras tu ajuste no son disparadas', test: 'noAutotrigger' },
-        { id: 'trig', text: 'Disparo por flujo de 6 L/min o menos', test: 'flowTriggerMax', params: { maxLpm: 6 } },
+        {
+          id: 'trig',
+          text: 'Disparo asistido activo, por flujo, de 6 L/min o menos',
+          test: 'flowTriggerMax',
+          params: { maxLpm: 6 },
+        },
       ],
       reveal:
         'La fuga deja escapar gas de forma continua; el ventilador mide ese flujo como si el paciente inspirara y, si supera el umbral de disparo, entrega una respiración que nadie pidió: autodisparo. A PEEP 5 esta fuga pierde ≈ 3 L/min, más que el umbral de 2 L/min, y el latido suma al flujo que ve el sensor una oscilación de ≈ ±2 L/min (Imanaka la midió tras cirugía cardíaca): con 4–5 L/min el umbral todavía se cruza cuando coinciden, y con 6 el autodisparo cesa. Señales que no son esfuerzo —la fuga, las oscilaciones cardiogénicas— pueden disparar un ventilador con disparo por flujo sensible, y la fuga es uno de los factores principales de asincronía en ventilación no invasiva (Al Otair y BaHammam). Insensibilizar de más tiene su costo cuando el paciente sí respira: esfuerzos inefectivos. La solución definitiva es corregir la fuga. Sin autodisparo la ventilación cae (VTesp ≈ 200 mL, pH de equilibrio ≈ 7,21): corregir la fuga es urgente.',
@@ -632,7 +639,7 @@ export const CLINICAL_CASES: Scenario[] = [
       vignette:
         'Mujer de 69 años con EPOC, en presión de soporte 12 cmH₂O y FiO₂ 0,3, con criterio de ciclado espiratorio del 5 % del flujo pico. Está incómoda: el ventilador sigue insuflando cuando ella ya quiere espirar, y algunos esfuerzos no disparan.',
       question:
-        'Ajusta el ciclado para que la inspiración del ventilador termine con la de la paciente (retraso ≤ 0,3 s) y todos los esfuerzos disparen. Espera un minuto tras tu último cambio antes de entregar.',
+        'Ajusta el ciclado para que la inspiración del ventilador termine con la de la paciente (retraso ≤ 0,3 s) y todos los esfuerzos disparen, sin dejarla en acidosis. Espera un minuto tras tu último cambio antes de entregar.',
       kind: 'ajuste',
       criteria: [
         {
@@ -647,6 +654,10 @@ export const CLINICAL_CASES: Scenario[] = [
           test: 'effortsTriggered',
           params: { fraction: 0.95 },
         },
+        // Bajar el soporte acorta el Ti en un obstructivo y aprobaba con PS 6 y pH de equilibrio 7,12. 7,25 y no 7,30:
+        // el equilibrio sale de tres respiraciones y oscila ±0,03 con la variabilidad del esfuerzo.
+        { id: 'ph', text: 'pH de equilibrio ≥ 7,25', test: 'phEqRange', params: { min: 7.25, max: 7.6 } },
+        { id: 'ets', text: 'Ciclaje espiratorio del 50 % o menos', test: 'etsMax', params: { max: 0.5 } },
       ],
       reveal:
         'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando ≈ 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y alrededor de uno de cada cuatro esfuerzos siguientes no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',

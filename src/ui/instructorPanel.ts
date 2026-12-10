@@ -3,6 +3,7 @@
  * Los cambios de paciente se envían como instructor; la pila de deshacer guarda los comandos inversos. Los eventos
  * súbitos (apnea, oclusión, fuga, desconexión) ya no tienen botones en el panel: `fault` queda para las pruebas.
  */
+import { parseDecimal } from './numericSteps';
 import type { Command } from '../domain/commands';
 import type { EngineFrame } from '../engine/simulator';
 import { formatTexto as f } from '../domain/units';
@@ -379,7 +380,7 @@ export function createInstructorPanel(
         el.setAttribute('aria-invalid', 'true');
         return;
       }
-      const value = Number(raw);
+      const value = parseDecimal(raw);
       const steps = (value - sp.min) / sp.step;
       if (!Number.isFinite(value) || value < sp.min - 1e-9 || value > sp.max + 1e-9 || Math.abs(steps - Math.round(steps)) > 1e-6) {
         el.setAttribute('aria-invalid', 'true');
@@ -398,7 +399,7 @@ export function createInstructorPanel(
       const range = $<HTMLInputElement>(`[data-phys-range="${k}"]`);
       const sp = PHYS[k] as PhysSpec;
       const raw = input.value.trim();
-      const current = Number(raw);
+      const current = parseDecimal(raw);
       const next = raw && Number.isFinite(current) ? Math.min(sp.max, Math.max(sp.min, current + direction * sp.step)) : sp.min;
       const value = Number((sp.min + Math.round((next - sp.min) / sp.step) * sp.step).toFixed(6));
       input.value = String(value);

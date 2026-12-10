@@ -153,12 +153,18 @@ export function getBounds(points: Point[], peep: number, vtMl: number): Bounds {
     maxV = vtMl || 450,
     minP = 0,
     minV = 0;
+  // Un valor no finito no entra en la escala: Math.max(x, NaN) es NaN, y con la histéresis de stableBounds el eje se
+  // quedaba en NaN aun después de que el dato volviera a ser finito.
   for (const p of points) {
-    maxP = Math.max(maxP, p[1]);
-    minP = Math.min(minP, p[1]);
-    maxF = Math.max(maxF, Math.abs(p[2]));
-    maxV = Math.max(maxV, p[3]);
-    minV = Math.min(minV, p[3]);
+    if (Number.isFinite(p[1])) {
+      maxP = Math.max(maxP, p[1]);
+      minP = Math.min(minP, p[1]);
+    }
+    if (Number.isFinite(p[2])) maxF = Math.max(maxF, Math.abs(p[2]));
+    if (Number.isFinite(p[3])) {
+      maxV = Math.max(maxV, p[3]);
+      minV = Math.min(minV, p[3]);
+    }
   }
   const volume = nice(maxV * 1.1, ESCALA_VOLUMEN);
   // El suelo del eje de volumen tiene que caber el mínimo REAL, no un porcentaje fijo de la escala superior. La traza

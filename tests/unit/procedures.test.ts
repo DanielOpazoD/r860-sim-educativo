@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { benchSim, runUntilBreath, BENCH_SETTINGS } from '../helpers';
-import { cstatFromSamples } from '../../src/domain/consistency';
 import type { Simulator } from '../../src/engine/simulator';
 
 const phaseOf = (sim: Simulator): string => sim.controller.phase;
@@ -104,17 +103,14 @@ describe('PRC · procedimientos con elegibilidad, cancelación, restauración id
     expect(sim.breaths.at(-2)!.tExpS).toBeCloseTo(0.25, 2);
     expect(sim.simTimeMs - t0).toBeGreaterThan(0);
   });
-  it('DAT-04: el comparador rechaza combinar Pplat y VT de respiraciones distintas', () => {
+  it('DAT-04: la Cstat del bloqueo combina el VT y la meseta de la misma respiración ocluida', () => {
     const sim = benchSim();
     sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 2 });
     runUntilBreath(sim, 3);
     const hold = sim.procedures.last.inspHold!;
-    const f = sim.frame();
-    const bad = cstatFromSamples(f.metrics.vti!, hold.values.pplat!, f.metrics.peepe!);
-    expect(bad.ok).toBe(false);
-    const vtSame = { ...f.metrics.vti!, breathId: hold.breathId, value: hold.values.pplat!.value !== null ? 0.5 : null };
-    const good = cstatFromSamples(vtSame, hold.values.pplat!, { ...f.metrics.peepe!, value: 5 });
-    expect(good.ok).toBe(true);
+    const v = hold.values;
+    for (const k of ['vt', 'pplat', 'cstat'] as const) expect(v[k]?.breathId, k).toBe(hold.breathId);
+    expect(v.cstat!.value!).toBeCloseTo(v.vt!.value! / v.driving!.value!, 12);
   });
 });
 

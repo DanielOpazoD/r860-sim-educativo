@@ -218,20 +218,9 @@
   padding: 10px 12px;
   min-height: 0;
 }
-.scenario-card:hover,
-.scenario-card.selected {
+.scenario-card:hover {
   border-color: var(--shell-accent);
   background: var(--shell-hover);
-}
-.scenario-card.selected {
-  background: var(--shell-accent-soft);
-  box-shadow: inset 0 0 0 1px var(--shell-accent);
-}
-.scenario-card > small {
-  font-size: var(--type-2xs);
-  letter-spacing: 0.09em;
-  color: var(--shell-muted);
-  text-transform: uppercase;
 }
 .scenario-card h3 {
   letter-spacing: -0.2px;
@@ -725,7 +714,6 @@
   .truth-grid b {
     font-size: var(--type-lg);
   }
-  .task,
   .reflection {
     font-size: var(--type-md);
   }

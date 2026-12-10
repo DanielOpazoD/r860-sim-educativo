@@ -292,6 +292,12 @@ export class Simulator {
     this.logEvent(kind, actor, payload);
   }
 
+  /** Segundos de bloqueo dentro de la respiración que aún no terminó, incluido el bloqueo en curso. */
+  private pausaEnCursoS(): number {
+    const h = this.controller.holdState;
+    return this.breathHoldS + (h?.phase === 'running' ? h.elapsedS : 0);
+  }
+
   command(cmd: Command, actor: Actor = 'learner'): CommandResult {
     const res = this.execute(cmd, actor);
     this.commandLog.push({
@@ -508,7 +514,7 @@ export class Simulator {
       this.gas.paco2,
       this.patient.recruited,
       this.gas.fijandoEquilibrio,
-      () => this.gas.state(this.clock.simTimeMs / 1000, gp).paco2Target,
+      () => this.gas.state(this.clock.simTimeMs / 1000, gp, this.pausaEnCursoS()).paco2Target,
       this.circulation.cardiacOutputLMin,
     );
     this.clock.tick(); // el reloj representa el FIN del paso cuando se procesan los eventos
@@ -605,7 +611,7 @@ export class Simulator {
         effort: { ...this.effort.params },
         sensors: { ...this.o2.params },
         fio2Delivered: this.o2.delivered,
-        gas: this.gas.state(t / 1000, gasParams(this.patient.params.gas)),
+        gas: this.gas.state(t / 1000, gasParams(this.patient.params.gas), this.pausaEnCursoS()),
         oxy: this.oxygenation.state(),
         circ: this.circulation.state(
           circulationParams(this.patient.params.circulation),

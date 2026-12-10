@@ -20,13 +20,9 @@ export const S_PER_MIN = 60;
 export const MS_PER_S = 1000;
 
 export const litersToMl = (v: Liters): number => v * ML_PER_L;
-export const mlToLiters = (v: number): Liters => v / ML_PER_L;
 export const lpsToLpm = (q: LitersPerSecond): number => q * S_PER_MIN;
-export const lpmToLps = (q: number): LitersPerSecond => q / S_PER_MIN;
 export const complianceToMlPerCmH2O = (c: LitersPerCmH2O): number => c * ML_PER_L;
-export const complianceFromMlPerCmH2O = (c: number): LitersPerCmH2O => c / ML_PER_L;
 export const fractionToPercent = (f: Fraction): number => f * 100;
-export const percentToFraction = (p: number): Fraction => p / 100;
 export const msToS = (ms: Milliseconds): Seconds => ms / MS_PER_S;
 export const sToMs = (s: Seconds): Milliseconds => s * MS_PER_S;
 export const rrToCycleS = (rrPerMin: number): Seconds => S_PER_MIN / rrPerMin;
@@ -54,4 +50,3 @@ export const formatNumber = (v: number | null | undefined, d = 0): string => {
 export const formatTexto = (v: number | null | undefined, d = 0): string => formatNumber(v, d).replace('.', ',');
 
 /** Comparación con tolerancia para valores en unidades internas. */
-export const approxEqual = (a: number, b: number, tol: number): boolean => Math.abs(a - b) <= tol;

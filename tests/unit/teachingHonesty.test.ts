@@ -93,3 +93,44 @@ it('SC-22: el objetivo del disparo exige que el autodisparo cese, no sólo el aj
     }),
   ).toBe(false);
 });
+
+// HON-01 · Las marcas de evidencia (D/O/P/U, E-nnn, U-nn) y las notas de diseño pertenecen a evidence.json y a la
+// documentación: en la advertencia de un escenario o en la ayuda de un control, el alumno las leía como jerga.
+it('HON-01 · advertencias de escenario y ayudas sin marcas internas de evidencia', async () => {
+  const { SCENARIOS } = await import('../../src/scenarios');
+  const { HELP } = await import('../../src/ui/help');
+  const MARCA = /\((?:[DOPU])(?:,[^)]*)?\)|\b[EU]-\d{2,3}\b/;
+  const textos = [
+    ...SCENARIOS.map((s) => [`${s.id} · advertencia`, s.caution] as const),
+    ...Object.entries(HELP).flatMap(([clave, h]) => h.text.map((t, i) => [`${clave} · párrafo ${i + 1}`, t] as const)),
+  ];
+  for (const [donde, texto] of textos) expect(texto, donde).not.toMatch(MARCA);
+});
+
+// HON-02 · La nota de la presión motriz dice qué PEEP se restó. Buscaba 'PEEPtot' a secas, y los tres motivos del motor
+// la nombran: decía «con PEEP total medida» también cuando se había restado la PEEPe, el error que la nota enseña.
+it('HON-02 · la nota de ΔP dice PEEPe sin bloqueo espiratorio previo y PEEP total con él (CC-02)', async () => {
+  const e = findScenario('CC-02')!;
+  const base = defaultInit({});
+  const sim = new Simulator(
+    defaultInit({
+      patient: { ...e.patient },
+      effort: { ...e.effort },
+      sensors: { ...e.sensors },
+      settings: { ...base.settings, ...(e.settings ?? {}) },
+      initialV: 'equilibrium',
+    }),
+    REFERENCE_PROFILE,
+  );
+  const nota = (): string => tarjetas(sim.frame()).find((t) => t.id === 'driving')!.nota;
+  sim.run(40_000);
+  expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 }).accepted).toBe(true);
+  sim.run(15_000);
+  expect(nota()).toContain('Denominador con PEEPe');
+  expect(sim.command({ type: 'requestHold', kind: 'expHold', durationS: 4 }).accepted).toBe(true);
+  sim.run(15_000);
+  expect(sim.procedures.last.expHold?.quality).toBe('valid');
+  expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 }).accepted).toBe(true);
+  sim.run(15_000);
+  expect(nota()).toContain('Denominador con PEEP total medida');
+});

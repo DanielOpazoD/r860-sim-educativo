@@ -5,8 +5,6 @@
  */
 :root {
   --text: #e5edf5;
-  --muted: #95a7ba;
-  --dim: #677e94;
 
   /*
    * Paleta del monitor (E-118): los colores medidos en las capturas del manual SW10. Cambiar la identidad del equipo
@@ -262,18 +260,10 @@ a {
   padding: 8px 10px;
   min-height: 32px;
 }
-.button.full {
-  width: 100%;
-}
 .simulation-pause {
   color: var(--shell-accent);
   border-color: var(--shell-accent);
   background: var(--shell-accent-soft);
-}
-.simulation-pause.paused {
-  background: var(--shell-warning-soft);
-  color: var(--shell-warning);
-  border-color: var(--shell-warning);
 }
 .global-notice {
   padding: 12px 28px;
@@ -700,17 +690,28 @@ a {
 .numeric-grid.six .numeric-leak {
   display: none;
 }
+/*
+ * Rótulo y cifra a todo el ancho; la unidad y su nota (el límite que alarma, la hora de la maniobra, el motivo de un dato
+ * ausente) comparten la última línea. En columna la nota era una cuarta línea que no cabe en la fila fija de la rejilla:
+ * se salía 2–3 px de la casilla y el borde de la alarma la cortaba, justo cuando más importa leerla.
+ */
 .numeric {
   position: relative;
   cursor: pointer;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+  align-items: start;
+  column-gap: 6px;
   padding: 2px 3px 1px;
   border-radius: 3px;
   min-height: 0;
+}
+.numeric-label,
+.numeric-value {
+  grid-column: 1 / -1;
 }
 .numeric:hover {
   background: #ffffff0f;
@@ -740,13 +741,19 @@ a {
   /* lleva «· aprox.» cuando el dato es aproximado: una línea sola, como el resto de unidades */
   white-space: nowrap;
 }
+/* Sin unidad (el índice de estrés), la nota empieza en el margen de la casilla y no tras un hueco vacío. */
+.numeric-unit:empty {
+  display: none;
+}
 .numeric .numeric-age {
   font-size: var(--mon-fs-2xs);
   color: var(--mon-unidad);
-  /* La celda de la rejilla tiene alto fijo: una sola línea pegada a la unidad; si se deja envolver o se separa, se pinta sobre el rótulo de la fila siguiente. */
-  margin-top: 0;
+  /* A la derecha de la unidad y con su misma altura de línea: no añade alto a la casilla. Si no cabe, se corta con puntos. */
+  line-height: 1;
   white-space: nowrap;
-  flex-shrink: 0; /* en celdas justas el flex la colapsaba a 0 px y la línea quedaba invisible */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .numeric .numeric-value .sin-dato {
   font-size: inherit;
@@ -1299,45 +1306,6 @@ a {
 .mini-muscle canvas#muscle-loop-canvas {
   height: 150px;
   margin-top: 8px;
-}
-.lesson-tasks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.task {
-  display: flex;
-  gap: 9px;
-  align-items: flex-start;
-  font-size: var(--type-xs);
-  color: var(--shell-text);
-  line-height: 1.5;
-}
-.task-check {
-  flex: none;
-  width: 19px;
-  height: 19px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--shell-line);
-  border-radius: 100%;
-  font-size: var(--type-2xs);
-  color: var(--shell-dim);
-  margin-top: 1px;
-}
-.task.complete .task-check {
-  border-color: var(--shell-accent);
-  background: var(--shell-accent-soft);
-  color: var(--shell-accent);
-}
-.task.complete {
-  color: var(--shell-accent);
-}
-.task-check .icon {
-  width: 13px;
-  height: 13px;
 }
 .reflection {
   border-top: 1px solid var(--shell-line);

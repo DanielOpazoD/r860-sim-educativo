@@ -23,11 +23,6 @@
 .phys-value small {
   font-size: var(--type-2xs);
 }
-.button.full {
-  margin-top: 8px;
-  min-height: 34px;
-  font-size: var(--type-sm);
-}
 .signal-toolbar {
   gap: 10px;
 }

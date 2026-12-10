@@ -10,6 +10,9 @@ export interface TrendRow {
   rr: number | null;
 }
 
+/** Margen con que una muestra puede llegar «antes» que la previa sin ser de verdad anterior (s): ver appendSamples. */
+const TOLERANCIA_ORDEN_S = 1e-4;
+
 /** Tope de la traza en memoria: 120 s a la resolución del motor (un paso cada 4 ms). */
 export const TRACE_CAP = 30_000;
 
@@ -38,9 +41,10 @@ export function appendSamples(points: Point[], s: SampleBuffers, cap = TRACE_CAP
     const tMuestra = (s.t[i] as number) / 1000;
     // Sólo se descarta lo que es de verdad anterior. Una transición al principio de un paso (Pmáx cortando la
     // inspiración en su primer instante) llega como muestra de sub-paso con el mismo instante que la muestra previa, y
-    // el reloj del controlador —segundos acumulados— puede quedar unos picosegundos por debajo del de la simulación.
-    // Esa muestra es el pico: con un filtro estricto se perdía justo ella, en unas respiraciones sí y en otras no.
-    if (tMuestra < lastT - 1e-9) continue;
+    // el reloj del controlador —segundos acumulados en coma flotante— queda por debajo del de la simulación, que cuenta
+    // pasos: −2 ns a los 21 min, −143 ns a las 2 h. Esa muestra es el pico: con un filtro de 1 ns se perdía desde el
+    // minuto 21 y la curva quedaba plana con Ppico 40 y la banda roja. 0,1 ms sigue por debajo del paso mínimo (0,5 ms).
+    if (tMuestra < lastT - TOLERANCIA_ORDEN_S) continue;
     const t = Math.max(tMuestra, lastT);
     points.push([
       t,

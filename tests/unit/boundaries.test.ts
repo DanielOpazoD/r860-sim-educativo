@@ -120,3 +120,40 @@ describe('cliente del motor: fallo del Worker no es silencioso', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('cliente del motor: la sesión reiniciada tras caer el Worker es una sesión nueva', () => {
+  it('el respaldo en página publica otra generación, aunque sólo rehaga el init', async () => {
+    // Un Worker de mentira con un anfitrión real dentro: saluda, publica cuadros y después falla.
+    const instancias: FakeWorker[] = [];
+    class FakeWorker {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      onerror: ((e: { message: string }) => void) | null = null;
+      private host = new EngineHost((m) => this.onmessage?.({ data: m }));
+      constructor() {
+        instancias.push(this);
+        queueMicrotask(() => this.onmessage?.({ data: { type: 'ready' } }));
+      }
+      postMessage(m: unknown): void {
+        this.host.handle(m as never);
+      }
+      terminate(): void {}
+    }
+    vi.stubGlobal('Worker', FakeWorker);
+    const client = new EngineClient({ readyTimeoutMs: 1000 });
+    const generaciones: number[] = [];
+    client.onFrame((m) => generaciones.push(m.generation));
+    await client.ready;
+    expect(client.mode).toBe('worker');
+    client.init(benchSim().init, 1, false);
+    client.requestFrame();
+    const antes = generaciones.at(-1)!;
+    expect(antes).toBeGreaterThan(0);
+    instancias[0]!.onerror?.({ message: 'caída de prueba' });
+    expect(client.mode).toBe('inline');
+    client.requestFrame();
+    // Antes: el respaldo contaba desde 0, rehacía el init y publicaba la misma generación; la interfaz no reiniciaba
+    // la lección y conservaba las banderas de la sesión perdida.
+    expect(generaciones.at(-1)).not.toBe(antes);
+    vi.unstubAllGlobals();
+  });
+});

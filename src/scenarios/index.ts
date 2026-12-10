@@ -142,7 +142,7 @@ export const SCENARIOS: Scenario[] = [
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Relaciones analíticas VC y coherencia de unidades.',
-    caution: 'No se denomina «paciente normal» ni constituye configuración de tratamiento.',
+    caution: 'Pulmón sintético de referencia: no es un «paciente normal» ni una configuración de tratamiento.',
   },
   {
     id: 'SC-02',
@@ -201,7 +201,7 @@ export const SCENARIOS: Scenario[] = [
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Volumen residual y PEEP total con bloqueo espiratorio; no se impone una cifra.',
-    caution: 'Calcular, no fijar la auto-PEEP.',
+    caution: 'La auto-PEEP sale del vaciamiento incompleto del modelo: no se programa ninguna cifra.',
   },
   {
     id: 'SC-04',
@@ -233,7 +233,7 @@ export const SCENARIOS: Scenario[] = [
     initialV: 'equilibrium',
     perturbations: [{ atSimTimeMs: 20_000, patient: { rInsp: 60 }, note: 'Rinsp 10 → 60' }],
     observe: 'Ppico sube, Pplat no; Plimit recorta la entrega.',
-    caution: 'No cambiar C en secreto para exagerar el aspecto.',
+    caution: 'Sólo cambia la resistencia inspiratoria: la compliance es la misma de antes del cambio.',
   },
   {
     id: 'SC-05',
@@ -291,7 +291,7 @@ export const SCENARIOS: Scenario[] = [
     initialV: 'equilibrium',
     perturbations: [{ atSimTimeMs: 12_000, patient: { rInsp: 400 }, note: 'Rinsp 10 → 400' }],
     observe: 'Límite de presión y fin de inspiración; sin divergencia numérica.',
-    caution: 'Dominio de fallo del ensayo, no fisiología.',
+    caution: 'Obstrucción brusca y extrema para ver actuar Pmáx; no reproduce una enfermedad concreta.',
   },
   {
     id: 'SC-18',
@@ -496,7 +496,7 @@ export const SCENARIOS: Scenario[] = [
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Resultado inválido con motivo; no se fabrica Cstat.',
-    caution: 'No fabricar Cstat precisa en una condición no interpretable.',
+    caution: 'Con esfuerzo activo la meseta no es estática: el simulador no publica una Cstat que no se puede interpretar.',
   },
   {
     id: 'SC-12',
@@ -524,7 +524,7 @@ export const SCENARIOS: Scenario[] = [
     initialV: 'equilibrium',
     perturbations: [{ atSimTimeMs: 10_000, sensors: { fio2Bias: -0.03 }, note: 'sesgo sensor O2 −3 %' }],
     observe: 'Separar objetivo, entrega y medición.',
-    caution: 'Escenario sintético; no asociado a fallas reales del equipo fotografiado.',
+    caution: 'Sesgo sintético del sensor; no describe fallas de ningún equipo real.',
   },
   {
     id: 'SC-24',
@@ -658,7 +658,7 @@ SCENARIOS.push({
   initialV: 'equilibrium',
   perturbations: [],
   observe: 'Ppico = PEEP + PS en todas; el flujo se corta al 25 % de su pico; FR, Ti y VT los decide el paciente.',
-  caution: 'El ciclado por flujo y el respaldo por apnea son la lógica del simulador (P, E-085), no la del equipo fotografiado.',
+  caution: 'El ciclado por flujo y el respaldo por apnea siguen la lógica del simulador, no la de un equipo concreto.',
   lesson: {
     title: 'En soporte, el volumen es del paciente y del ventilador',
     text: 'No hay frecuencia programada: el paciente dispara, el ventilador sube a PEEP + PS y cicla cuando el flujo cae al 25 % de su pico. El VT no es una consigna: sale de PS, del esfuerzo y de la mecánica.',
@@ -720,7 +720,7 @@ SCENARIOS.push({
   observe:
     'Ti mecánico mayor que el esfuerzo (curva de Pmus del panel docente); al subir el ciclado al 50 % la inspiración se acorta hasta el esfuerzo.',
   caution:
-    'Asincronía de ciclado por la mecánica y el criterio de flujo; el modelo no simula la espiración activa con la que el paciente real pelea.',
+    'Asincronía de ciclado por la mecánica y el criterio de flujo. Este escenario no activa el esfuerzo espiratorio con el que el paciente real pelea contra el soporte (se añade en Mecánica avanzada · Esfuerzo).',
   lesson: {
     title: 'El ciclado espiratorio es un ajuste, no una constante',
     text: 'Con τ larga el flujo decae despacio y tarda en caer al 25 % de su pico: el ventilador sigue insuflando cuando el paciente ya terminó su esfuerzo. Subir el porcentaje de ciclado termina antes la inspiración sin tocar PS.',
@@ -803,7 +803,7 @@ SCENARIOS.push({
   initialV: 'equilibrium',
   perturbations: [],
   observe: 'VTi y VTe en la tabla, la fuga volumétrica, y respiraciones «asistidas» con el esfuerzo apagado.',
-  caution: 'Fuga que crece con la presión como un orificio y sin compensación de fuga: la del equipo real es otra (U-10).',
+  caution: 'Fuga que crece con la presión como un orificio y sin compensación de fuga: la de un equipo real se comporta de otra forma.',
   lesson: {
     title: 'La fuga se ve tres veces',
     text: 'Con el circuito perdiendo gas, el ventilador entrega más de lo que vuelve, la PEEP depende de que el flujo de base cubra la fuga, y el sensor de flujo ve salir gas de forma continua. Antes de mirar el registro, predice de qué tipo serán las respiraciones con el esfuerzo apagado.',
@@ -842,7 +842,7 @@ SCENARIOS.push({
   perturbations: [],
   observe:
     'Curva de presión plana en cero, VTe 0, alarmas de desconexión, Ppico baja, VTesp bajo y VMesp bajo; al reconectar, banda gris hasta reconocer.',
-  caution: 'El equipo real detecta la desconexión con sus propios criterios y puede reaccionar de otra forma (U-10).',
+  caution: 'Un equipo real detecta la desconexión con sus propios criterios y puede reaccionar de otra forma.',
   lesson: {
     title: 'Una alarma que no se arregla reconociéndola',
     text: 'Predice qué verás en las curvas al abrir el circuito y qué alarmas saltarán, y después provócalo.',

@@ -1,6 +1,17 @@
 import type { SettingRule } from '../domain/settingRules';
 import { gridValues, stepDisplayValue } from '../domain/validation';
 
+/**
+ * Número escrito por el alumno, con coma o con punto decimal («2,5» o «2.5»); NaN si no es un número. Las casillas son de
+ * texto con teclado decimal: en una casilla `type="number"` Chromium descartaba la coma en silencio («2,5» quedaba en 25,
+ * diez veces más) y Firefox la dejaba vacía, que en un ajuste o un límite con «Off» se leía como apagarlo.
+ */
+export function parseDecimal(raw: string): number {
+  const t = raw.trim().replace(/\s+/g, '');
+  if (!/^[-+]?(\d+([.,]\d*)?|[.,]\d+)$/.test(t)) return Number.NaN;
+  return Number(t.replace(',', '.'));
+}
+
 function displayText(value: number, decimals: number): string {
   return String(Number(value.toFixed(decimals)));
 }
@@ -9,7 +20,7 @@ export function stepInputValue(rule: SettingRule, raw: string, direction: 1 | -1
   const values = gridValues(rule);
   const min = values[0] ?? 0;
   if (!raw.trim()) return direction > 0 || !rule.allowOff ? displayText(min, rule.decimals) : '';
-  const current = Number(raw);
+  const current = parseDecimal(raw);
   if (!Number.isFinite(current)) return displayText(min, rule.decimals);
   if (rule.allowOff && direction < 0 && Math.abs(current - min) < 1e-6) return '';
   return displayText(stepDisplayValue(rule, current, direction), rule.decimals);

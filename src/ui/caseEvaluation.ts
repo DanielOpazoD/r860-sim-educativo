@@ -104,12 +104,20 @@ export const CASE_TESTS: Record<string, CaseTest> = {
   peepRange: (c, p) => c.frame.settings.peep !== 'off' && c.frame.settings.peep >= p.min! && c.frame.settings.peep <= p.max!,
   /** Frecuencia programada ≤ p.max. */
   rrMax: (c, p) => c.frame.settings.rr <= p.max!,
-  /** En el último minuto disparan al menos p.fraction de los esfuerzos del paciente. */
+  /**
+   * En el último minuto disparan al menos p.fraction de los esfuerzos del paciente. Cuentan sólo las respiraciones que
+   * disparó el paciente: con una frecuencia mínima igual a la suya, las obligatorias del respaldo cumplían el criterio
+   * aunque el ventilador no viera ningún esfuerzo, y CC-06 y CC-08 se resolvían imponiendo la frecuencia (auditoría).
+   */
   effortsTriggered: (c, p) => {
     const w = ventana(c);
     const e = c.frame.truth.effort;
-    return !!w && e.enabled && w.length >= p.fraction! * e.ratePerMin;
+    if (!w || !e.enabled) return false;
+    const disparadas = w.filter((b) => b.type === 'spontaneous' || b.type === 'assisted').length;
+    return disparadas >= p.fraction! * e.ratePerMin;
   },
+  /** Criterio de ciclado espiratorio ≤ p.max (fracción del flujo pico): sin ciclado precoz. */
+  etsMax: (c, p) => c.frame.settings.expTriggerPct <= p.max! + 1e-9,
   /** Ti mecánico medio del último minuto ≤ Ti neural + p.maxS (sin ciclado tardío). */
   cyclingDelayMax: (c, p) => {
     const w = ventana(c);
@@ -117,14 +125,23 @@ export const CASE_TESTS: Record<string, CaseTest> = {
     const media = w.reduce((s, b) => s + b.tInspS, 0) / w.length;
     return media - c.frame.truth.effort.tiS <= p.maxS!;
   },
-  /** Sin autodisparo: las tres últimas respiraciones tras el último ajuste no fueron asistidas (esfuerzo apagado). */
+  /**
+   * Sin autodisparo: las tres últimas respiraciones tras el último ajuste no las disparó nadie (esfuerzo apagado). En
+   * CPAP/PS las que dispara la fuga se llaman espontáneas, y también cuentan como disparadas.
+   */
   noAutotrigger: (c) => {
     if (c.settingsChangeMs < 0) return false;
     const ultimas = c.frame.trends.filter((t) => t.tMs > c.settingsChangeMs).slice(-3);
-    return ultimas.length === 3 && ultimas.every((t) => t.type !== 'assisted');
+    return ultimas.length === 3 && ultimas.every((t) => t.type !== 'assisted' && t.type !== 'spontaneous');
   },
-  /** Disparo por flujo ≤ p.maxLpm (no se insensibiliza de más). */
-  flowTriggerMax: (c, p) => !c.frame.settings.triggerByPressure && c.frame.settings.flowTrigger * 60 <= p.maxLpm! + 1e-9,
+  /**
+   * Disparo asistido activo, en un modo asistido-controlado, por flujo y ≤ p.maxLpm: no se insensibiliza de más. Apagar
+   * el disparo asistido es la insensibilización total y antes aprobaba, porque el umbral de flujo seguía en 2 L/min.
+   */
+  flowTriggerMax: (c, p) => {
+    const s = c.frame.settings;
+    return s.assistControl && s.mode !== 'CPAP_PS' && !s.triggerByPressure && s.flowTrigger * 60 <= p.maxLpm! + 1e-9;
+  },
 };
 
 export interface CriterionResult {

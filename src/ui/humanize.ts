@@ -49,8 +49,49 @@ const REASONS: Record<string, string> = {
   locked: 'otro control mantiene la edición bloqueada',
   reselect: 'se eligió otro control',
 };
-export function humanReason(reason: string | null | undefined): string {
+/**
+ * El mismo código significa cosas distintas según la medición: «sin rampa a flujo constante» impide leer la resistencia
+ * (la resta Ppico − Pplat) y también el índice de estrés, pero a éste no le falta una resta sino el flujo constante.
+ */
+const REASONS_POR_MEDICION: Record<string, Record<string, string>> = {
+  stressIndex: { sinRampaAFlujoConstante: 'sólo se mide con flujo constante (volumen control)' },
+};
+/**
+ * Motivo en dos o tres palabras para la línea de una casilla del monitor, donde no cabe la frase. Se escriben a mano:
+ * cortar la frase larga a un número fijo de letras dejaba «sin rampa a fluj…» e «inspiración reco…» a la vista.
+ */
+const REASONS_CORTOS: Record<string, string> = {
+  sinRampaAFlujoConstante: 'Sólo en VC',
+  presionRecortadaPorElTecho: 'Presión recortada',
+  esfuerzoDuranteLaRampa: 'Hay esfuerzo',
+  sinRespiracionCompleta: 'Primer ciclo',
+  ventanaInsuficiente: 'Faltan ciclos',
+  sinRespiracionReciente: 'Valor antiguo',
+  sinRespiracionesEspontaneas: 'Sin espontáneas',
+  volumenInspiradoInsuficiente: 'VT insuficiente',
+  noPause: 'Sin pausa',
+  noOcclusion: 'Sin oclusión',
+  pauseTooShort: 'Pausa corta',
+  plimitReached: 'Plimit alcanzada',
+  endedByPmax: 'Cortada por Pmáx',
+};
+/** Tope de la línea de una casilla: con la unidad al lado, más letras se salen de su ancho. */
+export const MOTIVO_CORTO_MAX = 17;
+/** Nunca corta una palabra: un motivo sin forma breve se resume en «Sin dato» y la frase entera queda en la ayuda. */
+export function shortReason(reason: string | null | undefined): string {
+  if (!reason) return 'Sin dato';
+  const corto = REASONS_CORTOS[reason];
+  if (corto) return corto;
+  const frase = humanReason(reason);
+  // Un código sin traducción vuelve tal cual: tampoco se enseña.
+  if (frase === reason || frase.length > MOTIVO_CORTO_MAX) return 'Sin dato';
+  return frase.replace(/^./u, (inicial) => inicial.toLocaleUpperCase('es'));
+}
+/** `metric`: la clave de la medición a la que se refiere el motivo, si la frase depende de ella. */
+export function humanReason(reason: string | null | undefined, metric?: string): string {
   if (!reason) return '';
+  const propio = metric ? REASONS_POR_MEDICION[metric]?.[reason] : undefined;
+  if (propio) return propio;
   if (REASONS[reason]) return REASONS[reason] as string;
   if (reason.startsWith('twoCompartments;'))
     return (

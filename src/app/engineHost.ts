@@ -29,10 +29,18 @@ export class EngineHost {
   /** Objetivo absoluto: se pausa en el primer paso fijo que lo alcanza (VIS). */
   private autopauseAtMs: number | null = null;
 
+  /**
+   * `initialGeneration`: la última generación que vio la interfaz. El respaldo en página que sustituye a un Worker caído
+   * sigue contando desde ella: si volviera a empezar en 0, al rehacer el init terminaba en el mismo número y la interfaz
+   * no reconocía la sesión nueva (la lección seguía con las banderas y los tiempos de la anterior).
+   */
   constructor(
     private readonly post: (m: EngineToMain) => void,
     private readonly now: () => number = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
-  ) {}
+    initialGeneration = 0,
+  ) {
+    this.generation = initialGeneration;
+  }
 
   handle(m: MainToEngine): void {
     switch (m.type) {

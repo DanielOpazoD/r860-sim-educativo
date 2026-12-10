@@ -62,7 +62,7 @@
   z-index: 2;
   background: var(--shell-surface);
 }
-/* Gasometría del modelo en dos líneas: ahora e inicio, con su trayectoria. Rotulada «modelo»: el equipo no la mide. */
+/* Gasometría del modelo: ahora e inicio con su trayectoria, oxigenación y circulación. Rotulada «modelo»: el equipo no la mide. */
 .case-gas-host {
   padding: 6px 16px;
   border-bottom: 1px solid var(--shell-line);
@@ -177,6 +177,7 @@
   font-size: var(--type-xs);
   font-weight: 600;
   padding: 2px 0;
+  min-height: 24px; /* objetivo mínimo de WCAG 2.2 (2.5.8); el texto solo medía 21 px */
 }
 .pane-action .icon {
   width: 12px;
@@ -238,8 +239,8 @@
 }
 .case-back {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border: 1px solid var(--shell-line);
   border-radius: var(--radius-sm);
   background: var(--shell-surface);
@@ -991,6 +992,8 @@
     height: 44px;
     padding: 0 12px;
     font-size: var(--type-md);
+    /* «Pausar · 2×» en una línea: sin esto el rótulo se partía en dos dentro de la tecla. */
+    white-space: nowrap;
   }
   .app-top .signal-toolbar .wave-options-button,
   .app-top .signal-toolbar .aids-toggle {

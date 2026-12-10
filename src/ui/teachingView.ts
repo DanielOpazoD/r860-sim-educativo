@@ -227,11 +227,19 @@ function potenciaHTML(fr: EngineFrame, oculto: (k: string) => boolean): string {
   // En examen cada cifra medida se tapa por separado; la PEEP es consigna y queda a la vista.
   const cifra = (keys: string[], texto: string): string => (keys.every((k) => !oculto(k)) ? texto : '?');
   const hayVteRr = vte !== null && rr !== null;
+  // Las partes son las de Gattinoni: flujo constante y la PEEP programada; la cabecera es la integral exacta. Con
+  // auto-PEEP, una curva no lineal o fuera de VC no suman lo mismo (en SC-03 faltaba un 22 %), y se dice. Un «resto»
+  // calculado no sirve: la cabecera promedia el último minuto y las partes son de una respiración.
+  const contraPeep = hayVteRr ? 0.098 * rr * vte * peep : 0;
+  const resistiva = hayVteRr && ppeak !== null && pplat !== null ? 0.098 * rr * vte * Math.max(0, ppeak - pplat) : 0;
+  const elastica = hayVteRr && pplat !== null ? 0.098 * rr * vte * 0.5 * Math.max(0, pplat - peep) : 0;
+  const notaAprox =
+    ' (aproximación de flujo constante con la PEEP programada: no suma la cifra de arriba con auto-PEEP, una curva no lineal o en presión control)';
   const partes =
     hayVteRr && ppeak !== null
-      ? `Con la última respiración (${cifra(['vte'], f(vte * 1000, 0))} mL a ${cifra(['rr'], f(rr, 0))}/min): contra la PEEP ${cifra(['vte', 'rr'], f(0.098 * rr * vte * peep, 1))} J/min` +
+      ? `Con la última respiración (${cifra(['vte'], f(vte * 1000, 0))} mL a ${cifra(['rr'], f(rr, 0))}/min): contra la PEEP ${cifra(['vte', 'rr'], f(contraPeep, 1))} J/min` +
         (pplat !== null
-          ? ` · resistiva ${cifra(['vte', 'rr', 'ppeak', 'pplat'], f(0.098 * rr * vte * Math.max(0, ppeak - pplat), 1))} · elástica ${cifra(['vte', 'rr', 'pplat'], f(0.098 * rr * vte * 0.5 * Math.max(0, pplat - peep), 1))}`
+          ? ` · resistiva ${cifra(['vte', 'rr', 'ppeak', 'pplat'], f(resistiva, 1))} · elástica ${cifra(['vte', 'rr', 'pplat'], f(elastica, 1))}${notaAprox}`
           : ' · resistiva y elástica juntas: mide una Pplat para separarlas') +
         '.'
       : 'Aparece con la ventana de respiraciones completa.';
@@ -411,7 +419,12 @@ export function createTeachingView(ctx: AppContext): TeachingView {
         : pantalla === 'proteccion'
           ? proteccionHTML(fr, puntos, oculto)
           : ventilacionHTML(fr);
-    $('#teaching-body').insertAdjacentHTML('afterbegin', `<p class="notice-box">${esc(ctx.scenario.caution)}</p>`);
+    // Sin rótulo, la advertencia del escenario se leía como una frase suelta sobre las tarjetas («No se denomina
+    // "paciente normal"…»): dice de qué escenario es, para que se entienda a qué se refiere.
+    $('#teaching-body').insertAdjacentHTML(
+      'afterbegin',
+      `<p class="notice-box"><b>Alcance de «${esc(ctx.scenario.name)}»:</b> ${esc(ctx.scenario.caution)}</p>`,
+    );
   }
 
   // Las pestañas están en el HTML desde el inicio: escucharlas al crear la vista, no al primer pintado. Si no, un clic

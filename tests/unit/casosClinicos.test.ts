@@ -254,7 +254,7 @@ describe('CAS-03 · SDRA: VT protector', () => {
     expect(v400.cstat - v600.cstat).toBeGreaterThan(0.0015);
     expect(v400.cstat - peep14.cstat).toBeGreaterThan(0.003);
     expect(peep14.dp - v400.dp).toBeGreaterThan(2);
-    // Bajar la PEEP no es un atajo: sin oxigenación en el modelo, el caso exige la de la viñeta.
+    // Bajar la PEEP no es un atajo: este pulmón no se recluta y el caso exige la PEEP de la viñeta.
     const atajo = medir({ vt: 0.425, rr: 28, peep: 8 });
     expect(atajo.dp).toBeLessThan(15);
     expect(atajo.k.resultado().criteria.find((c) => c.id === 'peep')!.ok).toBe(false);
@@ -433,6 +433,46 @@ describe('CAS-08 · ciclado tardío', () => {
     bien.ajustar({ expTriggerPct: 0.25 });
     bien.correr(65_000);
     expect(bien.resultado().passed).toBe(true);
+  });
+});
+
+// CAS-AUD · atajos que la auditoría encontró para «resolver» un caso de sincronía sin resolverlo.
+describe('CAS-AUD · los casos de sincronía no se resuelven con atajos', () => {
+  const tras = (id: string, cambios: Partial<VcSettings>, ms = 65_000) => {
+    const k = caso(id);
+    k.ajustar(cambios);
+    k.correr(ms);
+    const r = k.resultado();
+    return { r, ok: (c: string) => r.criteria.find((x) => x.id === c)!.ok };
+  };
+  it('imponer una frecuencia mínima no cuenta como esfuerzos que disparan (CC-06, CC-08)', () => {
+    // Antes: 26 respiraciones obligatorias del respaldo, 0 disparadas por el paciente, y «Caso resuelto».
+    const c06 = tras('CC-06', { minRate: 26, backupPinsp: 15, backupTinspS: 1 });
+    expect(c06.ok('disparo')).toBe(false);
+    expect(c06.r.passed).toBe(false);
+    const c08 = tras('CC-08', { minRate: 22, backupPinsp: 12, backupTinspS: 1 });
+    expect(c08.ok('disparo')).toBe(false);
+    expect(c08.r.passed).toBe(false);
+  });
+  it('CC-08: bajar el soporte hasta la acidosis o ciclar antes que la paciente no resuelve el caso', () => {
+    const poco = tras('CC-08', { psupport: 6 });
+    expect(poco.ok('ph')).toBe(false);
+    expect(poco.r.passed).toBe(false);
+    const precoz = tras('CC-08', { expTriggerPct: 0.8 });
+    expect(precoz.ok('ets')).toBe(false);
+    expect(precoz.r.passed).toBe(false);
+  });
+  it('CC-06: soporte alto con ciclado precoz no resuelve el caso', () => {
+    const r = tras('CC-06', { psupport: 20, expTriggerPct: 0.8 });
+    expect(r.ok('ets')).toBe(false);
+    expect(r.r.passed).toBe(false);
+  });
+  it('CC-07: apagar el disparo asistido o pasar a CPAP/PS no elimina el autodisparo «a la buena»', () => {
+    const apagado = tras('CC-07', { assistControl: false }, 30_000);
+    expect(apagado.ok('trig')).toBe(false);
+    expect(apagado.r.passed).toBe(false);
+    const cpap = tras('CC-07', { mode: 'CPAP_PS' }, 30_000);
+    expect(cpap.r.passed).toBe(false);
   });
 });
 

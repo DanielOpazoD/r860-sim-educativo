@@ -2,11 +2,12 @@
 import type { EngineFrame } from '../engine/simulator';
 import { formatNumber as f } from '../domain/units';
 import type { AppContext } from './context';
+import { parseDecimal } from './numericSteps';
 import { CANCEL_BTN, CLOSE_BTN } from './dialogHost';
 import { $, $$, btn, element, esc, icon, iconNode, put } from './dom';
 import { clock } from './format';
 import { helpContent, helpEntry, infoButton, infoPanel } from './helpPanels';
-import { eventSentence, humanReason, learnerText } from './humanize';
+import { eventSentence, humanReason, learnerText, shortReason } from './humanize';
 import {
   ALL_METRICS,
   BIG_METRICS,
@@ -144,7 +145,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
         const medido = metricValue(fr, m);
         const sinDato = medido === null;
         const muestra = metricSample(fr, m.key);
-        const razon = humanReason(muestra?.reason);
+        const razon = humanReason(muestra?.reason, m.key);
         let motivoCompleto = '';
         let motivoCorto = '';
         if (sinDato && fr.ventilation !== 'standby') {
@@ -156,7 +157,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
             motivoCorto = 'Bloqueo no válido';
           } else {
             motivoCompleto = razon || 'sin dato';
-            motivoCorto = razon ? (razon.length > 16 ? `${razon.slice(0, 16)}…` : razon) : 'Sin dato';
+            motivoCorto = shortReason(muestra?.reason);
           }
           valor.classList.add('sin-dato');
           put(valor, '—');
@@ -268,7 +269,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
         ctx.dialog.open(
           'examEstimate',
           `Estimar ${spec.label}`,
-          `<div class="exam-estimate-body"><p>¿Cuánto crees que marca ${spec.label} ahora mismo? Escribe tu estimación y se revela el valor medido.</p><div class="editor-value"><input type="number" id="exam-estimate-input" inputmode="decimal" step="any" aria-label="Tu estimación de ${spec.label}"><span>${spec.unit}</span></div></div>`,
+          `<div class="exam-estimate-body"><p>¿Cuánto crees que marca ${spec.label} ahora mismo? Escribe tu estimación y se revela el valor medido.</p><div class="editor-value"><input type="text" id="exam-estimate-input" inputmode="decimal" autocomplete="off" aria-label="Tu estimación de ${spec.label}"><span>${spec.unit}</span></div></div>`,
           CANCEL_BTN + btn('Comprobar', 'examSubmit', 'primary-button'),
           'compact',
         );
@@ -286,7 +287,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
       if (!spec || !pending || !input) return;
       const texto = input.value.trim();
       // El campo vacío no vale como «0»: `Number('')` lo devuelve y la auditoría lo cazó como acierto gratis.
-      const guess = texto === '' ? Number.NaN : Number(texto.replace(',', '.'));
+      const guess = texto === '' ? Number.NaN : parseDecimal(texto);
       if (!Number.isFinite(guess)) {
         ctx.toast('Escribe un número para estimar.', true);
         return;

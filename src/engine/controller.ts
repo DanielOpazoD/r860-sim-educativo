@@ -22,6 +22,7 @@ import {
   MANUAL_BREATH_PAUSE_S,
   JOULES_PER_CMH2O_L,
   APNEA_BACKUP_RATE_PER_MIN,
+  BACKUP_EXP_MIN_S,
   BACKUP_DELAY_AFTER_BACKUP_S,
   BACKUP_DELAY_AFTER_MODE_S,
   MIN_PAUSE_FOR_PPLAT_S,
@@ -265,6 +266,10 @@ export class VcController {
   requestHold(req: HoldRequest): { accepted: boolean; reason?: string } {
     if (this.phase === 'standby') return { accepted: false, reason: 'En espera: no hay ventilación' };
     if (this.hold || this.holdRequest) return { accepted: false, reason: 'Ya hay un bloqueo en cola o en curso' };
+    // En CPAP/PS, a la espera del primer disparo, no hay respiración que ocluir al final de su espiración: aceptarlo
+    // dejaba la orden en cola para siempre, sin ventilar y con el flujo en NaN (auditoría).
+    if (req.kind === 'expHold' && !this.breath)
+      return { accepted: false, reason: 'Sin respiración en curso: pide el bloqueo espiratorio después del primer ciclo' };
     this.holdRequest = req;
     return { accepted: true };
   }
@@ -470,18 +475,27 @@ export class VcController {
 
   /**
    * Con el circuito ocluido (pausa o bloqueo), el gas comprimido pasa del circuito al pulmón hasta equilibrar
-   * presiones: py tal que `Pel(v + Cc·(py0 − py)) − Pmus = py`. El intercambio es casi instantáneo (tau = R_eq·Cc ≪ h),
-   * así que se resuelve por bisección en el primer paso de la oclusión y queda estable después (simplificación
+   * presiones: py tal que `Palv(v + vCirc − Cc·py) − Pmus = py`, y el gas total `v + vCirc` se conserva. El intercambio
+   * es casi instantáneo (tau = R_eq·Cc ≪ h), así que se resuelve por bisección en cada paso de la oclusión (simplificación
    * declarada: el flujo de transferencia no se dibuja en el sensor).
+   *
+   * El punto de partida es el gas que de verdad hay en el circuito (`vCirc`), no la Pva del paso anterior: con tejido
+   * viscoelástico esa Pva incluye Pvisc, que no es presión del gas comprimido, y cada paso de una oclusión creaba o
+   * destruía Cc·Pvisc de gas hasta divergir (auditoría: +1,6 L en un bloqueo de 2 s con Cc 2 y E2 3).
    */
   private occludeCircuit(h: number): void {
     const cc = this.patient.circuitComplianceL;
     if (cc <= 0 || !(h > 0)) return;
     const p = this.patient;
-    const py0 = this.paw;
+    const gas = this.vCirc;
     const pm = this.pmusAt(this.simT + h);
-    const f = (py: number): number => p.equilibratedPressure(p.v + cc * (py0 - py), p.v2) - pm - py;
-    let lo = py0 - cc * py0 - 20,
+    // Presión del pulmón al recibir dV, la misma que publicará la Pva: con una unidad incluye el elemento viscoelástico
+    // (cuerpo de Maxwell: un salto de volumen carga el resorte E2); con dos, absorbCompressed relaja al instante y queda
+    // la estática equilibrada.
+    const pAlv = (dV: number): number => (p.hasSecond ? p.equilibratedPressure(p.v + dV, p.v2) : p.pel(p.v + dV));
+    const f = (py: number): number => pAlv(gas - cc * py) - pm - py;
+    const py0 = gas / cc;
+    let lo = py0 - 20,
       hi = py0 + 20;
     for (let i = 0; i < 60 && f(lo) < 0; i++) lo -= Math.max(1, Math.abs(lo));
     for (let i = 0; i < 60 && f(hi) > 0; i++) hi += Math.max(1, Math.abs(hi));
@@ -491,10 +505,10 @@ export class VcController {
       else hi = mid;
     }
     const py = (lo + hi) / 2;
-    const dV = cc * (py0 - py);
+    const dV = gas - cc * py;
     if (Math.abs(dV) > 1e-12) {
       p.absorbCompressed(dV);
-      this.vCirc = cc * py;
+      this.vCirc = gas - dV; // lo que sale del circuito es exactamente lo que entra al pulmón
     }
   }
 
@@ -527,7 +541,8 @@ export class VcController {
     const p = this.patient;
     const { qEnd, qLeakEnd } = p.integratePressureSource(0, this.pmusAt, this.simT, h);
     this.paw = 0;
-    this.q = qEnd + qLeakEnd + this.circuitTransfer(0, h, qEnd + qLeakEnd) / h;
+    const delta = this.circuitTransfer(0, h, qEnd + qLeakEnd);
+    this.q = qEnd + qLeakEnd + (h > 0 ? delta / h : 0);
     return h;
   }
 
@@ -656,7 +671,7 @@ export class VcController {
       this.breath.vtInsp += dVtot + dVLeakTot + Math.max(0, delta); // VTi de pantalla: lo entregado, fuga incluida
       this.breath.vtExp += dVexp + Math.max(0, -delta);
     }
-    this.q = qLast + delta / h;
+    this.q = qLast + (h > 0 ? delta / h : 0);
     this.paw = pawLast;
     if (this.paw >= s.pmax) this.transition = () => this.onPmax();
     else if (this.phase === 'inspSupport' && this.breath) {
@@ -696,7 +711,7 @@ export class VcController {
       this.breath.vtInsp += dV + dVLeak + Math.max(0, delta);
       this.breath.vtExp += Math.max(0, -delta);
     }
-    this.q = qEnd + qLeakEnd + delta / h;
+    this.q = qEnd + qLeakEnd + (h > 0 ? delta / h : 0);
     this.paw = s.plimit;
     // Con el flujo compensado el VT puede completarse bajo Plimit: entregado, el resto de la inspiración es pausa.
     const bv = this.breath;
@@ -798,7 +813,7 @@ export class VcController {
     // restan, como en un sensor diferencial; antes cada paso de 4 ms se rectificaba y esos tramos se perdían.
     if (this.breath) this.breath.vtExp += -dV - dVLeak - delta;
     // Flujo de pantalla: el del sensor del ventilador, que ve la fuga como si fuera el paciente.
-    this.q = qEnd + qLeakEnd + delta / h;
+    this.q = qEnd + qLeakEnd + (h > 0 ? delta / h : 0); // un paso nulo no mueve gas: 0/0 sería NaN en la curva
     // La presión mostrada es la del nodo (pieza en Y): con resistencia de rama queda sobre la PEEP mientras sale gas.
     this.paw = pyEnd;
     this.lastExpPaw = this.paw;
@@ -904,17 +919,23 @@ export class VcController {
   private plazoDeRespaldo(): number {
     const s = this.settings;
     const minimo = s.minRate === 'off' ? Number.POSITIVE_INFINITY : 60 / s.minRate;
-    let apnea = this.respaldo ? 60 / APNEA_BACKUP_RATE_PER_MIN : s.apneaTimeS;
+    let apnea = this.respaldo ? this.cadenciaRespaldo() : s.apneaTimeS;
     // Apnea ya declarada con el respaldo retenido: el plazo es el fin de la retención, contado desde esta espera.
     if (this.apnea && !this.respaldo)
       apnea = Math.max(apnea, this.respaldoPermitidoDesde('apnea') - (this.simT - this.tBreath - this.tPhase));
+    // La frecuencia mínima ya deja esa espiración: la validación exige 60/FRmín ≥ Tinsp de respaldo + tExpMin.
     return Math.min(minimo, apnea);
+  }
+
+  /** Ciclo del respaldo por apnea: 12/min (U-52), alargado si el Tinsp de respaldo no deja la espiración mínima. */
+  private cadenciaRespaldo(): number {
+    return Math.max(60 / APNEA_BACKUP_RATE_PER_MIN, this.settings.backupTinspS + BACKUP_EXP_MIN_S);
   }
 
   /** Venció un plazo de la espiración en CPAP/PS: apnea (alarma y respaldo) o frecuencia mínima (respiración por presión). */
   private onPlazoDeRespaldo(): void {
     const elapsed = this.tBreath + this.tPhase;
-    const plazoApnea = this.respaldo ? 60 / APNEA_BACKUP_RATE_PER_MIN : this.settings.apneaTimeS;
+    const plazoApnea = this.respaldo ? this.cadenciaRespaldo() : this.settings.apneaTimeS;
     if (elapsed + EPS >= plazoApnea) {
       if (!this.apnea && !this.respaldo) {
         this.apnea = true;
@@ -1003,8 +1024,20 @@ export class VcController {
     // El bloqueo espiratorio en cola ocluye al final de la espiración, la termine el temporizador, un disparo o una orden manual (P):
     // con esfuerzo la meseta será inestable y el resultado inválido con motivo, en vez de esperar indefinidamente.
     if (this.holdRequest?.kind === 'expHold') {
-      this.beginHold();
-      return;
+      if (this.breath) {
+        this.beginHold();
+        return;
+      }
+      // La respiración desapareció con el bloqueo ya en cola (paso a CPAP/PS en espera del disparo): se rechaza con
+      // motivo y la ventilación sigue. beginHold sin respiración no hacía nada y el evento se repetía con paso nulo.
+      const req = this.holdRequest;
+      this.holdRequest = null;
+      this.events.push({
+        type: 'rejected',
+        what: `hold:${req.procedureId}`,
+        reason: 'Sin respiración en curso: bloqueo espiratorio no elegible',
+        simTimeS: this.simT,
+      });
     }
     this.startBreath(next);
   }

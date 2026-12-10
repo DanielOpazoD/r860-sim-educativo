@@ -3,6 +3,7 @@
  * la interfaz sólo envía `confirmSettings` cuando el controlador emite «confirmed».
  */
 import { EditController } from '../app/uiState';
+import { parseDecimal } from './numericSteps';
 import type { SettingRule } from '../domain/settingRules';
 import type { SettingsKey } from '../domain/types';
 import { gridValues, isOnGrid, nearestGridValue } from '../domain/validation';
@@ -135,8 +136,6 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
     put('#quick-unit', unitText(rule.displayUnit));
     // El deslizador recorre SÓLO valores admitidos (índice sobre la lista de pasos, con Off como primer paso si procede); el campo numérico acepta escritura libre y se valida.
     const vals = gridValues(rule);
-    const min = vals[0] ?? 0,
-      max = vals[vals.length - 1] ?? 0;
     range.disabled = false;
     range.min = '0';
     range.max = String(vals.length - 1 + (rule.allowOff ? 1 : 0));
@@ -145,11 +144,9 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
       input.type = 'text';
       input.readOnly = true;
     } else {
-      input.type = 'number';
+      input.type = 'text';
+      input.inputMode = 'decimal';
       input.readOnly = false;
-      input.min = String(rule.allowOff ? 0 : min);
-      input.max = String(max);
-      input.step = String(Math.min(...rule.domain.map((s) => s.step)));
     }
     const b = $('#quick-help-button');
     b.dataset.helpKey = HELP_KEY[k];
@@ -238,7 +235,7 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
   function typedQuick(raw: string): void {
     if (edit.state.kind === 'idle' || edit.state.key === 'ie') return;
     typing = true;
-    const v = raw.trim() === '' ? NaN : Number(raw);
+    const v = raw.trim() === '' ? NaN : parseDecimal(raw);
     const rule = ruleOf(edit.state.key);
     const min = rule.domain[0]?.min ?? 0;
     // «Off» sólo si el usuario lo escribe o marca 0: un valor fuera de rango se rechaza con su motivo, no se convierte

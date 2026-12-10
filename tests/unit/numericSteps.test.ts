@@ -30,3 +30,22 @@ describe('pasos numéricos según las reglas del perfil adulto', () => {
     }
   });
 });
+
+// NUM-COMA · En una casilla `type="number"` Chromium descartaba la coma en silencio («2,5» → 25, diez veces más) y
+// Firefox la dejaba vacía, que en un ajuste o un límite con «Off» lo apagaba. Las casillas son de texto con teclado
+// decimal, y este lector acepta la coma del español sin aceptar basura.
+describe('NUM-COMA · el número escrito se lee con coma o con punto, y lo demás no es un número', () => {
+  it('acepta coma y punto decimales, signo y espacios alrededor', async () => {
+    const { parseDecimal } = await import('../../src/ui/numericSteps');
+    expect(parseDecimal('2,5')).toBe(2.5);
+    expect(parseDecimal('2.5')).toBe(2.5);
+    expect(parseDecimal(' 12 ')).toBe(12);
+    expect(parseDecimal('-0,5')).toBe(-0.5);
+    expect(parseDecimal(',5')).toBe(0.5);
+    expect(parseDecimal('0')).toBe(0);
+  });
+  it('rechaza lo que no es un número en vez de recortarlo', async () => {
+    const { parseDecimal } = await import('../../src/ui/numericSteps');
+    for (const malo of ['', 'abc', '2,5,1', '2.5.1', '1e3', '2,5 mL', '--1', 'Infinity', 'NaN']) expect(parseDecimal(malo), malo).toBeNaN();
+  });
+});

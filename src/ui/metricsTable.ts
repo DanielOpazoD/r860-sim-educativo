@@ -142,10 +142,10 @@ export function metricQuality(frame: EngineFrame | null, spec: MetricSpec): stri
     const h = frame.procedure.last.inspHold;
     if (!h) return 'Requiere un bloqueo inspiratorio válido';
     // También con la medición válida: el motivo dice de dónde sale (qué PEEP resta ΔP, si es aproximada).
-    const motivo = humanReason(s.reason);
+    const motivo = humanReason(s.reason, spec.key);
     return `Bloqueo a las ${wallDate(h.wallTimeMs ?? 0).slice(-8)} · hace ${clock(frame.simTimeMs / 1000 - (h.completedAtMs ?? 0) / 1000)}${motivo ? ` · ${motivo}` : ''}`;
   }
-  return `${QUALITY[s.quality]}${s.reason ? ' · ' + humanReason(s.reason) : ''} · ${SOURCE[s.source]}${s.breathId ? ' · respiración ' + s.breathId.replace('b', '') : ''}${s.windowMs ? ' · ventana ' + (s.windowMs / 1000).toFixed(1) + ' s' : ''}`;
+  return `${QUALITY[s.quality]}${s.reason ? ' · ' + humanReason(s.reason, spec.key) : ''} · ${SOURCE[s.source]}${s.breathId ? ' · respiración ' + s.breathId.replace('b', '') : ''}${s.windowMs ? ' · ventana ' + (s.windowMs / 1000).toFixed(1) + ' s' : ''}`;
 }
 export interface MetricStatus {
   tone: 'ok' | 'warn' | 'off';

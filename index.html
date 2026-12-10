@@ -4,6 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#f3f4f6">
 <meta name="description" content="Ventila Lab: simulador educativo de ventilación mecánica. Sin conexión con equipos, sin datos de pacientes reales.">
 <title>Ventila Lab — Simulador de ventilación</title>
+<!-- Icono de la pestaña en línea: la marca de la barra sobre el acento del exterior. Sin él, el navegador pide un favicon.ico que no existe. -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230f766e'/%3E%3Cpath d='M3 13h4l3-7 4 12 3-8h4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./src/ui/styles.css">
 </head>
 <body>
@@ -21,7 +23,6 @@
 <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 14 8-14 8Z"/></symbol>
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></symbol>
 <symbol id="i-loop" viewBox="0 0 24 24"><path d="M3 21V3m0 18h19M7 17c1-12 12-14 12-7s-10 11-12 7Z"/></symbol>
-<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h19M6 16l4-6 4 3 7-8"/></symbol>
 <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="12" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v4"/></symbol>
@@ -41,12 +42,10 @@
 <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 8c0-4 7-4 7 0 0 3-4 2-4 6M12 18h.01"/></symbol>
 <symbol id="i-sound" viewBox="0 0 24 24"><path d="m3 9 5 0 5-5v16l-5-5H3ZM17 8a6 6 0 0 1 0 8M20 5a10 10 0 0 1 0 14"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5C9 3 5 3 2 4v16c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Zm0 0v16"/></symbol>
-<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 9a9 9 0 1 1 0 7M4 3v6h6"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
 <symbol id="i-lung" viewBox="0 0 24 24"><path d="M12 2v9m0-3L8 12m4-4 4 4M9 6C6 3 1 13 2 19c1 4 7 1 7-2V6Zm6 0c3-3 8 7 7 13-1 4-7 1-7-2V6Z"/></symbol>
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.01M3 12h.01M3 19h.01"/></symbol>
-<symbol id="i-graduation" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5Z"/><path d="M6 11v5c0 2 3 3.5 6 3.5s6-1.5 6-3.5v-5"/><path d="M22 9v6"/></symbol>
 <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
 <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></symbol>
 </defs></svg>
@@ -54,7 +53,7 @@
 <header class="app-top">
   <a class="wordmark" href="#" data-action="home" aria-label="Ventila Lab inicio"><svg class="icon"><use href="#i-wave"/></svg><strong>Ventila<span>LAB</span></strong></a>
   
-  <button class="app-context" data-action="scenarios" aria-label="Elegir caso clínico" title="Elegir caso clínico"><span class="live-dot" id="live-dot"></span><span class="app-context-copy"><span id="scenario-name">Banco lineal pasivo</span><span class="app-context-separator" aria-hidden="true">·</span><span class="stage-sub" id="scenario-sub">Adulto virtual · A/C VC</span></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+  <button class="app-context" data-action="scenarios" title="Elegir caso clínico"><span class="live-dot" id="live-dot"></span><span class="app-context-copy"><span id="scenario-name">Banco lineal pasivo</span><span class="app-context-separator" aria-hidden="true">·</span><span class="stage-sub" id="scenario-sub">Adulto virtual · A/C VC</span></span><span class="sr-only">. Elegir caso clínico</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
   <div class="top-actions">
     <button class="button subtle palette-trigger" data-action="palette" aria-label="Buscar comandos" title="Buscar comandos" aria-keyshortcuts="Control+K Meta+K"><svg class="icon"><use href="#i-search"/></svg><span>Buscar</span><kbd class="palette-kbd">⌘K</kbd></button>
     <button class="button secondary-button" id="teacher-toggle" data-action="teacher" aria-label="Mostrar el panel lateral" title="Mostrar el panel lateral" aria-pressed="false"><svg class="icon"><use href="#i-person"/></svg><span>Panel</span></button>
@@ -75,6 +74,7 @@
 <div class="global-notice" id="session-notice" hidden role="status"></div>
 <div class="engine-banner" id="engine-banner" hidden role="alert" aria-live="assertive"></div>
 <main class="workspace" id="workspace">
+  <h1 class="sr-only">Ventila Lab · simulador educativo de ventilación mecánica</h1>
   <aside class="instructor" id="instructor" aria-label="Panel lateral: paciente y casos">
     <div class="instructor-head">
       <div class="instructor-tabs" role="tablist" aria-label="Paciente y casos"><button class="active" role="tab" aria-selected="true" data-instructor="patient">Paciente</button><button role="tab" aria-selected="false" data-instructor="case">Casos</button><button class="button icon-only instructor-close" id="instructor-close" data-action="teacher" aria-label="Cerrar panel"><svg class="icon"><use href="#i-close"/></svg></button></div>
@@ -117,7 +117,7 @@
             <button class="device-key top-key" data-action="patient"><span>Adulto</span><svg class="icon"><use href="#i-person"/></svg></button>
             <div class="alarm-band" id="alarm-band">
               <button class="alarm-silence" data-action="mute" title="Pausa de audio: 120 s de simulación" aria-label="Silenciar alarma durante 120 segundos"><small id="mute-time"></small><svg class="icon"><use href="#i-bell"/></svg></button>
-              <button class="alarm-message" data-action="alarms"><span id="alarm-label" role="alert" aria-live="assertive">Sin alarmas</span><small id="alarm-detail" role="status" aria-live="polite">Monitorización simulada</small></button>
+              <button class="alarm-message" data-action="alarms"><span id="alarm-label" role="alert" aria-live="assertive">Cargando…</span><small id="alarm-detail" role="status" aria-live="polite">Simulación educativa</small></button>
               <button class="alarm-setup" data-action="alarmSetup"><span>Config. de alarmas</span><svg class="icon"><use href="#i-gear"/></svg></button>
             </div>
             <button class="device-key top-key compact" id="o2-key" data-action="oxygen" title="Oxígeno temporal: 100% por 120 s"><svg class="icon"><use href="#i-oxygen"/></svg><small id="o2-time"></small></button>
@@ -169,7 +169,7 @@
           <footer class="quick-controls" id="quick-controls"></footer>
           <div class="quick-editor" id="quick-editor" hidden role="dialog" aria-labelledby="quick-editor-title">
             <div class="editor-top"><div><small>AJUSTE EN EDICIÓN</small><h2 id="quick-editor-title">Volumen tidal</h2></div><div class="editor-header-actions"><button type="button" class="info-button" id="quick-help-button" data-help-key="setting.vt" data-help-target="quick-explanation" aria-controls="quick-explanation" aria-expanded="false" aria-label="Información sobre el parámetro" title="Información"><svg class="icon"><use href="#i-info"/></svg></button><button class="close-button" data-action="cancelEdit" aria-label="Cancelar edición"><svg class="icon"><use href="#i-close"/></svg></button></div></div>
-            <div class="editor-value"><button class="step-button" data-action="editMinus" aria-label="Disminuir"><svg class="icon"><use href="#i-minus"/></svg></button><input type="number" id="quick-value" aria-label="Valor del ajuste"><span id="quick-unit">mL</span><button class="step-button" data-action="editPlus" aria-label="Aumentar"><svg class="icon"><use href="#i-plus"/></svg></button></div>
+            <div class="editor-value"><button class="step-button" data-action="editMinus" aria-label="Disminuir"><svg class="icon"><use href="#i-minus"/></svg></button><input type="text" inputmode="decimal" autocomplete="off" id="quick-value" aria-label="Valor del ajuste"><span id="quick-unit">mL</span><button class="step-button" data-action="editPlus" aria-label="Aumentar"><svg class="icon"><use href="#i-plus"/></svg></button></div>
             <input type="range" id="quick-range" aria-label="Deslizador de ajuste"><div id="quick-explanation" class="parameter-help" hidden></div><div id="quick-validation" class="inline-validation" role="status" hidden></div>
             <div class="editor-actions"><span class="edit-countdown" id="quick-countdown"></span><span class="sr-only" id="quick-announce" role="status" aria-live="polite"></span><button class="secondary-button" data-action="cancelEdit">Cancelar</button><button class="primary-button" data-action="confirmEdit">Confirmar</button></div>
             <small class="knob-hint">Rueda / ↑ ↓ para ajustar · Enter para confirmar · Esc para cancelar</small>
@@ -257,5 +257,25 @@
 <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
 <input id="session-input" type="file" accept=".json,application/json" hidden>
 <noscript><div class="noscript">Este simulador necesita JavaScript. No usa internet ni requiere instalar paquetes.</div></noscript>
+<script>
+  // Red de arranque: si el módulo no llega a montarse (un error al montar, un navegador anterior a ES2022), la pantalla no
+  // puede quedarse como un monitor sano con «Inicializando». Un error antes de que exista window.__ventila avisa en el
+  // acto; si a los 15 s aún no existe, también. La app retira este aviso si después arranca.
+  (function () {
+    function avisar() {
+      if (window.__ventila) return;
+      var b = document.getElementById('engine-banner');
+      if (b) {
+        b.textContent = 'No se pudo iniciar el simulador en este navegador. Recarga la página o usa un navegador actualizado.';
+        b.dataset.arranque = '1';
+        b.hidden = false;
+      }
+      var f = document.getElementById('phase-status');
+      if (f) f.textContent = 'Sin iniciar';
+    }
+    window.addEventListener('error', function () { setTimeout(avisar, 0); });
+    setTimeout(avisar, 15000);
+  })();
+</script>
 <script type="module" src="./src/main.ts"></script>
 </body></html>

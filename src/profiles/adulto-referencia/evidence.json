@@ -1204,7 +1204,7 @@
     },
     {
       "id": "E-085",
-      "claim": "Lo que la fuente no fija y el simulador decide para CPAP/PS: el ciclado compara el flujo instantáneo con el pico registrado después de la rampa y termina la inspiración al alcanzar el porcentaje (resuelto al final del paso de 4 ms); una inspiración soportada dura como máximo 3 s (SUPPORT_TI_MAX_S) si el flujo no cae al umbral; la apnea se cuenta desde el inicio de la última respiración de cualquier tipo (o del comienzo de la ventilación) y sólo se evalúa en CPAP/PS; al declararla el ventilador entrega respiraciones de respaldo por presión (Pinsp y Tinsp de respaldo) a 12/min (APNEA_BACKUP_RATE_PER_MIN) hasta que el paciente vuelve a disparar, momento en que la alarma se resuelve; la frecuencia mínima entrega una respiración por presión cuando pasan 60/FRmín s sin ninguna respiración; al pasar de A/C a CPAP/PS no se entrega la obligatoria que el temporizador tenía en cola; al iniciar ventilación en CPAP/PS se espera al paciente. Las asistidas de A/C no son espontáneas; FR y VM espontáneos se cuentan sobre la misma ventana que FR y VMesp. El curso de modos del fabricante (R23) confirma la estructura: en CPAP/PS la sincronización se ajusta con disparo inspiratorio, disparo espiratorio, flujo de base y tiempo de subida (Tsupp aparece sólo en VS), y la respiración soportada termina con el disparo espiratorio o con su duración máxima, sin dar la cifra: los 3 s son del simulador.",
+      "claim": "Lo que la fuente no fija y el simulador decide para CPAP/PS: el ciclado compara el flujo instantáneo con el pico registrado después de la rampa y termina la inspiración al alcanzar el porcentaje (resuelto al final del paso de 4 ms); una inspiración soportada dura como máximo 4 s (SUPPORT_TI_MAX_S, el Tsupp de fábrica del equipo: E-110) si el flujo no cae al umbral; la apnea se cuenta desde el inicio de la última respiración de cualquier tipo (o del comienzo de la ventilación) y sólo se evalúa en CPAP/PS; al declararla el ventilador entrega respiraciones de respaldo por presión (Pinsp y Tinsp de respaldo) a 12/min (APNEA_BACKUP_RATE_PER_MIN) hasta que el paciente vuelve a disparar, momento en que la alarma se resuelve; la frecuencia mínima entrega una respiración por presión cuando pasan 60/FRmín s sin ninguna respiración; al pasar de A/C a CPAP/PS no se entrega la obligatoria que el temporizador tenía en cola; al iniciar ventilación en CPAP/PS se espera al paciente. Las asistidas de A/C no son espontáneas; FR y VM espontáneos se cuentan sobre la misma ventana que FR y VMesp. El curso de modos del fabricante (R23) confirma la estructura: en CPAP/PS la sincronización se ajusta con disparo inspiratorio, disparo espiratorio, flujo de base y tiempo de subida (Tsupp aparece sólo en VS), y la respiración soportada termina con el disparo espiratorio o con su duración máxima, sin dar la cifra en esta fuente: los 4 s salen del manual (E-110).",
       "status": "P (U-52); D para los ajustes de sincronización de CPAP/PS y la existencia de una duración máxima de la respiración soportada (R23)",
       "source": "R23",
       "locator": "R23 diap. 14 (tabla de modos de soporte: CPAP/PS con Insp Trigger, Exp Trigger, Bias Flow, PS Rise Time; Tsupp sólo en VS) y diap. 35 (fin por el disparo espiratorio o la duración máxima de la respiración soportada)",
@@ -1325,7 +1325,7 @@
     },
     {
       "id": "E-096",
-      "claim": "La PaCO₂ y el pH son de una gasometría arterial, no mediciones del ventilador: nunca aparecen en la columna numérica ni en las vistas del monitor. Se leen en el panel lateral, bajo sus pestañas, en dos líneas —PaCO₂ y pH de ahora con su valor al inicio, y la trayectoria de la PaCO₂ con la marca del último cambio— y en Aula · Fundamentos · Ventilación, siempre rotuladas «modelo». Sin avisos dinámicos ni etiquetas de acidemia o alcalemia: los números bastan.",
+      "claim": "La PaCO₂ y el pH son de una gasometría arterial, no mediciones del ventilador: nunca aparecen en la columna numérica ni en las vistas del monitor. Se leen en el panel lateral, bajo sus pestañas —PaCO₂ y pH de ahora con su valor al inicio y la trayectoria de la PaCO₂, junto a la oxigenación y la circulación del modelo— y en Aula · Fundamentos · Ventilación, siempre rotuladas «modelo». Sin avisos dinámicos ni etiquetas de acidemia o alcalemia: los números bastan.",
       "status": "P (decisión de presentación para no atribuir al equipo una medición que no hace)",
       "source": "—",
       "locator": "—",
@@ -1774,6 +1774,17 @@
       "tests": [
         "tests/unit/corazonPulmon.test.ts (CP-06)",
         "tests/unit/casosClinicos.test.ts (CP-08)"
+      ]
+    },
+    {
+      "id": "E-133",
+      "claim": "El respaldo por apnea no se come su propia espiración: su ciclo es el mayor entre 60/12 s (APNEA_BACKUP_RATE_PER_MIN) y el Tinsp de respaldo más 0,25 s (BACKUP_EXP_MIN_S, la espiración mínima que exige la validación de ajustes). Con un Tinsp de respaldo de 5 s o más —el rango admitido llega a 15 s— la cadencia fija de 12/min no dejaba espiración: el pulmón quedaba en PEEP + Pinsp, el VT efectivo era de unos 34 mL y la fase espiratoria de duración nula metía NaN en el flujo. Con frecuencia mínima programada la validación ya exige 60/FRmín ≥ Tinsp de respaldo + 0,25 s.",
+      "status": "P (U-52)",
+      "source": "R23",
+      "locator": "R23 diap. 14 y 35 (respaldo con Backup Pinsp y Backup Tinsp; la fuente no fija su cadencia)",
+      "implemented": "src/engine/controller.ts (cadenciaRespaldo, plazoDeRespaldo, onPlazoDeRespaldo); src/engine/ventilatorConstants.ts (BACKUP_EXP_MIN_S)",
+      "tests": [
+        "tests/unit/soporte.test.ts (SUP-AUD)"
       ]
     }
   ]

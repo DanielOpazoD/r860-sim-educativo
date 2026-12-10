@@ -93,6 +93,10 @@ for (const e of ESTADOS)
       maxDiffPixels: 25,
       // El equipo, sin el cromo exterior que puede quedarle encima al desplazar la página.
       ...(e.exterior ? {} : { stylePath: 'tests/e2e/regresion.css' }),
+      // En el teléfono las pestañas del panel son una fila fija (sticky) de la hoja inferior, y el Chromium del CI dibuja
+      // su texto unas veces con suavizado LCD y otras en grises: tres pasadas sobre el mismo código dieron tres imágenes,
+      // con hasta 350 píxeles distintos sólo ahí. Se tapa esa fila; las pestañas siguen comparándose en el escritorio.
+      ...(proyecto === 'mobile' && e.panel ? { mask: [page.locator('#instructor .instructor-tabs')], maskColor: '#ff00ff' } : {}),
     };
     if (e.objetivo === 'pagina') await expect(page).toHaveScreenshot(`${e.id}.png`, opciones);
     else await expect(page.locator(e.objetivo ?? '#device-shell')).toHaveScreenshot(`${e.id}.png`, opciones);

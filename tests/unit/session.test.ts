@@ -104,7 +104,7 @@ describe('VER-01 · la versión del motor de una sesión decide si se importa y 
 
   it('una de un motor anterior aceptado se importa y se reproduce, avisando que puede no ser idéntica', () => {
     const anteriores = ACCEPTED_ENGINE_VERSIONS.filter((v) => v !== ENGINE_VERSION);
-    expect(anteriores).toEqual(['0.2.0', '0.3.0', '0.4.0', '0.7.0', '0.8.0']);
+    expect(anteriores).toEqual(['0.2.0', '0.3.0', '0.4.0', '0.7.0', '0.8.0', '0.9.0']);
     const buena = sesion();
     for (const v of anteriores) {
       const r = importar({ ...buena, engineVersion: v });
@@ -220,5 +220,77 @@ describe('SEC-03 · importación robusta', () => {
     expect(corta.commandLog.some((c) => c.command.type === 'confirmSettings')).toBe(false);
     const entera = replaySession(file);
     expect(entera.commandLog.some((c) => c.command.type === 'confirmSettings')).toBe(true);
+  });
+});
+
+// SES-AUD · lo que la app guarda, la app lo reabre, o lo dice al guardarlo; y reproducir no puede bloquear el motor.
+describe('SES-AUD · el tope de reproducción es el mismo al guardar y al abrir', () => {
+  it('una sesión de 4 h justas se reabre; una de 4 h y un paso avisa al guardarla y se rechaza con un motivo legible', async () => {
+    const { reopenProblems, MAX_REPLAY_MS } = await import('../../src/history/session');
+    const sim = benchSim();
+    runUntilBreath(sim, 1);
+    const justa = { ...exportSession(sim), finalSimTimeMs: MAX_REPLAY_MS };
+    expect(reopenProblems(justa)).toEqual([]);
+    const larga = { ...justa, finalSimTimeMs: MAX_REPLAY_MS + 4 };
+    const problemas = reopenProblems(larga);
+    expect(problemas).toHaveLength(1);
+    expect(problemas[0]).toMatch(/sólo reabre sesiones de hasta 4 h/);
+    expect(problemas[0]).not.toMatch(/finalSimTimeMs/);
+    // La cifra que justifica el rechazo es mayor que el tope (antes «4,0 h») y las órdenes posteriores no añaden ruido.
+    expect(problemas[0]).toMatch(/dura 4 h 1 min/);
+    const conOrdenes = {
+      ...larga,
+      commands: [{ simTimeMs: MAX_REPLAY_MS + 2, actor: 'learner' as const, command: { type: 'audioPause' as const } }],
+    };
+    expect(reopenProblems(conOrdenes)).toHaveLength(1);
+  });
+  it('con el paso mínimo, el tope cuenta pasos: 4 h a 0,5 ms (un archivo de 1 kB) se rechaza', async () => {
+    const { reopenProblems, MAX_REPLAY_STEPS } = await import('../../src/history/session');
+    const sim = benchSim();
+    runUntilBreath(sim, 1);
+    const base = exportSession(sim);
+    const fino = { ...base, init: { ...base.init, dtMs: 0.5 }, finalSimTimeMs: 4 * 3600_000, commands: [], breaths: [] };
+    expect(reopenProblems(fino).join(' ')).toMatch(/paso de 0,5 ms.*hasta 30 min/);
+    expect(reopenProblems({ ...fino, finalSimTimeMs: MAX_REPLAY_STEPS * 0.5 })).toEqual([]);
+  });
+});
+
+describe('SES-AUD · apagar un componente se reproduce igual', () => {
+  it('apagar la curva sigmoide (SC-15), la segunda unidad (SC-17) y la variabilidad (SC-19) sobrevive al archivo', async () => {
+    const { PHYS } = await import('../../src/ui/patientControls');
+    const { Simulator } = await import('../../src/engine/simulator');
+    const { defaultInit, REFERENCE_PROFILE } = await import('../../src/profiles');
+    for (const [id, control] of [
+      ['SC-15', 'sigmoidB'],
+      ['SC-17', 'secondCrs'],
+      ['SC-19', 'effortVariability'],
+    ] as const) {
+      const e = findScenario(id)!;
+      const base = defaultInit({});
+      const sim = new Simulator(
+        defaultInit({
+          patient: { ...e.patient },
+          effort: { ...e.effort },
+          sensors: { ...e.sensors },
+          settings: { ...base.settings, ...(e.settings ?? {}) },
+          initialV: 'equilibrium',
+        }),
+        REFERENCE_PROFILE,
+      );
+      sim.run(15_000);
+      const spec = PHYS[control];
+      expect(spec, control).toBeDefined();
+      expect(sim.command(spec!.cmd(0, sim.frame()), 'instructor').accepted, `${id} ${control}`).toBe(true);
+      sim.run(30_000);
+      const r = importSession(JSON.stringify(exportSession(sim)));
+      expect(r.ok, id).toBe(true);
+      if (!r.ok) continue;
+      const otra = replaySession(r.session);
+      // Antes la clave apagada se perdía en el archivo y la reproducción la dejaba encendida: otra Ppico, otro VT.
+      expect(
+        otra.breaths.map((b) => [b.ppeak, b.vtExp]),
+        id,
+      ).toEqual(sim.breaths.map((b) => [b.ppeak, b.vtExp]));
+    }
   });
 });

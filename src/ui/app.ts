@@ -51,6 +51,18 @@ const PHASE_TEXT: Record<string, string> = {
   holdExp: 'Bloqueo espiratorio',
   standby: 'En espera',
 };
+/**
+ * Motivo de pausa en la línea de estado del monitor, que mide 196 px: «SIMULACIÓN PAUSADA · pausa automática» repetía
+ * «pausa» y se cortaba. La frase completa sigue en el nombre accesible y el título del botón Reanudar.
+ */
+const PAUSE_REASON_SHORT: Record<string, string> = {
+  usuario: '',
+  'sesión reiniciada tras el fallo del motor; el avance se perdió': 'motor reiniciado',
+  'pausa automática': 'automática',
+  'segundo plano': 'pestaña oculta',
+  'sesión importada (reproducida); pulse Reanudar': 'sesión importada',
+  'fixture visual': 'foto de referencia',
+};
 /** Plazo para recibir el primer cuadro del motor antes de avisar (ms). */
 const FIRST_FRAME_TIMEOUT_MS = 5000;
 const VIEW_LABELS: Record<string, string> = {
@@ -75,6 +87,13 @@ export interface AppOptions {
 }
 
 export function startApp(opts: AppOptions): void {
+  // Si la red de arranque de index.html avisó antes de tiempo (una carga muy lenta), la app sí llegó: se retira aquí,
+  // al empezar, para no ocultar después un aviso legítimo del montaje (sin Worker, parámetros ignorados).
+  const avisoArranque = document.getElementById('engine-banner');
+  if (avisoArranque?.dataset.arranque) {
+    delete avisoArranque.dataset.arranque;
+    avisoArranque.hidden = true;
+  }
   const params = opts.params;
   const prefs = params.has('fixture') ? null : loadPrefs();
   const client = new EngineClient({ forceInline: params.get('inline') === '1' });
@@ -90,7 +109,9 @@ export function startApp(opts: AppOptions): void {
   /** Modo examen: las mediciones muestran «?» hasta que el alumno escribe su estimación. */
   let examMode = false;
   let tileDensity: 6 | 13 = prefs?.tileDensity ?? 13;
-  let scenario: Scenario = findScenario(params.get('scenario') ?? prefs?.lastScenario ?? 'SC-01') ?? (SCENARIOS[0] as Scenario);
+  // Los identificadores van en mayúsculas («CC-03»): un enlace del docente escrito «cc-03» abre el mismo caso.
+  const scenarioParam = params.get('scenario')?.trim().toUpperCase() ?? null;
+  let scenario: Scenario = findScenario(scenarioParam ?? prefs?.lastScenario ?? 'SC-01') ?? (SCENARIOS[0] as Scenario);
   let fixtureId: FixtureId | null = null;
 
   // ---------- utilidades ----------
@@ -325,7 +346,7 @@ export function startApp(opts: AppOptions): void {
     put(
       '#phase-status',
       !running
-        ? `SIMULACIÓN PAUSADA${pauseReason ? ' · ' + pauseReason : ''}`
+        ? ['SIMULACIÓN PAUSADA', pauseReason === null ? '' : (PAUSE_REASON_SHORT[pauseReason] ?? pauseReason)].filter(Boolean).join(' · ')
         : fr.ventilation === 'standby'
           ? 'En espera'
           : (PHASE_TEXT[fr.live.phase] ?? fr.live.phase),
@@ -441,7 +462,11 @@ export function startApp(opts: AppOptions): void {
     const t0Ms = t0 ? new Date(t0).getTime() : Number.NaN;
     if (t0 && !Number.isFinite(t0Ms)) parametrosMalos.push(`t0=${t0}`);
     const seed = numParam('seed', 0, Number.MAX_SAFE_INTEGER);
-    const dt = numParam('dt', 0.1, 50);
+    // El rango del motor (0,5–20 ms): con el de antes (0,1–50) ?dt=0.25 no se avisaba como parámetro ignorado y dejaba la
+    // app sin simulación.
+    const dt = numParam('dt', 0.5, 20);
+    if (scenarioParam !== null && !findScenario(scenarioParam))
+      parametrosMalos.push(`scenario=${params.get('scenario')} (no existe: se abre ${scenario.name})`);
     const init: SimulatorInit = defaultInit(
       {
         startWallTimeMs: Number.isFinite(t0Ms) ? t0Ms : Date.now(),
@@ -466,7 +491,8 @@ export function startApp(opts: AppOptions): void {
       );
     client.init(init, speed, params.get('paused') !== '1', autopause, true, scenario);
     setTimeout(() => {
-      if (frame === null && !fixtureId) {
+      // Si el motor ya dijo por qué no arrancó (initError), ese motivo preciso se queda: no se pisa con el genérico.
+      if (frame === null && !fixtureId && !client.degradedReason) {
         engineBanner(
           'No se pudo iniciar la simulación: el motor no envió ningún dato en 5 segundos. Recarga la página o revisa los parámetros de la dirección.',
         );
@@ -529,6 +555,10 @@ export function startApp(opts: AppOptions): void {
   client.onFrame((m) => {
     if (fixtureId) return;
     ingest(m.frame, m);
+    // Una pestaña que nace oculta (abierta con clic central o desde la plataforma del curso) nunca recibe
+    // visibilitychange mientras siga oculta, y simulaba a velocidad completa: se pausa por el mismo camino que al
+    // ocultarla, con su motivo y su registro. Idempotente: el anfitrión sólo pausa si está en marcha.
+    if (document.hidden && m.running) client.visibility(true);
   });
   plots.start();
   void client.ready.then(() => {
