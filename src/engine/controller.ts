@@ -442,6 +442,11 @@ export class VcController {
     const c = this.patient.params.cardiac;
     return c && c.amplitude > 0 ? 2 * Math.PI * c.hz : 0;
   }
+  /** Período del latido (s), 0 sin latido: el equipo lo resta de la Pva ocluida antes de buscar el esfuerzo. */
+  private periodoCardiaco(): number {
+    const c = this.patient.params.cardiac;
+    return c && c.amplitude > 0 && c.hz > 0 ? 1 / c.hz : 0;
+  }
   /** Lo que mueve el pulmón: músculo más latido. */
   private pmusAt = (tS: number): number => this.effort.pmusAt(tS) + this.cardiacAt(tS);
   /**
@@ -777,21 +782,39 @@ export class VcController {
   }
 
   /**
-   * P0.1 en curso: el equipo busca el esfuerzo en la Pva ocluida. Detectado, la oclusión termina 100 ms después de su
-   * inicio (o ya, si la detección llegó más tarde: un esfuerzo lento cruza el umbral pasados los 100 ms).
+   * P0.1 en curso: se busca el esfuerzo en la Pva ocluida, sólo con lo que vería el equipo (la presión). Con un inicio
+   * visible, la oclusión termina 100 ms después (o ya, si la detección llegó más tarde: un esfuerzo lento cruza el
+   * umbral pasados los 100 ms), aunque su base no valga: entonces la lectura sale inválida con el motivo. Ese inicio se
+   * guarda en `p01Scan` y es el que se publica.
    */
   private vigilarEsfuerzoOcluido(hold: HoldRun): void {
     if (hold.p01FinS !== null) return;
     hold.pawMax = Math.max(hold.pawMax, this.paw);
     if (hold.pawMax - this.paw < OCCLUSION_EFFORT_DROP_CMH2O) return;
-    const inicio = occlusionEffortOnset(hold.samples);
-    if (inicio) hold.p01FinS = Math.max(this.tPhase + EPS, inicio.tS + P01_WINDOW_S);
-    else hold.pawMax = this.paw; // esfuerzo que ya estaba en curso al ocluir: se espera el siguiente desde aquí
+    const scan = occlusionEffortOnset(hold.samples, this.periodoCardiaco());
+    hold.p01Scan = scan;
+    if (scan.onset) hold.p01FinS = Math.max(this.tPhase + EPS, scan.onset.tS + P01_WINDOW_S);
+    // Sin inicio visible (esfuerzo en curso al ocluir, o la caída era el latido): se espera otra caída desde aquí.
+    else hold.pawMax = this.paw;
   }
 
   /**
-   * P0.1 en cola: se ocluye en la espiración en cuanto el flujo que sale es casi nulo (como mira el equipo, sin saber del
-   * músculo), antes de que el esfuerzo siguiente empiece; así la oclusión ve el esfuerzo desde su inicio.
+   * Esfuerzo de la oclusión para publicar. La P0.1 publica el inicio con el que se cerró (el mismo, no otro buscado
+   * ahora); si no lo hubo, la oclusión entera dice por qué (fuga, esfuerzo en curso al ocluir o ninguno). El bloqueo
+   * espiratorio lo busca ahora en toda la oclusión.
+   */
+  private esfuerzoDeLaOclusion(hold: HoldRun): HoldOutcome['occlusion'] {
+    if (hold.req.kind === 'inspHold') return null;
+    if (hold.req.kind === 'p01' && hold.p01FinS !== null && hold.p01Scan) return hold.p01Scan;
+    if (hold.req.kind === 'p01') return { ...occlusionEffortOnset(hold.samples, this.periodoCardiaco()), onset: null };
+    return occlusionEffortOnset(hold.samples, this.periodoCardiaco(), true);
+  }
+
+  /**
+   * P0.1 en cola: se ocluye en la espiración en cuanto el flujo que sale es casi nulo (secuencia P del simulador, que
+   * mira el flujo sin saber del músculo), antes de que el esfuerzo siguiente empiece; así la oclusión ve el esfuerzo
+   * desde su inicio. Si el flujo se anula porque el esfuerzo ya tira del gas, la oclusión empieza con él en curso y la
+   * lectura lo dice («esfuerzo en curso al ocluir» o base inválida).
    */
   private vigilarOclusionP01(h: number): void {
     if (this.holdRequest?.kind !== 'p01' || !this.breath || this.transition || this.triggerPending || this.manualRequested) return;
@@ -1166,6 +1189,7 @@ export class VcController {
       effortDuringHold: Math.abs(this.effortAt(this.simT)) > 0.05,
       p01FinS: null,
       pawMax: Number.NEGATIVE_INFINITY,
+      p01Scan: null,
     };
     this.phase = req.kind === 'inspHold' ? 'holdInsp' : 'holdExp';
     this.tPhase = 0;
@@ -1214,6 +1238,7 @@ export class VcController {
       constantFlowInsp: b.flowSamples.length > 0 && !b.plimitReached && !b.effortInFlow,
       peepeBeforeOcclusion: hold.peepeBefore,
       samples: hold.samples,
+      occlusion: this.esfuerzoDeLaOclusion(hold),
       vAbsEndL: this.patient.vTotal,
       pmusEnd: this.effortAt(this.simT),
       vAbsBreathStartL: b.vAbsStart,

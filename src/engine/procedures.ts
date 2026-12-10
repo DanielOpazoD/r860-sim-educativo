@@ -1,7 +1,8 @@
 import type { MetricSample, ProcedureKind, ProcedureResult, Quality } from '../domain/types';
 import {
-  occlusionEffortOnset,
+  occlusionPressureStep,
   occlusionPressureSwing,
+  P01_WINDOW_S,
   PLATEAU_REVERSAL_CMH2O,
   PLATEAU_DRIFT_RATE_CMH2O_S,
   PLATEAU_DRIFT_RATE_EXP_CMH2O_S,
@@ -68,6 +69,21 @@ function mkSample(
     reason: g.reason,
     windowMs: ctx.windowMs,
   };
+}
+
+/**
+ * Motivo de una oclusión sin esfuerzo que medir, o con su base inválida. Primero la fuga: si el reposo cayó y no volvió,
+ * o si la Pva bajó de golpe antes de `tHastaS` (el fin de lo que se lee), aunque la caída pareciera un esfuerzo en curso
+ * o una base corta; después el motivo de la base, el esfuerzo que ya venía en curso al ocluir o, sin nada de eso, «sin
+ * esfuerzo detectado». null: hay un esfuerzo con su base válida y sin saltos.
+ */
+function motivoOclusion(o: HoldOutcome, tHastaS: number): string | null {
+  const scan = o.occlusion;
+  if (scan?.restLevelFalls) return 'fugaEnOclusion';
+  if (scan?.onset && occlusionPressureStep(o.samples, scan.onset, tHastaS)) return 'fugaEnOclusion';
+  if (scan?.onset && !scan.onset.motivo) return null;
+  if (scan?.onset) return scan.onset.motivo;
+  return scan?.effortInProgressAtStart ? 'esfuerzoEnCursoAlOcluir' : 'sinEsfuerzoDetectado';
 }
 
 /**
@@ -165,21 +181,22 @@ export class ProcedureManager {
 
   /**
    * P0.1 (E-136): la caída de la Pva en los 100 ms que siguen al inicio del esfuerzo, buscado en la propia Pva ocluida.
-   * No juzga una meseta: la presión tiene que caer. Sin caída que pase el umbral, «sin esfuerzo detectado».
+   * El inicio es el mismo con el que el controlador cerró la oclusión (`o.occlusion`), no se vuelve a buscar. No juzga
+   * una meseta: la presión tiene que caer, desde una base estable y sin latido (`occlusionEffortOnset`).
    */
   private finishP01(o: HoldOutcome, cur: ProcedureResult | null): void {
     const simTimeMs = sToMs(o.endSimTimeS);
     const base = { simTimeMs, breathId: o.breathId, procedureId: o.procedureId, windowMs: sToMs(o.actualDurationS) };
-    const inicio = o.cancelled ? null : occlusionEffortOnset(o.samples);
+    const inicio = o.cancelled ? null : (o.occlusion?.onset ?? null);
     const p01 = inicio ? readP01(o.samples, inicio) : null;
     let quality: Quality = 'valid';
     let reason: string | null = 'caída de la Pva en los 100 ms desde el inicio del esfuerzo';
     if (o.cancelled) {
       quality = 'invalid';
       reason = o.cancelReason === 'standby' ? 'cancelledByStandby' : 'canceladoPorUsuario';
-    } else if (!inicio) {
+    } else if (motivoOclusion(o, inicio ? inicio.tS + P01_WINDOW_S : o.actualDurationS)) {
       quality = 'invalid';
-      reason = 'sinEsfuerzoDetectado';
+      reason = motivoOclusion(o, inicio ? inicio.tS + P01_WINDOW_S : o.actualDurationS);
     } else if (p01 === null) {
       quality = 'invalid';
       reason = 'duracionInsuficiente';
@@ -340,17 +357,18 @@ export class ProcedureManager {
         reason,
       });
       // ΔPocc (E-136): con esfuerzo la meseta no vale para la PEEPi, pero la caída que produce el músculo con la vía
-      // ocluida es justo lo que se mide (Bertoni 2019, C20). Se publica válida aunque la PEEPtot siga inválida con motivo.
+      // ocluida es justo lo que se mide (Bertoni 2019, C20). Se publica válida aunque la PEEPtot siga inválida con
+      // motivo, pero sólo con el inicio del esfuerzo a la vista sobre una base estable y la presión recuperada después.
       const interrumpido = o.cancelled || o.pmaxHit || o.actualDurationS < o.requestedDurationS - 1e-6;
-      const oscilacion = interrumpido ? null : occlusionPressureSwing(o.samples);
-      values.dPocc = mkSample('dPoccHold', oscilacion?.deltaCmH2O ?? null, 'cmH2O', {
+      const inicio = interrumpido ? null : (o.occlusion?.onset ?? null);
+      const oscilacion = inicio && !inicio.motivo ? occlusionPressureSwing(o.samples, inicio) : null;
+      const motivoDPocc = interrumpido
+        ? reason
+        : (motivoOclusion(o, oscilacion?.tFinS ?? o.actualDurationS) ?? (oscilacion?.recuperada ? null : 'presionNoRecuperada'));
+      values.dPocc = mkSample('dPoccHold', motivoDPocc ? null : (oscilacion?.deltaCmH2O ?? null), 'cmH2O', {
         ...base,
-        quality: oscilacion ? 'valid' : 'invalid',
-        reason: oscilacion
-          ? 'Pva mínima − PEEP total antes del esfuerzo (oclusión espiratoria)'
-          : interrumpido
-            ? reason
-            : 'sinEsfuerzoDetectado',
+        quality: motivoDPocc ? 'invalid' : 'valid',
+        reason: motivoDPocc ?? 'Pva mínima − PEEP total de la base antes del esfuerzo, sin latido (oclusión espiratoria)',
       });
       Object.assign(values, this.transpulmonarEspiratoria(o, base, quality, reason, passiveMechanicsValid, peepTot));
     }

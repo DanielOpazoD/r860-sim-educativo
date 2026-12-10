@@ -294,112 +294,310 @@ export function constanteEspiratoria(b: BreathAccum, omegaCardiaca = 0): { tauEx
 }
 
 /**
- * Esfuerzo con la vía ocluida (P0.1 y ΔPocc, E-136). Sin flujo el volumen no cambia y la Pva = Pel(V) − Pmus: cada
- * cmH2O que cae es esfuerzo. El equipo sólo ve la presión, así que el inicio se busca en ella y no en el Pmus del modelo.
+ * Esfuerzo con la vía ocluida (P0.1 y ΔPocc, E-136). Sin flujo el volumen pulmonar no cambia y, sin circuito
+ * compresible, la Pva = Pel(V) − Pmus: lo que cae la presión es el músculo. Pero la Pva ocluida también la mueven el
+ * latido (±0,45 cmH₂O en los casos), una fuga (el gas se escapa y la presión deriva), la espiración activa (la Pva sube
+ * y vuelve a bajar al relajarse) y la compliance del circuito (que reparte la caída: dPaw = −dPmus/(1 + Cc·E)). El
+ * equipo sólo ve la presión: el inicio se busca en ella, sobre una base que tiene que ser estable, y cada una de esas
+ * perturbaciones deja la lectura inválida con su motivo en lugar de publicarla como esfuerzo.
  *
- * Caída de la Pva bajo su máximo en la oclusión (cmH2O) con la que el esfuerzo queda detectado, P. Supera los 0,9 cmH2O
- * de pico a pico del latido de los casos (`CARDIAC_REFERENCE`, ±0,45): con menos, el latido sin esfuerzo pasaba por uno.
- * Un esfuerzo de amplitud menor (SC-05, 0,6 cmH2O) queda «sin esfuerzo detectado».
+ * Caída de la Pva bajo su base (cmH2O), ya sin latido, con la que el esfuerzo queda detectado, P. Un esfuerzo menor
+ * (SC-05, 0,6 cmH₂O) queda «sin esfuerzo detectado».
  */
 export const OCCLUSION_EFFORT_DROP_CMH2O = 1;
 /**
  * Pendiente de bajada (cmH2O/s) que aún cuenta como esfuerzo al retroceder desde la detección hasta su inicio, P. Los
- * pulsos del modelo empiezan mucho más empinados (riseRelax de 8 cmH2O y Ti 0,8 s: 15,7 cmH2O/s), y la deriva de una
- * oclusión espiratoria pasiva que ya se asentó queda bajo 0,04 (`PLATEAU_DRIFT_RATE_EXP_CMH2O_S`).
+ * pulsos del modelo empiezan mucho más empinados (riseRelax de 8 cmH2O y Ti 0,8 s: 15,7 cmH2O/s).
  */
 export const OCCLUSION_ONSET_SLOPE_CMH2O_S = 0.5;
 /** La P0.1 es la caída de la Pva a los 100 ms del inicio del esfuerzo ocluido (definición; Telias 2020, C15). */
 export const P01_WINDOW_S = 0.1;
+/**
+ * Base que tiene que verse quieta antes del inicio (s), P: 0,2 s sin latido; con latido, un ciclo cardíaco entero, que
+ * es lo que hace falta para estimarlo y restarlo.
+ */
+export const OCCLUSION_BASE_S = 0.2;
+/**
+ * Oscilación que se tolera en la base, ya sin el latido estimado (cmH₂O de pico a pico), P. Con el latido de los casos
+ * sin restar (0,9 de pico a pico) la P0.1 se equivocaba hasta 1,3 cmH₂O.
+ */
+export const OCCLUSION_BASE_RIPPLE_CMH2O = 0.3;
+/**
+ * Deriva que se tolera en la base (cmH₂O/s, en valor absoluto), P. Bajando es una fuga (el gas se escapa: con 4,4 L/min
+ * a 10 cmH₂O y PEEP 5, ≈ 0,7 cmH₂O/s); subiendo, una espiración activa (la Pva sube con el músculo espiratorio y cae al
+ * relajarse sin que haya esfuerzo inspiratorio) o el esfuerzo anterior que aún se relaja (taquipnea: la oclusión
+ * empieza con la cola de relajación y la caída siguiente se mide desde una base que todavía sube). No es la de la meseta espiratoria (0,04): la Pva ocluida de los casos
+ * con dos compartimentos y tejido viscoelástico sigue asentándose a ≈ 0,04–0,05 cmH₂O/s (CC-08), lo que en los 100 ms
+ * de la P0.1 son 0,005 cmH₂O y hasta el mínimo de la ΔPocc (≈ 1 s) menos de 0,1. Con 0,1 la deriva tolerada mueve la
+ * P0.1 como mucho 0,01 cmH₂O, y una fuga sólo pasa si pierde menos de ≈ 0,6 L/min a 10 cmH₂O.
+ */
+export const OCCLUSION_BASE_DRIFT_CMH2O_S = 0.1;
+/** ΔPocc: fracción de la caída que la Pva tiene que recuperar antes del fin de la oclusión, P. Sin ella es una fuga. */
+export const OCCLUSION_RECOVERY_FRACTION = 0.5;
+
+/** Por qué una lectura del esfuerzo ocluido no vale (claves de motivo; la interfaz las traduce). */
+export type OcclusionReason = 'baseCortaAntesDelEsfuerzo' | 'baseOscilante' | 'fugaEnOclusion' | 'baseEnAscenso';
 
 export interface OcclusionEffortOnset {
-  /** Índice de la última muestra antes de la bajada. */
+  /** Índice de la última muestra quieta antes de la bajada. */
   index: number;
   /** Inicio del esfuerzo (s desde el inicio de la oclusión), entre esa muestra y la siguiente. */
   tS: number;
-  /** Pva al inicio del esfuerzo: la de la última muestra antes de la bajada (cmH2O). */
+  /** Pva de la base en el inicio, sin latido (cmH2O): la PEEP total de la oclusión. */
   pawCmH2O: number;
-  /** Instante en que la caída superó el umbral de detección (s). */
+  /** Instante en que la caída, sin latido, superó el umbral de detección (s). */
   detectedAtS: number;
+  /** Base: recta a + b·(t − tRefS) (b, deriva en cmH2O/s) y latido estimado s·sen ωt + c·cos ωt, que se resta. */
+  base: { a: number; b: number; tRefS: number; omega: number; s: number; c: number };
+  /** null si la base es buena; si no, por qué la lectura no vale. El inicio sigue sirviendo para cerrar la oclusión. */
+  motivo: OcclusionReason | null;
+}
+
+export interface OcclusionScan {
+  /** Primer esfuerzo con inicio visible, o null. */
+  onset: OcclusionEffortOnset | null;
+  /** Hubo un esfuerzo que ya venía en curso al ocluir (su inicio no se vio) y se descartó. */
+  effortInProgressAtStart: boolean;
+  /**
+   * El nivel de reposo de la Pva (su máximo al principio y al final de la oclusión) cayó y no volvió, como cae con una
+   * fuga; un esfuerzo vuelve al relajarse. Sólo se juzga en oclusiones de 2 s o más.
+   */
+  restLevelFalls: boolean;
+}
+
+type Muestra = { t: number; paw: number };
+
+/** Retrocede desde `desde` mientras el valor siga bajando más rápido que `OCCLUSION_ONSET_SLOPE_CMH2O_S`. */
+function retroceder(samples: readonly Muestra[], valor: (k: number) => number, desde: number): number {
+  let j = desde;
+  while (j > 0) {
+    const dt = samples[j]!.t - samples[j - 1]!.t;
+    if (!(dt > 0) || valor(j - 1) - valor(j) <= OCCLUSION_ONSET_SLOPE_CMH2O_S * dt) break;
+    j--;
+  }
+  return j;
 }
 
 /**
- * Inicio del primer esfuerzo de una oclusión: la primera muestra que cae `OCCLUSION_EFFORT_DROP_CMH2O` bajo el máximo
- * previo lo detecta, y desde ahí se retrocede mientras la Pva siga bajando a más de `OCCLUSION_ONSET_SLOPE_CMH2O_S`.
- * El inicio cae dentro del paso que sigue a la última muestra quieta; se sitúa prolongando hacia atrás la pendiente del
- * paso siguiente. Sin eso la P0.1 se leía hasta un paso antes (4 ms) y, con una subida de 15,7 cmH2O/s, salía hasta
- * 0,06 cmH2O baja; con la extrapolación el error es de segundo orden (< 0,005 con los pulsos del modelo).
- * null si la Pva nunca cae el umbral, o si la bajada ya venía desde la primera muestra: la oclusión empezó con el
- * esfuerzo en curso (o en su primer paso) y su inicio no se vio.
+ * Base de la oclusión en [tA, tB]: recta y, si hay latido y cabe un ciclo casi entero, su sinusoide (frecuencia
+ * conocida; amplitud y fase ajustadas). null si no hay muestras para ajustar.
  */
-export function occlusionEffortOnset(samples: readonly { t: number; paw: number }[]): OcclusionEffortOnset | null {
+function ajustarBase(samples: readonly Muestra[], tA: number, tB: number, omega: number) {
+  const ventana = samples.filter((m) => m.t >= tA - 1e-9 && m.t <= tB + 1e-9);
+  const conLatido = omega > 0 && tB - tA >= (0.9 * 2 * Math.PI) / omega;
+  const k = conLatido ? 4 : 2;
+  if (ventana.length < k + 1) return null;
+  const filas = ventana.map((m) => ({
+    x: conLatido ? [1, m.t - tB, Math.sin(omega * m.t), Math.cos(omega * m.t)] : [1, m.t - tB],
+    y: m.paw,
+  }));
+  const coef = minimosCuadrados(filas, k);
+  if (!coef) return null;
+  const base = { a: coef[0]!, b: coef[1]!, tRefS: tB, omega: conLatido ? omega : 0, s: coef[2] ?? 0, c: coef[3] ?? 0 };
+  let rMin = Infinity,
+    rMax = -Infinity;
+  for (const m of ventana) {
+    const r = limpia(base, m) - (base.a + base.b * (m.t - tB));
+    rMin = Math.min(rMin, r);
+    rMax = Math.max(rMax, r);
+  }
+  return { base, ondulacion: rMax - rMin };
+}
+
+/** Pva sin el latido estimado. */
+function limpia(base: OcclusionEffortOnset['base'], m: Muestra): number {
+  return base.omega > 0 ? m.paw - base.s * Math.sin(base.omega * m.t) - base.c * Math.cos(base.omega * m.t) : m.paw;
+}
+const nivelBase = (base: OcclusionEffortOnset['base'], t: number): number => base.a + base.b * (t - base.tRefS);
+
+/**
+ * Primer esfuerzo de una oclusión con su inicio visible. La Pva que cae `OCCLUSION_EFFORT_DROP_CMH2O` bajo su máximo
+ * previo es candidata; se retrocede mientras siga bajando a más de `OCCLUSION_ONSET_SLOPE_CMH2O_S` y, justo antes, se
+ * ajusta la base (`OCCLUSION_BASE_S` o un ciclo cardíaco). Con el latido restado se confirma la caída —tiene que pasar
+ * el umbral bajo la base— y se vuelve a retroceder, ahora sin que el latido arrastre el retroceso al ciclo anterior.
+ * El inicio se sitúa prolongando la pendiente del primer tramo empinado hasta el nivel de la base: sin eso la P0.1 se
+ * leía hasta un paso antes (4 ms) y salía hasta 0,06 cmH₂O baja.
+ *
+ * Si el retroceso llega a la primera muestra, la oclusión empezó con el esfuerzo en curso: se descarta y se espera el
+ * siguiente. La base decide el motivo: más corta de lo pedido, oscilante (> `OCCLUSION_BASE_RIPPLE_CMH2O`), bajando
+ * (fuga: el gas se escapa) o subiendo (espiración activa: al relajarse la Pva cae sin que haya esfuerzo inspiratorio;
+ * o la cola de relajación del esfuerzo anterior),
+ * ambas a más de `OCCLUSION_BASE_DRIFT_CMH2O_S`. `periodoCardiacoS` 0 = sin latido. Con `seguirTrasBaseInvalida`
+ * (bloqueo espiratorio, que no se cierra con el primer esfuerzo) un inicio con base inválida no detiene la búsqueda:
+ * se devuelve el primero con base válida y, si no lo hay, el primero.
+ */
+export function occlusionEffortOnset(samples: readonly Muestra[], periodoCardiacoS = 0, seguirTrasBaseInvalida = false): OcclusionScan {
+  const omega = periodoCardiacoS > 0 ? (2 * Math.PI) / periodoCardiacoS : 0;
+  const anchoBase = Math.max(OCCLUSION_BASE_S, periodoCardiacoS);
+  const t0 = samples[0]?.t ?? 0;
+  let enCurso = false;
+  let primeroInvalido: OcclusionEffortOnset | null = null;
   let max = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]!;
     if (s.paw > max) max = s.paw;
     if (max - s.paw < OCCLUSION_EFFORT_DROP_CMH2O) continue;
-    let j = i;
-    while (j > 0) {
-      const a = samples[j - 1]!,
-        b = samples[j]!;
-      const dt = b.t - a.t;
-      if (!(dt > 0) || a.paw - b.paw <= OCCLUSION_ONSET_SLOPE_CMH2O_S * dt) break;
-      j--;
+    let j = retroceder(samples, (k) => samples[k]!.paw, i);
+    let lectura: { onset: OcclusionEffortOnset } | 'enCurso' | 'sinConfirmar' = 'sinConfirmar';
+    // Con latido el primer retroceso puede quedarse corto o pasarse; se ajusta y se repite hasta que el inicio no cambia.
+    for (let vuelta = 0; vuelta < 4; vuelta++) {
+      if (j === 0) {
+        lectura = 'enCurso';
+        break;
+      }
+      const tB = samples[j]!.t;
+      const ajuste = ajustarBase(samples, Math.max(t0, tB - anchoBase), tB, omega);
+      if (!ajuste) break;
+      const { base } = ajuste;
+      const valor = (k: number): number => limpia(base, samples[k]!);
+      let k = j;
+      while (k < samples.length && nivelBase(base, samples[k]!.t) - valor(k) < OCCLUSION_EFFORT_DROP_CMH2O) k++;
+      if (k >= samples.length) break; // sin latido, la caída no llega: no es (todavía) un esfuerzo
+      const jq = retroceder(samples, valor, k);
+      if (jq === 0) {
+        lectura = 'enCurso';
+        break;
+      }
+      if (jq !== j && vuelta < 3) {
+        j = jq;
+        continue;
+      }
+      const a = samples[jq]!,
+        b = samples[jq + 1]!,
+        c = samples[jq + 2];
+      const nivel = nivelBase(base, a.t);
+      let tS = a.t;
+      const pendiente = c && c.t > b.t ? (valor(jq + 1) - valor(jq + 2)) / (c.t - b.t) : 0;
+      if (pendiente > 0) tS = Math.min(b.t, Math.max(a.t, b.t - (nivel - valor(jq + 1)) / pendiente));
+      // Con latido y menos de un ciclo de base no se puede restar el latido: la deriva y la oscilación medidas serían
+      // las suyas, así que sólo se dice que la base fue corta.
+      const corta = a.t - t0 < anchoBase - 1e-9;
+      let motivo: OcclusionReason | null = null;
+      if (corta && omega > 0) motivo = 'baseCortaAntesDelEsfuerzo';
+      else if (base.b < -OCCLUSION_BASE_DRIFT_CMH2O_S) motivo = 'fugaEnOclusion';
+      else if (base.b > OCCLUSION_BASE_DRIFT_CMH2O_S) motivo = 'baseEnAscenso';
+      else if (ajuste.ondulacion > OCCLUSION_BASE_RIPPLE_CMH2O) motivo = 'baseOscilante';
+      else if (corta) motivo = 'baseCortaAntesDelEsfuerzo';
+      lectura = {
+        onset: { index: jq, tS, pawCmH2O: nivelBase(base, tS), detectedAtS: samples[k]!.t, base, motivo },
+      };
+      break;
     }
-    // La bajada venía desde la primera muestra: la oclusión empezó con el esfuerzo en curso y su inicio no se vio. Se
-    // descarta y se espera el siguiente, que tendrá que caer el umbral desde un máximo nuevo.
-    if (j === 0) {
-      max = s.paw;
+    if (typeof lectura === 'object') {
+      const onset = lectura.onset;
+      if (!onset.motivo || !seguirTrasBaseInvalida)
+        return { onset, effortInProgressAtStart: enCurso, restLevelFalls: reposoCae(samples, Math.max(1, periodoCardiacoS + 0.25)) };
+      primeroInvalido ??= onset;
+      // Se salta este esfuerzo: la búsqueda sigue cuando la Pva vuelve cerca de su base.
+      while (i + 1 < samples.length && limpia(onset.base, samples[i]!) < onset.pawCmH2O - OCCLUSION_EFFORT_DROP_CMH2O / 2) i++;
+      max = Number.NEGATIVE_INFINITY;
       continue;
     }
-    const a = samples[j]!,
-      b = samples[j + 1]!,
-      c = samples[j + 2];
-    let tS = a.t;
-    const pendiente = c && c.t > b.t ? (b.paw - c.paw) / (c.t - b.t) : 0;
-    if (pendiente > 0) tS = Math.min(b.t, Math.max(a.t, b.t - (a.paw - b.paw) / pendiente));
-    return { index: j, tS, pawCmH2O: a.paw, detectedAtS: s.t };
+    if (lectura === 'enCurso') enCurso = true;
+    // Descartado (en curso al ocluir) o sin confirmar: se espera una caída nueva desde aquí.
+    max = s.paw;
   }
-  return null;
+  return {
+    onset: primeroInvalido,
+    effortInProgressAtStart: enCurso,
+    restLevelFalls: reposoCae(samples, Math.max(1, periodoCardiacoS + 0.25)),
+  };
 }
 
-/** Pva interpolada en el instante t (s), buscando desde la muestra `desde`; null fuera de las muestras. */
-function pawEn(samples: readonly { t: number; paw: number }[], t: number, desde = 0): number | null {
+/**
+ * Nivel de reposo de la oclusión: el máximo de la Pva en su primer y en su último tramo de `ancho` s (un esfuerzo la
+ * hunde, no la sube; el latido suma lo mismo a los dos). true si el último queda al menos `OCCLUSION_EFFORT_DROP_CMH2O`
+ * bajo el primero y a más de `OCCLUSION_BASE_DRIFT_CMH2O_S`: la presión de reposo baja sola, como con una fuga, y no
+ * vuelve aunque el esfuerzo se relaje.
+ */
+function reposoCae(samples: readonly Muestra[], ancho: number): boolean {
+  const n = samples.length;
+  if (n < 2) return false;
+  const t0 = samples[0]!.t,
+    tFin = samples[n - 1]!.t;
+  if (tFin - t0 < 2 * ancho) return false;
+  let primero = -Infinity,
+    ultimo = -Infinity;
+  for (const m of samples) {
+    if (m.t <= t0 + ancho) primero = Math.max(primero, m.paw);
+    if (m.t >= tFin - ancho) ultimo = Math.max(ultimo, m.paw);
+  }
+  const caida = primero - ultimo;
+  return caida >= OCCLUSION_EFFORT_DROP_CMH2O && caida / (tFin - t0 - ancho) > OCCLUSION_BASE_DRIFT_CMH2O_S;
+}
+
+/** Pva sin latido interpolada en el instante t (s), buscando desde la muestra `desde`; null fuera de las muestras. */
+function pawLimpiaEn(samples: readonly Muestra[], onset: OcclusionEffortOnset, t: number, desde = 0): number | null {
   for (let i = Math.max(1, desde); i < samples.length; i++) {
     const a = samples[i - 1]!,
       b = samples[i]!;
     if (b.t + 1e-9 < t) continue;
     if (a.t - 1e-9 > t) return null;
     const u = b.t > a.t ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 1;
-    return a.paw + u * (b.paw - a.paw);
+    const pa = limpia(onset.base, a),
+      pb = limpia(onset.base, b);
+    return pa + u * (pb - pa);
   }
   return null;
 }
 
 /**
- * P0.1 (cmH2O, positiva): lo que cae la Pva en los 100 ms que siguen al inicio del esfuerzo. null si la oclusión no
- * duró esos 100 ms después del inicio.
+ * P0.1 (cmH2O, positiva): lo que cae la Pva, sin latido, en los 100 ms que siguen al inicio del esfuerzo. null si la
+ * oclusión no duró esos 100 ms después del inicio. No juzga la base: eso lo dice `onset.motivo`.
  */
-export function readP01(samples: readonly { t: number; paw: number }[], onset: OcclusionEffortOnset): number | null {
-  const fin = pawEn(samples, onset.tS + P01_WINDOW_S, onset.index);
+export function readP01(samples: readonly Muestra[], onset: OcclusionEffortOnset): number | null {
+  const fin = pawLimpiaEn(samples, onset, onset.tS + P01_WINDOW_S, onset.index);
   return fin === null ? null : onset.pawCmH2O - fin;
 }
 
 /**
- * ΔPocc de una oclusión espiratoria con esfuerzo (la oscilación de la Pva que produce el esfuerzo con la vía ocluida,
- * Bertoni 2019, C20): la mayor caída de la Pva bajo la PEEP total que había antes de ella —el máximo previo—. Negativa.
- * No basta el mínimo absoluto: si la oclusión empieza con el esfuerzo ya en curso (la cierra un disparo), la Pva parte
- * hundida y el primer mínimo es el de un esfuerzo a medias, medido desde una base que no es la PEEP total.
- * null si la caída no llega al umbral de detección: sin esfuerzo no hay ΔPocc.
+ * ΔPocc de una oclusión espiratoria con esfuerzo (Bertoni 2019, C20): la caída mayor de la Pva, sin latido, bajo la PEEP
+ * total de la base estable que precede a un esfuerzo con inicio visible (`occlusionEffortOnset`), hasta que la presión
+ * se recupera. Negativa. Un esfuerzo que ya venía en curso al ocluir no cuenta: su caída se mediría desde una base que
+ * ya estaba hundida. `recuperada` false si la Pva no vuelve a recuperar `OCCLUSION_RECOVERY_FRACTION` de la caída antes
+ * del fin: o el gas se escapa (fuga) o el esfuerzo no cupo entero en la oclusión.
  */
 export function occlusionPressureSwing(
-  samples: readonly { t: number; paw: number }[],
-): { deltaCmH2O: number; peepTotCmH2O: number; minCmH2O: number; tMinS: number } | null {
-  if (samples.length < 2) return null;
-  let max = Number.NEGATIVE_INFINITY,
-    mejor: { deltaCmH2O: number; peepTotCmH2O: number; minCmH2O: number; tMinS: number } | null = null;
-  for (const s of samples) {
-    if (s.paw > max) max = s.paw;
-    if (!mejor || s.paw - max < mejor.deltaCmH2O) mejor = { deltaCmH2O: s.paw - max, peepTotCmH2O: max, minCmH2O: s.paw, tMinS: s.t };
+  samples: readonly Muestra[],
+  onset: OcclusionEffortOnset,
+): { deltaCmH2O: number; peepTotCmH2O: number; minCmH2O: number; tMinS: number; recuperada: boolean; tFinS: number } {
+  let min = Number.POSITIVE_INFINITY,
+    tMin = onset.tS,
+    tFin = samples.at(-1)?.t ?? onset.tS,
+    recuperada = false;
+  for (let k = onset.index; k < samples.length; k++) {
+    const p = limpia(onset.base, samples[k]!);
+    if (p < min) {
+      min = p;
+      tMin = samples[k]!.t;
+    } else if (p - min >= OCCLUSION_RECOVERY_FRACTION * (onset.pawCmH2O - min) && onset.pawCmH2O - min >= OCCLUSION_EFFORT_DROP_CMH2O) {
+      recuperada = true;
+      tFin = samples[k]!.t;
+      break;
+    }
   }
-  return mejor && -mejor.deltaCmH2O >= OCCLUSION_EFFORT_DROP_CMH2O ? mejor : null;
+  return { deltaCmH2O: min - onset.pawCmH2O, peepTotCmH2O: onset.pawCmH2O, minCmH2O: min, tMinS: tMin, recuperada, tFinS: tFin };
+}
+
+/**
+ * Salto de la Pva ocluida (cmH₂O en un solo paso por encima de los pasos vecinos), P. El músculo baja la presión de
+ * forma continua: aun un esfuerzo brusco (medio seno de 20 cmH₂O en 0,3 s) cambia su bajada entre pasos de 4 ms en
+ * centésimas. Una fuga o una desconexión que aparecen con la vía ocluida la bajan de golpe: la Y pasa a ser un divisor
+ * entre la vía aérea y el orificio (4,4 L/min a 10 cmH₂O con PEEP 5: ≈ 0,34 cmH₂O en un paso; desconexión: la PEEP
+ * entera). Sin esta comprobación la P0.1 sumaba el salto: 1,90–2,08 en lugar de 1,56 con la fuga, 5,8 con la desconexión.
+ */
+export const OCCLUSION_STEP_CMH2O = 0.1;
+
+/**
+ * true si la Pva ocluida, sin latido, baja de golpe en algún paso entre el inicio de la oclusión y `tHastaS`: un paso que
+ * cae `OCCLUSION_STEP_CMH2O` más que sus dos vecinos. Así se ve la fuga que empieza con la vía ya ocluida, aunque sea
+ * justo con el esfuerzo.
+ */
+export function occlusionPressureStep(samples: readonly Muestra[], onset: OcclusionEffortOnset, tHastaS: number): boolean {
+  const caida = (k: number): number => limpia(onset.base, samples[k - 1]!) - limpia(onset.base, samples[k]!);
+  for (let k = 2; k < samples.length && samples[k - 1]!.t <= tHastaS + 1e-9; k++) {
+    const vecinos = Math.max(caida(k - 1), k + 1 < samples.length ? caida(k + 1) : Number.NEGATIVE_INFINITY, 0);
+    if (caida(k) > vecinos + OCCLUSION_STEP_CMH2O) return true;
+  }
+  return false;
 }

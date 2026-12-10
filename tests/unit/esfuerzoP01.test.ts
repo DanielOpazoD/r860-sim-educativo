@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { EffortParams, VcSettings } from '../../src/domain/types';
+import { CARDIAC_REFERENCE } from '../../src/domain/mechanicsPresets';
+import type { EffortParams, PatientParams, VcSettings } from '../../src/domain/types';
 import { EffortGenerator } from '../../src/engine/effort';
-import type { Simulator } from '../../src/engine/simulator';
-import { SCENARIOS } from '../../src/scenarios';
+import { Simulator } from '../../src/engine/simulator';
+import { defaultInit, REFERENCE_PROFILE } from '../../src/profiles';
+import { findScenario, SCENARIOS } from '../../src/scenarios';
 import { humanReason } from '../../src/ui/humanize';
-import { BENCH_SETTINGS, benchSim } from '../helpers';
+import { BENCH_PATIENT, BENCH_SETTINGS, benchSim } from '../helpers';
 
 // P01-01 · el esfuerzo de cada escenario es coherente con su impulso. Telias et al. 2020 (C15): P0.1 ≤ 1,0 cmH₂O
 // identifica esfuerzo bajo (PTP esofágico ≤ 50 cmH₂O·s/min) y P0.1 > 3,5 esfuerzo alto (PTP ≥ 200). El P0.1 implícito es
@@ -62,7 +64,7 @@ function medirP01(sim: Simulator, esperaS = 5) {
 
 describe('P01-02 · la P0.1 medida con la vía ocluida es la del esfuerzo a 100 ms', () => {
   // El inicio del esfuerzo cae entre dos pasos del motor (fase 2,5013 s, no múltiplo de 4 ms): así se prueba también
-  // que el inicio se sitúa dentro del paso y no en la muestra anterior, que restaba hasta 0,06 cmH₂O.
+  // que el inicio se sitúa dentro del paso y no en la muestra anterior.
   const base: EffortParams = { enabled: true, amplitude: 8, ratePerMin: 15, tiS: 0.8, phaseS: 2.5013 };
   const casos = [
     // riseRelax: A·sin(πτ/2Ti) hasta el pico (effort.ts, riseRelaxPulse) → 8·sin(π·0,1/1,6) = 1,5607
@@ -75,7 +77,7 @@ describe('P01-02 · la P0.1 medida con la vía ocluida es la del esfuerzo a 100 
       ['A/C VC', BENCH_SETTINGS],
       ['CPAP/PS', PS],
     ] as const)
-      it(`${forma} de 8 cmH₂O y Ti 0,8 s en ${modo}: P0.1 ${esperada.toFixed(2)} ± 0,05`, () => {
+      it(`${forma} de 8 cmH₂O y Ti 0,8 s en ${modo}: P0.1 ${esperada.toFixed(2)} ± 0,005`, () => {
         const effort = { ...base, shape: forma };
         // La referencia también sale del generador del motor: así la cifra analítica y el perfil no pueden separarse.
         expect(new EffortGenerator(effort, 1).pmusAt(base.phaseS + 0.1)).toBeCloseTo(esperada, 6);
@@ -84,7 +86,9 @@ describe('P01-02 · la P0.1 medida con la vía ocluida es la del esfuerzo a 100 
         expect(h.kind).toBe('p01');
         expect(h.quality, String(h.reason)).toBe('valid');
         expect(h.values.p01!.quality).toBe('valid');
-        expect(Math.abs(h.values.p01!.value! - esperada)).toBeLessThanOrEqual(0.05);
+        // ± 0,005: sin prolongar la pendiente hasta la base, el inicio cae en la muestra anterior y la P0.1 sale hasta
+        // 0,06 baja.
+        expect(Math.abs(h.values.p01!.value! - esperada)).toBeLessThanOrEqual(0.005);
         // La medida lleva su hora y una oclusión corta: 100 ms desde el inicio del esfuerzo, no la espera máxima.
         expect(h.wallTimeMs).toBeGreaterThan(0);
         expect(h.actualDurationS!).toBeLessThan(5);
@@ -183,5 +187,231 @@ describe('P01-03 · ΔPocc del bloqueo espiratorio con esfuerzo', () => {
     expect(e.quality).toBe('valid');
     expect(e.values.dPocc!.quality).toBe('invalid');
     expect(e.values.dPocc!.reason).toBe('sinEsfuerzoDetectado');
+  });
+});
+
+// P01-04 … P01-08 · lo que también mueve la Pva ocluida (revisión de E-136). Cada caso dejaba una P0.1 o una ΔPocc
+// válida y falsa: el latido, una fuga, la espiración activa, un esfuerzo que ya venía en curso al ocluir. Ahora la
+// lectura vale sólo con el inicio del esfuerzo a la vista sobre una base estable y sin latido; si no, se invalida con
+// su motivo. «Nunca un falso válido»: o la cifra está cerca de la del músculo, o no se publica.
+
+/** Paciente de un escenario o caso con cambios, como lo arranca la app. */
+function escenario(
+  id: string,
+  cambios: { effort?: Partial<EffortParams>; patient?: Partial<PatientParams>; settings?: Partial<VcSettings> } = {},
+) {
+  const e = findScenario(id)!;
+  return new Simulator(
+    defaultInit({
+      patient: { ...e.patient, ...cambios.patient },
+      effort: { ...e.effort, ...cambios.effort },
+      sensors: { ...e.sensors },
+      settings: { ...defaultInit({}).settings, ...(e.settings ?? {}), ...cambios.settings },
+      initialV: e.initialV ?? 'equilibrium',
+    }),
+    REFERENCE_PROFILE,
+  );
+}
+
+/**
+ * Pide el bloqueo tras `antesMs`, avanza hasta su resultado y devuelve el dato (P0.1 o ΔPocc) con el Pmus del músculo en
+ * cada paso de la oclusión (para la referencia). `enLaOclusion` se llama una vez, `trasS` después de ocluir.
+ */
+function medirOclusion(
+  sim: Simulator,
+  kind: 'p01' | 'expHold',
+  {
+    duracionS = 5,
+    antesMs = 6_000,
+    trasS = 0,
+    enLaOclusion,
+  }: { duracionS?: number; antesMs?: number; trasS?: number; enLaOclusion?: (s: Simulator) => void } = {},
+) {
+  sim.run(antesMs);
+  const r = sim.command({ type: 'requestHold', kind, durationS: duracionS });
+  expect(r.accepted, r.reason).toBe(true);
+  const pmus: number[] = [];
+  let t0: number | null = null;
+  const fin = sim.simTimeMs + 60_000;
+  while (!sim.procedures.last[kind] && sim.simTimeMs < fin) {
+    sim.step();
+    if (sim.controller.phase !== 'holdExp') continue;
+    t0 ??= sim.simTimeMs;
+    pmus.push(sim.effort.pmusAt(sim.simTimeMs / 1000));
+    if (enLaOclusion && sim.simTimeMs - t0 >= trasS * 1000) {
+      enLaOclusion(sim);
+      enLaOclusion = undefined;
+    }
+  }
+  const res = sim.procedures.last[kind]!;
+  const dato = kind === 'p01' ? res.values.p01 : res.values.dPocc;
+  return { res, dato: dato!, pmus };
+}
+
+const A8: EffortParams = { enabled: true, amplitude: 8, ratePerMin: 15, tiS: 0.8, phaseS: 2.5013, shape: 'riseRelax' };
+const P01_A8 = new EffortGenerator(A8, 1).pmusAt(A8.phaseS + 0.1); // 1,5607
+const CON_LATIDO: PatientParams = { ...BENCH_PATIENT, cardiac: CARDIAC_REFERENCE };
+const CON_FUGA: PatientParams = { ...BENCH_PATIENT, leakLpmAt10: 4.4 };
+/** Motivos aceptables con latido: el inicio llegó antes de un ciclo cardíaco de base, o con el esfuerzo en curso. */
+const MOTIVOS_LATIDO = ['baseCortaAntesDelEsfuerzo', 'esfuerzoEnCursoAlOcluir'];
+
+describe('P01-04 · con latido la P0.1 se lee sin él, o no se publica', () => {
+  // Antes: el retroceso hasta el inicio cruzaba el latido anterior y la caída lo incluía (CC-08: 0,195 frente a 1,527;
+  // CC-06: 0,628 frente a 1,261), y el controlador y la publicación buscaban el inicio por separado (2 de 60 acababan en
+  // «duración insuficiente»). Error ≤ 0,05 o inválida con motivo, en todas las fases del latido.
+  it('banco con el latido de los casos (±0,45 cmH₂O, 80/min): 30 fases', () => {
+    let validas = 0;
+    for (let k = 0; k < 30; k++) {
+      const { dato } = medirOclusion(benchSim({ effort: { ...A8, phaseS: 2.5 + k * 0.025 }, patient: { ...CON_LATIDO } }), 'p01');
+      if (dato.quality === 'valid') {
+        validas++;
+        expect(Math.abs(dato.value! - P01_A8), `fase ${k}`).toBeLessThanOrEqual(0.05);
+      } else expect(MOTIVOS_LATIDO, `fase ${k}`).toContain(dato.reason);
+    }
+    expect(validas).toBeGreaterThanOrEqual(8);
+  });
+
+  it('CC-08 (EPOC, dos compartimentos, latido) sin variabilidad: 30 fases del esfuerzo', () => {
+    const e = findScenario('CC-08')!.effort!;
+    const referencia = new EffortGenerator({ ...e, variability: undefined }, 1).pmusAt(e.phaseS + 0.1);
+    let validas = 0;
+    for (let k = 0; k < 30; k++) {
+      const { dato } = medirOclusion(escenario('CC-08', { effort: { variability: undefined, phaseS: 0.3 + k * 0.09 } }), 'p01');
+      if (dato.quality === 'valid') {
+        validas++;
+        expect(Math.abs(dato.value! - referencia), `fase ${k}`).toBeLessThanOrEqual(0.05);
+      } else expect(MOTIVOS_LATIDO, `fase ${k}`).toContain(dato.reason);
+    }
+    expect(validas).toBeGreaterThanOrEqual(20);
+  });
+
+  it('un esfuerzo de 0,3 cmH₂O bajo el latido no se confunde con él: «sin esfuerzo detectado»', () => {
+    // Antes la caída del latido (0,9 de pico a pico) más la del esfuerzo pasaba el umbral y daba P0.1 ≈ 0,20 válida.
+    const { dato } = medirOclusion(escenario('CC-08', { effort: { variability: undefined, amplitude: 0.3 } }), 'p01');
+    expect(dato.quality).toBe('invalid');
+    expect(dato.reason).toBe('sinEsfuerzoDetectado');
+  });
+});
+
+describe('P01-05 · con fuga la presión ocluida baja sola: «fuga», no esfuerzo', () => {
+  const esFuga = (dato: { quality: string; reason: string | null; value: number | null }) => {
+    expect(dato.quality, `valor ${dato.value}`).toBe('invalid');
+    expect(dato.reason).toBe('fugaEnOclusion');
+  };
+  it('sin esfuerzo y con fuga de 4,4 L/min: ni P0.1 ni ΔPocc (banco, SC-22, CC-07)', () => {
+    esFuga(medirOclusion(benchSim({ patient: { ...CON_FUGA } }), 'p01').dato);
+    esFuga(medirOclusion(escenario('SC-22'), 'expHold', { duracionS: 6, antesMs: 4_000 }).dato);
+    esFuga(medirOclusion(escenario('CC-07'), 'expHold', { duracionS: 6, antesMs: 4_000 }).dato);
+    // La P0.1 de CC-07 se cierra a los 0,85 s, antes de un ciclo cardíaco de base: no se distingue la fuga del latido,
+    // pero tampoco se publica.
+    expect(medirOclusion(escenario('CC-07'), 'p01').dato.quality).toBe('invalid');
+    expect(humanReason('fugaEnOclusion')).toMatch(/fuga/);
+  });
+
+  it('esfuerzo de 8 cmH₂O con fuga en CPAP/PS: la P0.1 no sale válida (antes, 0,077 válida)', () => {
+    esFuga(medirOclusion(benchSim({ effort: A8, settings: { ...PS }, patient: { ...CON_FUGA } }), 'p01').dato);
+  });
+
+  it('fuga o desconexión que empiezan con la vía ya ocluida, antes del esfuerzo o con él: inválida', () => {
+    const fuga = (s: Simulator) => void s.command({ type: 'setPatient', params: { leakLpmAt10: 4.4 } });
+    const desconexion = (s: Simulator) => void s.command({ type: 'setPatient', params: { disconnected: true } });
+    // El esfuerzo empieza a 0,313 s de ocluir. Antes: 0,62 con la fuga previa, 1,90–2,08 con la fuga junto al esfuerzo y
+    // 5,8 con la desconexión, todas válidas.
+    for (const trasS of [0.05, 0.3, 0.32]) esFuga(medirOclusion(benchSim({ effort: A8 }), 'p01', { trasS, enLaOclusion: fuga }).dato);
+    for (const trasS of [0.2, 0.36]) esFuga(medirOclusion(benchSim({ effort: A8 }), 'p01', { trasS, enLaOclusion: desconexion }).dato);
+    // ΔPocc: fuga antes del esfuerzo (1 s) o durante su caída (4,6 s; el esfuerzo empieza a 4,5 s). Antes, −9,90 y −7,61.
+    const pacienteP0103 = { effort: { ...A8, ratePerMin: 12, phaseS: 2.5 } };
+    for (const trasS of [1, 4.6])
+      esFuga(medirOclusion(benchSim(pacienteP0103), 'expHold', { duracionS: 6, antesMs: 4_000, trasS, enLaOclusion: fuga }).dato);
+  });
+});
+
+describe('P01-06 · la Pva que sube antes de caer no es esfuerzo inspiratorio', () => {
+  it('espiración activa de 4 cmH₂O durante la oclusión: inválida (antes, 0,69–0,71 válida frente a 1,56)', () => {
+    let invalidas = 0;
+    for (let k = 0; k < 15; k++) {
+      const { dato } = medirOclusion(benchSim({ effort: { ...A8, phaseS: 2.5013 + k * 0.25, expAmplitude: 4 } }), 'p01');
+      // Con la espiración activa lejos del inicio la base está quieta y la P0.1 es la del esfuerzo; cuando cae dentro
+      // de la oclusión, la relajación del músculo espiratorio ya no puede pasar por P0.1.
+      if (dato.quality === 'valid') expect(Math.abs(dato.value! - P01_A8), `fase ${k}`).toBeLessThanOrEqual(0.005);
+      else {
+        invalidas++;
+        expect(['baseEnAscenso', 'baseCortaAntesDelEsfuerzo'], `fase ${k}`).toContain(dato.reason);
+      }
+    }
+    expect(invalidas).toBeGreaterThanOrEqual(4);
+    expect(humanReason('baseEnAscenso')).toMatch(/espiración activa/);
+  });
+});
+
+describe('P01-07 · ΔPocc: sólo con el esfuerzo entero a la vista, desde la PEEP total sin latido', () => {
+  it('la oclusión empieza con el esfuerzo en curso y no cabe otro: «esfuerzo en curso al ocluir»', () => {
+    // El mismo paciente que P01-03, con 3 s de oclusión: sólo cabe la segunda mitad del esfuerzo.
+    const { dato, pmus } = medirOclusion(benchSim({ effort: { ...A8, ratePerMin: 12, phaseS: 2.5 } }), 'expHold', {
+      duracionS: 3,
+      antesMs: 4_000,
+    });
+    expect(pmus[0]!).toBeGreaterThan(1); // de verdad empezó con el músculo contraído
+    expect(dato.quality).toBe('invalid');
+    expect(dato.reason).toBe('esfuerzoEnCursoAlOcluir');
+  });
+
+  it('el esfuerzo empieza al final y la oclusión termina antes de que la Pva vuelva: «la presión no volvió»', () => {
+    // El esfuerzo empieza a 2,6 s de ocluir y la oclusión dura 3: el mínimo visto (≈ −5,6) no es el pico del músculo (8).
+    const { dato } = medirOclusion(benchSim({ effort: { ...A8, ratePerMin: 12, phaseS: 0.6 } }), 'expHold', {
+      duracionS: 3,
+      antesMs: 4_000,
+    });
+    expect(dato.quality).toBe('invalid');
+    expect(dato.reason).toBe('presionNoRecuperada');
+  });
+
+  it('SC-20 (variabilidad) y CC-08 (latido): la ΔPocc es el pico del músculo en esa oclusión', () => {
+    for (const sim of [escenario('SC-20'), escenario('CC-08')]) {
+      const { dato, pmus } = medirOclusion(sim, 'expHold', { duracionS: 6, antesMs: 4_000 });
+      // Referencia: el pico del esfuerzo que empieza dentro de la oclusión (el primero que sube desde el reposo).
+      const k = pmus.findIndex((p, i) => i > 0 && pmus[i - 1]! <= 1e-3 && p > 1e-3);
+      expect(k).toBeGreaterThan(0);
+      const pico = Math.max(...pmus.slice(k, k + 500));
+      expect(dato.quality, String(dato.reason)).toBe('valid');
+      expect(Math.abs(dato.value! + pico)).toBeLessThanOrEqual(0.05);
+    }
+  });
+});
+
+describe('P01-08 · circuito, espera y fin de la maniobra', () => {
+  it('con compliance de circuito la P0.1 es la del músculo por 1/(1 + Cc·E): la caída se reparte con el circuito', () => {
+    // Con 2 mL/cmH₂O y E = 20 cmH₂O/L: 1,5607/1,04 = 1,5007. No es un error de la lectura: es lo que la Pva ve.
+    const { dato } = medirOclusion(benchSim({ effort: A8, patient: { ...BENCH_PATIENT, circuitComplianceLPerCmH2O: 0.002 } }), 'p01');
+    expect(dato.quality).toBe('valid');
+    expect(Math.abs(dato.value! - P01_A8 / (1 + 0.002 / 0.05))).toBeLessThanOrEqual(0.005);
+  });
+
+  it('tras la P0.1 la respiración siguiente es la del paciente: espontánea en CPAP/PS, asistida en A/C con disparo', () => {
+    for (const [settings, tipo] of [
+      [{ ...PS }, 'spontaneous'],
+      [{ ...BENCH_SETTINGS, assistControl: true }, 'assisted'],
+    ] as const) {
+      const sim = benchSim({ effort: A8, settings });
+      const { dato } = medirOclusion(sim, 'p01');
+      expect(dato.quality).toBe('valid');
+      const n = sim.breaths.length;
+      while (sim.breaths.length === n) sim.step();
+      expect(sim.breaths[n]!.type).toBe(tipo);
+    }
+  });
+
+  it('si el paciente dispara antes de que el flujo se anule en 3 espiraciones, la P0.1 se rechaza con motivo', () => {
+    // Taquipnea de 70/min en CPAP/PS: cada espiración termina por disparo antes de 0,5 s, sin flujo casi nulo.
+    const sim = benchSim({ effort: { ...A8, ratePerMin: 70, tiS: 0.3 }, settings: { ...PS } });
+    sim.run(6_000);
+    expect(sim.command({ type: 'requestHold', kind: 'p01', durationS: 5 }).accepted).toBe(true);
+    const n = sim.breaths.length;
+    while (!sim.procedures.last.p01 && sim.simTimeMs < 30_000) sim.step();
+    const r = sim.procedures.last.p01!;
+    expect(r.phase).toBe('invalid');
+    expect(r.reason).toMatch(/en 3 espiraciones: P0\.1 no elegible/);
+    expect(sim.breaths.length - n).toBe(3);
+    expect(sim.procedures.current).toBeNull();
   });
 });
