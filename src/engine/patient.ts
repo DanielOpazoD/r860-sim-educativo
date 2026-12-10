@@ -76,7 +76,10 @@ export const LEAK_ORIFICE_EXPONENT = 0.56;
  * con P0 = 0 la PL de reposo es entonces +3. Origen: P, propuesta del simulador entre los ≈ −5 de un adulto erguido a
  * volumen de reposo (libro de texto) y la subida de la presión pleural en decúbito; no se calibra con pacientes (E-135).
  * Límite declarado: en el paciente crítico en decúbito la Pes teleespiratoria medida suele ser mayor (peso del
- * mediastino, presión abdominal), y con una pared lineal y este valor la PL teleespiratoria del modelo no sale negativa.
+ * mediastino, presión abdominal), y con una pared lineal, este valor y P0 = 0 la PL teleespiratoria del modelo no sale
+ * negativa. En rigor es la Pes en el origen de volumen (V = 0), que es la relajación del sistema sólo con P0 = 0: con
+ * P0 < 0 la relajación queda −P0·Crs por encima, donde la Pes ya es −3 − P0·Crs/Ccw. Así representa CC-09 la pleura de
+ * reposo alta del obeso mórbido sin tocar esta constante (E-138).
  */
 export const PES_OFFSET_CMH2O = -3;
 
