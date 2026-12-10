@@ -86,7 +86,7 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await expect(page.locator('#app-dialog')).toBeHidden();
     await expect(page.locator('#workspace')).not.toHaveClass(/teacher-hidden/);
     await expect(page.locator('[data-instructor="case"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(8);
+    await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(9);
   });
   test('el diálogo de personalización cierra con Escape y devuelve el foco', async ({ page }) => {
     await open(page);

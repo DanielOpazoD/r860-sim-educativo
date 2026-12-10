@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { Simulator } from '../../src/engine/simulator';
+import { esophagealPressure } from '../../src/engine/patient';
 import { REFERENCE_PROFILE, defaultInit } from '../../src/profiles';
 import { SCENARIOS, findScenario, type Scenario } from '../../src/scenarios';
 import {
@@ -10,6 +11,7 @@ import {
   diagnosticoPendiente,
   evaluateCase,
   mecanicaOculta,
+  pesPlAlAbrir,
   respuestaJuzgada,
   type CaseContext,
   type CaseResult,
@@ -211,8 +213,8 @@ const numeros = (texto: string): number[] => [...texto.matchAll(/\d+(?:[.,]\d+)?
 
 describe('CAS-PIS · cada criterio tiene una pista que no da la cifra de la solución', () => {
   const casos = SCENARIOS.filter((s) => s.clinical);
-  it('los ocho casos, con una pista por criterio (y por respuesta en los de diagnóstico)', () => {
-    expect(casos).toHaveLength(8);
+  it('los nueve casos, con una pista por criterio (y por respuesta en los de diagnóstico)', () => {
+    expect(casos).toHaveLength(9);
     for (const sc of casos) {
       for (const cr of sc.clinical!.criteria) expect(cr.hint?.trim().length ?? 0, `${sc.id}/${cr.id}`).toBeGreaterThan(10);
       if (sc.clinical!.kind !== 'ajuste') expect(sc.clinical!.answerHint?.trim().length ?? 0, sc.id).toBeGreaterThan(10);
@@ -598,6 +600,123 @@ describe('CAS-08 · ciclado tardío', () => {
   });
 });
 
+describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
+  /** Bloqueo espiratorio y después inspiratorio, como lo pide el caso; con `ajuste`, tras 30 s con él. */
+  const medir = (ajuste?: Record<string, number>) => {
+    const k = caso('CC-09');
+    if (ajuste) {
+      k.ajustar(ajuste);
+      k.correr(30_000);
+    }
+    k.bloqueo('expHold');
+    k.bloqueo('inspHold');
+    const e = k.sim.procedures.last.expHold!;
+    const i = k.sim.procedures.last.inspHold!;
+    const v = (h: typeof e, key: string): number => h.values[key]!.value!;
+    return {
+      k,
+      pesEe: v(e, 'pesEe'),
+      plEe: v(e, 'plEe'),
+      pplat: v(i, 'pplat'),
+      dp: v(i, 'driving'),
+      cstat: v(i, 'cstat') * 1000,
+      pesPlat: v(i, 'pesPlat'),
+      plPlat: v(i, 'plPlat'),
+      dPl: v(i, 'deltaPl'),
+      ok: (id: string) => k.resultado().criteria.find((c) => c.id === id)!.ok,
+    };
+  };
+  it('la viñeta: Pplat ≈ 32 con PL de meseta < 20 y PL teleespiratoria < 0 (Pes,ee ≈ 17); sin tocar nada no se resuelve', () => {
+    const m = medir();
+    expect(m.pplat).toBeGreaterThan(30.5);
+    expect(m.pplat).toBeLessThan(33.5);
+    expect(m.pplat).toBeCloseTo(32.4, 0);
+    expect(m.plPlat).toBeLessThan(20);
+    expect(m.plPlat).toBeCloseTo(18.2, 0);
+    expect(m.plEe).toBeLessThan(0);
+    expect(m.plEe).toBeCloseTo(-3.2, 0);
+    expect(m.pesEe).toBeCloseTo(17.3, 0);
+    expect(m.dPl).toBeCloseTo(10.3, 0);
+    expect(m.dp).toBeCloseTo(18.3, 0);
+    expect(m.cstat).toBeCloseTo(22, 0);
+    // La pared se lleva el 44 % de la presión motriz: ΔPes/ΔP = Crs/Ccw.
+    expect((m.pesPlat - m.pesEe) / m.dp).toBeCloseTo(0.44, 2);
+    // Con la pleura de reposo alta la PL de meseta directa (Pplat − Pes de la meseta = PL,ee + ΔPL) es mucho menor.
+    expect(m.pplat - m.pesPlat).toBeCloseTo(7.1, 1);
+    expect(m.pplat - m.pesPlat).toBeCloseTo(m.plEe + m.dPl, 6);
+    expect(phEq(m.k)).toBeCloseTo(7.39, 2);
+    expect(m.k.sim.frame().truth.circ!.cardiacOutputLMin).toBeCloseTo(5.4, 1);
+    const r = m.k.resultado();
+    expect(r.criteria.map((c) => [c.id, c.ok])).toEqual([
+      ['plee', false],
+      ['plplat', true],
+      ['vt', true],
+    ]);
+    expect(r.passed).toBe(false);
+  });
+  it('la pleura de reposo alta sale de P0: en el volumen de relajación del sistema la Pes es ≈ 11,1 (Behazin: 12,5 ± 3,9)', () => {
+    const p = findScenario('CC-09')!.patient;
+    const ccw = p.circulation!.chestWallComplianceL!;
+    expect(esophagealPressure(-p.p0 * p.crs, ccw, 0)).toBeCloseTo(11.1, 1);
+    expect(p.crs / ccw).toBeCloseTo(0.44, 2);
+  });
+  it('subir la PEEP a 22 lo resuelve: PL,ee ≈ +1,3 y PL de meseta ≈ 22,7 con Pplat ≈ 40; la mecánica no cambia y el gasto baja poco', () => {
+    const m = medir({ peep: 22 });
+    expect(m.plEe).toBeGreaterThan(0);
+    expect(m.plEe).toBeCloseTo(1.3, 0);
+    expect(m.plPlat).toBeCloseTo(22.7, 0);
+    expect(m.plPlat).toBeLessThan(25);
+    expect(m.pplat).toBeCloseTo(40.4, 0);
+    expect(m.cstat).toBeCloseTo(22, 0);
+    expect(m.dp).toBeCloseTo(18.3, 0);
+    expect(m.k.sim.frame().truth.circ!.cardiacOutputLMin).toBeCloseTo(5.0, 1);
+    expect(m.k.resultado().passed).toBe(true);
+    // Con 20 la PL,ee apenas llega a 0.
+    expect(medir({ peep: 20 }).plEe).toBeCloseTo(0.2, 0);
+  });
+  it('bajar el VT sin tocar la PEEP no lo resuelve: la meseta baja de 30 pero la PL,ee sigue negativa, y sube la PaCO₂', () => {
+    const m = medir({ vt: 0.3 });
+    expect(m.pplat).toBeLessThan(30);
+    expect(m.pplat).toBeCloseTo(27.7, 0);
+    expect(m.plEe).toBeCloseTo(-3.2, 0);
+    expect(m.ok('plee')).toBe(false);
+    expect(m.ok('vt')).toBe(false);
+    expect(m.k.resultado().passed).toBe(false);
+    expect(m.k.gas.paco2Target!).toBeGreaterThan(71);
+    expect(m.k.gas.paco2Target!).toBeLessThan(75);
+    expect(phEq(m.k)).toBeCloseTo(7.2, 1);
+    // Con la PEEP bien puesta, bajar el VT tampoco: el criterio pide no bajar de 6 mL/kg.
+    const ambos = medir({ vt: 0.3, peep: 22 });
+    expect(ambos.ok('plee')).toBe(true);
+    expect(ambos.ok('vt')).toBe(false);
+    expect(ambos.k.resultado().passed).toBe(false);
+  });
+  it('subir la PEEP de más no lo resuelve: con 27 la PL de meseta pasa de 25', () => {
+    const m = medir({ peep: 27 });
+    expect(m.plEe).toBeGreaterThan(0);
+    expect(m.plPlat).toBeGreaterThan(25);
+    expect(m.ok('plplat')).toBe(false);
+    expect(m.k.resultado().passed).toBe(false);
+    expect(medir({ peep: 28 }).plPlat).toBeCloseTo(26, 0);
+  });
+  it('los bloqueos tienen que ser posteriores al último ajuste', () => {
+    const k = caso('CC-09');
+    k.ajustar({ peep: 22 });
+    k.correr(30_000);
+    k.bloqueo('expHold');
+    k.bloqueo('inspHold');
+    expect(k.resultado().passed).toBe(true);
+    k.ajustar({ rr: 22 });
+    k.correr(5_000);
+    expect(
+      k
+        .resultado()
+        .criteria.filter((c) => !c.ok)
+        .map((c) => c.id),
+    ).toEqual(['plee', 'plplat']);
+  });
+});
+
 // CAS-AUD · atajos que la auditoría encontró para «resolver» un caso de sincronía sin resolverlo.
 describe('CAS-AUD · los casos de sincronía no se resuelven con atajos', () => {
   const tras = (id: string, cambios: Partial<VcSettings>, ms = 65_000) => {
@@ -681,8 +800,8 @@ describe('CAS-SOL · la solución que muestra el desarrollo resuelve el caso', (
 
 describe('CAS-SOL · en un caso mixto, el ajuste correcto no basta: también hay que nombrar el problema', () => {
   const mixtos = SCENARIOS.filter((s) => s.clinical?.kind === 'mixto');
-  it('CC-02, CC-06, CC-07 y CC-08 son mixtos', () => {
-    expect(mixtos.map((s) => s.id)).toEqual(['CC-02', 'CC-06', 'CC-07', 'CC-08']);
+  it('CC-02, CC-06, CC-07, CC-08 y CC-09 son mixtos', () => {
+    expect(mixtos.map((s) => s.id)).toEqual(['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09']);
   });
   for (const sc of mixtos)
     it(`${sc.id}: con la solución aprueba la respuesta correcta y no aprueba ninguna equivocada`, () => {
@@ -726,15 +845,15 @@ describe('CAS-SOL · en un caso mixto, el ajuste correcto no basta: también hay
 
 describe('CAS-DIA · los casos piden nombrar el problema y sus títulos no lo nombran', () => {
   const casos = SCENARIOS.filter((s) => s.clinical);
-  it('cinco de ocho casos evalúan el diagnóstico (antes, uno: CC-01)', () => {
+  it('seis de nueve casos evalúan el diagnóstico (antes, uno: CC-01)', () => {
     const conDiagnostico = casos.filter((s) => s.clinical!.kind !== 'ajuste' && (s.clinical!.options?.length ?? 0) > 1);
-    expect(conDiagnostico.map((s) => s.id)).toEqual(['CC-01', 'CC-02', 'CC-06', 'CC-07', 'CC-08']);
-    expect(casos).toHaveLength(8);
+    expect(conDiagnostico.map((s) => s.id)).toEqual(['CC-01', 'CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09']);
+    expect(casos).toHaveLength(9);
   });
   // Lo que el alumno lee antes de responder: título, tema, descripción, viñeta y objetivo.
   const NOMBRES =
-    /atrap|auto-?PEEP|PEEP intr|hiperinfl|inefectiv|no disparan|autodisparo|ciclad[oa] (tard|precoz)|asincron|doble disparo|fuga|sincron/i;
-  for (const id of ['CC-02', 'CC-06', 'CC-07', 'CC-08'])
+    /atrap|auto-?PEEP|PEEP intr|hiperinfl|inefectiv|no disparan|autodisparo|ciclad[oa] (tard|precoz)|asincron|doble disparo|fuga|sincron|colaps|atelect|se cierra|sobredist|PL teleespiratoria (es |queda )?negativa/i;
+  for (const id of ['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09'])
     it(`${id}: título, tema, descripción, viñeta y objetivo no nombran el problema`, () => {
       const sc = findScenario(id)!;
       const c = sc.clinical!;
@@ -789,6 +908,17 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
     expect(minuto.length).toBeLessThan(k.sim.frame().truth.effort.ratePerMin);
     const ti = minuto.reduce((a, b) => a + b.tInspS, 0) / minuto.length;
     expect(ti - k.sim.frame().truth.effort.tiS).toBeGreaterThan(0.5);
+  });
+  it('CC-09: sin PEEP intrínseca que sume a la meseta, y con PEEP 10 la PL teleespiratoria se hunde más (≈ −5,5)', () => {
+    const k = caso('CC-09');
+    k.bloqueo('expHold');
+    expect(k.sim.procedures.last.expHold!.values.peepTot!.value!).toBeCloseTo(14.1, 1);
+    expect(k.sim.frame().truth.peepiEndExp).toBeLessThan(0.3);
+    expect(k.sim.frame().truth.effort.enabled).toBe(false);
+    k.ajustar({ peep: 10 });
+    k.correr(30_000);
+    k.bloqueo('expHold');
+    expect(k.sim.procedures.last.expHold!.values.plEe!.value!).toBeCloseTo(-5.5, 0);
   });
   it('CC-07: las respiraciones de más no las pide nadie (sin esfuerzo en el modelo) y la fuga supera el umbral', () => {
     const k = caso('CC-07');
@@ -870,6 +1000,17 @@ describe('CAS-SOL · el desarrollo muestra la solución en una tabla', () => {
     expect(cc05['Espacio muerto']).toMatch(/^vía aérea 200 mL · fracción alveolar 0,12 · VD\/VT 0,\d\d$/);
     expect(cc05['Presión crítica (limitación al flujo)']).toBeUndefined();
     expect(Object.keys(cc05)).not.toContain('Distensibilidad');
+    // La pared y la pleura de reposo, sólo donde el caso las cambia (CC-09).
+    expect(Object.keys(cc05)).not.toContain('Pared torácica y pleura (modelo)');
+    expect(verdad('CC-09')['Pared torácica y pleura (modelo)']).toBe('50 mL/cmH₂O · Pes en reposo 11,1 cmH₂O');
+  });
+  it('CC-09 enciende la curva Pes/PL al abrirse, sin tocar la preferencia; los demás escenarios siguen la elegida', () => {
+    expect(pesPlAlAbrir(findScenario('CC-09')!.clinical, undefined)).toBe(true);
+    expect(pesPlAlAbrir(findScenario('CC-09')!.clinical, false)).toBe(true);
+    for (const sc of SCENARIOS.filter((s) => s.id !== 'CC-09')) {
+      expect(pesPlAlAbrir(sc.clinical, undefined), sc.id).toBe(false);
+      expect(pesPlAlAbrir(sc.clinical, true), sc.id).toBe(true);
+    }
   });
   it('CC-04: los pasos dicen el camino (5 → 20 → 11) y la tabla, la PEEP final', () => {
     const sc = findScenario('CC-04')!;

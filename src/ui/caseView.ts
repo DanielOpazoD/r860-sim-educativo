@@ -7,6 +7,8 @@ import type { SettingRule } from '../domain/settingRules';
 import type { SettingsKey, VcSettings, VentMode } from '../domain/types';
 import { formatTexto as f } from '../domain/units';
 import { DEFAULT_GAS } from '../engine/gasExchange';
+import { DEFAULT_CIRCULATION } from '../engine/circulation';
+import { esophagealPressure } from '../engine/patient';
 import type { EngineFrame } from '../engine/simulator';
 import type { CaseStep, ClinicalCase, Scenario } from '../scenarios';
 import type { CaseResult } from './caseEvaluation';
@@ -228,8 +230,8 @@ function fila(label: string, valor: string): HTMLElement {
 
 /**
  * Lo que el modelo sabía y el alumno no veía: sólo con la solución a la vista. Además de la mecánica, la variable que enseña el caso
- * cuando el modelo la tiene: el espacio muerto (CC-03, CC-05 y los EPOC) y la presión crítica de la limitación al flujo
- * (CC-02, CC-06). Con coma decimal: es texto del caso, no el monitor.
+ * cuando el modelo la tiene: el espacio muerto (CC-03, CC-05 y los EPOC), la presión crítica de la limitación al flujo
+ * (CC-02, CC-06) y la pared con la pleura de reposo (CC-09). Con coma decimal: es texto del caso, no el monitor.
  */
 function verdad(frame: EngineFrame | null): HTMLElement | null {
   if (!frame) return null;
@@ -247,6 +249,14 @@ function verdad(frame: EngineFrame | null): HTMLElement | null {
     fila('Auto-PEEP verdadera', `${f(t.peepiEndExp, 1)} cmH₂O`),
   ];
   if (p.efl) filas.push(fila('Presión crítica (limitación al flujo)', `${f(p.efl.pcrit, 0)} cmH₂O`));
+  // La pared y la pleura de reposo, cuando el caso las cambia (CC-09): la Pes en el volumen de relajación del sistema.
+  if (!s && (p.p0 !== 0 || t.chestWallL !== DEFAULT_CIRCULATION.chestWallComplianceL))
+    filas.push(
+      fila(
+        'Pared torácica y pleura (modelo)',
+        `${f(t.chestWallL * 1000, 0)} mL/cmH₂O · Pes en reposo ${f(esophagealPressure(-p.p0 * p.crs, t.chestWallL, 0), 1)} cmH₂O`,
+      ),
+    );
   const gp = p.gas;
   if (gp && (gp.deadspaceL !== undefined || gp.alveolarDeadspaceFrac !== undefined)) {
     const via = (gp.deadspaceL ?? DEFAULT_GAS.deadspaceL) * 1000;
