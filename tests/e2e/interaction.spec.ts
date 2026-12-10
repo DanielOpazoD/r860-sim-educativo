@@ -658,14 +658,14 @@ test.describe('CUR · medir sobre la curva congelada', () => {
     await cursor.focus();
     for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
     const etiqueta = page.locator('#inspector-label');
-    await expect(etiqueta).toContainText('Paw');
+    await expect(etiqueta).toContainText('Pva');
     await expect(etiqueta).toContainText('Ti/Δt');
     await expect(etiqueta).toContainText('τesp');
     const lectura = (await etiqueta.textContent()) ?? '';
     await expect(cursor).toHaveAttribute('aria-valuetext', lectura);
     await expect(page.locator('#cursor-b-slider')).toHaveAttribute('aria-valuetext', lectura);
     await mover(page, '#history-slider', 0);
-    await expect(etiqueta).toContainText('Paw');
+    await expect(etiqueta).toContainText('Pva');
     await expect(etiqueta).not.toHaveText(lectura);
   });
 
@@ -676,7 +676,7 @@ test.describe('CUR · medir sobre la curva congelada', () => {
     const donde = { x: caja.width * 0.5, y: caja.height * 0.3 };
     if (info.project.use.hasTouch) await lienzo.tap({ position: donde });
     else await lienzo.click({ position: donde });
-    await expect(page.locator('#inspector-label')).toContainText('Paw');
+    await expect(page.locator('#inspector-label')).toContainText('Pva');
   });
 
   test('recorrer la historia desplaza la ventana en el tiempo', async ({ page }) => {

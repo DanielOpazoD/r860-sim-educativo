@@ -530,11 +530,11 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
   function updateCursorReadout(): void {
     if (cursorTime === null) return;
     const a = nearestSample(frozenPoints, cursorTime) as Point;
-    const parts = [`A · t ${f(a[0], 2)} s · Paw ${f(a[1], 1)} · Flujo ${f(a[2], 1)} · V ${f(a[3], 0)}`];
+    const parts = [`A · t ${f(a[0], 2)} s · Pva ${f(a[1], 1)} · Flujo ${f(a[2], 1)} · V ${f(a[3], 0)}`];
     if (cursorTimeB !== null) {
       const b = nearestSample(frozenPoints, cursorTimeB) as Point;
       const m = cursorMeasurements(a, b);
-      parts.push(`B · t ${f(b[0], 2)} s · Paw ${f(b[1], 1)} · Flujo ${f(b[2], 1)} · V ${f(b[3], 0)}`);
+      parts.push(`B · t ${f(b[0], 2)} s · Pva ${f(b[1], 1)} · Flujo ${f(b[2], 1)} · V ${f(b[3], 0)}`);
       parts.push(`ΔP ${f(m.deltaP, 1)} cmH₂O · Ti/Δt ${f(m.deltaT, 2)} s · τesp ${m.tauExp === null ? '—' : f(m.tauExp, 2) + ' s'}`);
     }
     const lectura = parts.join('  |  ');

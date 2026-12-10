@@ -59,7 +59,7 @@ export function autoPeepFigure(): string {
     `<rect x="${h0}" y="18" width="${h1 - h0}" height="302" fill="${D.peepi}" opacity=".10"/>` +
     texto(h0 + 6, 14, 'Bloqueo espiratorio: válvulas cerradas', D.peepi, 'font-weight="600"') +
     // Ejes y rótulos de cada curva.
-    texto(8, yP(30), 'Paw', D.formula) +
+    texto(8, yP(30), 'Pva', D.formula) +
     texto(8, yF(40), 'Flujo', D.formula) +
     `<line x1="${i1 - 20}" y1="${yP(0)}" x2="${W - 10}" y2="${yP(0)}" stroke="${D.eje}" stroke-width="1"/>` +
     `<line x1="${i1 - 20}" y1="${yF(0)}" x2="${W - 10}" y2="${yF(0)}" stroke="${D.eje}" stroke-width="1"/>` +
