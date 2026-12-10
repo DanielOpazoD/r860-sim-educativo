@@ -319,7 +319,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'Con flujo constante, Paw = PEEP + R·Q + VT/C. El bloqueo inspiratorio detiene el flujo: lo que cae de Ppico a Pplat es la carga resistiva y lo que queda sobre la PEEP es la elástica. La resistencia medida es de ≈ 28 cmH₂O·s/L —su vía aérea, 25, más el tubo de 8,0 mm, que pesa más cuanto mayor es el flujo—, casi el triple del banco de referencia, con compliance normal (50 mL/cmH₂O). El bloqueo da una Cstat de ≈ 44 porque resta la PEEP programada y no la total: la meseta incluye una PEEP intrínseca de ≈ 1,2 cmH₂O, y restando la PEEP total la Cstat vuelve a ≈ 50. En la cabecera, el siguiente paso es buscar la causa: aspirar secreciones, revisar el tubo y valorar broncoespasmo.',
+        'Con flujo constante, Pva = PEEP + R·Q + VT/C. El bloqueo inspiratorio detiene el flujo: lo que cae de Ppico a Pplat es la carga resistiva y lo que queda sobre la PEEP es la elástica. La resistencia medida es de ≈ 28 cmH₂O·s/L —su vía aérea, 25, más el tubo de 8,0 mm, que pesa más cuanto mayor es el flujo—, casi el triple del banco de referencia, con compliance normal (50 mL/cmH₂O). El bloqueo da una Cstat de ≈ 44 porque resta la PEEP programada y no la total: la meseta incluye una PEEP intrínseca de ≈ 1,2 cmH₂O, y restando la PEEP total la Cstat vuelve a ≈ 50. En la cabecera, el siguiente paso es buscar la causa: aspirar secreciones, revisar el tubo y valorar broncoespasmo.',
       solution: {
         steps: [{ kind: 'bloqueo', which: 'inspHold', note: 'la meseta queda normal: lo que separa la pico de la meseta es resistivo' }],
       },
