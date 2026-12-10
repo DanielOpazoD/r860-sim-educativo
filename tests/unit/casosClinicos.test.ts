@@ -169,6 +169,7 @@ describe('CAS-PIS · cada criterio tiene una pista que no da la cifra de la solu
     const r = evaluateCase(sc.clinical!, ctx, null);
     expect(r.passed).toBe(false);
     expect(r.criteria.map((x) => x.hint)).toEqual(sc.clinical!.criteria.map((cr) => cr.hint));
+    expect(r.criteria.filter((x) => !x.ok).every((x) => typeof x.hint === 'string' && x.hint.length > 10)).toBe(true);
     expect(JSON.stringify(ctx)).toBe(antes);
     expect(localStorage.getItem(CASES_KEY)).toBeNull();
   });
