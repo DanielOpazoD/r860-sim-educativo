@@ -12,7 +12,20 @@ export interface Discontinuity {
 }
 
 export type MainToEngine =
-  | { type: 'init'; init: SimulatorInit; speed: number; running: boolean; autopauseAtMs?: number; warmUp?: boolean; scenario?: Scenario }
+  | {
+      type: 'init';
+      init: SimulatorInit;
+      speed: number;
+      running: boolean;
+      autopauseAtMs?: number;
+      /**
+       * Pausas automáticas siguientes, en orden creciente: tras la primera, el reloj vuelve a pararse en cada una. Sirve para
+       * capturas deterministas de algo que hay que pedir con la simulación parada (un bloqueo) y mirar después.
+       */
+      autopauseThenMs?: number[];
+      warmUp?: boolean;
+      scenario?: Scenario;
+    }
   | { type: 'command'; id: number; cmd: Command; actor: Actor }
   | { type: 'control'; action: 'pause' | 'resume'; reason: string }
   | { type: 'setSpeed'; speed: number }
