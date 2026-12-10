@@ -34,6 +34,7 @@ export const COMMAND_IDS = [
   // procedimientos
   'inspiratory',
   'expiratory',
+  'p01',
   'closeHold',
   'runHold',
   'cancelHold',
@@ -113,6 +114,7 @@ export const PALETTE_COMMANDS: readonly PaletteEntry[] = [
   { id: 'scenarios', label: 'Elegir caso clínico', keywords: 'casos clínicos práctica simulación escenario catálogo' },
   { id: 'inspiratory', label: 'Bloqueo inspiratorio', keywords: 'pausa pplat meseta' },
   { id: 'expiratory', label: 'Bloqueo espiratorio', keywords: 'autopeep peep intrinseca' },
+  { id: 'p01', label: 'P0.1 · presión de oclusión', keywords: 'p01 impulso drive oclusión esfuerzo pocc' },
   { id: 'exam', label: 'Modo examen', keywords: 'evaluación estimaciones' },
   { id: 'session', label: 'Sesión y archivos', keywords: 'guardar importar exportar' },
   { id: 'exportSession', label: 'Exportar sesión', keywords: 'json archivo descargar' },

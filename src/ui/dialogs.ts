@@ -30,6 +30,7 @@ export const toolsHTML = (): string =>
   `<div class="tools-grid">${[
     ['inspiratory', 'Bloqueo inspiratorio', 'Mide Pplat y estima Cstat cuando la meseta es válida.'],
     ['expiratory', 'Bloqueo espiratorio', 'Mide la presión total al final de la espiración y la PEEPi.'],
+    ['p01', 'P0.1', 'Ocluye la vía y mide cuánto cae la presión en los primeros 100 ms del esfuerzo: el impulso respiratorio.'],
     ['manual', 'Respiración manual', 'Solicita una respiración obligatoria adicional durante la espiración.'],
     ['mechanics', 'Mecánica respiratoria', 'Consulta la última maniobra, su calidad y su hora.'],
   ]

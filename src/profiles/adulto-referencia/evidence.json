@@ -1811,10 +1811,11 @@
       "status": "D (el procedimiento existe en el equipo, R21; definición de la P0.1 a 100 ms y sus franjas, C15; definición de la ΔPocc, C20) / P (secuencia de oclusión, umbrales de detección, espera máxima, y alarmas no habilitadas durante la maniobra: las del bloqueo espiratorio)",
       "source": "R21, C15, C20",
       "locator": "URM SW10 7-10 «Measuring P 0.1» (existencia; página no leída); Telias 2020, resumen; Bertoni 2019, resumen",
-      "implemented": "src/engine/breathAnalysis.ts (occlusionEffortOnset, readP01, occlusionPressureSwing); src/engine/controller.ts (vigilarOclusionP01, vigilarEsfuerzoOcluido, reanudarTrasP01); src/engine/procedures.ts (finishP01, dPocc); src/engine/ventilatorConstants.ts (P01_FLUJO_OCLUSION_LPS, P01_ESPIRACION_MIN_S, P01_ESPIRACIONES_MAX); src/profiles/adulto-referencia/settings.ts (P01_RULE)",
+      "implemented": "src/engine/breathAnalysis.ts (occlusionEffortOnset, readP01, occlusionPressureSwing); src/engine/controller.ts (vigilarOclusionP01, vigilarEsfuerzoOcluido, reanudarTrasP01); src/engine/procedures.ts (finishP01, dPocc); src/engine/ventilatorConstants.ts (P01_FLUJO_OCLUSION_LPS, P01_ESPIRACION_MIN_S, P01_ESPIRACIONES_MAX); src/profiles/adulto-referencia/settings.ts (P01_RULE); src/ui/holdPanel.ts; src/ui/help.ts (procedure.p01)",
       "tests": [
         "tests/unit/esfuerzoP01.test.ts (P01-02)",
-        "tests/unit/esfuerzoP01.test.ts (P01-03)"
+        "tests/unit/esfuerzoP01.test.ts (P01-03)",
+        "tests/e2e/interaction.spec.ts (P01-E)"
       ]
     }
   ]
