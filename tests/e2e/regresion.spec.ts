@@ -29,6 +29,12 @@ const paleta = (texto: string) => async (page: Page) => {
   await page.locator('#palette-input').fill(texto);
   await page.locator('#palette-input').press('Enter');
 };
+/** La práctica «Reconocer curvas» abierta en el panel, con una respuesta elegida (fuera de ESTADOS: VR-02 lee sus llaves). */
+const practicaCurvas = async (page: Page) => {
+  await page.locator('[data-instructor="case"]').click();
+  await page.locator('#instructor-case [data-action="curves"]').click();
+  await page.locator('#instructor-case [data-curva="autodisparo"]').click();
+};
 const ESTADOS: Estado[] = [
   { id: 'curvas', escenario: 'SC-13', ms: 16_000, movil: true },
   { id: 'datos-grandes', escenario: 'SC-13', ms: 16_000, pasos: ['[data-view="basic"]'] },
@@ -64,6 +70,19 @@ const ESTADOS: Estado[] = [
   },
   { id: 'vista', escenario: 'SC-13', ms: 8_000, pasos: ['#wave-options-button'], objetivo: '#wave-options', exterior: true },
   { id: 'aula', escenario: 'SC-13', ms: 8_000, antes: paleta('Aula: fundamentos'), objetivo: '#learn-theory', exterior: true },
+  // La práctica «Reconocer curvas» en el panel: una pregunta, ocho respuestas en dos columnas y un botón. Se captura el
+  // panel de la práctica y no la curva, que se pausa al final de su ventana con la resolución del cuadro de la página. La
+  // serie sale de la semilla, que con el reloj fijo es siempre la misma.
+  {
+    id: 'practica-curvas',
+    escenario: 'SC-13',
+    ms: 8_000,
+    panel: true,
+    antes: practicaCurvas,
+    objetivo: '#instructor-case',
+    exterior: true,
+    movil: true,
+  },
 ];
 
 async function llevar(page: Page, e: Estado): Promise<void> {

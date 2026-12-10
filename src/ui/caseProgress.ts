@@ -104,6 +104,65 @@ export function recordValuesShown(id: string): void {
   guardar(id, (p) => ({ ...p, valoresVistos: true }));
 }
 
+/**
+ * Práctica «Reconocer curvas» en este navegador: series terminadas, la mejor (aciertos sobre el total de la serie) y
+ * los fallos por tipo de curva, para saber qué conviene repasar. Opcional, como el progreso de los casos.
+ */
+export const CURVAS_KEY = 'ventila.curvas';
+
+export interface CurvasProgress {
+  series: number;
+  /** Mejor serie terminada: aciertos y total; null si aún no se terminó ninguna. */
+  mejor: { aciertos: number; total: number } | null;
+  /** Respuestas falladas por tipo de curva (el tipo que se mostraba, no el elegido). */
+  fallos: Record<string, number>;
+}
+
+const entero = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+
+export function loadCurvasProgress(): CurvasProgress {
+  const vacio: CurvasProgress = { series: 0, mejor: null, fallos: {} };
+  try {
+    const o = JSON.parse(globalThis.localStorage.getItem(CURVAS_KEY) ?? '{}') as Record<string, unknown> | null;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return vacio;
+    const m = o.mejor as Record<string, unknown> | null | undefined;
+    const mejor =
+      m && typeof m === 'object' && entero(m.total) > 0
+        ? { aciertos: Math.min(entero(m.aciertos), entero(m.total)), total: entero(m.total) }
+        : null;
+    const fallos: Record<string, number> = {};
+    if (o.fallos && typeof o.fallos === 'object' && !Array.isArray(o.fallos))
+      for (const [k, v] of Object.entries(o.fallos as Record<string, unknown>)) if (entero(v) > 0) fallos[k] = entero(v);
+    return { series: entero(o.series), mejor, fallos };
+  } catch {
+    return vacio;
+  }
+}
+
+function guardarCurvas(cambio: (p: CurvasProgress) => CurvasProgress): void {
+  try {
+    globalThis.localStorage.setItem(CURVAS_KEY, JSON.stringify(cambio(loadCurvasProgress())));
+  } catch {
+    // El progreso es opcional.
+  }
+}
+
+/** Una respuesta: si falla, suma un fallo al tipo de curva que se mostraba. */
+export function recordCurvasRespuesta(tipo: string, ok: boolean): void {
+  if (ok) return;
+  guardarCurvas((p) => ({ ...p, fallos: { ...p.fallos, [tipo]: (p.fallos[tipo] ?? 0) + 1 } }));
+}
+
+/** Una serie terminada: cuenta, y queda como la mejor si acierta más (en proporción) que la anterior. */
+export function recordCurvasSerie(aciertos: number, total: number): void {
+  if (total <= 0) return;
+  guardarCurvas((p) => ({
+    ...p,
+    series: p.series + 1,
+    mejor: !p.mejor || aciertos / total > p.mejor.aciertos / p.mejor.total ? { aciertos, total } : p.mejor,
+  }));
+}
+
 /** Rótulo del caso en la lista: «Resuelto», «Resuelto con ayuda», «Intentado» o nada. */
 export function progressLabel(p: CaseProgress | undefined): string {
   if (!p) return '';

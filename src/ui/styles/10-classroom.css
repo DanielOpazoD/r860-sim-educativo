@@ -228,6 +228,13 @@
 .case-item.solved .aula-kicker {
   color: var(--shell-accent);
 }
+/* La práctica «Reconocer curvas», primera de la lista: el mismo botón con el fondo del acento, para que no parezca un caso. */
+.case-item.practice {
+  background: var(--shell-accent-soft);
+}
+.case-item.practice .aula-kicker {
+  color: var(--shell-accent);
+}
 
 /* Caso activo, compacto para leerse entero en el panel sin desplazarse. */
 .case-top {
@@ -323,6 +330,14 @@
 }
 .case-options.compact .case-option {
   padding: 3px 10px;
+}
+/* Las ocho respuestas de la práctica en dos columnas: la pregunta, la lista y el botón caben a la vez en el panel. */
+.case-options.curvas-opciones {
+  grid-template-columns: 1fr 1fr;
+}
+.curvas-frase {
+  margin: 4px 0 10px;
+  color: var(--shell-text);
 }
 .case-option {
   text-align: left;
@@ -1056,5 +1071,16 @@
   }
   .workspace {
     padding-bottom: 12px;
+  }
+}
+
+/* La práctica «Reconocer curvas» en el teléfono: la pregunta es sobre la curva, y la hoja del panel la tapaba entera. Sin la
+   gasometría y con la hoja a media altura, la curva queda sobre la hoja; la práctica se lee desplazando la hoja. */
+@media (max-width: 700px) {
+  .workspace:not(.teacher-hidden) .instructor.curvas-activa {
+    max-height: 46dvh;
+  }
+  .instructor.curvas-activa #case-gas {
+    display: none;
   }
 }

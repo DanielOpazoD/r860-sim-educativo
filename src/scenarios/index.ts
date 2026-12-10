@@ -914,6 +914,87 @@ SCENARIOS.push({
     'Porque las unidades que abrieron a presión alta no se cierran hasta caer por debajo de su presión de cierre, que es menor: al bajar conservan lo reclutado, mientras que al subir cada nivel aún no había abierto nada.',
 });
 
+/**
+ * Hambre de flujo (E-137): el paciente pide más flujo del que entrega el VC. Con VT 400 en Ti 1,25 s el equipo da
+ * ≈ 19 L/min y un esfuerzo de 12 cmH₂O pide varias veces eso: la Pva se hunde bajo la PEEP durante la insuflación. Pasar
+ * a presión control lo quita del todo; acortar el Ti también, pero sólo por debajo del Ti neural (≈ 0,5 s), y entonces
+ * el equipo cicla antes que el paciente: el remedio limpio es la presión control.
+ */
+SCENARIOS.push({
+  id: 'SC-26',
+  name: 'Hambre de flujo',
+  synthetic: true,
+  category: 'Sincronía',
+  level: 3,
+  description:
+    'A/C VC con VT 400 mL, FR 12 e I:E 1:3 (Ti 1,25 s, flujo ≈ 19 L/min). El paciente dispara a 18/min con Pmus 12 cmH₂O y Ti neural 0,9 s: pide más flujo del programado y la presión se hunde durante la insuflación.',
+  patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
+  effort: { enabled: true, amplitude: 12, ratePerMin: 18, tiS: 0.9, phaseS: 0.5, shape: 'riseRelax' },
+  sensors: idealSensors,
+  settings: {
+    vt: 0.4,
+    rr: 12,
+    ie: 1 / 3,
+    peep: 5,
+    pmax: 40,
+    plimit: 100,
+    pausePct: 0,
+    assistControl: true,
+    flowTrigger: 2 / 60,
+    biasFlow: 4 / 60,
+  },
+  initialV: 'equilibrium',
+  perturbations: [],
+  observe:
+    'La curva de presión cóncava hacia arriba durante el flujo cuadrado, por debajo de la PEEP en su valle; en presión control la presión queda plana y el flujo sigue al paciente.',
+  caution:
+    'Esfuerzo de forma fija y sin variabilidad; el umbral entre «pide más» y «basta» sale de la mecánica del modelo, no de un criterio de un equipo.',
+});
+
+/**
+ * Ciclado precoz (E-137): en soporte con el ciclado al 60 % del flujo pico, la inspiración termina a mitad del esfuerzo
+ * (Ti mecánico ≈ 0,7 s frente a un Ti neural de 1,4 s); con el 25 % dura casi lo mismo que el esfuerzo.
+ */
+SCENARIOS.push({
+  id: 'SC-27',
+  name: 'Ciclado precoz',
+  synthetic: true,
+  category: 'Sincronía',
+  level: 3,
+  description:
+    'CPAP/PS con PS 10 sobre PEEP 5 y ciclado al 60 % del flujo pico. El paciente inspira 1,4 s con Pmus 8 a 15/min: el soporte corta cuando el flujo aún es alto y el esfuerzo sigue.',
+  patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
+  effort: {
+    enabled: true,
+    amplitude: 8,
+    ratePerMin: 15,
+    tiS: 1.4,
+    phaseS: 0.5,
+    shape: 'riseRelax',
+    variability: { amplitudeFrac: 0.2, periodFrac: 0.1 },
+  },
+  sensors: idealSensors,
+  settings: {
+    mode: 'CPAP_PS',
+    psupport: 10,
+    expTriggerPct: 0.6,
+    riseMs: 100,
+    peep: 5,
+    pmax: 40,
+    flowTrigger: 2 / 60,
+    biasFlow: 4 / 60,
+    minRate: 'off',
+    apneaTimeS: 20,
+    backupPinsp: 12,
+    backupTinspS: 1,
+  },
+  initialV: 'equilibrium',
+  perturbations: [],
+  observe:
+    'Ti mecánico ≈ la mitad del esfuerzo (curva de Pmus de «Datos del modelo»); el flujo espiratorio arranca mientras el paciente aún inspira. Con el ciclado al 25 % el Ti se acerca al del esfuerzo.',
+  caution: 'Ciclado por flujo del simulador y esfuerzo de forma fija con variabilidad moderada; no es la lógica de un equipo concreto.',
+});
+
 /** Referencia visual de las fotografías P1/P3 (O): sólo los AJUSTES visibles; C y R son artificiales; las lecturas se calculan. */
 SCENARIOS.push({
   id: 'SC-P',
@@ -975,6 +1056,10 @@ export const SCENARIO_WAVEFORM_CONTRACTS: Record<string, ScenarioWaveformContrac
   'SC-22': { atSimTimeMs: 18_000, ranges: { ppeak: [14, 18], maxVolume: [490, 510] } },
   'SC-23': { atSimTimeMs: 18_000, ranges: { ppeak: [19, 21], peakExpFlow: [-50, -38], maxVolume: [490, 510] } },
   'SC-25': { atSimTimeMs: 18_000, ranges: { ppeak: [23, 28], maxVolume: [490, 510] } },
+  // Hambre de flujo: flujo cuadrado de 400 mL en 1,25 s (19,2 L/min) y la Pva hundida bajo la PEEP por el esfuerzo.
+  'SC-26': { atSimTimeMs: 18_000, ranges: { ppeak: [15, 17], minPressure: [0, 3], peakInspFlow: [18, 21], maxVolume: [390, 410] } },
+  // Ciclado precoz: Ppico = PEEP + PS; el volumen lo pone también el esfuerzo, que varía.
+  'SC-27': { atSimTimeMs: 18_000, ranges: { ppeak: [14, 16], peakInspFlow: [50, 70], maxVolume: [480, 680] } },
   'SC-P': { atSimTimeMs: 18_000, ranges: { ppeak: [32, 36], peakExpFlow: [-80, -60], maxVolume: [280, 290] } },
   // Casos clínicos: Ppico = PEEP + (R + K₂·Q)·Q + VT/C más la carga viscoelástica, con la mecánica intubada de cada caso.
   'CC-01': { atSimTimeMs: 18_000, ranges: { ppeak: [27, 30], peakInspFlow: [27, 31], maxVolume: [440, 460] } },

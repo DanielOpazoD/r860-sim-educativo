@@ -39,6 +39,7 @@ import { diagnosticoPendiente } from './caseEvaluation';
 import type { AppContext } from './context';
 import { $, element, icon, put } from './dom';
 import {
+  FLUJO_FIN_ESP_LPM,
   flujoAlFinalDeLaEspiracion,
   HISTORIAL_LECTURA,
   lecturaAutoPeep,
@@ -48,6 +49,7 @@ import {
   lecturasDeRespiracion,
   type ContextoLectura,
   type Lectura,
+  type LecturaKind,
 } from './lecturaEnVivo';
 import { clock } from './format';
 import { MODE_LABEL } from './labels';
@@ -132,6 +134,21 @@ export function withoutTransitionBreaths(points: Point[], changes: readonly Pati
   return points.filter((p) => !resueltos.some((c) => p[5] === c.breathId && p[0] >= c.t));
 }
 
+/** Flujo espiratorio que aún salía al terminar una respiración (L/min, negativo): el aire atrapado de esa respiración. */
+export interface FinEspiracion {
+  /** Fin de la respiración (s de simulación): donde va la marca. */
+  t: number;
+  flujoLpm: number;
+}
+/**
+ * La práctica «Reconocer curvas» sobre las curvas. Mientras pregunta (`destacar` null) no hay lectura en vivo: ni la
+ * línea bajo el equipo ni las marcas, que darían la respuesta. Al responder, sólo las marcas de lo que había, con su
+ * nombre, aunque las ayudas sobre las curvas estén apagadas: son la retroalimentación.
+ */
+export interface PracticaCurvas {
+  destacar: ReadonlySet<LecturaKind | 'atrapado'> | null;
+}
+
 export interface PlotsView {
   readonly points: Point[];
   /** Valor que muestra la columna de presión (con la amortiguación de presentación). */
@@ -161,6 +178,10 @@ export interface PlotsView {
   readonly waveScaleState: { bounds: Bounds; alcance: Bounds; avisos: PanelCurva[] } | null;
   /** Rótulos de las marcas de la lectura en vivo en la última curva dibujada (para las pruebas). */
   readonly lecturaLabels: string[];
+  /** Lo que la lectura en vivo leyó en las últimas respiraciones, también con la práctica en curso (que no lo muestra). */
+  readonly lecturasLeidas: { lecturas: readonly Lectura[]; finesEsp: readonly FinEspiracion[] };
+  /** Práctica «Reconocer curvas»: sin lectura mientras pregunta, sólo la marca de lo que había al responder; null la apaga. */
+  setPracticaCurvas(p: PracticaCurvas | null): void;
   setWaveWindow(s: number): void;
   setWaveStyle(style: 'sweep' | 'scroll'): void;
   setWaveScaleMode(mode: 'auto' | 'fixed'): void;
@@ -207,12 +228,16 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
   // atrapamiento que se lee en el flujo. Ayuda docente: se calcula aquí sobre lo publicado; en examen no se muestra.
   let lecturas: Lectura[] = [],
     flujoFinEsp: number | null = null,
+    // El flujo al final de cada respiración leída, para marcar el aire atrapado en la práctica.
+    finesEsp: FinEspiracion[] = [],
+    practica: PracticaCurvas | null = null,
     lecturaPintada = '',
     // Rótulos de las marcas de lectura de la última curva dibujada (para las pruebas).
     rotulosPintados: string[] = [];
   const resetLecturas = (): void => {
     lecturas = [];
     flujoFinEsp = null;
+    finesEsp = [];
     renderLectura();
   };
   /** Un caso espera que el alumno nombre el problema: la lectura marca sin nombrar (`lecturaSinNombre`). */
@@ -224,7 +249,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     const anonimas = sinNombre();
     const recientes = lecturasDeLaLinea(lecturas, ctx.simS(), 2 * waveWindow).map((l) => (anonimas ? lecturaSinNombre(l) : l));
     const atrapado = anonimas ? lecturaFinEspiracion(flujoFinEsp) : lecturaAutoPeep(flujoFinEsp);
-    const visible = waveAids && !ctx.examMode && !ctx.fixtureId && (recientes.length > 0 || atrapado !== null);
+    const visible = waveAids && !practica && !ctx.examMode && !ctx.fixtureId && (recientes.length > 0 || atrapado !== null);
     const clave = visible ? `${recientes.map((l) => `${l.breathId}:${l.kind}:${l.titulo}`).join(',')}:${atrapado ?? ''}` : '';
     if (clave === lecturaPintada) return;
     lecturaPintada = clave;
@@ -405,17 +430,33 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     }
     const peepTot = peepTotMarker(end);
     const anonimas = sinNombre();
-    const anotaciones: WaveMarker[] = ctx.examMode
-      ? []
-      : lecturas
-          .filter((l) => l.t >= end - waveWindow && l.t <= end)
-          .map((l) => ({ kind: 'lectura', t: l.t, label: (anonimas ? lecturaSinNombre(l) : l).titulo }));
-    rotulosPintados = waveAids ? anotaciones.map((m) => m.label) : [];
+    const enVentana = (t: number): boolean => t >= end - waveWindow && t <= end;
+    const destacar = practica?.destacar ?? null;
+    const anotaciones: WaveMarker[] =
+      ctx.examMode || (practica && !destacar)
+        ? []
+        : destacar
+          ? [
+              ...lecturas
+                .filter((l) => destacar.has(l.kind) && enVentana(l.t))
+                .map((l) => ({ kind: 'lectura' as const, t: l.t, label: l.titulo })),
+              ...(destacar.has('atrapado')
+                ? finesEsp
+                    .filter((x) => x.flujoLpm <= -FLUJO_FIN_ESP_LPM && enVentana(x.t))
+                    .map((x) => ({ kind: 'lectura' as const, t: x.t, label: 'Aire atrapado' }))
+                : []),
+            ]
+          : lecturas
+              .filter((l) => enVentana(l.t))
+              .map((l) => ({ kind: 'lectura', t: l.t, label: (anonimas ? lecturaSinNombre(l) : l).titulo }));
+    // La marca de la práctica es la retroalimentación: se ve también con las ayudas apagadas.
+    const conMarcas = waveAids || !!destacar;
+    rotulosPintados = conMarcas ? anotaciones.map((m) => m.label) : [];
     // La línea bajo el equipo depende también de si el caso ya se respondió: se repinta con la curva (cuesta una comparación).
     renderLectura();
-    const markers = waveAids
-      ? [...markerCache, ...(peepTot ? [peepTot] : []), ...anotaciones].filter((m) => corte === null || m.t >= corte)
-      : [];
+    const markers = (waveAids ? [...markerCache, ...(peepTot ? [peepTot] : []), ...anotaciones] : destacar ? anotaciones : []).filter(
+      (m) => corte === null || m.t >= corte,
+    );
     const cambiosVisibles = patientChanges.map((c) => c.t).filter((t) => corte === null || t >= corte);
     if (view === 'waves')
       drawWave($<HTMLCanvasElement>('#waves-canvas'), ondas, end, peep, vtMl, {
@@ -728,8 +769,10 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
             ),
           );
           flujoFinEsp = flujoAlFinalDeLaEspiracion(b, points);
+          if (flujoFinEsp !== null) finesEsp.push({ t: b.endSimTimeMs / 1000, flujoLpm: flujoFinEsp });
         }
         if (lecturas.length > 60) lecturas = lecturas.slice(-60);
+        if (finesEsp.length > 60) finesEsp = finesEsp.slice(-60);
       }
       renderLectura();
       mechanicsSignature = nextMechanicsSignature;
@@ -794,6 +837,14 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     },
     get lecturaLabels() {
       return rotulosPintados;
+    },
+    get lecturasLeidas() {
+      return { lecturas, finesEsp };
+    },
+    setPracticaCurvas(p) {
+      practica = p;
+      renderLectura();
+      dirty = true;
     },
     get waveScaleState() {
       return ultimaEscala;

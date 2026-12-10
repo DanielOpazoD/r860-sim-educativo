@@ -270,8 +270,9 @@ export function startApp(opts: AppOptions): void {
     initialVisible: params.has('instructor') ? params.get('instructor') !== '0' : isMobile() ? false : (prefs?.instructorVisible ?? true),
   });
   const cases = createCaseSpace(ctx, {
-    loadScenario: (id) => instructor.loadScenario(id),
+    loadScenario: (id, carga) => instructor.loadScenario(id, carga),
     switchTab: (tab) => instructor.switchInstructor(tab),
+    plots,
   });
   let openPalette = (): void => {};
   const actions = createActions(ctx, {

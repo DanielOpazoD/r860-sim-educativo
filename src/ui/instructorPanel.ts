@@ -6,9 +6,10 @@
 import { parseDecimal } from './numericSteps';
 import type { Command } from '../domain/commands';
 import type { EngineFrame } from '../engine/simulator';
+import type { VcSettings } from '../domain/types';
 import { formatTexto as f } from '../domain/units';
 import { validateDomains, validateVcSettings } from '../domain/validation';
-import { findScenario } from '../scenarios';
+import { findScenario, type Scenario } from '../scenarios';
 import type { AppContext } from './context';
 import { $, $$, element, esc, put } from './dom';
 import type { HoldPanel } from './holdPanel';
@@ -25,6 +26,17 @@ import { savePrefs } from './prefs';
 import { isMobile } from './labels';
 import { DEFAULT_EXP_BRANCH_R_CMH2O_S_L } from '../engine/controller';
 
+/** Cómo cargar un escenario además de su id: lo que la práctica «Reconocer curvas» cambia de él. */
+export interface CargaEscenario {
+  ajustes?: Partial<VcSettings>;
+  seed?: number;
+  /**
+   * Textos que sustituyen a los del escenario (nombre, descripción, reflexión), sin su lección: la práctica carga escenarios
+   * cuyo nombre es la respuesta («Disparo reverso», «Hambre de flujo»), y el nombre se ve en la barra superior.
+   */
+  presentacion?: Pick<Scenario, 'name' | 'description' | 'observe' | 'caution' | 'question' | 'answer'>;
+}
+
 export interface InstructorPanel {
   readonly teacherVisible: boolean;
   /** Construye perfiles y controles de paciente. */
@@ -35,7 +47,11 @@ export interface InstructorPanel {
   setPhys(cmds: Command[], undo: Command[] | null): Promise<boolean>;
   fault(kind: string): Promise<void>;
   applyProfile(id: string): Promise<void>;
-  loadScenario(id: string): void;
+  /**
+   * Carga un escenario. `carga` (práctica «Reconocer curvas»): ajustes que sustituyen a los del escenario y la semilla del
+   * ruido de sensores y de la variabilidad del esfuerzo.
+   */
+  loadScenario(id: string, carga?: CargaEscenario): void;
   switchInstructor(tab: string): void;
   /** Paneles desplegables laterales del panel Paciente (mecánica avanzada y datos del modelo). */
   readonly flyouts: SideFlyouts;
@@ -261,9 +277,14 @@ export function createInstructorPanel(
     if (document.activeElement !== sel) sel.value = activo?.id ?? 'custom';
     put(`#${sel.id}-note`, activo ? nota(activo) : '');
   }
-  function loadScenario(id: string): void {
-    const sc = findScenario(id);
-    if (!sc) return;
+  function loadScenario(id: string, carga?: CargaEscenario): void {
+    const original = findScenario(id);
+    if (!original) return;
+    const sc: Scenario = {
+      ...original,
+      ...(carga?.ajustes ? { settings: { ...original.settings, ...carga.ajustes } } : {}),
+      ...(carga?.presentacion ? { ...carga.presentacion, lesson: undefined } : {}),
+    };
     ctx.setScenario(sc);
     if (!ctx.fixtureId) savePrefs({ lastScenario: sc.id });
     ctx.lesson.setSessionImported(false);
@@ -276,7 +297,7 @@ export function createInstructorPanel(
     deps.plots.reset();
     if (ctx.frozen) ctx.toggleFreeze();
     $('#monitor').classList.add('loading');
-    ctx.client.loadScenario(sc, false); // la lección se reinicia al llegar el primer cuadro de la sesión nueva
+    ctx.client.loadScenario(sc, false, carga?.seed); // la lección se reinicia al llegar el primer cuadro de la sesión nueva
     ctx.switchView('waves');
     $('#global-notice').hidden = true;
     $('#session-notice').hidden = true;
