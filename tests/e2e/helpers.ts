@@ -56,6 +56,11 @@ declare global {
       lessonFlags: Record<string, unknown>;
       /** Rótulos de las marcas de la lectura en vivo sobre la última curva dibujada. */
       lecturaLabels: string[];
+      /** Meseta anotada en la última curva dibujada: cifras de los corchetes y partes pulsables (píxeles del lienzo 608 × 491). */
+      meseta: {
+        meseta: { ppico: number; pplat: number; peep: number; rq: number; dp: number; peepRotulo: string };
+        cajas: { x0: number; y0: number; x1: number; y1: number }[];
+      } | null;
       /** Curva Pes/PL del modelo (esofágica y transpulmonar simuladas) encendida. */
       pesPl: boolean;
       /** Modo examen: activo y cuántas mediciones ya se estimaron. */

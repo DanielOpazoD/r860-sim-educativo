@@ -90,7 +90,7 @@ function esquema(fr: EngineFrame, oculto: (k: string) => boolean): string {
   return (
     `<svg viewBox="0 0 ${W} ${H}" class="edu-svg" role="img" aria-label="Esquema de la presión de vía aérea en una respiración, con la carga resistiva y la elástica separadas">` +
     `<line x1="${izq}" y1="${base}" x2="${xFin + 8}" y2="${base}" stroke="${D.eje}" stroke-width="1"/>` +
-    `<text x="${izq + 4}" y="14" font-size="12" fill="${D.formula}" font-family="ui-monospace, Menlo, monospace">Paw = PEEP + R·Q + V/C</text>` +
+    `<text x="${izq + 4}" y="14" font-size="12" fill="${D.formula}" font-family="ui-monospace, Menlo, monospace">Pva = PEEP + R·Q + V/C</text>` +
     linea(peepe ?? peep, peepe !== null ? 'PEEP' : 'PEEP', D.peep) +
     (peepe !== null ? linea(peep, 'PEEPtot', D.peepi) : '') +
     (hayMeseta ? linea(pPlat, 'Pplat', D.elastica) + linea(pPico, 'Ppico', D.resistiva) : '') +

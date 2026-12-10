@@ -240,8 +240,10 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await expect(page.locator('#hold-value')).toHaveText('15', { timeout: 20_000 });
     await expect(page.locator('#hold-second')).toHaveText('50');
     await expect(pplat.locator('.numeric-value')).not.toHaveText('—');
-    await expect(pplat.locator('.numeric-age')).toContainText('Med.');
-    await expect(pplat).toHaveAttribute('title', 'Pplat: información y medición');
+    // Sello relativo en tiempo de simulación («hace 3 s»), no una hora que se confunda con el reloj del monitor.
+    await expect(pplat.locator('.numeric-age')).toHaveText(/^hace \d+ (s|min)$/);
+    // Sin globo nativo (tapaba las casillas vecinas): la definición de una línea la pone la propia interfaz.
+    await expect(pplat).not.toHaveAttribute('title', /./);
     await expect(pplat).toHaveAttribute('aria-label', 'Pplat. Información y medición');
     const status = await page.locator('#hold-status').textContent();
     const wallTimeMs = (await frame(page)).procedure.last.inspHold?.wallTimeMs as number;
@@ -257,7 +259,7 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await page.click('[data-action="inspiratory"]');
     await expect(page.locator('#hold-value')).toHaveText('15');
     expect(await page.locator('#hold-status').textContent()).toBe(status);
-    await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-age')).toContainText('Med.');
+    await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-age')).toContainText('hace');
     expect((await frame(page)).procedure.last.inspHold?.quality).toBe('valid');
   });
   test('P01-E · P0.1 desde el panel de bloqueos en SC-19: un valor con su hora', async ({ page }) => {
@@ -658,14 +660,14 @@ test.describe('CUR · medir sobre la curva congelada', () => {
     await cursor.focus();
     for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
     const etiqueta = page.locator('#inspector-label');
-    await expect(etiqueta).toContainText('Paw');
+    await expect(etiqueta).toContainText('Pva');
     await expect(etiqueta).toContainText('Ti/Δt');
     await expect(etiqueta).toContainText('τesp');
     const lectura = (await etiqueta.textContent()) ?? '';
     await expect(cursor).toHaveAttribute('aria-valuetext', lectura);
     await expect(page.locator('#cursor-b-slider')).toHaveAttribute('aria-valuetext', lectura);
     await mover(page, '#history-slider', 0);
-    await expect(etiqueta).toContainText('Paw');
+    await expect(etiqueta).toContainText('Pva');
     await expect(etiqueta).not.toHaveText(lectura);
   });
 
@@ -676,7 +678,7 @@ test.describe('CUR · medir sobre la curva congelada', () => {
     const donde = { x: caja.width * 0.5, y: caja.height * 0.3 };
     if (info.project.use.hasTouch) await lienzo.tap({ position: donde });
     else await lienzo.click({ position: donde });
-    await expect(page.locator('#inspector-label')).toContainText('Paw');
+    await expect(page.locator('#inspector-label')).toContainText('Pva');
   });
 
   test('recorrer la historia desplaza la ventana en el tiempo', async ({ page }) => {
@@ -1548,5 +1550,123 @@ test.describe('PAT · perfiles del paciente', () => {
     expect(resetPatient.recruit).toBeUndefined();
     expect(resetPatient.sigmoid).toBeUndefined();
     expect(resetPatient.second).toBeUndefined();
+  });
+});
+
+test.describe('MES · meseta anotada y mediciones a un clic', () => {
+  const meseta = (page: Page) => page.evaluate(() => window.__ventila.meseta);
+  /**
+   * Bloqueo inspiratorio de 3 s pedido con el reloj parado a los 8 s (primera pausa automática) y mirado a los 16 s
+   * (segunda): la respiración del bloqueo ya terminó y la meseta sigue en la ventana.
+   */
+  async function bloqueoALos8(page: Page, scenario: string, antes?: () => Promise<void>): Promise<void> {
+    await open(page, { scenario, speed: 4, instructor: 0, autopause: '8000,16000' });
+    await page.waitForFunction(() => (window.__ventila.frame?.simTimeMs ?? 0) >= 8000);
+    if (antes) await antes();
+    await page.click('[data-action="inspiratory"]');
+    await page.click('#hold-run');
+    await page.waitForFunction(() => (window.__ventila.frame?.simTimeMs ?? 0) >= 16000 && !window.__ventila.running, null, {
+      timeout: 20_000,
+    });
+    await page.click('[data-action="closeHold"]');
+    expect((await frame(page)).procedure.last.inspHold?.quality).toBeTruthy();
+  }
+
+  test('MES-E1 · tras un bloqueo válido en SC-01 la curva lleva R·Q y ΔP con las cifras del bloqueo', async ({ page }) => {
+    await bloqueoALos8(page, 'SC-01');
+    const h = (await frame(page)).procedure.last.inspHold!;
+    expect(h.quality).toBe('valid');
+    await expect.poll(() => meseta(page)).not.toBeNull();
+    const m = (await meseta(page))!;
+    const pplat = h.values.pplat!.value!,
+      dp = h.values.driving!.value!;
+    expect(Math.abs(m.meseta.pplat - pplat)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(m.meseta.dp - dp)).toBeLessThanOrEqual(0.05);
+    expect(Math.abs(m.meseta.rq - (m.meseta.ppico - pplat))).toBeLessThanOrEqual(0.05);
+    expect(m.meseta.rq).toBeCloseTo(5, 0);
+    expect(m.meseta.dp).toBeCloseTo(10, 0);
+    // Los corchetes caen dentro del panel de presión (el primer tercio del lienzo).
+    for (const c of m.cajas) {
+      expect(c.x0).toBeGreaterThanOrEqual(47);
+      expect(c.x1).toBeLessThanOrEqual(608 - 9);
+      expect(c.y1).toBeLessThanOrEqual(491 / 3);
+    }
+  });
+
+  for (const caso of ['examen', 'sin ayudas'] as const)
+    test(`MES-E2 · ${caso}: el bloqueo válido no se anota`, async ({ page }) => {
+      await bloqueoALos8(page, 'SC-01', async () => {
+        if (caso === 'examen') await toggleExam(page);
+        else await page.click('#wave-aids-toggle');
+      });
+      expect((await frame(page)).procedure.last.inspHold?.quality).toBe('valid');
+      // Tras pintar al menos un cuadro con la respiración del bloqueo ya registrada.
+      await page.waitForTimeout(300);
+      expect(await meseta(page)).toBeNull();
+    });
+
+  test('MES-E3 · con esfuerzo (SC-10) la meseta no es válida y no se anota', async ({ page }) => {
+    await bloqueoALos8(page, 'SC-10');
+    expect((await frame(page)).procedure.last.inspHold?.quality).toBe('invalid');
+    await page.waitForTimeout(300);
+    expect(await meseta(page)).toBeNull();
+  });
+
+  test('MES-E4 · pulsar un corchete abre el Aula en Presiones', async ({ page }) => {
+    await bloqueoALos8(page, 'SC-01');
+    // El Aula abierta en otra pestaña: el corchete tiene que llevar a Presiones.
+    await openFundamentos(page);
+    await page.click('#teaching-tabs [data-edu-tab="proteccion"]');
+    await expect(page.locator('#teaching-tabs [data-edu-tab="proteccion"]')).toHaveAttribute('aria-pressed', 'true');
+    await backToMonitor(page);
+    const m = (await meseta(page))!;
+    expect(m).not.toBeNull();
+    const caja = (await page.locator('#waves-canvas').boundingBox())!;
+    const c = m.cajas[0]!;
+    await page.mouse.click(caja.x + (((c.x0 + c.x1) / 2) * caja.width) / 608, caja.y + (((c.y0 + c.y1) / 2) * caja.height) / 491);
+    await expect(page.locator('#learn-theory')).toBeInViewport({ timeout: 15_000 });
+    await expect(page.locator('#teaching-tabs [data-edu-tab="presiones"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#teaching-body')).toContainText('Pva = PEEP + R·Q + V/C');
+  });
+
+  test('MES-E5 · en frío, de la casilla Pplat a su valor en dos clics', async ({ page }) => {
+    await open(page, { speed: 4, instructor: 0 });
+    const pplat = page.locator('#numeric-grid [data-metric="pplat"]');
+    await expect(pplat.locator('.numeric-value')).toHaveText('—');
+    await pplat.click(); // 1
+    await page.getByRole('button', { name: 'Medir ahora (bloqueo 3 s)' }).click(); // 2
+    await expect(page.locator('#hold-panel')).toBeVisible();
+    await expect(page.locator('#hold-duration')).toHaveValue('3');
+    await expect(pplat.locator('.numeric-value')).toHaveText(/^\d+$/, { timeout: 20_000 });
+    await expect(pplat.locator('.numeric-age')).toHaveText(/^hace \d+ s$/);
+    // Con valor la ficha ya no ofrece medir.
+    await page.click('[data-action="closeHold"]');
+    await pplat.click();
+    await expect(page.locator('#app-dialog')).toBeVisible();
+    await expect(page.locator('[data-action="measureNow"]')).toHaveCount(0);
+  });
+
+  test('MES-E6 · la definición de una casilla aparece al pasar el puntero y no tapa ninguna cifra', async ({ page }) => {
+    await open(page, { speed: 4, instructor: 0 });
+    for (const key of ['pplat', 'vte', 'driving']) {
+      const casilla = page.locator(`#numeric-grid [data-metric="${key}"]`);
+      await casilla.hover();
+      const tip = page.locator('#numeric-tip');
+      await expect(tip).toBeVisible();
+      if (key === 'pplat') await expect(tip).toContainText('Pplat · Presión con el flujo detenido');
+      if (key === 'pplat') await expect(tip).toContainText('Medir ahora');
+      const t = (await tip.boundingBox())!;
+      const casillas = await page
+        .locator('#numeric-grid .numeric')
+        .evaluateAll((els) =>
+          els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.getBoundingClientRect().toJSON() as DOMRect),
+        );
+      for (const r of casillas) {
+        const pisa = t.x < r.right && t.x + t.width > r.left && t.y < r.bottom && t.y + t.height > r.top;
+        expect(pisa, `la definición de ${key} tapa una casilla`).toBe(false);
+      }
+    }
+    await page.mouse.move(0, 0);
+    await expect(page.locator('#numeric-tip')).toBeHidden();
   });
 });

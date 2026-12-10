@@ -85,6 +85,11 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
 
   const handlers: Record<CommandId, () => void | Promise<unknown>> = {
     classroom: () => learn('theory'),
+    // Desde la meseta anotada: el Aula, en la pestaña Presiones (si la vista aún no cargó, ya abre en ella).
+    classroomPressures: () => {
+      document.querySelector<HTMLButtonElement>('#teaching-tabs [data-edu-tab="presiones"]')?.click();
+      learn('theory');
+    },
     caseDevelopment: () => learn('case'),
     checkCase: () => fx.cases.checkCase(),
     // La solución se lee en el desarrollo, bajo el equipo: se revela y se lleva la vista hasta ella.
@@ -149,6 +154,7 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
       hold.closeHoldPanel();
     },
     runHold: () => hold.runHold(),
+    measureNow: () => hold.measureNow(),
     cancelHold: () => hold.cancelHold(),
     manual: async () => {
       await ctx.send({ type: 'manualBreath' });

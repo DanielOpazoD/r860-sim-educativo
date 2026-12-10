@@ -101,3 +101,25 @@ it('sin eventos, calentamiento y avance normal producen el mismo estado', () => 
   // Las muestras son deltas de transporte y se vacían al publicar; comparar el estado persistente.
   expect({ ...fa, samples: null }).toEqual({ ...fb, samples: null });
 });
+it('autopausas sucesivas: la segunda se arma al cumplirse la primera; cambiar de escenario las descarta', () => {
+  const { host, frame, advance } = harness();
+  host.handle({ type: 'init', init: defaultInit(), speed: 1, running: true, autopauseAtMs: 8000, autopauseThenMs: [16000] });
+  host.stop();
+  advance();
+  expect(frame()).toMatchObject({ running: false, pauseReason: 'pausa automática', frame: { simTimeMs: 8000 } });
+  host.handle({ type: 'control', action: 'resume', reason: '' });
+  for (let t = 2000; t <= 30_000; t += 20) host.tick(t);
+  expect(frame()).toMatchObject({ running: false, pauseReason: 'pausa automática', frame: { simTimeMs: 16000 } });
+  const otra = harness();
+  otra.host.handle({ type: 'init', init: defaultInit(), speed: 1, running: true, autopauseAtMs: 8000, autopauseThenMs: [16000] });
+  otra.host.stop();
+  otra.host.handle({ type: 'loadScenario', scenario: findScenario('SC-01')!, keepSettings: false });
+  for (let t = 0; t <= 30_000; t += 20) otra.host.tick(t);
+  expect(otra.frame().running).toBe(true);
+});
+it('autopausas sucesivas fuera de orden: el motor no arranca', () => {
+  const { host, posts } = harness();
+  host.handle({ type: 'init', init: defaultInit(), speed: 1, running: true, autopauseAtMs: 8000, autopauseThenMs: [7000] });
+  host.stop();
+  expect(posts.some((m) => m.type === 'initError')).toBe(true);
+});

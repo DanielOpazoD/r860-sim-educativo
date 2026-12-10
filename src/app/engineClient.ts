@@ -128,7 +128,9 @@ export class EngineClient {
     };
   }
 
-  init(init: SimulatorInit, speed = 1, running = true, autopauseAtMs?: number, warmUp = true, scenario?: Scenario): void {
+  /** `autopause`: una pausa automática o varias, en orden creciente (la primera y las siguientes). */
+  init(init: SimulatorInit, speed = 1, running = true, autopause?: number | readonly number[], warmUp = true, scenario?: Scenario): void {
+    const [autopauseAtMs, ...autopauseThenMs] = typeof autopause === 'number' ? [autopause] : (autopause ?? []);
     const m: MainToEngine = {
       type: 'init',
       init,
@@ -137,6 +139,7 @@ export class EngineClient {
       warmUp,
       ...(scenario ? { scenario } : {}),
       ...(autopauseAtMs !== undefined ? { autopauseAtMs } : {}),
+      ...(autopauseThenMs.length ? { autopauseThenMs } : {}),
     };
     this.restartMsgs = [m];
     this.send(m);

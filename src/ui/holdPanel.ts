@@ -53,6 +53,8 @@ export interface HoldPanel {
   closeHoldPanel(): void;
   updateHold(): void;
   runHold(): Promise<void>;
+  /** «Medir ahora (bloqueo 3 s)» desde la ficha de Pplat, Cstat o ΔP: abre el panel e inicia el bloqueo inspiratorio. */
+  measureNow(): Promise<void>;
   cancelHold(): Promise<void>;
   placeHoldPanel(): void;
 }
@@ -249,6 +251,15 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
       updateHold();
     }
   }
+  /** El bloqueo inspiratorio de 3 s por el camino de siempre: el panel abierto y la misma solicitud que ▶. */
+  async function measureNow(): Promise<void> {
+    openHold('inspHold');
+    // Con otro bloqueo en curso el panel muestra ése: no se pide uno nuevo.
+    if (holdType !== 'inspHold') return;
+    const sel = $<HTMLSelectElement>('#hold-duration');
+    if ([...sel.options].some((o) => o.value === '3')) sel.value = '3';
+    await runHold();
+  }
   async function cancelHold(): Promise<void> {
     const active = ctx.frame?.procedure.hold;
     if (!active) return;
@@ -267,6 +278,7 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     closeHoldPanel,
     updateHold,
     runHold,
+    measureNow,
     cancelHold,
     placeHoldPanel,
   };

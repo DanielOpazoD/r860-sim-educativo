@@ -1525,3 +1525,38 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/*
+ * Definición de una línea de cada casilla numérica (metricsView): fija al lado de la columna de casillas, nunca encima
+ * de una cifra vecina. Va con el cromo exterior porque es ayuda del simulador, no del equipo.
+ */
+.numeric-tip {
+  position: fixed;
+  z-index: 40;
+  padding: 6px 9px;
+  border: 1px solid var(--shell-line);
+  border-radius: var(--radius-md);
+  background: var(--shell-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--shell-muted);
+  font: 400 var(--type-sm) / 1.35 var(--font-ui);
+  pointer-events: none;
+}
+.numeric-tip b {
+  color: var(--shell-text);
+  font-weight: 600;
+}
+.numeric-tip-pista {
+  color: var(--shell-accent);
+  font-weight: 500;
+}
+/* Ficha de Pplat, Cstat o ΔP sin valor: cómo se obtiene, antes del botón «Medir ahora». */
+.measurement-now {
+  margin: 0 0 10px;
+  color: var(--shell-muted);
+  font-size: var(--type-sm);
+}
+/* La meseta anotada se pulsa para abrir el Aula en Presiones. */
+#waves-canvas.sobre-meseta {
+  cursor: pointer;
+}

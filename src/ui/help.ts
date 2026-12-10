@@ -567,3 +567,23 @@ export const HELP: Record<string, HelpEntry> = {
     ],
   },
 };
+
+/**
+ * Definición de una línea de cada casilla numérica del monitor, por su entrada de ayuda: aparece al pasar el puntero o
+ * enfocar la casilla. La ficha completa sigue al pulsarla.
+ */
+export const DEFINICION_BREVE: Record<string, string> = {
+  'metric.ppeak': 'Presión máxima de la inspiración: suma la carga elástica y la resistiva.',
+  'metric.peep': 'Presión de la vía aérea al final de la espiración, medida por el sensor.',
+  'metric.pplat': 'Presión con el flujo detenido al final de la inspiración: la carga elástica.',
+  'metric.pmean': 'Promedio de la presión de la vía aérea a lo largo de todo el ciclo.',
+  'metric.mv': 'Gas espirado en un minuto: VTesp por la frecuencia.',
+  'metric.rr': 'Ciclos detectados por minuto, del equipo y del paciente.',
+  'metric.vte': 'Volumen que vuelve por el sensor en cada espiración.',
+  'metric.fio2': 'Oxígeno del gas inspirado, medido por el sensor con su retardo.',
+  'metric.mvSpont': 'Parte del volumen minuto que viene de respiraciones espontáneas.',
+  'metric.rrSpont': 'Frecuencia de las respiraciones clasificadas como espontáneas.',
+  'metric.cstat': 'Volumen por cada cmH₂O de presión elástica: VT / ΔP, con el flujo detenido.',
+  'metric.driving': 'Presión que distiende en cada respiración: Pplat − PEEP.',
+  'metric.stressIndex': 'Forma de la rampa de presión a flujo constante: 1 es una recta.',
+};
