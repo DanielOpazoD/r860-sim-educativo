@@ -409,6 +409,10 @@
 .case-checks li.no .case-check {
   color: var(--shell-warning);
 }
+/* Una respuesta de diagnóstico sin medir aún no se juzga: ni ✓ ni ×. */
+.case-checks li.pendiente .case-check {
+  color: var(--shell-muted);
+}
 /* Entre dos comprobaciones el botón sigue enfocable, pero se ve inactivo. */
 .case-actions .primary-button[aria-disabled='true'] {
   opacity: 0.55;

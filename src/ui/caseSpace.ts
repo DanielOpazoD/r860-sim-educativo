@@ -200,8 +200,17 @@ export function createCaseSpace(
       ctx.lesson.flags.caseCheck = result;
       ctx.lesson.flags.caseChecks = ((ctx.lesson.flags.caseChecks as number | undefined) ?? 0) + 1;
       if (result.passed || solutionSeen()) ctx.lesson.flags.caseReveal = { result, vista: 'comprobado' } satisfies CaseReveal;
-      recordCaseCheck(ctx.scenario.id, result.passed);
-      ctx.toast(result.passed ? 'Caso resuelto.' : 'Aún falta: revisa los criterios marcados.');
+      // Un diagnóstico juzgado (con lo medido en regla) y fallado: acertar después cuenta como resuelto con ayuda, o
+      // probar las opciones una a una resolvería el caso sin pensar.
+      const fallida = spec.kind === 'diagnostico' && !!result.answer && !result.answer.ok && result.criteria.every((x) => x.ok);
+      recordCaseCheck(ctx.scenario.id, result.passed, fallida);
+      ctx.toast(
+        result.passed
+          ? 'Caso resuelto.'
+          : fallida
+            ? 'Esa respuesta no es: si aciertas ahora, contará como resuelto con ayuda.'
+            : 'Aún falta: revisa los criterios marcados.',
+      );
       show(false);
     },
     showSolution() {

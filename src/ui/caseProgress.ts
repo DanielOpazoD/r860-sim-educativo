@@ -1,6 +1,7 @@
 /**
  * Progreso de los casos clínicos en este navegador: cuántas veces se comprobó cada caso, si se resolvió y si se resolvió
- * sin ver la solución. Opcional: un fallo de almacenamiento no importa.
+ * sin ayuda (sin ver la solución y, en un diagnóstico, sin que antes se juzgara mala la respuesta). Opcional: un fallo de
+ * almacenamiento no importa.
  */
 export const CASES_KEY = 'ventila.cases';
 
@@ -12,21 +13,33 @@ export interface CaseProgress {
   sinAyuda: boolean;
   /** Se pidió «Ver solución» alguna vez: desde entonces, resolverlo cuenta como resuelto con ayuda. */
   solucionVista: boolean;
+  /**
+   * En un caso de diagnóstico, una comprobación con lo medido en regla juzgó mala la respuesta: desde entonces, acertar
+   * cuenta como resuelto con ayuda. Sin esto, con cuatro opciones y la espera entre comprobaciones, probarlas todas
+   * resolvía el caso en unos 20 s simulados.
+   */
+  respuestaFallida: boolean;
 }
 
-const VACIO: CaseProgress = { intentos: 0, resuelto: false, sinAyuda: false, solucionVista: false };
+const VACIO: CaseProgress = { intentos: 0, resuelto: false, sinAyuda: false, solucionVista: false, respuestaFallida: false };
 
 /**
  * Antes se guardaba sólo «resuelto» o «intentado», y entregar revelaba la solución: un «resuelto» se logró sin verla y
  * un «intentado» ya la vio. De los intentos sólo se sabe que hubo uno.
  */
 function leerUno(v: unknown): CaseProgress | null {
-  if (v === 'resuelto') return { intentos: 1, resuelto: true, sinAyuda: true, solucionVista: false };
-  if (v === 'intentado') return { intentos: 1, resuelto: false, sinAyuda: false, solucionVista: true };
+  if (v === 'resuelto') return { ...VACIO, intentos: 1, resuelto: true, sinAyuda: true };
+  if (v === 'intentado') return { ...VACIO, intentos: 1, solucionVista: true };
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
   const intentos = typeof o.intentos === 'number' && Number.isFinite(o.intentos) && o.intentos >= 0 ? Math.floor(o.intentos) : 0;
-  return { intentos, resuelto: o.resuelto === true, sinAyuda: o.sinAyuda === true, solucionVista: o.solucionVista === true };
+  return {
+    intentos,
+    resuelto: o.resuelto === true,
+    sinAyuda: o.sinAyuda === true,
+    solucionVista: o.solucionVista === true,
+    respuestaFallida: o.respuestaFallida === true,
+  };
 }
 
 export function loadCaseProgress(): Record<string, CaseProgress> {
@@ -54,13 +67,17 @@ function guardar(id: string, cambio: (p: CaseProgress) => CaseProgress): void {
   }
 }
 
-/** Una comprobación: suma un intento; si aprueba, el caso queda resuelto (y sin ayuda si no se había visto la solución). */
-export function recordCaseCheck(id: string, passed: boolean): void {
+/**
+ * Una comprobación: suma un intento; si aprueba, el caso queda resuelto, y sin ayuda si antes no se vio la solución ni se
+ * juzgó mala una respuesta. `respuestaFallida`: esta comprobación juzgó mala la respuesta de un diagnóstico.
+ */
+export function recordCaseCheck(id: string, passed: boolean, respuestaFallida = false): void {
   guardar(id, (p) => ({
     ...p,
     intentos: p.intentos + 1,
     resuelto: p.resuelto || passed,
-    sinAyuda: p.sinAyuda || (passed && !p.solucionVista),
+    sinAyuda: p.sinAyuda || (passed && !p.solucionVista && !p.respuestaFallida),
+    respuestaFallida: p.respuestaFallida || respuestaFallida,
   }));
 }
 

@@ -93,11 +93,23 @@ describe('CAS-02 · progreso', () => {
   it('cuenta los intentos y un caso resuelto no vuelve a «intentado»', () => {
     localStorage.removeItem(CASES_KEY);
     recordCaseCheck('CC-01', false);
-    expect(loadCaseProgress()['CC-01']).toEqual({ intentos: 1, resuelto: false, sinAyuda: false, solucionVista: false });
+    expect(loadCaseProgress()['CC-01']).toEqual({
+      intentos: 1,
+      resuelto: false,
+      sinAyuda: false,
+      solucionVista: false,
+      respuestaFallida: false,
+    });
     expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Intentado');
     recordCaseCheck('CC-01', true);
     recordCaseCheck('CC-01', false);
-    expect(loadCaseProgress()['CC-01']).toEqual({ intentos: 3, resuelto: true, sinAyuda: true, solucionVista: false });
+    expect(loadCaseProgress()['CC-01']).toEqual({
+      intentos: 3,
+      resuelto: true,
+      sinAyuda: true,
+      solucionVista: false,
+      respuestaFallida: false,
+    });
     expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Resuelto');
   });
   it('resolverlo tras ver la solución es «resuelto con ayuda»; verla después no quita lo resuelto sin ayuda', () => {
@@ -106,17 +118,41 @@ describe('CAS-02 · progreso', () => {
     recordSolutionSeen('CC-02');
     expect(progressLabel(loadCaseProgress()['CC-02'])).toBe('Intentado');
     recordCaseCheck('CC-02', true);
-    expect(loadCaseProgress()['CC-02']).toEqual({ intentos: 2, resuelto: true, sinAyuda: false, solucionVista: true });
+    expect(loadCaseProgress()['CC-02']).toEqual({
+      intentos: 2,
+      resuelto: true,
+      sinAyuda: false,
+      solucionVista: true,
+      respuestaFallida: false,
+    });
     expect(progressLabel(loadCaseProgress()['CC-02'])).toBe('Resuelto con ayuda');
     recordCaseCheck('CC-03', true);
     recordSolutionSeen('CC-03');
     expect(progressLabel(loadCaseProgress()['CC-03'])).toBe('Resuelto');
   });
+  it('en un diagnóstico, acertar después de que se juzgara mala la respuesta es «resuelto con ayuda»', () => {
+    localStorage.removeItem(CASES_KEY);
+    recordCaseCheck('CC-01', false, true);
+    expect(loadCaseProgress()['CC-01']).toEqual({
+      intentos: 1,
+      resuelto: false,
+      sinAyuda: false,
+      solucionVista: false,
+      respuestaFallida: true,
+    });
+    recordCaseCheck('CC-01', true);
+    expect(loadCaseProgress()['CC-01']).toMatchObject({ resuelto: true, sinAyuda: false, respuestaFallida: true });
+    expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Resuelto con ayuda');
+    // Lo resuelto sin ayuda no se pierde por fallar después (al repetir el caso).
+    recordCaseCheck('CC-02', true);
+    recordCaseCheck('CC-02', false, true);
+    expect(progressLabel(loadCaseProgress()['CC-02'])).toBe('Resuelto');
+  });
   it('lee el formato anterior (entregar revelaba la solución) y descarta lo que no entiende', () => {
     localStorage.setItem(CASES_KEY, '{"CC-01":"otro","CC-02":"intentado","CC-03":"resuelto","CC-04":[1]}');
     expect(loadCaseProgress()).toEqual({
-      'CC-02': { intentos: 1, resuelto: false, sinAyuda: false, solucionVista: true },
-      'CC-03': { intentos: 1, resuelto: true, sinAyuda: true, solucionVista: false },
+      'CC-02': { intentos: 1, resuelto: false, sinAyuda: false, solucionVista: true, respuestaFallida: false },
+      'CC-03': { intentos: 1, resuelto: true, sinAyuda: true, solucionVista: false, respuestaFallida: false },
     });
     localStorage.removeItem(CASES_KEY);
   });
@@ -833,7 +869,12 @@ describe('CP-08 · CC-04: la mejor PEEP por entrega de O₂', () => {
 describe('CAS-PIS · cada pista es cierta en el estado en que se muestra', () => {
   /** Pistas de los criterios que fallan, por id. */
   const pistas = (k: Caso): Record<string, string> =>
-    Object.fromEntries(k.resultado().criteria.filter((c) => !c.ok).map((c) => [c.id, c.hint]));
+    Object.fromEntries(
+      k
+        .resultado()
+        .criteria.filter((c) => !c.ok)
+        .map((c) => [c.id, c.hint]),
+    );
 
   it('un criterio de rango con mínimo y máximo no da la dirección: el alumno puede estar por arriba o por abajo', () => {
     // CC-03 lo permite: con VT 400 y FR 35 el pH de equilibrio pasa de 7,45 (alcalosis), y la pista decía que con menos

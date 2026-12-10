@@ -76,6 +76,23 @@ export interface CaseBriefState {
 }
 
 /**
+ * La línea «Tu respuesta» de un diagnóstico. Sólo se juzga con lo medido en regla: antes, un ✓ o un × dejaba probar las
+ * opciones sin medir, y la pista hablaba de una meseta que nadie había medido. Hasta entonces queda pendiente.
+ */
+function respuesta(c: ClinicalCase, check: CaseResult, item: (ok: boolean, texto: string, pista: string) => HTMLElement): HTMLElement {
+  const texto = 'Tu respuesta';
+  if (!check.answer) return item(false, texto, 'Elige una respuesta.');
+  if (check.criteria.some((x) => !x.ok)) {
+    const pista = 'Mide primero: tu respuesta se juzga con lo medido.';
+    const li = element('li', 'pendiente', element('span', 'case-check', '–'), element('span', 'case-hint', pista));
+    li.title = texto;
+    li.setAttribute('aria-label', `Pendiente: ${texto}. ${pista}`);
+    return li;
+  }
+  return item(check.answer.ok, texto, c.answerHint ?? 'Revisa tu respuesta.');
+}
+
+/**
  * Caso activo en el panel, compacto para leerse entero sin desplazarse: tema, título en una línea, viñeta, objetivo
  * (cada consigna ya nombra sus criterios), respuestas si es diagnóstico, «Comprobar» y referencias. Tras comprobar, cada
  * criterio lleva su ✓ o su ×; en un ×, la pista ocupa el lugar del texto (que queda en la ayuda emergente y en el
@@ -138,10 +155,7 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
       return li;
     };
     const items = c.criteria.map((cr) => item(check.criteria.find((x) => x.id === cr.id)?.ok ?? false, cr.text, cr.hint));
-    if (c.kind === 'diagnostico')
-      items.push(
-        item(!!check.answer?.ok, 'Tu respuesta', check.answer ? (c.answerHint ?? 'Revisa tu respuesta.') : 'Elige una respuesta.'),
-      );
+    if (c.kind === 'diagnostico') items.push(respuesta(c, check, item));
     const veredicto = element(
       'div',
       'case-verdict-row',

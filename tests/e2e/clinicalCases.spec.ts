@@ -65,6 +65,8 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     await comprobar.click();
     await expect(page.locator('#instructor-case .case-verdict')).toHaveText('Aún falta');
     await expect(page.locator('#instructor-case .case-checks li.no .case-hint')).toHaveText([pista('CC-01', 'mide')]);
+    // Sin medir, la respuesta no se juzga: ni ✓ ni ×, aunque sea la buena.
+    await expect(page.locator('#instructor-case .case-checks li.pendiente')).toContainText('Mide primero');
     await expect(page.locator('#learn-case-body .case-solution')).toHaveCount(0);
 
     await hidePanel(page);
@@ -163,7 +165,7 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     await page.locator('#instructor-case [data-action="scenarios"]').click();
     await expect(page.locator('#instructor-case [data-case-id="CC-05"]')).toContainText('Intentado');
     const progreso = await page.evaluate(() => JSON.parse(localStorage.getItem('ventila.cases') ?? '{}') as unknown);
-    expect(progreso).toEqual({ 'CC-05': { intentos: 1, resuelto: false, sinAyuda: false, solucionVista: true } });
+    expect(progreso).toEqual({ 'CC-05': { intentos: 1, resuelto: false, sinAyuda: false, solucionVista: true, respuestaFallida: false } });
   });
 
   test('volver al caso en curso no lo reinicia; elegir otro caso carga su paciente y limpia la reflexión', async ({ page }) => {

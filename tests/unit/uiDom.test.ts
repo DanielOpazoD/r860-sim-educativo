@@ -11,6 +11,7 @@ import { benchSim, runUntilBreath } from '../helpers';
 import { createModeDialog } from '../../src/ui/modeDialog';
 import { createAlarmsUi } from '../../src/ui/alarmsUi';
 import { SCENARIOS } from '../../src/scenarios';
+import { loadCaseProgress, progressLabel } from '../../src/ui/caseProgress';
 
 const hostile = '<img src=x onerror="alert(1)"> & \' " >';
 let harness: ReturnType<typeof uiHarness>;
@@ -119,6 +120,53 @@ describe('Casos, Aula y texto recibido', () => {
     } finally {
       SCENARIOS.pop();
     }
+  });
+
+  it('CC-01: la respuesta se juzga sólo con la meseta medida, y acertar tras fallarla cuenta como resuelto con ayuda', () => {
+    const { ctx, sim } = harness;
+    const cc01 = SCENARIOS.find((s) => s.id === 'CC-01')!;
+    ctx.scenario = cc01;
+    ctx.lesson.reset();
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    cases.init();
+    const respuesta = (): HTMLElement => [...$$('#instructor-case .case-checks li')].at(-1)!;
+    const esperar = (): void => {
+      sim.run(5000);
+      ctx.frame = sim.frame();
+      cases.render();
+    };
+
+    // Sin medir, la respuesta no se juzga: ni ✓ ni × (antes, un × con «la meseta que mediste» sin haber medido).
+    $<HTMLButtonElement>('#instructor-case [data-case-option="c"]').click();
+    cases.checkCase();
+    expect(respuesta().className).toBe('pendiente');
+    expect(respuesta().textContent).toBe('–Mide primero: tu respuesta se juzga con lo medido.');
+    expect($('#instructor-case').textContent).not.toContain(cc01.clinical!.answerHint!);
+    // Tampoco con la buena: el panel no deja saber cuál es sin medir.
+    esperar();
+    $<HTMLButtonElement>('#instructor-case [data-case-option="r"]').click();
+    cases.checkCase();
+    expect(respuesta().className).toBe('pendiente');
+    expect(loadCaseProgress()['CC-01']).toMatchObject({ intentos: 2, respuestaFallida: false });
+
+    // Con la meseta medida, una respuesta mala se marca con × y su pista, y queda anotada.
+    sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 });
+    for (let i = 0; i < 6000 && !sim.procedures.last.inspHold; i++) sim.step();
+    expect(sim.procedures.last.inspHold?.quality).toBe('valid');
+    esperar();
+    $<HTMLButtonElement>('#instructor-case [data-case-option="c"]').click();
+    cases.checkCase();
+    expect(respuesta().className).toBe('no');
+    expect(respuesta().querySelector('.case-hint')!.textContent).toBe(cc01.clinical!.answerHint);
+    expect(ctx.toast).toHaveBeenLastCalledWith('Esa respuesta no es: si aciertas ahora, contará como resuelto con ayuda.');
+    expect(loadCaseProgress()['CC-01']).toMatchObject({ intentos: 3, resuelto: false, respuestaFallida: true });
+
+    // Acertar después resuelve el caso, pero con ayuda: probar las cuatro opciones ya no da «Resuelto».
+    esperar();
+    $<HTMLButtonElement>('#instructor-case [data-case-option="r"]').click();
+    cases.checkCase();
+    expect($('#instructor-case .case-verdict').textContent).toBe('Caso resuelto');
+    expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Resuelto con ayuda');
   });
 
   it('muestra la gasometría del modelo, limpia la reflexión al cambiar de caso y no evalúa sesiones importadas', () => {
