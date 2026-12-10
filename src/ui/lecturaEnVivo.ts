@@ -411,6 +411,46 @@ export function lecturasDeRespiracion(
   return out;
 }
 
+/**
+ * Orden en la línea bajo el equipo cuando una respiración da varias lecturas: primero lo que pide actuar ya (el corte
+ * por Pmáx) y las asincronías de disparo, después las de flujo y de ciclado.
+ */
+export const PRIORIDAD_LINEA: readonly LecturaKind[] = [
+  'pmax',
+  'doble',
+  'autodisparo',
+  'inefectivo',
+  'reverso',
+  'hambre',
+  'cicladoPrecoz',
+  'cicladoTardio',
+  'tiMax',
+];
+/** Lecturas que caben a la vez en la línea bajo el equipo. */
+export const LINEA_MAX = 2;
+
+/**
+ * Lo que muestra la línea bajo el equipo: las lecturas de la última respiración leída que aún son recientes (`t` a
+ * menos de `recienteS` de `ahoraS`), una por tipo, por PRIORIDAD_LINEA y como mucho LINEA_MAX. Sólo la última
+ * lectura no basta: el esfuerzo inefectivo de la espiración anterior y el ciclado de la propia respiración salen a la
+ * vez, y el segundo tapaba al primero (CC-08 dejaba de decir «Esfuerzo inefectivo»).
+ */
+export function lecturasDeLaLinea(lecturas: readonly Lectura[], ahoraS: number, recienteS: number): Lectura[] {
+  const ultima = lecturas.at(-1);
+  if (!ultima) return [];
+  const vistas = new Set<LecturaKind>();
+  const out: Lectura[] = [];
+  const candidatas = lecturas
+    .filter((l) => l.breathId === ultima.breathId && ahoraS - l.t <= recienteS)
+    .sort((a, b) => PRIORIDAD_LINEA.indexOf(a.kind) - PRIORIDAD_LINEA.indexOf(b.kind));
+  for (const l of candidatas) {
+    if (vistas.has(l.kind) || out.length >= LINEA_MAX) continue;
+    vistas.add(l.kind);
+    out.push(l);
+  }
+  return out;
+}
+
 /** Flujo espiratorio (L/min, negativo) en la última muestra de `b`: lo que aún salía cuando empezó la inspiración siguiente. */
 export function flujoAlFinalDeLaEspiracion(b: WaveBreath, puntos: Point[]): number | null {
   const i = desde(puntos, b.endSimTimeMs / 1000 - 1e-6) - 1;

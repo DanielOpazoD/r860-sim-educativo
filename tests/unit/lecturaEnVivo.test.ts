@@ -9,6 +9,7 @@ import {
   flujoAlFinalDeLaEspiracion,
   HISTORIAL_LECTURA,
   lecturaAutoPeep,
+  lecturasDeLaLinea,
   lecturasDeRespiracion,
   type ContextoLectura,
   type Lectura,
@@ -17,7 +18,8 @@ import {
 // La lectura en vivo se calcula sobre lo que publica el motor, como lo recibe la interfaz: la traza cuadro a cuadro,
 // las respiraciones terminadas y las detecciones de disparo. Cada caso usa el escenario que produce esa asincronía.
 
-type Resultado = { lecturas: Lectura[]; flujoFinal: (number | null)[]; sim: Simulator };
+/** `linea`: lo que muestra la línea bajo el equipo tras leer cada respiración, como hace la interfaz. */
+type Resultado = { lecturas: Lectura[]; flujoFinal: (number | null)[]; linea: Lectura[][]; sim: Simulator };
 
 function leer(sim: Simulator, hastaMs: number, perturbar?: (sim: Simulator) => void): Resultado {
   const puntos: Point[] = [];
@@ -59,6 +61,7 @@ function leer(sim: Simulator, hastaMs: number, perturbar?: (sim: Simulator) => v
   }));
   const lecturas: Lectura[] = [];
   const flujoFinal: (number | null)[] = [];
+  const linea: Lectura[][] = [];
   respiraciones.forEach((b, i) => {
     lecturas.push(
       ...lecturasDeRespiracion(
@@ -71,8 +74,9 @@ function leer(sim: Simulator, hastaMs: number, perturbar?: (sim: Simulator) => v
       ),
     );
     flujoFinal.push(flujoAlFinalDeLaEspiracion(b, puntos));
+    linea.push(lecturasDeLaLinea(lecturas, b.endSimTimeMs / 1000, 24));
   });
-  return { lecturas, flujoFinal, sim };
+  return { lecturas, flujoFinal, linea, sim };
 }
 
 function escenario(id: string, settings: Record<string, unknown> = {}, effort: Partial<EffortParams> = {}): Simulator {
@@ -257,6 +261,23 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     expect(respiracionesCon(tardio.lecturas, 'cicladoTardio')).toBeGreaterThanOrEqual(0.8 * n5);
     const resuelto = leer(escenario('CC-08', { expTriggerPct: 0.25 }), 60_000);
     expect(respiracionesCon(resuelto.lecturas, 'cicladoTardio')).toBeLessThanOrEqual(0.1 * resuelto.sim.breaths.length);
+  });
+
+  it('CC-08 con ciclado al 5 %: la línea bajo el equipo sigue diciendo «Esfuerzo inefectivo» aunque la misma respiración cicle tarde', () => {
+    // El inefectivo vive en la espiración anterior y el ciclado tardío en la propia respiración: salen a la vez, y si
+    // la línea mostrase sólo la última lectura el ciclado taparía siempre al inefectivo.
+    const r = leer(escenario('CC-08'), 90_000);
+    const mostradas = r.linea.flat();
+    const conInefectivo = r.linea.filter((ls) => ls.some((l) => l.kind === 'inefectivo')).length;
+    expect(conInefectivo).toBeGreaterThanOrEqual(5);
+    expect(mostradas.some((l) => l.kind === 'cicladoTardio')).toBe(true);
+    // Una por tipo y como mucho dos a la vez; el inefectivo, antes que el ciclado.
+    for (const ls of r.linea) {
+      expect(ls.length).toBeLessThanOrEqual(2);
+      expect(new Set(ls.map((l) => l.kind)).size).toBe(ls.length);
+      const kinds = ls.map((l) => l.kind);
+      if (kinds.includes('inefectivo') && kinds.includes('cicladoTardio')) expect(kinds).toEqual(['inefectivo', 'cicladoTardio']);
+    }
   });
 
   it('controles negativos: SC-01, SC-13 y SC-19 no dan lecturas nuevas en 60 s; el disparo reverso nunca sale en SC-18, CC-06 ni CC-08', () => {

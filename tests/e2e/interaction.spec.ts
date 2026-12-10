@@ -1004,6 +1004,25 @@ test.describe('LEC-E · lectura en vivo', () => {
     await expect(page.locator('#wave-aids-toggle')).toHaveAttribute('aria-pressed', 'false');
     await expect(lectura).toBeHidden();
   });
+
+  test('CC-08: la línea sigue nombrando el esfuerzo inefectivo aunque la misma respiración cicle tarde', async ({ page }) => {
+    await open(page, { scenario: 'CC-08', speed: 4 });
+    // Se anotan los rótulos que pasan por la línea: el ciclado tardío de una respiración no debe tapar al inefectivo
+    // de su espiración previa, que se lee a la vez.
+    await page.evaluate(() => {
+      const vistos = new Set<string>();
+      (window as unknown as { __rotulos: Set<string> }).__rotulos = vistos;
+      const caja = document.getElementById('live-reading')!;
+      new MutationObserver(() => caja.querySelectorAll('p > b').forEach((b) => vistos.add(b.textContent ?? ''))).observe(caja, {
+        childList: true,
+        subtree: true,
+      });
+    });
+    const rotulos = (): Promise<string[]> => page.evaluate(() => [...(window as unknown as { __rotulos: Set<string> }).__rotulos]);
+    await expect
+      .poll(rotulos, { timeout: 45_000, intervals: [1000] })
+      .toEqual(expect.arrayContaining(['Esfuerzo inefectivo', 'Ciclado tardío']));
+  });
 });
 
 test.describe('EXM · ubicación del modo examen', () => {
