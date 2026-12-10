@@ -35,7 +35,7 @@ import {
 } from '../render/plots';
 import type { AppContext } from './context';
 import { $, element, icon, put } from './dom';
-import { flujoAlFinalDeLaEspiracion, lecturaAutoPeep, lecturasDeRespiracion, type Lectura } from './lecturaEnVivo';
+import { flujoAlFinalDeLaEspiracion, lecturaAutoPeep, lecturasDeRespiracion, type ContextoLectura, type Lectura } from './lecturaEnVivo';
 import { clock } from './format';
 import { MODE_LABEL } from './labels';
 
@@ -561,7 +561,9 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       // Con la traza ya al día se lee cada respiración terminada: la anterior aporta la espiración donde viven los
       // esfuerzos que no dispararon.
       if (nuevas.length) {
-        const contexto = {
+        const contexto: ContextoLectura = {
+          mode: fr.settings.mode,
+          peep: fr.settings.peep === 'off' ? 0 : fr.settings.peep,
           flowTriggerLpm: fr.settings.triggerByPressure ? null : fr.settings.flowTrigger * 60,
           pmax: fr.settings.pmax,
           expTriggerPct: fr.settings.expTriggerPct,
@@ -569,7 +571,16 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         };
         for (const b of nuevas) {
           const i = breaths.indexOf(b);
-          lecturas.push(...lecturasDeRespiracion(b, i > 0 ? (breaths[i - 1] as WaveBreath) : null, points, triggerDetectionsS, contexto));
+          lecturas.push(
+            ...lecturasDeRespiracion(
+              b,
+              breaths[i - 1] ?? null,
+              points,
+              triggerDetectionsS,
+              contexto,
+              breaths.slice(Math.max(0, i - 3), Math.max(0, i - 1)),
+            ),
+          );
           autoPeepTexto = lecturaAutoPeep(flujoAlFinalDeLaEspiracion(b, points));
         }
         if (lecturas.length > 60) lecturas = lecturas.slice(-60);
