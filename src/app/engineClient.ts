@@ -167,8 +167,8 @@ export class EngineClient {
   requestFrame(): void {
     this.send({ type: 'requestFrame' });
   }
-  loadScenario(scenario: Scenario, keepSettings = false): void {
-    const m: MainToEngine = { type: 'loadScenario', scenario, keepSettings };
+  loadScenario(scenario: Scenario, keepSettings = false, seed?: number): void {
+    const m: MainToEngine = { type: 'loadScenario', scenario, keepSettings, ...(seed !== undefined ? { seed } : {}) };
     this.restartMsgs.push(m);
     this.send(m);
   }

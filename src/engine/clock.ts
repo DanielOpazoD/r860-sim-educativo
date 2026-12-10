@@ -35,3 +35,11 @@ export class SimClock {
     this.simTimeMs += this.dtMs;
   }
 }
+
+/**
+ * Hasta dónde adelanta el motor un escenario recién cargado (ms simulados): tres ciclos de la FR programada, entre 12 y
+ * 20 s. La práctica «Reconocer curvas» cuenta su ventana desde aquí, y su prueba reproduce el mismo instante.
+ */
+export function warmUpEndMs(rr: number): number {
+  return Math.min(Math.max((60_000 / rr) * 3, 12_000), 20_000);
+}
