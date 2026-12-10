@@ -537,8 +537,25 @@ export class ProcedureManager {
     if (this.o2?.active && simTimeMs >= this.o2.endsAtMs) this.endO2(simTimeMs, 'timer');
   }
 
-  /** En espera: el controlador cierra el bloqueo (evento holdEnded cancelado) sin arrancar otra respiración; aquí sólo ↑O2. */
+  /**
+   * En espera: el controlador cierra el bloqueo en curso (evento holdEnded cancelado) sin arrancar otra respiración y
+   * descarta el que esperaba en cola; ése se cierra aquí, cancelado por la espera. Antes quedaba «en cola» para
+   * siempre y cualquier bloqueo nuevo se rechazaba con PRC-05.
+   */
   onStandby(simTimeMs: number): void {
+    const cur = this.current;
+    if (cur && cur.phase === 'queued') {
+      this.current = null;
+      this.last[cur.kind] = {
+        ...cur,
+        phase: 'cancelled',
+        completedAtMs: simTimeMs,
+        wallTimeMs: this.wallTimeOf(simTimeMs),
+        quality: 'invalid',
+        reason: 'cancelledByStandby',
+        values: {},
+      };
+    }
     this.endO2(simTimeMs, 'standby');
   }
 }

@@ -387,6 +387,24 @@ describe('P01-08 · circuito, espera y fin de la maniobra', () => {
     expect(Math.abs(dato.value! - P01_A8 / (1 + 0.002 / 0.05))).toBeLessThanOrEqual(0.005);
   });
 
+  it('pasar a espera con una P0.1 o un bloqueo en cola lo cierra «detenido al pasar a espera»; después se puede pedir otro', () => {
+    for (const kind of ['p01', 'expHold'] as const) {
+      const sim = benchSim({ effort: A8 });
+      sim.run(6_000);
+      expect(sim.command({ type: 'requestHold', kind, durationS: 4 }).accepted).toBe(true);
+      expect(sim.procedures.current?.phase).toBe('queued');
+      sim.command({ type: 'enterStandby' });
+      expect(sim.procedures.current).toBeNull();
+      expect(sim.procedures.last[kind]!.phase).toBe('cancelled');
+      expect(sim.procedures.last[kind]!.reason).toBe('cancelledByStandby');
+      sim.command({ type: 'startVentilation' });
+      sim.run(6_000);
+      // Antes quedaba «en cola» para siempre y este pedido se rechazaba con PRC-05.
+      const r = sim.command({ type: 'requestHold', kind, durationS: 4 });
+      expect(r.accepted, r.reason).toBe(true);
+    }
+  });
+
   it('tras la P0.1 la respiración siguiente es la del paciente: espontánea en CPAP/PS, asistida en A/C con disparo', () => {
     for (const [settings, tipo] of [
       [{ ...PS }, 'spontaneous'],
