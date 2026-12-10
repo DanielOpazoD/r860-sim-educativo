@@ -551,8 +551,9 @@ export const HELP: Record<string, HelpEntry> = {
   'procedure.p01': {
     title: 'P0.1 · presión de oclusión',
     text: [
-      'Con la vía cerrada en la espiración, cuando el flujo ya casi no sale, el equipo espera el siguiente esfuerzo. Sin flujo el volumen no cambia, así que todo lo que cae la presión es fuerza del músculo. La P0.1 es lo que cae en los primeros 100 ms: tan pronto que el paciente aún no reacciona a la oclusión, por eso mide el impulso respiratorio y no la fuerza.',
-      'Telias 2020: P0.1 ≤ 1,0 cmH₂O sugiere un esfuerzo bajo y > 3,5, uno alto. Sin esfuerzo en la espera máxima, el resultado es «sin esfuerzo detectado»; una caída de menos de 1 cmH₂O no se distingue del latido. El bloqueo espiratorio con esfuerzo da además la ΔPocc: la mayor caída bajo la PEEP total durante la oclusión.',
+      'Con la vía cerrada en la espiración, cuando el flujo ya casi no sale, se espera el siguiente esfuerzo. Sin flujo el volumen no cambia y la presión que cae es sobre todo el músculo. La P0.1 es lo que cae en los primeros 100 ms: tan pronto que el paciente aún no reacciona a la oclusión, por eso mide el impulso respiratorio y no la fuerza.',
+      'No todo lo que mueve la presión ocluida es el músculo. El latido la hace oscilar, y se resta antes de leer; una fuga o una desconexión la bajan solas; una espiración activa la sube y la deja caer al relajarse. Por eso la lectura pide ver el inicio del esfuerzo sobre una base quieta (0,2 s; con latido, un ciclo cardíaco) y, si no la hay, sale inválida con su motivo en lugar de dar una cifra falsa. Con un circuito compresible la caída se reparte con él y la P0.1 sale algo menor que la del músculo (÷ 1 + Cc·E).',
+      'Telias 2020: P0.1 ≤ 1,0 cmH₂O sugiere un esfuerzo bajo y > 3,5, uno alto. Sin esfuerzo en la espera máxima, o con uno que no baja la presión 1 cmH₂O, el resultado es «sin esfuerzo detectado». El bloqueo espiratorio con esfuerzo da además la ΔPocc: la mayor caída bajo la PEEP total de la base, con el esfuerzo entero dentro de la oclusión. Como tras cualquier bloqueo, VMesp bajo, FR baja y FiO₂ esperan 60 s antes de poder sonar.',
     ],
     equation: 'Flujo = 0 · P0.1 = Pva(inicio) − Pva(inicio + 100 ms)',
   },
