@@ -13,6 +13,11 @@ interface Estado {
   id: string;
   escenario: string;
   ms: number;
+  /**
+   * Clics con el reloj parado en la primera de dos pausas automáticas (`autopause=primera,ms`), antes de esperar a `ms`:
+   * así un bloqueo se pide siempre en el mismo instante de simulación.
+   */
+  primero?: { pausaMs: number; pasos: string[] };
   pasos?: string[];
   /** Pasos que no son un clic (teclas, la paleta). */
   antes?: (page: Page) => Promise<void>;
@@ -35,6 +40,11 @@ const practicaCurvas = async (page: Page) => {
   await page.locator('#instructor-case [data-action="curves"]').click();
   await page.locator('#instructor-case [data-curva="autodisparo"]').click();
 };
+const BLOQUEO_A_LOS_8_S = { pausaMs: 8_000, pasos: ['[data-action="inspiratory"]', '#hold-run'] };
+/** El aviso «Bloqueo medido» dura 3,2 s de reloj de pared: la captura espera a que se vaya. */
+const sinAvisos = async (page: Page) => {
+  await expect(page.locator('#toast-stack .toast')).toHaveCount(0, { timeout: 10_000 });
+};
 const ESTADOS: Estado[] = [
   { id: 'curvas', escenario: 'SC-13', ms: 16_000, movil: true },
   { id: 'datos-grandes', escenario: 'SC-13', ms: 16_000, pasos: ['[data-view="basic"]'] },
@@ -44,6 +54,17 @@ const ESTADOS: Estado[] = [
   { id: 'alarma-alta', escenario: 'SC-09', ms: 20_000, pasos: ['[data-view="waves"]'], movil: true },
   { id: 'fuga', escenario: 'SC-22', ms: 20_000 },
   { id: 'bloqueo', escenario: 'SC-13', ms: 16_000, pasos: ['[data-action="inspiratory"]'] },
+  // La meseta anotada: bloqueo inspiratorio de 3 s pedido a los 8 s en el banco SC-01 y mirado a los 16 s, con los
+  // corchetes R·Q y ΔP sobre la respiración del bloqueo.
+  {
+    id: 'bloqueo-anotado',
+    escenario: 'SC-01',
+    ms: 16_000,
+    primero: BLOQUEO_A_LOS_8_S,
+    pasos: ['[data-action="closeHold"]'],
+    antes: sinAvisos,
+    movil: true,
+  },
   { id: 'editor', escenario: 'SC-13', ms: 16_000, pasos: ['[data-setting-quick="peep"]'] },
   { id: 'espera', escenario: 'SC-13', ms: 16_000, pasos: ['.standby-key', '[data-action="confirmStandby"]'], movil: true },
   { id: 'modos', escenario: 'SC-13', ms: 16_000, pasos: ['[data-action="modes"]'], objetivo: '#app-dialog', movil: true },
@@ -87,7 +108,16 @@ const ESTADOS: Estado[] = [
 
 async function llevar(page: Page, e: Estado): Promise<void> {
   await page.clock.setFixedTime(RELOJ);
-  await open(page, { scenario: e.escenario, speed: 4, instructor: e.panel ? 1 : 0, autopause: e.ms });
+  await open(page, {
+    scenario: e.escenario,
+    speed: 4,
+    instructor: e.panel ? 1 : 0,
+    autopause: e.primero ? `${e.primero.pausaMs},${e.ms}` : e.ms,
+  });
+  if (e.primero) {
+    await page.waitForFunction((t) => (window.__ventila?.frame?.simTimeMs ?? 0) >= t, e.primero.pausaMs, { timeout: 45_000 });
+    for (const sel of e.primero.pasos) await page.locator(sel).first().click();
+  }
   await page.waitForFunction((t) => (window.__ventila?.frame?.simTimeMs ?? 0) >= t, e.ms, { timeout: 45_000 });
   for (const sel of e.pasos ?? []) await page.locator(sel).first().click();
   if (e.antes) await e.antes(page);

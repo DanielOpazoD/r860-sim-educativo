@@ -28,6 +28,8 @@ export class EngineHost {
   private scenarioPerturbations: { atSimTimeMs: number; apply: () => void; note: string }[] = [];
   /** Objetivo absoluto: se pausa en el primer paso fijo que lo alcanza (VIS). */
   private autopauseAtMs: number | null = null;
+  /** Las pausas automáticas que siguen a la actual, en orden creciente. */
+  private autopauseThenMs: number[] = [];
 
   /**
    * `initialGeneration`: la última generación que vio la interfaz. El respaldo en página que sustituye a un Worker caído
@@ -64,10 +66,17 @@ export class EngineHost {
           this.sim = null;
           return;
         }
+        const siguientes = m.autopauseThenMs ?? [];
+        if (siguientes.some((t, k) => !Number.isFinite(t) || t <= (k === 0 ? (m.autopauseAtMs ?? -Infinity) : siguientes[k - 1]!))) {
+          this.post({ type: 'initError', reason: `autopausas inválidas: ${siguientes.join(', ')}` });
+          this.sim = null;
+          return;
+        }
         this.speed = m.speed;
         this.running = m.running;
         this.pauseReason = m.running ? null : 'inicio';
         this.autopauseAtMs = m.autopauseAtMs ?? null;
+        this.autopauseThenMs = [...siguientes];
         this.accMs = 0;
         this.lastNow = null;
         this.discontinuities = [];
@@ -140,6 +149,7 @@ export class EngineHost {
         this.scenarioPerturbations = []; // una sesión importada no hereda perturbaciones del escenario previo (regla 9)
         this.discontinuities = [];
         this.autopauseAtMs = null;
+        this.autopauseThenMs = [];
         this.running = false;
         this.pauseReason = 'sesión importada (reproducida); pulse Reanudar';
         this.accMs = 0;
@@ -181,6 +191,7 @@ export class EngineHost {
     this.generation += 1;
     this.sim.noteEvent('scenario', 'instructor', { scenarioId: sc.id, name: sc.name, synthetic: true });
     this.autopauseAtMs = null;
+    this.autopauseThenMs = [];
     this.setPerturbations(sc.perturbations);
     this.warmUp(this.sim);
     this.running = true;
@@ -218,7 +229,7 @@ export class EngineHost {
     if (!sim || this.autopauseAtMs === null || sim.simTimeMs < this.autopauseAtMs) return false;
     this.running = false;
     this.pauseReason = 'pausa automática';
-    this.autopauseAtMs = null;
+    this.autopauseAtMs = this.autopauseThenMs.shift() ?? null;
     this.accMs = 0;
     sim.noteEvent('pause', 'system', { paused: true, reason: 'pausa automática', simTimeMs: sim.simTimeMs });
     return true;

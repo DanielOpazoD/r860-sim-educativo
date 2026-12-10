@@ -185,6 +185,10 @@ export const PLOT_TEXT_COLORS = {
   pes: AYUDA.pes,
   /** Curva y rótulo de la presión transpulmonar simulada. */
   pl: AYUDA.pl,
+  /** Meseta anotada: corchete R·Q (carga resistiva), corchete ΔP (elástica) y marca de la PEEP, en los colores del Aula. */
+  mesetaResistiva: DOCENTE.resistiva,
+  mesetaElastica: DOCENTE.elastica,
+  mesetaPeep: DOCENTE.peep,
 } as const;
 
 /**

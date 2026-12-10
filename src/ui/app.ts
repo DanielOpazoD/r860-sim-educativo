@@ -261,7 +261,10 @@ export function startApp(opts: AppOptions): void {
   const modes = createModeDialog(ctx, { cancelQuick: () => quick.cancelQuick() });
   const alarms = createAlarmsUi(ctx);
   const metrics = createMetricsView(ctx);
-  const plots = createPlotsView(ctx, { teacherVisible: () => instructor.teacherVisible });
+  const plots = createPlotsView(ctx, {
+    teacherVisible: () => instructor.teacherVisible,
+    abrirAulaPresiones: () => void actions.action('classroomPressures'),
+  });
   const instructor = createInstructorPanel(ctx, {
     quick,
     hold,
@@ -439,6 +442,17 @@ export function startApp(opts: AppOptions): void {
     return v;
   }
 
+  /** Pausas automáticas de la dirección: una cifra o varias separadas por comas, crecientes y en rango. */
+  function autopausas(): number | number[] | undefined {
+    const bruto = params.get('autopause');
+    if (bruto === null || !bruto.includes(',')) return numParam('autopause', 0, 24 * 3600 * 1000);
+    const lista = bruto.split(',').map((x) => Number(x.trim()));
+    const valida = lista.every((v, k) => Number.isFinite(v) && v >= 0 && v <= 24 * 3600 * 1000 && (k === 0 || v > lista[k - 1]!));
+    if (valida) return lista;
+    parametrosMalos.push(`autopause=${bruto}`);
+    return undefined;
+  }
+
   function ponerVelocidad(v: number): void {
     const options = $('#speed-options');
     const speedOptions = [...options.querySelectorAll<HTMLButtonElement>('[data-speed]')];
@@ -486,7 +500,8 @@ export function startApp(opts: AppOptions): void {
     // Por omisión 2×: la PaCO₂ y los cambios de modo se ven sin esperar. La dirección manda sobre lo guardado.
     speed = numParam('speed', 0.1, 10) ?? prefs?.speed ?? 2;
     ponerVelocidad(speed);
-    const autopause = numParam('autopause', 0, 24 * 3600 * 1000);
+    // `autopause=8000` o, para una captura que pide algo con el reloj parado y lo mira después, `autopause=8000,16000`.
+    const autopause = autopausas();
     if (parametrosMalos.length)
       engineBanner(
         `Parámetros de la dirección ignorados por no ser válidos: ${parametrosMalos.join(' · ')}. Se usan los valores por omisión.`,
@@ -616,6 +631,10 @@ export function startApp(opts: AppOptions): void {
     /** Rótulos de las marcas de la lectura en vivo sobre la última curva dibujada. */
     get lecturaLabels() {
       return plots.lecturaLabels;
+    },
+    /** Meseta anotada en la última curva dibujada: sus cifras y lo que se puede pulsar (píxeles del lienzo). */
+    get meseta() {
+      return plots.mesetaPintada;
     },
     /** Curva Pes/PL del modelo encendida. */
     get pesPl() {
