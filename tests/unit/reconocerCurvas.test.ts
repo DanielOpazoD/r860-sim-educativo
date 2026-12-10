@@ -286,7 +286,7 @@ describe('Entrada en la interfaz', () => {
       ...ITEMS_CURVA.map((i) => i.escenario),
     ]);
     for (const id of conEntrada) expect(findScenario(id), id).toBeDefined();
-    expect(SCENARIOS).toHaveLength(33);
+    expect(SCENARIOS).toHaveLength(34);
     expect(conEntrada.size).toBeGreaterThanOrEqual(20);
   });
 });

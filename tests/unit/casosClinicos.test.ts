@@ -213,8 +213,8 @@ const numeros = (texto: string): number[] => [...texto.matchAll(/\d+(?:[.,]\d+)?
 
 describe('CAS-PIS · cada criterio tiene una pista que no da la cifra de la solución', () => {
   const casos = SCENARIOS.filter((s) => s.clinical);
-  it('los nueve casos, con una pista por criterio (y por respuesta en los de diagnóstico)', () => {
-    expect(casos).toHaveLength(9);
+  it('los diez casos, con una pista por criterio (y por respuesta en los de diagnóstico)', () => {
+    expect(casos).toHaveLength(10);
     for (const sc of casos) {
       for (const cr of sc.clinical!.criteria) expect(cr.hint?.trim().length ?? 0, `${sc.id}/${cr.id}`).toBeGreaterThan(10);
       if (sc.clinical!.kind !== 'ajuste') expect(sc.clinical!.answerHint?.trim().length ?? 0, sc.id).toBeGreaterThan(10);
@@ -732,6 +732,108 @@ describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
 });
 
 // CAS-AUD · atajos que la auditoría encontró para «resolver» un caso de sincronía sin resolverlo.
+describe('CAS-10 · SDRA reclutable: la PEEP por la Cstat máxima de la decremental, y un poco por encima', () => {
+  /** Los pasos de la solución hasta el índice `hasta` (excluido), como los haría el alumno. */
+  const hastaPaso = (hasta?: number): Caso => {
+    const k = caso('CC-10');
+    for (const p of findScenario('CC-10')!.clinical!.solution.steps.slice(0, hasta)) {
+      if (p.kind === 'bloqueo') k.bloqueo(p.which);
+      else {
+        k.ajustar(p.changes);
+        k.correr(p.waitS * 1000);
+      }
+    }
+    return k;
+  };
+  const ok = (k: Caso) => Object.fromEntries(k.resultado().criteria.map((c) => [c.id, c.ok]));
+  const pf = (k: Caso): number => k.sim.frame().truth.oxy!.pafiTarget!;
+  it('la viñeta: a PEEP 8, Cstat ≈ 32, presión motriz ≈ 13, PaO₂/FiO₂ ≈ 130 y < 1 cmH₂O de PEEP intrínseca; sin tocar nada no se resuelve', () => {
+    const k = caso('CC-10');
+    k.bloqueo('expHold');
+    expect(k.sim.procedures.last.expHold!.values.peepTot!.value!).toBeCloseTo(8.8, 1);
+    expect(k.sim.frame().truth.peepiEndExp).toBeLessThan(1);
+    k.bloqueo('inspHold');
+    const v = k.sim.procedures.last.inspHold!.values;
+    expect(Math.abs(v.cstat!.value! * 1000 - 31)).toBeLessThan(1.5);
+    expect(Math.abs(v.driving!.value! - 13)).toBeLessThan(0.5);
+    expect(Math.abs(v.pplat!.value! - 21)).toBeLessThan(0.5);
+    expect(Math.abs(pf(k) - 130)).toBeLessThan(3);
+    expect(k.sim.frame().settings.fio2).toBe(0.6);
+    expect(k.resultado().passed).toBe(false);
+  });
+  it('la decremental de la solución pasa por un máximo en 12 (≈ 37,7) y vuelve a caer a 10, con el cierre ya empezado', () => {
+    const k = hastaPaso(14);
+    const puntos = (k.flags.titulacion as { peep: number; cstat: number }[]).slice(1);
+    expect(puntos.map((p) => p.peep)).toEqual([20, 18, 16, 14, 12, 10]);
+    expect(puntos.map((p) => Math.round(p.cstat))).toEqual([30, 33, 35, 37, 38, 37]);
+    expect(k.sim.frame().truth.recruited).toBeLessThan(0.85); // a 10 ya se cerró parte de lo ganado
+    expect(ok(k)).toMatchObject({ abre: true, titula: true });
+  });
+  it('la solución (reabrir y fijar 14) aprueba; con 13 o 16 también; con 12 (la del máximo) o 18, no', () => {
+    const k = hastaPaso();
+    expect(k.sim.frame().truth.recruited).toBeGreaterThan(0.95);
+    expect(Math.abs(pf(k) - 192)).toBeLessThan(4);
+    expect(k.resultado().passed).toBe(true);
+    // Un par de minutos después se cierra la clase de cierre más alto (≈ 15): sigue aprobando.
+    k.correr(120_000);
+    expect(Math.abs(pf(k) - 183)).toBeLessThan(4);
+    expect(k.resultado().passed).toBe(true);
+    for (const [peep, aprueba] of [
+      [13, true],
+      [16, true],
+      [12, false],
+      [18, false],
+    ] as const) {
+      const q = hastaPaso(-1);
+      q.ajustar({ peep });
+      q.correr(30_000);
+      expect(q.resultado().passed, `PEEP ${peep}`).toBe(aprueba);
+    }
+  });
+  it('sin volver a abrir, fijar 14 tras titular no lo resuelve: lo cerrado al bajar no se reabre (≈ 78 %, P/F ≈ 164)', () => {
+    const k = hastaPaso(-2);
+    k.ajustar({ peep: 14 });
+    k.correr(30_000);
+    expect(Math.abs(k.sim.frame().truth.recruited - 0.78)).toBeLessThan(0.03);
+    expect(Math.abs(pf(k) - 164)).toBeLessThan(4);
+    expect(ok(k)).toMatchObject({ abre: true, titula: true, peep: true, abierto: false, oxigena: false });
+  });
+  it('sin abrir, la titulación no cuenta; y una decremental que no baja del máximo no lo encuadra', () => {
+    const k = caso('CC-10');
+    for (const peep of [14, 12, 10]) {
+      k.ajustar({ peep });
+      k.correr(30_000);
+      k.bloqueo('inspHold');
+    }
+    k.ajustar({ peep: 14 });
+    expect(ok(k)).toMatchObject({ abre: false, titula: false, peep: false });
+    const q = hastaPaso(8); // abre y baja sólo hasta 16
+    q.ajustar({ peep: 18 });
+    expect(ok(q)).toMatchObject({ abre: true, titula: false, peep: false });
+  });
+  it('subiendo la PEEP la Cstat apenas cambia hasta 16; tras abrir, la misma PEEP da hasta un 20 % más; la PEEP cuesta gasto', () => {
+    const sube = caso('CC-10');
+    const inc: number[] = [];
+    for (const peep of [8, 10, 12, 14, 16]) {
+      sube.ajustar({ peep });
+      sube.correr(30_000);
+      sube.bloqueo('inspHold');
+      inc.push((sube.flags.titulacion as { cstat: number }[]).at(-1)!.cstat);
+    }
+    expect(Math.max(...inc) - Math.min(...inc)).toBeLessThan(2);
+    const baja = hastaPaso(14);
+    const dec = new Map((baja.flags.titulacion as { peep: number; cstat: number }[]).slice(1).map((p) => [p.peep, p.cstat]));
+    expect(dec.get(12)! / inc[2]!).toBeGreaterThan(1.15);
+    expect(dec.get(10)! / inc[1]!).toBeGreaterThan(1.15);
+    // Gasto: ≈ 5,1 L/min a PEEP 8, ≈ 4,8 a 14 y ≈ 4,4 durante la apertura a 26.
+    const gasto = (k: Caso): number => k.sim.frame().truth.circ!.cardiacOutputLMin;
+    expect(Math.abs(gasto(caso('CC-10')) - 5.1)).toBeLessThan(0.1);
+    const ap = hastaPaso(2);
+    expect(Math.abs(gasto(ap) - 4.4)).toBeLessThan(0.1);
+    expect(Math.abs(gasto(hastaPaso()) - 4.8)).toBeLessThan(0.1);
+  });
+});
+
 describe('CAS-AUD · los casos de sincronía no se resuelven con atajos', () => {
   const tras = (id: string, cambios: Partial<VcSettings>, ms = 65_000) => {
     const k = caso(id);
@@ -814,8 +916,8 @@ describe('CAS-SOL · la solución que muestra el desarrollo resuelve el caso', (
 
 describe('CAS-SOL · en un caso mixto, el ajuste correcto no basta: también hay que nombrar el problema', () => {
   const mixtos = SCENARIOS.filter((s) => s.clinical?.kind === 'mixto');
-  it('CC-02, CC-06, CC-07, CC-08 y CC-09 son mixtos', () => {
-    expect(mixtos.map((s) => s.id)).toEqual(['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09']);
+  it('CC-02, CC-06, CC-07, CC-08, CC-09 y CC-10 son mixtos', () => {
+    expect(mixtos.map((s) => s.id)).toEqual(['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10']);
   });
   for (const sc of mixtos)
     it(`${sc.id}: con la solución aprueba la respuesta correcta y no aprueba ninguna equivocada`, () => {
@@ -859,15 +961,15 @@ describe('CAS-SOL · en un caso mixto, el ajuste correcto no basta: también hay
 
 describe('CAS-DIA · los casos piden nombrar el problema y sus títulos no lo nombran', () => {
   const casos = SCENARIOS.filter((s) => s.clinical);
-  it('seis de nueve casos evalúan el diagnóstico (antes, uno: CC-01)', () => {
+  it('siete de diez casos evalúan el diagnóstico (antes, uno: CC-01)', () => {
     const conDiagnostico = casos.filter((s) => s.clinical!.kind !== 'ajuste' && (s.clinical!.options?.length ?? 0) > 1);
-    expect(conDiagnostico.map((s) => s.id)).toEqual(['CC-01', 'CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09']);
-    expect(casos).toHaveLength(9);
+    expect(conDiagnostico.map((s) => s.id)).toEqual(['CC-01', 'CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10']);
+    expect(casos).toHaveLength(10);
   });
   // Lo que el alumno lee antes de responder: título, tema, descripción, viñeta y objetivo.
   const NOMBRES =
     /atrap|auto-?PEEP|PEEP intr|hiperinfl|inefectiv|no disparan|autodisparo|ciclad[oa] (tard|precoz)|asincron|doble disparo|fuga|sincron|colaps|atelect|se cierra|sobredist|PL teleespiratoria (es |queda )?negativa/i;
-  for (const id of ['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09'])
+  for (const id of ['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10'])
     it(`${id}: título, tema, descripción, viñeta y objetivo no nombran el problema`, () => {
       const sc = findScenario(id)!;
       const c = sc.clinical!;
@@ -952,6 +1054,26 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
       expect(v.cstat!.value! * 1000).toBeCloseTo(21.9, 1);
       expect(v.driving!.value!).toBeCloseTo(18.3, 1);
     }
+  });
+  it('CC-10: tras abrir, la Cstat a PEEP 24 cae a ≈ 24 (la sobredistensión está arriba) y la de PEEP 8 es mayor que antes; la PEEP intrínseca es < 1', () => {
+    const op = findScenario('CC-10')!.clinical!.options!;
+    expect(op.find((o) => o.id === 'sobredistension')!.why).toMatch(/con PEEP 24 la Cstat cae a ≈ 24/);
+    expect(op.find((o) => o.id === 'atrapamiento')!.why).toMatch(/≈ 8,8/);
+    const k = caso('CC-10');
+    k.bloqueo('expHold');
+    expect(k.sim.procedures.last.expHold!.values.peepTot!.value!).toBeCloseTo(8.8, 1);
+    k.bloqueo('inspHold');
+    const antes = k.sim.procedures.last.inspHold!.values.cstat!.value! * 1000;
+    k.ajustar({ peep: 26 });
+    k.correr(30_000);
+    k.ajustar({ peep: 24 });
+    k.correr(30_000);
+    k.bloqueo('inspHold');
+    expect(Math.abs(k.sim.procedures.last.inspHold!.values.cstat!.value! * 1000 - 24)).toBeLessThan(1);
+    k.ajustar({ peep: 8 });
+    k.correr(30_000);
+    k.bloqueo('inspHold');
+    expect(k.sim.procedures.last.inspHold!.values.cstat!.value! * 1000).toBeGreaterThan(antes * 1.05);
   });
   it('CC-07: las respiraciones de más no las pide nadie (sin esfuerzo en el modelo) y la fuga supera el umbral', () => {
     const k = caso('CC-07');

@@ -29,6 +29,23 @@ function ventana(c: CaseContext): { type: string; tInspS: number; vte: number }[
   if (desde < Math.max(c.lessonStartMs, c.settingsChangeMs)) return null;
   return c.frame.trends.filter((t) => t.tMs > desde);
 }
+type Punto = { peep: number; cstat: number; t?: number };
+/**
+ * Mejor Cstat de la titulación tras la primera apertura completa (CC-10), sólo si quedó ENCUADRADA: hay al menos una
+ * medida a una PEEP mayor y otra a una menor, las dos con menos Cstat. Sin eso el alumno no sabe si pasó por el máximo
+ * o sigue en una de sus laderas. Se lee del historial que anota el panel de bloqueos; null si no hay máximo encuadrado.
+ */
+function mejorCstatTrasAbrir(c: CaseContext): Punto | null {
+  const tRec = c.flags.recruitedAltaMs as number | undefined;
+  if (tRec === undefined) return null;
+  const hist = (c.flags.titulacion as Punto[] | undefined) ?? [];
+  const tras = hist.filter((p) => p.t !== undefined && p.t > tRec && p.t >= c.lessonStartMs);
+  const mejor = tras.reduce<Punto | null>((m, p) => (m === null || p.cstat > m.cstat ? p : m), null);
+  if (!mejor) return null;
+  const arriba = tras.some((p) => p.peep > mejor.peep && p.cstat < mejor.cstat);
+  const abajo = tras.some((p) => p.peep < mejor.peep && p.cstat < mejor.cstat);
+  return arriba && abajo ? mejor : null;
+}
 const phEquilibrio = (c: CaseContext): number | null => {
   const g = c.frame.truth.gas;
   return g ? g.phTarget : null;
@@ -117,6 +134,28 @@ export const CASE_TESTS: Record<string, CaseTest> = {
    * gasto que quita una PEEP de más (CC-04: con FiO₂ 1,0, PEEP 20 llega a la DO₂ de PEEP 11 con 0,5).
    */
   do2EqMin: (c, p) => c.frame.settings.fio2 <= p.fio2Max! + 1e-9 && (c.frame.truth.circ?.do2TargetMlMin ?? 0) >= p.min!,
+  /**
+   * El pulmón llegó alguna vez a la apertura completa (≥ 90 % reclutado) en este caso. Se lee de la historia y no del
+   * cuadro: con umbrales dispersos la PEEP final correcta deja cerrarse la clase de cierre más alto (CC-10).
+   */
+  recruitedOnce: (c) => {
+    const t = c.flags.recruitedAltaMs as number | undefined;
+    return t !== undefined && t >= c.lessonStartMs;
+  },
+  /** Tras abrir, la titulación pasó por la Cstat máxima: hay medidas por encima y por debajo de su PEEP (CC-10). */
+  decrementalMax: (c) => mejorCstatTrasAbrir(c) !== null,
+  /**
+   * PEEP programada entre p.min y p.max cmH₂O por encima de la de mayor Cstat medida tras abrir (CC-10). Es la del
+   * propio alumno, no una cifra del caso: el máximo puede caer una PEEP más arriba o más abajo según cuánto esperó.
+   */
+  peepSobreMejorCstat: (c, p) => {
+    const mejor = mejorCstatTrasAbrir(c);
+    const peep = c.frame.settings.peep;
+    if (!mejor || peep === 'off') return false;
+    return peep - mejor.peep >= p.min! - 1e-9 && peep - mejor.peep <= p.max! + 1e-9;
+  },
+  /** Fracción reclutada del modelo ≥ p.min: lo abierto no se perdió al fijar la PEEP (verdad del modelo, CC-10). */
+  recruitedMin: (c, p) => c.frame.truth.recruited >= p.min!,
   /** PEEP programada ≥ p.min. */
   peepMin: (c, p) => c.frame.settings.peep !== 'off' && c.frame.settings.peep >= p.min!,
   /** PEEP programada en [p.min, p.max]. */

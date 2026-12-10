@@ -161,6 +161,18 @@ const REF = {
       'Fumagalli J, Santiago RRS, Teggia Droghi M, et al. Lung recruitment in obese patients with acute respiratory distress syndrome. Anesthesiology. 2019;130(5):791-803.',
     url: pubmed('30844949'),
   },
+  crotti2001: {
+    short: 'Crotti, Am J Respir Crit Care Med 2001',
+    citation:
+      'Crotti S, Mascheroni D, Caironi P, et al. Recruitment and derecruitment during acute respiratory failure: a clinical study. Am J Respir Crit Care Med. 2001;164(1):131-40.',
+    url: pubmed('11435251'),
+  },
+  hickling1998: {
+    short: 'Hickling, Am J Respir Crit Care Med 1998',
+    citation:
+      'Hickling KG. The pressure-volume curve is greatly modified by recruitment. A mathematical model of ARDS lungs. Am J Respir Crit Care Med. 1998;158(1):194-202.',
+    url: pubmed('9655729'),
+  },
   grieco2017: {
     short: 'Grieco, Ann Transl Med 2017',
     citation: 'Grieco DL, Chen L, Brochard L. Transpulmonary pressure: importance and limits. Ann Transl Med. 2017;5(14):285.',
@@ -197,6 +209,25 @@ const SDRA_FOCAL = { b: 2.2, c: 4, d: 14 };
  * Valores P, elegidos para caer en el SDRA moderado de Berlín (PaO₂/FiO₂ 100–200) con FiO₂ 0,5: el del neumónico focal
  * no se recluta (CC-03); el de CC-04 tiene la mitad de su shunt en unidades que abren.
  */
+/**
+ * SDRA difuso y reclutable de CC-10 (E-139): la sigmoide del pulmón con lo que no abre (b 1,5 L, c 10, d 13: compliance
+ * máxima b/4d ≈ 29 mL/cmH₂O y codo superior c + 1,32·d ≈ 27 cmH₂O, dentro de los 26 ± 6 de Roupie) y un 70 % más de
+ * capacidad en unidades que abren y se cierran con umbrales DISPERSOS: 9 clases, aperturas N(26, 10) cmH₂O (de 10 a 42)
+ * y cierres N(9, 4) (de 2,6 a 15,4), emparejados de forma comonótona. Crotti (2001) encontró las dos presiones
+ * distribuidas como normales en SDRA, con moda 20 la de apertura y 5 la de cierre; aquí van 6 y 4 cmH₂O más arriba (P):
+ * con sus modas, la Cstat a PEEP 6 queda a un 3 % del máximo y la incremental supera a la decremental en 24. Hickling (1998)
+ * mostró con un modelo de este tipo que el máximo de la Cstat en la decremental queda por debajo de la PEEP que evita el
+ * cierre al final de la espiración. Valores P (banco BM-RD).
+ */
+const SDRA_DIFUSO = { b: 1.5, c: 10, d: 13 };
+const RECLUTAMIENTO_DISPERSO = {
+  frac: 0.7,
+  pOpen: 26,
+  pClose: 9,
+  tauOpenS: 0.6,
+  tauCloseS: 8,
+  dist: { n: 9, pOpenSd: 10, pCloseSd: 4 },
+};
 const SDRA_POCO_RECLUTABLE = { shuntBase: 0.25, lowVqFrac: 0.05, lowVqRatio: 0.1 };
 const SDRA_RECLUTABLE = { shuntBase: 0.15, shuntRecruitable: 0.15, lowVqFrac: 0.05, lowVqRatio: 0.1 };
 /**
@@ -1041,5 +1072,126 @@ export const CLINICAL_CASES: Scenario[] = [
     observe: 'Pplat sobre 30 con PL de meseta baja y PL teleespiratoria negativa.',
     caution:
       'La presión esofágica y la transpulmonar son del modelo, no del equipo: una sola presión pleural para todo el pulmón, sin gradiente de la región dependiente, una pared lineal y una Pes de reposo de 11 cmH₂O elegida para el caso. Con la PL teleespiratoria negativa este pulmón no se cierra, y tampoco se recluta: subir la PEEP no mejora aquí la compliance ni la oxigenación, como sí lo hace en muchos obesos. Dos PL de meseta: la de la tabla (cociente de elastancias), que juzga el caso y estima el pulmón no dependiente, y la directa (Pplat − Pes), que dibuja la curva y sale más baja (7,2 frente a 18,2 con PEEP 14; 11,6 frente a 22,7 con 22); Grieco valida el cociente al menos en el no obeso. El gasto cardíaco del modelo no ve la pleura de reposo alta, y cuánto baja con la PEEP está ajustado para este caso (presión de llenado y fracción abdominal, P).',
+  },
+  {
+    id: 'CC-10',
+    name: 'Elegir la PEEP en un SDRA',
+    synthetic: true,
+    category: 'Ventilación protectora',
+    level: 3,
+    description: 'Un SDRA con la PEEP de la tabla. Mide la Cstat a varias PEEP antes de elegir.',
+    clinical: {
+      theme: 'SDRA · titulación de la PEEP',
+      vignette: `Hombre de 52 años, 170 cm, con un SDRA por neumonía bilateral, sedado y sin esfuerzo. Volumen control: VT 400 mL (6 mL/kg de peso predicho), FR 20, PEEP 8, FiO₂ 0,6. PaO₂/FiO₂ ≈ 130.`,
+      question: 'Mide la Cstat con bloqueos a varias PEEP, di qué le pasa a este pulmón y deja la PEEP que elijas, con FiO₂ 0,6.',
+      kind: 'mixto',
+      options: [
+        {
+          id: 'reclutable',
+          text: 'Pulmón que se abre y se cierra con la PEEP',
+          correct: true,
+          why: 'Tras una presión alta sostenida la misma PEEP da más Cstat, y bajando la PEEP la Cstat pasa por un máximo: por encima sobredistiende y por debajo vuelven a cerrarse unidades, primero las de cierre más alto.',
+        },
+        {
+          id: 'sobredistension',
+          text: 'Sobredistensión: a esta PEEP sobra presión',
+          correct: false,
+          why: 'Con PEEP 8 la presión motriz es ≈ 13 y la Cstat sube al abrir, no al bajar la PEEP. La sobredistensión aparece arriba: con PEEP 24 la Cstat cae a ≈ 24.',
+        },
+        {
+          id: 'pocoReclutable',
+          text: 'No se recluta: la PEEP sólo sobredistiende',
+          correct: false,
+          why: 'Subiendo la PEEP de 2 en 2 la Cstat apenas cambia (≈ 31–32 de 6 a 16), y así lo parece. Pero tras una presión alta sostenida la Cstat a la misma PEEP sube hasta un 20 %: hay pulmón que abrir. El de CC-03 es el que no se recluta.',
+        },
+        {
+          id: 'atrapamiento',
+          text: 'Aire atrapado que eleva la meseta',
+          correct: false,
+          why: 'El bloqueo espiratorio da una PEEP total de ≈ 8,8 con PEEP 8: menos de 1 cmH₂O de PEEP intrínseca, que no explica una meseta de ≈ 21.',
+        },
+      ],
+      answerHint: 'Tu respuesta no explica por qué la Cstat cambia con la historia de presiones.',
+      criteria: [
+        {
+          id: 'abre',
+          text: 'Abriste el pulmón con una presión alta sostenida',
+          test: 'recruitedOnce',
+          hint: 'Sin apertura completa: falta presión o tiempo.',
+        },
+        {
+          id: 'titula',
+          text: 'Tras abrir, bajaste la PEEP midiendo la Cstat hasta pasar su máximo',
+          test: 'decrementalMax',
+          hint: 'Tras abrir, mide arriba y abajo de la mejor Cstat.',
+        },
+        {
+          id: 'peep',
+          text: 'PEEP final 1–4 cmH₂O sobre la de mayor Cstat medida tras abrir',
+          test: 'peepSobreMejorCstat',
+          params: { min: 1, max: 4 },
+          hint: 'PEEP final fuera del margen sobre tu mejor Cstat.',
+        },
+        {
+          id: 'abierto',
+          text: 'Con la PEEP final, lo abierto sigue abierto',
+          test: 'recruitedMin',
+          params: { min: 0.85 },
+          hint: 'Al bajar se cerró parte de lo abierto y sigue cerrado.',
+        },
+        {
+          id: 'oxigena',
+          text: 'P/F de equilibrio ≥ 170 con FiO₂ ≥ 0,6 (arranca en ≈ 130)',
+          test: 'pafiEqMin',
+          params: { min: 170, fio2Min: 0.6 },
+          hint: 'P/F baja, o bajaste la FiO₂: el shunt no la ve.',
+        },
+      ],
+      reveal:
+        'Este pulmón tiene unidades que abren y se cierran a presiones distintas, y no todas a la misma: en el SDRA, Crotti encontró las dos presiones repartidas como una campana, con la moda de la apertura en 20 cmH₂O y la del cierre en 5. Aquí van de ≈ 10 a ≈ 42 y de ≈ 3 a ≈ 15, algo más arriba. A PEEP 8 la Cstat es ≈ 32 mL/cmH₂O, con presión motriz ≈ 13 y PaO₂/FiO₂ ≈ 130. Subiendo la PEEP de 2 en 2 la Cstat apenas cambia (≈ 31–32 hasta 16) y después cae (≈ 27 a 20, ≈ 22 a 24): cada escalón abre algo y sobredistiende lo ya abierto, y no se ve nada que buscar. Tras abrir con PEEP 26 durante 30 s (presión pico ≈ 52), la bajada lo muestra: ≈ 30 a 20, 33 a 18, 35 a 16, 37 a 14, 37,7 a 12 y 37,2 a 10, y sigue cayendo (≈ 36 a 8 y ≈ 33 a 6). Por encima del máximo la curva presión-volumen se aplana (el codo superior, ≈ 27 cmH₂O de distensión); por debajo se cierran, una a una, las unidades de cierre más alto. El máximo no es la PEEP que mantiene el pulmón abierto: cuando aparece, ya se ha empezado a cerrar algo (a 12 queda abierto ≈ 90 % de lo ganado), como mostró Hickling con un modelo de este tipo. Suarez-Sipmann, bajando de 2 en 2 desde 24, llamó colapso al primer descenso de la compliance tras su máximo y dejó la PEEP un escalón por encima. Y bajar para buscarlo cierra lo que hay por debajo: tras titular hasta 10, fijar 14 deja abierto sólo ≈ 78 %, con PaO₂/FiO₂ ≈ 164, porque a 14 la meseta (≈ 25) no llega a reabrir lo cerrado. Volver a abrir y fijar 14 lo mantiene en ≈ 97 % y lleva la PaO₂/FiO₂ a ≈ 192 (≈ 183 cuando, en un par de minutos, se cierra la clase de cierre más alto, ≈ 15). Con 12, la PEEP del máximo, se vuelven a cerrar las de cierre por encima de 12. La PEEP también cuesta gasto: de 5,1 L/min a PEEP 8 a 4,8 a 14 y 4,4 durante la apertura. Y mecánica no es pronóstico: en el ensayo ART, en SDRA moderado-grave, el reclutamiento con PEEP titulada por la mejor compliance aumentó la mortalidad a 28 días frente a PEEP baja (55,3 % frente a 49,3 %).',
+      solution: {
+        steps: [
+          { kind: 'bloqueo', which: 'inspHold', note: 'mide la Cstat a la PEEP de partida' },
+          { kind: 'ajuste', changes: { peep: 26 }, waitS: 30, note: 'abre el pulmón: PEEP alta sostenida' },
+          { kind: 'ajuste', changes: { peep: 20 }, waitS: 30, note: 'empieza a bajar la PEEP' },
+          { kind: 'bloqueo', which: 'inspHold', note: 'Cstat a PEEP 20' },
+          { kind: 'ajuste', changes: { peep: 18 }, waitS: 30, note: 'baja 2' },
+          { kind: 'bloqueo', which: 'inspHold', note: 'Cstat a PEEP 18' },
+          { kind: 'ajuste', changes: { peep: 16 }, waitS: 30, note: 'baja 2' },
+          { kind: 'bloqueo', which: 'inspHold', note: 'Cstat a PEEP 16' },
+          { kind: 'ajuste', changes: { peep: 14 }, waitS: 30, note: 'baja 2' },
+          { kind: 'bloqueo', which: 'inspHold', note: 'Cstat a PEEP 14' },
+          { kind: 'ajuste', changes: { peep: 12 }, waitS: 30, note: 'baja 2' },
+          { kind: 'bloqueo', which: 'inspHold', note: 'Cstat a PEEP 12' },
+          { kind: 'ajuste', changes: { peep: 10 }, waitS: 30, note: 'baja 2: la Cstat ya cae' },
+          { kind: 'bloqueo', which: 'inspHold', note: 'Cstat a PEEP 10' },
+          { kind: 'ajuste', changes: { peep: 26 }, waitS: 30, note: 'vuelve a abrir lo que se cerró al bajar' },
+          { kind: 'ajuste', changes: { peep: 14 }, waitS: 30, note: 'la PEEP de la mejor Cstat más 2' },
+        ],
+      },
+      references: [REF.crotti2001, REF.hickling1998, REF.suarez2007, REF.art2017],
+    },
+    question: '¿Por qué la PEEP se deja un poco por encima de la de mayor compliance y no en ella?',
+    answer:
+      'Porque en la decremental el máximo de compliance aparece cuando ya han empezado a cerrarse las unidades de cierre más alto: a esa PEEP, lo reabierto se vuelve a perder. Un poco más arriba se sostiene.',
+    patient: {
+      crs: 0.03,
+      rInsp: 10,
+      rExp: 12,
+      p0: 0,
+      r2: INTUBADO_H.r2,
+      ...SDRA_TEJIDO,
+      sigmoid: SDRA_DIFUSO,
+      recruit: RECLUTAMIENTO_DISPERSO,
+      gas: SDRA_RECLUTABLE,
+    },
+    effort: passive,
+    sensors: idealSensors,
+    settings: { fio2: 0.6, vt: 0.4, rr: 20, ie: 1 / 2, peep: 8, pmax: 60, plimit: 100, pausePct: 0 },
+    initialV: 'equilibrium',
+    perturbations: [],
+    observe: 'La Cstat a la misma PEEP depende de lo que se abrió antes.',
+    caution:
+      'Nueve clases de unidades con umbrales de apertura y cierre repartidos, sobre una curva presión-volumen fija: sin gravedad, sin regiones y con una sola presión pleural. Los umbrales están algo por encima de las modas de Crotti. La maniobra de apertura aquí es inocua; en el ensayo ART, la estrategia de reclutamiento con PEEP titulada aumentó la mortalidad y el barotrauma. No es una pauta clínica.',
   },
 ];
