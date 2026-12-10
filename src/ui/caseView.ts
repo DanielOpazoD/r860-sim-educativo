@@ -8,7 +8,7 @@ import type { SettingsKey, VcSettings, VentMode } from '../domain/types';
 import { formatTexto as f } from '../domain/units';
 import { DEFAULT_GAS } from '../engine/gasExchange';
 import { DEFAULT_CIRCULATION } from '../engine/circulation';
-import { esophagealPressure } from '../engine/patient';
+import { PES_OFFSET_CMH2O, pesOffset } from '../engine/patient';
 import type { EngineFrame } from '../engine/simulator';
 import type { CaseStep, ClinicalCase, Scenario } from '../scenarios';
 import type { CaseResult } from './caseEvaluation';
@@ -250,12 +250,9 @@ function verdad(frame: EngineFrame | null): HTMLElement | null {
   ];
   if (p.efl) filas.push(fila('Presión crítica (limitación al flujo)', `${f(p.efl.pcrit, 0)} cmH₂O`));
   // La pared y la pleura de reposo, cuando el caso las cambia (CC-09): la Pes en el volumen de relajación del sistema.
-  if (!s && (p.p0 !== 0 || t.chestWallL !== DEFAULT_CIRCULATION.chestWallComplianceL))
+  if (!s && (pesOffset(p) !== PES_OFFSET_CMH2O || t.chestWallL !== DEFAULT_CIRCULATION.chestWallComplianceL))
     filas.push(
-      fila(
-        'Pared torácica y pleura (modelo)',
-        `${f(t.chestWallL * 1000, 0)} mL/cmH₂O · Pes en reposo ${f(esophagealPressure(-p.p0 * p.crs, t.chestWallL, 0), 1)} cmH₂O`,
-      ),
+      fila('Pared torácica y pleura (modelo)', `${f(t.chestWallL * 1000, 0)} mL/cmH₂O · Pes en reposo ${f(pesOffset(p), 0)} cmH₂O`),
     );
   const gp = p.gas;
   if (gp && (gp.deadspaceL !== undefined || gp.alveolarDeadspaceFrac !== undefined)) {

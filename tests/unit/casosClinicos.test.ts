@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { Simulator } from '../../src/engine/simulator';
-import { esophagealPressure } from '../../src/engine/patient';
+import { PES_OFFSET_CMH2O, pesOffset } from '../../src/engine/patient';
 import { REFERENCE_PROFILE, defaultInit } from '../../src/profiles';
 import { SCENARIOS, findScenario, type Scenario } from '../../src/scenarios';
 import {
@@ -634,18 +634,17 @@ describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
     expect(m.plPlat).toBeLessThan(20);
     expect(m.plPlat).toBeCloseTo(18.2, 0);
     expect(m.plEe).toBeLessThan(0);
-    expect(m.plEe).toBeCloseTo(-3.2, 0);
-    expect(m.pesEe).toBeCloseTo(17.3, 0);
+    expect(m.plEe).toBeCloseTo(-3.1, 1);
+    expect(m.pesEe).toBeCloseTo(17.2, 1);
     expect(m.dPl).toBeCloseTo(10.3, 0);
     expect(m.dp).toBeCloseTo(18.3, 0);
     expect(m.cstat).toBeCloseTo(22, 0);
     // La pared se lleva el 44 % de la presión motriz: ΔPes/ΔP = Crs/Ccw.
     expect((m.pesPlat - m.pesEe) / m.dp).toBeCloseTo(0.44, 2);
     // Con la pleura de reposo alta la PL de meseta directa (Pplat − Pes de la meseta = PL,ee + ΔPL) es mucho menor.
-    expect(m.pplat - m.pesPlat).toBeCloseTo(7.1, 1);
+    expect(m.pplat - m.pesPlat).toBeCloseTo(7.15, 1);
     expect(m.pplat - m.pesPlat).toBeCloseTo(m.plEe + m.dPl, 6);
     expect(phEq(m.k)).toBeCloseTo(7.39, 2);
-    expect(m.k.sim.frame().truth.circ!.cardiacOutputLMin).toBeCloseTo(5.4, 1);
     const r = m.k.resultado();
     expect(r.criteria.map((c) => [c.id, c.ok])).toEqual([
       ['plee', false],
@@ -653,17 +652,32 @@ describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
       ['vt', true],
     ]);
     expect(r.passed).toBe(false);
+    // El gasto de equilibrio (el que cita el desarrollo); a los 20 s todavía se lee 5,4.
+    m.k.correr(60_000);
+    expect(m.k.sim.frame().truth.circ!.cardiacOutputLMin).toBeCloseTo(5.3, 1);
   });
-  it('la pleura de reposo alta sale de P0: en el volumen de relajación del sistema la Pes es ≈ 11,1 (Behazin: 12,5 ± 3,9)', () => {
+  it('la pleura de reposo alta es un parámetro del canal esofágico (Pes de reposo 11; Behazin: 12,5 ± 3,9), no un P0 que mueva el volumen', () => {
     const p = findScenario('CC-09')!.patient;
     const ccw = p.circulation!.chestWallComplianceL!;
-    expect(esophagealPressure(-p.p0 * p.crs, ccw, 0)).toBeCloseTo(11.1, 1);
+    expect(pesOffset(p)).toBe(11);
     expect(p.crs / ccw).toBeCloseTo(0.44, 2);
+    // P0 = 0: el volumen absoluto que ve el panel docente es el del pulmón sobre su relajación, PEEP total × Crs
+    // (≈ 0,31 L), no los ≈ 1,0 L de la versión con P0 = −32, que daba la misma Pes con 0,70 L ficticios.
+    expect(p.p0).toBe(0);
+    const k = caso('CC-09');
+    k.bloqueo('expHold');
+    const peepTot = k.sim.procedures.last.expHold!.values.peepTot!.value!;
+    expect(k.sim.frame().truth.vAbsL).toBeCloseTo(p.crs * peepTot, 2);
+    // Y el canal continuo y el bloqueo usan la misma Pes de reposo: Pes,ee = 11 + V/Ccw.
+    expect(k.sim.procedures.last.expHold!.values.pesEe!.value!).toBeCloseTo(11 + (p.crs * peepTot) / ccw, 1);
+    // Los demás escenarios conservan la del adulto.
+    for (const sc of SCENARIOS.filter((x) => x.id !== 'CC-09')) expect(pesOffset(sc.patient)).toBe(PES_OFFSET_CMH2O);
   });
-  it('subir la PEEP a 22 lo resuelve: PL,ee ≈ +1,3 y PL de meseta ≈ 22,7 con Pplat ≈ 40; la mecánica no cambia y el gasto baja poco', () => {
+  it('subir la PEEP a 22 lo resuelve: PL,ee ≈ +1,4 y PL de meseta ≈ 22,7 (11,6 la directa) con Pplat ≈ 40; la mecánica no cambia', () => {
     const m = medir({ peep: 22 });
     expect(m.plEe).toBeGreaterThan(0);
-    expect(m.plEe).toBeCloseTo(1.3, 0);
+    expect(m.plEe).toBeCloseTo(1.4, 1);
+    expect(m.pplat - m.pesPlat).toBeCloseTo(11.6, 1);
     expect(m.plPlat).toBeCloseTo(22.7, 0);
     expect(m.plPlat).toBeLessThan(25);
     expect(m.pplat).toBeCloseTo(40.4, 0);
@@ -672,7 +686,7 @@ describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
     expect(m.k.sim.frame().truth.circ!.cardiacOutputLMin).toBeCloseTo(5.0, 1);
     expect(m.k.resultado().passed).toBe(true);
     // Con 20 la PL,ee apenas llega a 0.
-    expect(medir({ peep: 20 }).plEe).toBeCloseTo(0.2, 0);
+    expect(medir({ peep: 20 }).plEe).toBeCloseTo(0.25, 1);
   });
   it('bajar el VT sin tocar la PEEP no lo resuelve: la meseta baja de 30 pero la PL,ee sigue negativa, y sube la PaCO₂', () => {
     const m = medir({ vt: 0.3 });
@@ -909,16 +923,35 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
     const ti = minuto.reduce((a, b) => a + b.tInspS, 0) / minuto.length;
     expect(ti - k.sim.frame().truth.effort.tiS).toBeGreaterThan(0.5);
   });
-  it('CC-09: sin PEEP intrínseca que sume a la meseta, y con PEEP 10 la PL teleespiratoria se hunde más (≈ −5,5)', () => {
+  it('CC-09: la PL teleespiratoria es negativa con la programación inicial; sin PEEP intrínseca que sume a la meseta; con PEEP 10 se hunde más (≈ −5); y la mecánica no cambia con la PEEP (no hay cierre ni reclutamiento)', () => {
+    const correcta = findScenario('CC-09')!.clinical!.options!.find((o) => o.correct)!;
+    expect(correcta.text).toMatch(/PL teleespiratoria negativa/);
+    // La opción correcta no afirma un cierre que el modelo no tiene: su porqué lo declara.
+    expect(correcta.text).not.toMatch(/colaps|cierr|cerr/i);
+    expect(correcta.why).toMatch(/este modelo no representa el cierre/);
     const k = caso('CC-09');
     k.bloqueo('expHold');
+    expect(k.sim.procedures.last.expHold!.values.plEe!.value!).toBeLessThan(0);
     expect(k.sim.procedures.last.expHold!.values.peepTot!.value!).toBeCloseTo(14.1, 1);
     expect(k.sim.frame().truth.peepiEndExp).toBeLessThan(0.3);
     expect(k.sim.frame().truth.effort.enabled).toBe(false);
     k.ajustar({ peep: 10 });
     k.correr(30_000);
     k.bloqueo('expHold');
-    expect(k.sim.procedures.last.expHold!.values.plEe!.value!).toBeCloseTo(-5.5, 0);
+    expect(k.sim.procedures.last.expHold!.values.plEe!.value!).toBeCloseTo(-5.2, 1);
+    // Cstat y presión motriz iguales con PEEP 10, 14, 22 y 28: el pulmón ni se cierra al espirar ni se recluta.
+    for (const peep of [10, 14, 22, 28]) {
+      const q = caso('CC-09');
+      if (peep !== 14) {
+        q.ajustar({ peep });
+        q.correr(30_000);
+      }
+      q.bloqueo('expHold');
+      q.bloqueo('inspHold');
+      const v = q.sim.procedures.last.inspHold!.values;
+      expect(v.cstat!.value! * 1000).toBeCloseTo(21.9, 1);
+      expect(v.driving!.value!).toBeCloseTo(18.3, 1);
+    }
   });
   it('CC-07: las respiraciones de más no las pide nadie (sin esfuerzo en el modelo) y la fuga supera el umbral', () => {
     const k = caso('CC-07');
@@ -1002,7 +1035,7 @@ describe('CAS-SOL · el desarrollo muestra la solución en una tabla', () => {
     expect(Object.keys(cc05)).not.toContain('Distensibilidad');
     // La pared y la pleura de reposo, sólo donde el caso las cambia (CC-09).
     expect(Object.keys(cc05)).not.toContain('Pared torácica y pleura (modelo)');
-    expect(verdad('CC-09')['Pared torácica y pleura (modelo)']).toBe('50 mL/cmH₂O · Pes en reposo 11,1 cmH₂O');
+    expect(verdad('CC-09')['Pared torácica y pleura (modelo)']).toBe('50 mL/cmH₂O · Pes en reposo 11 cmH₂O');
   });
   it('CC-09 enciende la curva Pes/PL al abrirse, sin tocar la preferencia; los demás escenarios siguen la elegida', () => {
     expect(pesPlAlAbrir(findScenario('CC-09')!.clinical, undefined)).toBe(true);

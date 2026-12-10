@@ -75,13 +75,17 @@ export const LEAK_ORIFICE_EXPONENT = 0.56;
  * subatmosférica, porque en reposo el retroceso del pulmón tira de la pleura hacia dentro y el de la pared hacia fuera;
  * con P0 = 0 la PL de reposo es entonces +3. Origen: P, propuesta del simulador entre los ≈ −5 de un adulto erguido a
  * volumen de reposo (libro de texto) y la subida de la presión pleural en decúbito; no se calibra con pacientes (E-135).
- * Límite declarado: en el paciente crítico en decúbito la Pes teleespiratoria medida suele ser mayor (peso del
- * mediastino, presión abdominal), y con una pared lineal, este valor y P0 = 0 la PL teleespiratoria del modelo no sale
- * negativa. En rigor es la Pes en el origen de volumen (V = 0), que es la relajación del sistema sólo con P0 = 0: con
- * P0 < 0 la relajación queda −P0·Crs por encima, donde la Pes ya es −3 − P0·Crs/Ccw. Así representa CC-09 la pleura de
- * reposo alta del obeso mórbido sin tocar esta constante (E-138).
+ * Es el valor por omisión: un paciente puede declarar el suyo (`pesOffsetCmH2O`). Con este −3, una pared lineal y
+ * P0 = 0, la PL teleespiratoria del modelo no sale negativa; el obeso mórbido de CC-09 lleva +11, una pleura de reposo
+ * alta como la que midió Behazin 2010 (12,5 ± 3,9 cmH₂O), y con él sí sale (E-138). En el paciente crítico en decúbito
+ * la Pes teleespiratoria medida suele ser mayor que −3 (peso del mediastino, presión abdominal).
  */
 export const PES_OFFSET_CMH2O = -3;
+
+/** Pes de reposo del paciente (cmH₂O): la suya si la declara, si no la del adulto (−3). */
+export function pesOffset(params: Pick<PatientParams, 'pesOffsetCmH2O'>): number {
+  return params.pesOffsetCmH2O ?? PES_OFFSET_CMH2O;
+}
 
 /**
  * Compliance de la pared torácica del paciente (L/cmH₂O). Es un solo parámetro, `circulation.chestWallComplianceL` (con

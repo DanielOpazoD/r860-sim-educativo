@@ -160,6 +160,12 @@ export interface PatientParams {
   second?: { crs: LitersPerCmH2O; rInsp: CmH2OSecondsPerLiter; rExp: CmH2OSecondsPerLiter };
   /** Presión de referencia (0 en pruebas). */
   p0: CmH2O;
+  /**
+   * Presión esofágica simulada a volumen de relajación, sin músculo (cmH₂O): el término fijo de
+   * Pes = pesOffset + V/Ccw − Pmus. Ausente = −3 (`PES_OFFSET_CMH2O`, E-135). Sólo mueve el canal esofágico derivado
+   * (curva Pes/PL y PL de los bloqueos), nunca la mecánica: una pleura de reposo alta (el obeso de CC-09, E-138).
+   */
+  pesOffsetCmH2O?: CmH2O;
   /** Resistencia de la rama espiratoria + válvula (cmH2O·s/L), en serie con Rexp. D techo del sistema respiratorio; valor P. 0 = ideal. */
   rExpValve?: CmH2OSecondsPerLiter;
   /**

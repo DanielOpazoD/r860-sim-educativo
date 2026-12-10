@@ -250,22 +250,22 @@ const ESFUERZO_THILLE: EffortParams = {
 };
 const PS_BASE = { mode: 'CPAP_PS' as const, peep: 5, flowTrigger: 2 / 60, minRate: 'off' as const, pmax: 40 };
 /**
- * CC-09, obesidad mórbida: la pleura a presión alta y una pared que se lleva buena parte de la presión motriz. Todo con
- * parámetros que el modelo ya tiene; la física no cambia (E-138, docs/03 §8).
+ * CC-09, obesidad mórbida: la pleura a presión alta y una pared que se lleva buena parte de la presión motriz. La
+ * mecánica es la de siempre; sólo el canal esofágico derivado lleva una Pes de reposo propia (E-138, docs/03 §8).
  * - Pared torácica de 50 mL/cmH₂O (Ecw 20 cmH₂O/L): con Crs 22, ΔPes/ΔP = Crs/Ccw = 0,44. Pelosi (Anesthesiology 1999)
  *   midió en obesos anestesiados sin lesión pulmonar Ecw 9,4 frente a 6,1 en no obesos, con presión abdominal 18,8; ésta
  *   es el doble, la de un crítico con el abdomen a tensión, y es P: hace falta ≥ 0,375 para que una meseta de 32 deje
  *   una PL de meseta por cociente bajo 20.
- * - P0 = −32 cmH₂O. La Pes del modelo vale −3 + V/Ccw con V el volumen sobre el origen, y P0 es el retroceso del sistema
- *   en ese origen: con P0 < 0 el volumen de relajación del sistema (Pel = 0) queda −P0·Crs = 0,70 L sobre el origen, y
- *   ahí la Pes ya es −3 + 0,70/0,05 = 11,1. Es una pleura de reposo alta sin tocar la constante PES_OFFSET_CMH2O: el
- *   origen de volumen del modelo es arbitrario, y P0 lo coloca. Behazin (2010) midió en obesos mórbidos relajados
- *   12,5 ± 3,9 cmH₂O (6,9 ± 3,1 en no obesos). La mecánica que ve el ventilador es la de siempre: Pel = P0 + V/Crs
- *   desplaza el volumen, no la relación entre presión y volumen corriente.
- * - Corazón-pulmón: Pmsf 12 mmHg y 0,8 de la subida pleural devuelta por el abdomen (por omisión 11 y 0,5), P. Con la
- *   presión abdominal alta del obeso (Pelosi 1999) más de la presión pleural llega también al retorno venoso. Con los
- *   valores por omisión el gasto ya era de 3,5 L/min con PEEP 14 y la PEEP que pide la PL lo dejaba en 2,7 con una PAM
- *   de 57: el caso enseñaría a no subirla, al revés que Pirrone (2016) y Fumagalli (2019), que la titularon en obesos hasta ≈ 21 cmH₂O.
+ * - Pes de reposo +11 cmH₂O (`pesOffsetCmH2O`; el adulto lleva −3): Behazin (2010) midió en obesos mórbidos relajados
+ *   12,5 ± 3,9 cmH₂O en el volumen de relajación (6,9 ± 3,1 en no obesos). Sólo mueve el canal esofágico derivado: la
+ *   mecánica, el volumen, el gas y el gasto son los mismos que con −3. Antes se hacía con P0 = −32, que daba la misma
+ *   Pes pero sumaba 0,70 L ficticios al volumen absoluto y desplazaba lo que lee Pva − P0 (revisión de física).
+ * - Corazón-pulmón: Pmsf 12 mmHg y 0,8 de la subida pleural devuelta por el abdomen (por omisión 11 y 0,5), P: un
+ *   ajuste para el caso, no una medida. El gasto del modelo no ve la pleura de reposo alta (lee la presión media de la
+ *   vía aérea por la transmisión Crs/Ccw), y la presión abdominal alta del obeso (Pelosi 1999) es la razón de devolver
+ *   más al retorno venoso, no una cifra calibrada. Con los valores por omisión el gasto ya era de 3,5 L/min con PEEP
+ *   14 y la PEEP que pide la PL lo dejaba en 2,7 con una PAM de 57: el caso enseñaría a no subirla, al revés que Pirrone
+ *   (2016) y Fumagalli (2019), que la titularon en obesos hasta ≈ 21 cmH₂O.
  */
 const OBESO_PARED = { chestWallComplianceL: 0.05, pmsfMmHg: 12, abdominalFraction: 0.8 };
 
@@ -970,10 +970,10 @@ export const CLINICAL_CASES: Scenario[] = [
           why: 'La meseta incluye lo que cuesta mover una pared y un abdomen pesados: la PL de meseta es ≈ 18 y la ΔPL ≈ 10. Bajar el VT no corrige lo que pasa al final de la espiración.',
         },
         {
-          id: 'colapso',
-          text: 'Colapso al espirar: la pleura supera a la PEEP',
+          id: 'plNegativa',
+          text: 'PL teleespiratoria negativa: pleura sobre la PEEP',
           correct: true,
-          why: 'Con PEEP 14 la Pes teleespiratoria es ≈ 17: la PL teleespiratoria queda en ≈ −3 y el pulmón se cierra al final de cada espiración. Falta PEEP, no sobra volumen.',
+          why: 'Con PEEP 14 la Pes teleespiratoria es ≈ 17 y la PL teleespiratoria queda en ≈ −3. En un pulmón real eso lo cierra al espirar (Fumagalli, Pirrone); este modelo no representa el cierre. Falta PEEP, no sobra volumen.',
         },
         {
           id: 'atrapamiento',
@@ -985,7 +985,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'peep',
           text: 'PEEP de más: bajarla bajaría la meseta',
           correct: false,
-          why: 'Bajarla baja la meseta, pero hunde más la PL teleespiratoria (≈ −5,5 con PEEP 10): el pulmón se cerraría aún más al espirar.',
+          why: 'Bajarla baja la meseta, pero hunde más la PL teleespiratoria (≈ −5 con PEEP 10): la pleura superaría aún más a la PEEP.',
         },
       ],
       answerHint: 'Tu respuesta no explica lo que mide la PL al final de la espiración.',
@@ -999,10 +999,10 @@ export const CLINICAL_CASES: Scenario[] = [
         },
         {
           id: 'plplat',
-          text: 'PL de meseta ≤ 25 cmH₂O, con un bloqueo inspiratorio tras tu último ajuste',
+          text: 'PL de meseta ≤ 25 cmH₂O (la de la tabla, por cociente), con un bloqueo inspiratorio tras tu último ajuste',
           test: 'plPlatMax',
           params: { max: 25 },
-          hint: 'PL de meseta alta, o sin medir tras el ajuste.',
+          hint: 'PL de meseta de la tabla alta, o sin medir.',
         },
         {
           id: 'vt',
@@ -1013,7 +1013,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'En la obesidad mórbida el abdomen y la pared cargan sobre la pleura: Behazin midió en obesos relajados una presión esofágica de 12,5 ± 3,9 cmH₂O, frente a 6,9 en no obesos. Aquí, con PEEP 14, la Pes teleespiratoria es ≈ 17,3: la PL teleespiratoria (PEEP total − Pes) queda en ≈ −3,2 y el pulmón se cierra al final de cada espiración aunque la vía aérea esté a 14. La meseta de 32 no es toda del pulmón: la pared se lleva el 44 % de la presión motriz (ΔPes/ΔP), así que la PL de meseta por cociente es ≈ 18,2 y la ΔPL ≈ 10,3, por debajo del límite de 20–25 que se suele citar (Grieco). Bajar el VT a 300 mL (4,5 mL/kg) deja la meseta en ≈ 27,7, «dentro» de 30, pero la PL teleespiratoria sigue en ≈ −3,2, y con FR 20 la PaCO₂ de equilibrio sube a ≈ 73 mmHg (pH 7,20). Lo que falta es PEEP: con 22 la PL teleespiratoria pasa a ≈ +1,3 y la de meseta queda en ≈ 22,7, con una Pplat de ≈ 40 que en este paciente no mide lo que distiende el pulmón. Con 20 la PL teleespiratoria apenas llega a 0 (≈ 0,2), y desde ≈ 27 la PL de meseta pasa de 25. Pirrone tituló así la PEEP en obesos mórbidos y la encontró en ≈ 21 cmH₂O, casi el doble de la que ponían los clínicos (11,6); Fumagalli midió en obesos con SDRA una PL teleespiratoria de −5 ± 5 con la PEEP de la tabla ARDSNet (13) y tituló 21–22. En los dos estudios subir la PEEP bajó la elastancia pulmonar, y en el de Pirrone mejoró la oxigenación. Aquí no: este pulmón no se recluta, así que la Cstat (≈ 22 mL/cmH₂O) y la presión motriz (≈ 18) son las mismas con 14 que con 22, y la PaO₂ apenas cambia. El gasto baja poco (≈ 5,4 → 5,0 L/min): con el abdomen a tensión, buena parte de la presión pleural también empuja el retorno venoso.',
+        'En la obesidad mórbida el abdomen y la pared cargan sobre la pleura: Behazin midió en obesos relajados una presión esofágica de 12,5 ± 3,9 cmH₂O, frente a 6,9 en no obesos. Aquí, con PEEP 14, la Pes teleespiratoria es ≈ 17,2 y la PL teleespiratoria (PEEP total − Pes) queda en ≈ −3,1. En un pulmón real una PL teleespiratoria negativa lo cierra al final de cada espiración aunque la vía aérea esté a 14 (Fumagalli, Pirrone); este modelo no representa ese cierre, sólo la presión que lo causaría. La meseta de 32 no es toda del pulmón: la pared se lleva el 44 % de la presión motriz (ΔPes/ΔP). Hay dos maneras de leer la PL de meseta. La de la tabla, que juzga el caso, es la del cociente de elastancias, Pplat × (1 − ΔPes/ΔP): ≈ 18,2. Estima lo que distiende la parte no dependiente del pulmón, la más expuesta a sobredistenderse, y por eso es la que se usa para limitarla (Grieco: 20–25). La directa, Pplat − Pes de la meseta, es la que dibuja la curva: ≈ 7,2, mucho más baja, porque el modelo tiene una sola presión pleural para todo el pulmón y no puede mostrar la región no dependiente. Bajar el VT a 300 mL (4,5 mL/kg) deja la meseta en ≈ 27,7, «dentro» de 30, pero la PL teleespiratoria sigue en ≈ −3,1, y con FR 20 la PaCO₂ de equilibrio sube a ≈ 73 mmHg (pH 7,20). Lo que falta es PEEP: con 22 la PL teleespiratoria pasa a ≈ +1,4 y la de meseta queda en ≈ 22,7 por cociente (11,6 la directa), con una Pplat de ≈ 40 que en este paciente no mide lo que distiende el pulmón. Con 20 la PL teleespiratoria apenas pasa de 0 (≈ 0,25), y desde ≈ 27 la PL de meseta por cociente pasa de 25. Pirrone tituló así la PEEP en obesos mórbidos y la encontró en ≈ 21 cmH₂O, casi el doble de la que ponían los clínicos (11,6); Fumagalli midió en obesos con SDRA una PL teleespiratoria de −5 ± 5 con la PEEP de la tabla ARDSNet (13) y tituló 21–22. En los dos estudios subir la PEEP bajó la elastancia pulmonar, y en el de Pirrone mejoró la oxigenación. Aquí no: este pulmón no se recluta, así que la Cstat (≈ 22 mL/cmH₂O) y la presión motriz (≈ 18) son las mismas con 10, 14, 22 o 28, y la PaO₂ apenas cambia. El gasto del modelo baja de 5,3 a 5,0 L/min, una caída ajustada para el caso (ver la advertencia).',
       solution: {
         steps: [
           {
@@ -1032,7 +1032,7 @@ export const CLINICAL_CASES: Scenario[] = [
     question: '¿Por qué una Pplat de 40 puede ser segura en un obeso y una de 28 no?',
     answer:
       'Porque la Pplat es la presión de todo el sistema: en el obeso una parte grande distiende la pared y el abdomen. Lo que distiende el pulmón es la PL, y al final de la espiración puede ser negativa aunque la vía aérea esté a 14.',
-    patient: { crs: 0.022, rInsp: 10, rExp: 10, p0: -32, ...INTUBADO_H, circulation: OBESO_PARED },
+    patient: { crs: 0.022, rInsp: 10, rExp: 10, p0: 0, pesOffsetCmH2O: 11, ...INTUBADO_H, circulation: OBESO_PARED },
     effort: passive,
     sensors: idealSensors,
     settings: { fio2: 0.4, vt: 0.4, rr: 20, ie: 1 / 2, peep: 14, pmax: 60, plimit: 100, pausePct: 0 },
@@ -1040,6 +1040,6 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Pplat sobre 30 con PL de meseta baja y PL teleespiratoria negativa.',
     caution:
-      'La presión esofágica y la transpulmonar son del modelo, no del equipo: una sola presión pleural para todo el pulmón, sin gradiente de la región dependiente, y una pared lineal. Este pulmón no se recluta: subir la PEEP no mejora aquí la compliance ni la oxigenación, como sí lo hace en muchos obesos. Grieco advierte que la PL de meseta por cociente de elastancias, la de la tabla, vale al menos en el no obeso; la del método directo (Pplat − Pes de la meseta), la que dibuja la curva, sale aquí mucho más baja.',
+      'La presión esofágica y la transpulmonar son del modelo, no del equipo: una sola presión pleural para todo el pulmón, sin gradiente de la región dependiente, una pared lineal y una Pes de reposo de 11 cmH₂O elegida para el caso. Con la PL teleespiratoria negativa este pulmón no se cierra, y tampoco se recluta: subir la PEEP no mejora aquí la compliance ni la oxigenación, como sí lo hace en muchos obesos. Dos PL de meseta: la de la tabla (cociente de elastancias), que juzga el caso y estima el pulmón no dependiente, y la directa (Pplat − Pes), que dibuja la curva y sale más baja (7,2 frente a 18,2 con PEEP 14; 11,6 frente a 22,7 con 22); Grieco valida el cociente al menos en el no obeso. El gasto cardíaco del modelo no ve la pleura de reposo alta, y cuánto baja con la PEEP está ajustado para este caso (presión de llenado y fracción abdominal, P).',
   },
 ];

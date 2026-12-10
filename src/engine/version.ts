@@ -4,8 +4,9 @@
  */
 // 0.9.2: sin cambio de física. La huella HUE-01 cuenta un escenario nuevo como un cambio (SC-26 y SC-27, E-137) y
 // exige subir la versión; los 30 escenarios que ya existían conservan su huella exacta.
-// 0.9.3: sin cambio de física. Lo mismo con el caso CC-09 (obesidad mórbida y presión transpulmonar, E-138): sólo usa
-// parámetros que el modelo ya tenía (P0, pared torácica, corazón-pulmón), y los 32 escenarios anteriores conservan su huella.
+// 0.9.3: el caso CC-09 (obesidad mórbida y presión transpulmonar, E-138), y la Pes de reposo como parámetro del paciente
+// (`pesOffsetCmH2O`, por omisión el −3 de antes). Sólo la usa el canal esofágico derivado, que no realimenta la mecánica:
+// los 32 escenarios anteriores conservan su huella exacta.
 export const ENGINE_VERSION = '0.9.3';
 /**
  * Versiones cuyas sesiones se aceptan con aviso: se reproducen con la física de hoy, que puede diferir de la que las
