@@ -304,7 +304,7 @@ export const CLINICAL_CASES: Scenario[] = [
   },
   {
     id: 'CC-02',
-    name: 'Exacerbación de EPOC en volumen control',
+    name: 'Exacerbación de EPOC',
     synthetic: true,
     category: 'Mecánica obstructiva',
     level: 2,
@@ -724,7 +724,7 @@ export const CLINICAL_CASES: Scenario[] = [
   },
   {
     id: 'CC-07',
-    name: 'Frecuencia alta en una paciente sedada',
+    name: 'Taquipnea en una paciente sedada',
     synthetic: true,
     category: 'Sincronía',
     level: 1,
