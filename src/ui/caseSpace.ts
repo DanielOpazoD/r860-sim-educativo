@@ -9,8 +9,8 @@
  * solución», y entregar aprobando, una comprobación que aprueba. Dos botones con la misma semántica confundirían.
  */
 import { SCENARIOS } from '../scenarios';
-import { checkWaitMs, evaluateCase, type CaseResult } from './caseEvaluation';
-import { loadCaseProgress, recordCaseCheck, recordSolutionSeen } from './caseProgress';
+import { checkWaitMs, diagnosticoPendiente, evaluateCase, respuestaJuzgada, type CaseResult } from './caseEvaluation';
+import { loadCaseProgress, recordCaseCheck, recordSolutionSeen, recordValuesShown } from './caseProgress';
 import { caseBriefNodes, caseDevelopmentNodes, caseListNodes, updateCheckButton } from './caseView';
 import type { AppContext } from './context';
 import { $ } from './dom';
@@ -36,6 +36,8 @@ export interface CaseSpace {
   checkCase(): void;
   /** Revela la solución y el desarrollo sin aprobar: cuenta como ayuda usada. */
   showSolution(): void;
+  /** Muestra los valores de la mecánica del paciente durante el caso: cuenta como ayuda usada. */
+  showValues(): void;
   /** Desplaza la página al bloque del espacio educativo, cargando los Fundamentos si hace falta. */
   scrollTo(block: LearnBlock): void;
 }
@@ -112,6 +114,7 @@ export function createCaseSpace(
       ctx.lesson.flags.caseChecks ?? 0,
       check?.atSimMs ?? null,
       visto,
+      ctx.lesson.flags.caseAnswerJudged === true,
       reveal?.vista ?? null,
       reveal?.result.atSimMs ?? null,
       ctx.lesson.sessionImported,
@@ -132,9 +135,27 @@ export function createCaseSpace(
       // La programación con que el caso arranca: la del perfil con la del caso encima, como la carga la interfaz.
       const inicial = { ...ctx.profile.defaults.settings, ...(ctx.scenario.settings ?? {}) };
       $('#learn-case-body').replaceChildren(
-        ...caseDevelopmentNodes(ctx.scenario, ctx.frame, reveal?.result ?? null, inicial, ctx.profile.rules, reveal?.vista),
+        ...caseDevelopmentNodes(
+          ctx.scenario,
+          ctx.frame,
+          reveal?.result ?? null,
+          inicial,
+          ctx.profile.rules,
+          reveal?.vista,
+          diagnosticoPendiente(clinical, ctx.lesson.flags),
+        ),
       );
     }
+  }
+
+  /**
+   * Lo que depende de cómo va el caso fuera de este panel —la reflexión, el nombre de las marcas sobre la curva y los
+   * valores del panel Paciente— se repinta ya, también con la simulación en pausa, cuando no llega ningún cuadro nuevo.
+   */
+  function afterReveal(): void {
+    ctx.lesson.render();
+    ctx.markDirty();
+    ctx.updateUI();
   }
 
   function show(nextListing: boolean): void {
@@ -203,9 +224,11 @@ export function createCaseSpace(
       ctx.lesson.flags.caseCheck = result;
       ctx.lesson.flags.caseChecks = ((ctx.lesson.flags.caseChecks as number | undefined) ?? 0) + 1;
       if (result.passed || solutionSeen()) ctx.lesson.flags.caseReveal = { result, vista: 'comprobado' } satisfies CaseReveal;
-      // Un diagnóstico juzgado (con lo medido en regla) y fallado: acertar después cuenta como resuelto con ayuda, o
-      // probar las opciones una a una resolvería el caso sin pensar.
-      const fallida = spec.kind === 'diagnostico' && !!result.answer && !result.answer.ok && result.criteria.every((x) => x.ok);
+      // Una respuesta juzgada y fallada: acertar después cuenta como resuelto con ayuda, o probar las opciones una a una
+      // resolvería el caso sin pensar. Juzgada (bien o mal), la lectura en vivo ya puede nombrar lo que marca.
+      const juzgada = respuestaJuzgada(spec, result);
+      const fallida = juzgada && !result.answer!.ok;
+      if (juzgada) ctx.lesson.flags.caseAnswerJudged = true;
       recordCaseCheck(ctx.scenario.id, result.passed, fallida);
       ctx.toast(
         result.passed
@@ -214,6 +237,7 @@ export function createCaseSpace(
             ? 'Esa respuesta no es: si aciertas ahora, contará como resuelto con ayuda.'
             : 'Aún falta: revisa los criterios marcados.',
       );
+      afterReveal();
       show(false);
     },
     showSolution() {
@@ -225,7 +249,15 @@ export function createCaseSpace(
       ctx.lesson.flags.caseReveal = { result: evaluateCase(spec, contexto, caseAnswer()), vista: 'solucion' } satisfies CaseReveal;
       recordSolutionSeen(ctx.scenario.id);
       ctx.toast('Solución a la vista: si ahora lo resuelves, contará como resuelto con ayuda.');
+      afterReveal();
       show(false);
+    },
+    showValues() {
+      if (!ctx.scenario.clinical || solved() || ctx.examMode || ctx.lesson.flags.caseValuesShown === true) return;
+      ctx.lesson.flags.caseValuesShown = true;
+      recordValuesShown(ctx.scenario.id);
+      ctx.toast('Valores a la vista: si ahora lo resuelves, contará como resuelto con ayuda.');
+      ctx.updateUI();
     },
     scrollTo,
   };

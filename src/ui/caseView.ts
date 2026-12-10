@@ -90,13 +90,14 @@ export function updateCheckButton(b: HTMLElement, waitS: number): void {
 }
 
 /**
- * La línea «Tu respuesta» de un diagnóstico. Sólo se juzga con lo medido en regla: antes, un ✓ o un × dejaba probar las
- * opciones sin medir, y la pista hablaba de una meseta que nadie había medido. Hasta entonces queda pendiente.
+ * La línea «Tu respuesta». En un diagnóstico sólo se juzga con lo medido en regla: antes, un ✓ o un × dejaba probar las
+ * opciones sin medir, y la pista hablaba de una meseta que nadie había medido. Hasta entonces queda pendiente. En un mixto
+ * es un criterio más: se juzga en cada comprobación, con su pista.
  */
 function respuesta(c: ClinicalCase, check: CaseResult, item: (ok: boolean, texto: string, pista: string) => HTMLElement): HTMLElement {
   const texto = 'Tu respuesta';
   if (!check.answer) return item(false, texto, 'Elige una respuesta.');
-  if (check.criteria.some((x) => !x.ok)) {
+  if (c.kind === 'diagnostico' && check.criteria.some((x) => !x.ok)) {
     const pista = 'Mide primero: tu respuesta se juzga con lo medido.';
     const li = element('li', 'pendiente', element('span', 'case-check', '–'), element('span', 'case-hint', pista));
     li.title = texto;
@@ -134,7 +135,7 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
     element('p', 'case-vignette', c.vignette),
     meta,
   ];
-  if (c.kind === 'diagnostico' && c.options) {
+  if (c.kind !== 'ajuste' && c.options) {
     // Resuelto, ya no se elige: quedan sólo la respuesta del alumno y la correcta. Con la solución a la vista se marca la
     // correcta, y se puede seguir eligiendo para comprobar.
     const visibles = resuelto ? c.options.filter((o) => o.correct || o.id === answer) : c.options;
@@ -169,7 +170,9 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
       return li;
     };
     const items = c.criteria.map((cr) => item(check.criteria.find((x) => x.id === cr.id)?.ok ?? false, cr.text, cr.hint));
-    if (c.kind === 'diagnostico') items.push(respuesta(c, check, item));
+    // En un mixto la respuesta va primero, como se pide: nombrar el problema antes de corregirlo.
+    if (c.kind === 'mixto') items.unshift(respuesta(c, check, item));
+    else if (c.kind === 'diagnostico') items.push(respuesta(c, check, item));
     const veredicto = element(
       'div',
       'case-verdict-row',
@@ -364,10 +367,11 @@ function concepto(c: ClinicalCase): HTMLElement | null {
 }
 
 /**
- * Desarrollo del caso bajo el ventilador. El concepto que el caso pide medir se ve desde el inicio; la respuesta, la
- * solución, la explicación y la verdad del modelo, sólo al aprobar o con «Ver solución». `result` es la comprobación que
- * lo reveló o, con `vista` 'solucion', la evaluación del momento en que se pidió la solución: da la columna «Tu entrega»
- * y el veredicto.
+ * Desarrollo del caso bajo el ventilador. El concepto que el caso pide medir se ve desde el inicio, salvo mientras el
+ * caso espera que el alumno nombre el problema (`diagnosticoPendiente`): el concepto lo nombraría por él («La auto-PEEP»
+ * en CC-02). La respuesta, la solución, la explicación y la verdad del modelo, sólo al aprobar o con «Ver solución».
+ * `result` es la comprobación que lo reveló o, con `vista` 'solucion', la evaluación del momento en que se pidió la
+ * solución: da la columna «Tu entrega» y el veredicto.
  */
 export function caseDevelopmentNodes(
   sc: Scenario,
@@ -376,12 +380,16 @@ export function caseDevelopmentNodes(
   inicial: VcSettings,
   rules: Record<SettingsKey, SettingRule>,
   vista: 'comprobado' | 'solucion' = 'comprobado',
+  diagnosticoPendiente = false,
 ): HTMLElement[] {
   const c = sc.clinical!;
-  const idea = concepto(c);
+  const idea = diagnosticoPendiente ? null : concepto(c);
   if (!result)
     return [
       ...(idea ? [idea] : []),
+      ...(diagnosticoPendiente && c.concept
+        ? [element('p', 'aula-caption', 'Cuando respondas qué está pasando, aquí aparece qué buscar y cómo medirlo.')]
+        : []),
       element(
         'p',
         'aula-caption',

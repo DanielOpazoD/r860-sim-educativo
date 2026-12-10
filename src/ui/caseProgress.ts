@@ -19,9 +19,21 @@ export interface CaseProgress {
    * resolvía el caso en unos 20 s simulados.
    */
   respuestaFallida: boolean;
+  /**
+   * Se pidió «Mostrar valores» (la mecánica del paciente en el panel): desde entonces, resolverlo cuenta como resuelto con
+   * ayuda. Con la compliance y la resistencia a la vista no hace falta medir.
+   */
+  valoresVistos: boolean;
 }
 
-const VACIO: CaseProgress = { intentos: 0, resuelto: false, sinAyuda: false, solucionVista: false, respuestaFallida: false };
+const VACIO: CaseProgress = {
+  intentos: 0,
+  resuelto: false,
+  sinAyuda: false,
+  solucionVista: false,
+  respuestaFallida: false,
+  valoresVistos: false,
+};
 
 /**
  * Antes se guardaba sólo «resuelto» o «intentado», y entregar revelaba la solución: un «resuelto» se logró sin verla y
@@ -39,6 +51,7 @@ function leerUno(v: unknown): CaseProgress | null {
     sinAyuda: o.sinAyuda === true,
     solucionVista: o.solucionVista === true,
     respuestaFallida: o.respuestaFallida === true,
+    valoresVistos: o.valoresVistos === true,
   };
 }
 
@@ -68,15 +81,15 @@ function guardar(id: string, cambio: (p: CaseProgress) => CaseProgress): void {
 }
 
 /**
- * Una comprobación: suma un intento; si aprueba, el caso queda resuelto, y sin ayuda si antes no se vio la solución ni se
- * juzgó mala una respuesta. `respuestaFallida`: esta comprobación juzgó mala la respuesta de un diagnóstico.
+ * Una comprobación: suma un intento; si aprueba, el caso queda resuelto, y sin ayuda si antes no se vio la solución, ni
+ * los valores de la mecánica, ni se juzgó mala una respuesta. `respuestaFallida`: esta comprobación juzgó mala la respuesta de un diagnóstico.
  */
 export function recordCaseCheck(id: string, passed: boolean, respuestaFallida = false): void {
   guardar(id, (p) => ({
     ...p,
     intentos: p.intentos + 1,
     resuelto: p.resuelto || passed,
-    sinAyuda: p.sinAyuda || (passed && !p.solucionVista && !p.respuestaFallida),
+    sinAyuda: p.sinAyuda || (passed && !p.solucionVista && !p.respuestaFallida && !p.valoresVistos),
     respuestaFallida: p.respuestaFallida || respuestaFallida,
   }));
 }
@@ -86,9 +99,14 @@ export function recordSolutionSeen(id: string): void {
   guardar(id, (p) => ({ ...p, solucionVista: true }));
 }
 
+/** «Mostrar valores»: la mecánica del paciente a la vista también cuenta como ayuda. */
+export function recordValuesShown(id: string): void {
+  guardar(id, (p) => ({ ...p, valoresVistos: true }));
+}
+
 /** Rótulo del caso en la lista: «Resuelto», «Resuelto con ayuda», «Intentado» o nada. */
 export function progressLabel(p: CaseProgress | undefined): string {
   if (!p) return '';
   if (p.resuelto) return p.sinAyuda ? 'Resuelto' : 'Resuelto con ayuda';
-  return p.intentos > 0 || p.solucionVista ? 'Intentado' : '';
+  return p.intentos > 0 || p.solucionVista || p.valoresVistos ? 'Intentado' : '';
 }

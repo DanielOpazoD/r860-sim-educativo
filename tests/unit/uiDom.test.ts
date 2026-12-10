@@ -218,7 +218,8 @@ describe('Casos, Aula y texto recibido', () => {
       'Equilibrio de la PaCO₂ ≈ 10 veces más rápido que en un paciente real',
     );
     $<HTMLTextAreaElement>('#reflection-notes').value = 'reflexión';
-    ctx.scenario = { ...SCENARIOS.find((s) => s.clinical)!, question: hostile };
+    // Un caso de ajuste: en uno con diagnóstico pendiente la reflexión no muestra su pregunta hasta responder.
+    ctx.scenario = { ...SCENARIOS.find((s) => s.clinical?.kind === 'ajuste')!, question: hostile };
     ctx.lesson.render();
     cases.render();
     expect($<HTMLTextAreaElement>('#reflection-notes').value).toBe('');

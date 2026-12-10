@@ -304,13 +304,13 @@ export const CLINICAL_CASES: Scenario[] = [
   },
   {
     id: 'CC-02',
-    name: 'Atrapamiento aéreo en EPOC',
+    name: 'Exacerbación de EPOC en volumen control',
     synthetic: true,
     category: 'Mecánica obstructiva',
     level: 2,
-    description: 'El flujo espiratorio no vuelve a cero: hay PEEP intrínseca. Ajusta los tiempos sin perder el control del pH.',
+    description: 'EPOC grave, sedada, en volumen control. Explica lo que ves en las curvas y corrígelo sin perder el control del pH.',
     clinical: {
-      theme: 'EPOC · hiperinflación dinámica',
+      theme: 'Mecánica obstructiva',
       concept: {
         title: 'La auto-PEEP: qué es y cómo se mide',
         figure: 'autoPeep',
@@ -323,10 +323,37 @@ export const CLINICAL_CASES: Scenario[] = [
         ],
       },
       vignette:
-        'Mujer de 71 años con EPOC grave, intubada por una exacerbación. Antes de intubarla: pH 7,26, PaCO₂ 78 mmHg, HCO₃⁻ 34 mEq/L. Está sedada, sin esfuerzo propio, en volumen control: VT 500 mL, FR 20, I:E 1:2. El flujo espiratorio no vuelve a cero antes de cada inspiración.',
+        'Mujer de 71 años con EPOC grave, intubada por una exacerbación. Antes de intubarla: pH 7,26, PaCO₂ 78 mmHg, HCO₃⁻ 34 mEq/L. Está sedada, sin esfuerzo propio, en volumen control: VT 500 mL, FR 20, I:E 1:2.',
       question:
-        'Reduce el atrapamiento hasta una PEEP total de 10 cmH₂O o menos, sin acidosis ni alcalosis marcadas (pH de equilibrio 7,30–7,50). Mídela con un bloqueo espiratorio.',
-      kind: 'ajuste',
+        'Responde qué muestran las curvas y corrígelo: PEEP total ≤ 10 cmH₂O, medida con un bloqueo espiratorio tras tu último ajuste, y pH de equilibrio entre 7,30 y 7,50.',
+      kind: 'mixto',
+      options: [
+        {
+          id: 'peep',
+          text: 'La PEEP programada frena la salida del aire',
+          correct: false,
+          why: 'Una PEEP de 5, por debajo de la presión crítica de su limitación al flujo (≈ 9), no frena el vaciamiento (Ranieri): lo que falta es tiempo para espirar.',
+        },
+        {
+          id: 'tiempo',
+          text: 'Le falta tiempo para espirar: aire atrapado',
+          correct: true,
+          why: 'Con FR 20 e I:E 1:2 el tiempo espiratorio es de 2 s, menos de una constante de tiempo (≈ 2,6 s): el flujo espiratorio no llega a cero y queda una PEEP intrínseca de ≈ 8 cmH₂O.',
+        },
+        {
+          id: 'activa',
+          text: 'Espira activamente contra el ventilador',
+          correct: false,
+          why: 'Está sedada y sin esfuerzo propio: el flujo sale lento porque su vía aérea es estrecha, no porque empuje.',
+        },
+        {
+          id: 'fuga',
+          text: 'Fuga en el circuito: el sensor ve salir gas',
+          correct: false,
+          why: 'Con una fuga el volumen espirado sería menor que el inspirado; aquí coinciden, y la PEEP total medida supera a la programada.',
+        },
+      ],
+      answerHint: 'Tu respuesta no explica lo que hace el flujo al final de la espiración.',
       criteria: [
         {
           id: 'mide',
@@ -370,7 +397,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Flujo espiratorio que no llega a cero y PEEP total mayor que la programada.',
     caution:
-      'Limitación al flujo como resistor de Starling con una presión crítica fija de 9 cmH₂O, valor propuesto por el simulador; sin la hemodinámica de la hiperinflación.',
+      'Limitación al flujo como resistor de Starling con una presión crítica fija de 9 cmH₂O, valor propuesto por el simulador; sin efectos hemodinámicos.',
   },
   {
     id: 'CC-03',
@@ -609,18 +636,44 @@ export const CLINICAL_CASES: Scenario[] = [
   },
   {
     id: 'CC-06',
-    name: 'Esfuerzos que no disparan',
+    name: 'Destete difícil en EPOC',
     synthetic: true,
     category: 'Sincronía',
     level: 2,
-    description: 'El paciente hace más esfuerzos de los que el ventilador detecta.',
+    description: 'Un EPOC en presión de soporte que respira con esfuerzo. Explica qué pasa y corrígelo.',
     clinical: {
-      theme: 'Esfuerzos inefectivos',
+      theme: 'EPOC · destete',
       vignette:
         'Hombre de 66 años, 170 cm, con EPOC, en destete con presión de soporte 20 cmH₂O y PEEP 5. Respira con esfuerzo: cuentas 26 esfuerzos por minuto en el tórax, pero el ventilador marca una frecuencia menor y avisa de un volumen espirado alto.',
-      question:
-        'Ajusta el soporte para que todos los esfuerzos disparen el ventilador sin dejar un volumen corriente insuficiente (≥ 5 mL/kg de peso predicho). Espera un minuto tras tu último cambio antes de comprobar.',
-      kind: 'ajuste',
+      question: `Responde por qué hay menos respiraciones que esfuerzos y corrígelo, con un VT espirado medio ≥ 5 mL/kg de peso predicho (≥ ${Math.round(5 * pbwHombre(170))} mL). Comprueba un minuto después de tu último cambio.`,
+      kind: 'mixto',
+      options: [
+        {
+          id: 'umbral',
+          text: 'Umbral de disparo poco sensible',
+          correct: false,
+          why: 'El umbral de 2 L/min ya es sensible. Antes de mover flujo el esfuerzo tiene que vencer la PEEP intrínseca que deja el VT grande, y ésa no cambia con el umbral.',
+        },
+        {
+          id: 'falta',
+          text: 'Le falta soporte: necesita más presión',
+          correct: false,
+          why: 'El VT ya es de ≈ 9 mL/kg. Con más soporte el VT crece, queda más aire atrapado y se pierden más esfuerzos.',
+        },
+        {
+          id: 'inefectivos',
+          text: 'Esfuerzos inefectivos por aire atrapado',
+          correct: true,
+          why: 'Con soporte 20 el VT es grande y no alcanza a salir: el esfuerzo siguiente llega con PEEP intrínseca por vencer y no dispara (Thille).',
+        },
+        {
+          id: 'doble',
+          text: 'Doble disparo en los esfuerzos largos',
+          correct: false,
+          why: 'Un doble disparo daría más respiraciones que esfuerzos; aquí el ventilador cuenta menos.',
+        },
+      ],
+      answerHint: 'Tu respuesta no explica por qué el ventilador cuenta menos respiraciones que esfuerzos.',
       criteria: [
         {
           id: 'disparo',
@@ -667,21 +720,49 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Frecuencia del ventilador menor que la del paciente.',
     caution:
-      'Esfuerzo sintético periódico de frecuencia fija; limitación al flujo como resistor de Starling (presión crítica de 9 cmH₂O, propuesta por el simulador). En el estudio de Thille la PaCO₂ no cambió al bajar el soporte; aquí sube algo más porque la frecuencia del esfuerzo no responde a la PaCO₂.',
+      'Esfuerzo sintético periódico de frecuencia fija; limitación al flujo como resistor de Starling (presión crítica de 9 cmH₂O, propuesta por el simulador). En el estudio de referencia la PaCO₂ casi no cambió con la corrección; aquí sube algo más porque la frecuencia del esfuerzo no responde a la PaCO₂.',
   },
   {
     id: 'CC-07',
-    name: 'Autodisparo por fuga',
+    name: 'Frecuencia alta en una paciente sedada',
     synthetic: true,
     category: 'Sincronía',
     level: 1,
-    description: 'Respiraciones disparadas en un paciente que no respira.',
+    description: 'El monitor cuenta más respiraciones que las programadas. Explica por qué y corrígelo.',
     clinical: {
-      theme: 'Asincronía · autodisparo',
+      theme: 'Sedación · asistida-controlada',
       vignette:
-        'Mujer de 80 años, sedada y sin esfuerzo propio tras un paro cardiorrespiratorio, en asistida-controlada por volumen a FR 12 con disparo por flujo de 2 L/min. El monitor marca una frecuencia mayor que la programada y el VT espirado es menor que el inspirado. El balón del tubo pierde aire y el recambio no es inmediato.',
-      question: 'Elimina el autodisparo sin apagar el disparo asistido ni insensibilizarlo de más (por flujo, 6 L/min o menos).',
-      kind: 'ajuste',
+        'Mujer de 80 años, sedada tras un paro cardiorrespiratorio, en asistida-controlada por volumen a FR 12 con disparo por flujo de 2 L/min. El monitor marca una FR mayor que la programada y un VT espirado menor que el inspirado. El balón del tubo pierde aire y aún no se puede cambiar.',
+      question:
+        'Responde por qué hay más respiraciones que las programadas y corrígelo sin apagar el disparo asistido ni insensibilizarlo de más (por flujo, ≤ 6 L/min).',
+      kind: 'mixto',
+      options: [
+        {
+          id: 'despierta',
+          text: 'Despierta y sus esfuerzos disparan',
+          correct: false,
+          why: 'Antes de esos disparos no hay caída de presión ni esfuerzo en las curvas: nadie los pide.',
+        },
+        {
+          id: 'doble',
+          text: 'Doble disparo: respiraciones apiladas',
+          correct: false,
+          why: 'Las respiraciones de más llegan tras espirar, separadas, no apiladas sobre la anterior.',
+        },
+        {
+          id: 'alarma',
+          text: 'El equipo sube la FR por una alarma',
+          correct: false,
+          why: 'En asistida-controlada el equipo no cambia la frecuencia por su cuenta: sólo entrega más respiraciones si algo las dispara.',
+        },
+        {
+          id: 'fuga',
+          text: 'Autodisparo: la fuga cruza el umbral',
+          correct: true,
+          why: 'A PEEP 5 la fuga pierde ≈ 3 L/min, más que el umbral de 2, y el latido suma ≈ ±2 L/min: el equipo entrega respiraciones que nadie pidió.',
+        },
+      ],
+      answerHint: 'Tu respuesta no explica quién dispara las respiraciones de más.',
       criteria: [
         {
           id: 'auto',
@@ -729,18 +810,45 @@ export const CLINICAL_CASES: Scenario[] = [
   },
   {
     id: 'CC-08',
-    name: 'Ciclado tardío en presión de soporte',
+    name: 'Incomodidad en presión de soporte',
     synthetic: true,
     category: 'Sincronía',
     level: 3,
-    description: 'El ventilador sigue insuflando cuando la paciente ya quiere espirar.',
+    description: 'Una EPOC incómoda en presión de soporte. Explica qué pasa y corrígelo sin dejarla en acidosis.',
     clinical: {
-      theme: 'Asincronía · ciclado',
+      theme: 'EPOC · presión de soporte',
       vignette:
-        'Mujer de 69 años con EPOC, en presión de soporte 12 cmH₂O y FiO₂ 0,3, con criterio de ciclado espiratorio del 5 % del flujo pico. Está incómoda: el ventilador sigue insuflando cuando ella ya quiere espirar, y algunos esfuerzos no disparan.',
+        'Mujer de 69 años con EPOC, en presión de soporte 12 cmH₂O y FiO₂ 0,3. Está incómoda, pide que le quiten el aire y el ventilador cuenta menos respiraciones que las que ella intenta.',
       question:
-        'Ajusta el ciclado para que la inspiración del ventilador termine con la de la paciente (retraso ≤ 0,3 s) y todos los esfuerzos disparen, sin dejarla en acidosis. Espera un minuto tras tu último cambio antes de comprobar.',
-      kind: 'ajuste',
+        'Responde qué la incomoda y corrígelo: en el último minuto la inspiración del ventilador no dura más de 0,3 s que la suya, disparan todos sus esfuerzos y el pH de equilibrio queda ≥ 7,25.',
+      kind: 'mixto',
+      options: [
+        {
+          id: 'precoz',
+          text: 'Ciclado precoz: corta su inspiración',
+          correct: false,
+          why: 'Al revés: su esfuerzo ya terminó cuando el equipo cicla. La inspiración mecánica dura ≈ 1 s más que la suya, no menos.',
+        },
+        {
+          id: 'hambre',
+          text: 'Hambre de flujo: le falta flujo al inspirar',
+          correct: false,
+          why: 'En el hambre de flujo la presión se hunde mientras la paciente tira; aquí se mantiene, y lo que sobra es tiempo inspiratorio.',
+        },
+        {
+          id: 'tardio',
+          text: 'Ciclado tardío: insufla cuando ya espira',
+          correct: true,
+          why: 'Con un criterio de ciclado del 5 % el flujo de un pulmón obstructivo tarda en caer: la insuflación sigue ≈ 1 s después de su esfuerzo, y ella espira contra la máquina.',
+        },
+        {
+          id: 'umbral',
+          text: 'Umbral de disparo poco sensible',
+          correct: false,
+          why: 'Algunos esfuerzos no disparan, pero no por el umbral: llegan cuando la insuflación anterior, alargada, aún no la deja espirar. Corregir el final de la inspiración los recupera.',
+        },
+      ],
+      answerHint: 'Tu respuesta no explica lo que pasa al final de cada inspiración.',
       criteria: [
         {
           id: 'ciclado',
@@ -798,6 +906,6 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Ti mecánico mucho mayor que el neural.',
     caution:
-      'Esfuerzo sintético periódico. Sin limitación al flujo espiratorio, aunque una EPOC real suele tenerla: con ella este esfuerzo sintético ya no reproduce el ciclado tardío que enseña el caso.',
+      'Esfuerzo sintético periódico. Sin limitación al flujo espiratorio, aunque una EPOC real suele tenerla: con ella este esfuerzo sintético ya no reproduce la asincronía que enseña el caso.',
   },
 ];
