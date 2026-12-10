@@ -49,7 +49,8 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
   const debriefInput = () => ({
     scenario: ctx.scenario,
     simS: ctx.simS(),
-    result: (ctx.lesson.flags.caseResult as CaseResult | undefined) ?? null,
+    result: (ctx.lesson.flags.caseCheck as CaseResult | undefined) ?? null,
+    solutionSeen: ctx.lesson.flags.caseSolutionSeen === true,
   });
   /** Espacio educativo bajo el equipo. En móvil el panel es una hoja que lo taparía: se cierra antes de desplazarse. */
   const learn = (block: LearnBlock): void => {
@@ -85,7 +86,12 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
   const handlers: Record<CommandId, () => void | Promise<unknown>> = {
     classroom: () => learn('theory'),
     caseDevelopment: () => learn('case'),
-    submitCase: () => fx.cases.submitCase(),
+    checkCase: () => fx.cases.checkCase(),
+    // La solución se lee en el desarrollo, bajo el equipo: se revela y se lleva la vista hasta ella.
+    showSolution: () => {
+      fx.cases.showSolution();
+      if (ctx.lesson.flags.caseSolutionSeen === true) learn('case');
+    },
     restartCase: () => instructor.loadScenario(ctx.scenario.id),
     palette: () => fx.openPalette(),
     home: () => {

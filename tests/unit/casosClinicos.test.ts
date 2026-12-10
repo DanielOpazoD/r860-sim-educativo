@@ -5,7 +5,7 @@ import { REFERENCE_PROFILE, defaultInit } from '../../src/profiles';
 import { SCENARIOS, findScenario, type Scenario } from '../../src/scenarios';
 import { CASE_TESTS, CHECK_INTERVAL_MS, checkWaitMs, evaluateCase, type CaseContext, type CaseResult } from '../../src/ui/caseEvaluation';
 import { updateLessonFlags } from '../../src/ui/lesson';
-import { CASES_KEY, loadCaseProgress, saveCaseProgress } from '../../src/ui/caseProgress';
+import { CASES_KEY, loadCaseProgress, progressLabel, recordCaseCheck, recordSolutionSeen } from '../../src/ui/caseProgress';
 import { caseDevelopmentNodes } from '../../src/ui/caseView';
 import { displaySetting } from '../../src/ui/labels';
 import type { SettingsKey, VcSettings } from '../../src/domain/types';
@@ -90,15 +90,35 @@ describe('CAS-01 · presión pico alta por resistencia', () => {
 });
 
 describe('CAS-02 · progreso', () => {
-  it('un caso resuelto no vuelve a «intentado»', () => {
+  it('cuenta los intentos y un caso resuelto no vuelve a «intentado»', () => {
     localStorage.removeItem(CASES_KEY);
-    saveCaseProgress('CC-01', false);
-    expect(loadCaseProgress()['CC-01']).toBe('intentado');
-    saveCaseProgress('CC-01', true);
-    saveCaseProgress('CC-01', false);
-    expect(loadCaseProgress()['CC-01']).toBe('resuelto');
-    localStorage.setItem(CASES_KEY, '{"CC-01":"otro","CC-02":"intentado"}');
-    expect(loadCaseProgress()).toEqual({ 'CC-02': 'intentado' });
+    recordCaseCheck('CC-01', false);
+    expect(loadCaseProgress()['CC-01']).toEqual({ intentos: 1, resuelto: false, sinAyuda: false, solucionVista: false });
+    expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Intentado');
+    recordCaseCheck('CC-01', true);
+    recordCaseCheck('CC-01', false);
+    expect(loadCaseProgress()['CC-01']).toEqual({ intentos: 3, resuelto: true, sinAyuda: true, solucionVista: false });
+    expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Resuelto');
+  });
+  it('resolverlo tras ver la solución es «resuelto con ayuda»; verla después no quita lo resuelto sin ayuda', () => {
+    localStorage.removeItem(CASES_KEY);
+    recordCaseCheck('CC-02', false);
+    recordSolutionSeen('CC-02');
+    expect(progressLabel(loadCaseProgress()['CC-02'])).toBe('Intentado');
+    recordCaseCheck('CC-02', true);
+    expect(loadCaseProgress()['CC-02']).toEqual({ intentos: 2, resuelto: true, sinAyuda: false, solucionVista: true });
+    expect(progressLabel(loadCaseProgress()['CC-02'])).toBe('Resuelto con ayuda');
+    recordCaseCheck('CC-03', true);
+    recordSolutionSeen('CC-03');
+    expect(progressLabel(loadCaseProgress()['CC-03'])).toBe('Resuelto');
+  });
+  it('lee el formato anterior (entregar revelaba la solución) y descarta lo que no entiende', () => {
+    localStorage.setItem(CASES_KEY, '{"CC-01":"otro","CC-02":"intentado","CC-03":"resuelto","CC-04":[1]}');
+    expect(loadCaseProgress()).toEqual({
+      'CC-02': { intentos: 1, resuelto: false, sinAyuda: false, solucionVista: true },
+      'CC-03': { intentos: 1, resuelto: true, sinAyuda: true, solucionVista: false },
+    });
+    localStorage.removeItem(CASES_KEY);
   });
 });
 

@@ -71,18 +71,44 @@ describe('Casos, Aula y texto recibido', () => {
       expect($('#case-lock-note').hidden).toBe(false);
       expect($('#instructor-patient').contains($('#case-lock-note'))).toBe(true);
       expect($('#learn-case').hidden).toBe(false);
-      expect($('#learn-case-body').textContent).toContain('Se revela al entregar');
-      expect($<HTMLButtonElement>('#instructor-case [data-action="submitCase"]').disabled).toBe(true);
+      expect($('#learn-case-body').textContent).toContain('Se revela al aprobar el caso o con «Ver solución»');
+      // Comprobar no espera a la respuesta: dice también que falta elegirla. «Ver solución» llega tras comprobar.
+      expect($<HTMLButtonElement>('#instructor-case [data-action="checkCase"]').disabled).toBe(false);
+      expect(document.querySelector('#instructor-case [data-action="showSolution"]')).toBeNull();
+      cases.checkCase();
+      expect($('#instructor-case .case-verdict').textContent).toBe('Aún falta');
+      expect([...$$('#instructor-case .case-checks li.no .case-hint')].map((e) => e.textContent)).toEqual([
+        ...base.clinical!.criteria.map((cr) => cr.hint),
+        'Elige una respuesta.',
+      ]);
+      expect(document.querySelector('#learn-case-body .case-solution')).toBeNull();
+      expect($('#learn-case-body').textContent).toContain('Se revela al aprobar');
+      // Entre dos comprobaciones hay que esperar 5 s simulados: el botón lo dice y pulsarlo no evalúa.
+      expect($('#instructor-case [data-action="checkCase"]').textContent).toBe('Comprobar · 5 s');
+      expect($('#instructor-case [data-action="checkCase"]').getAttribute('aria-disabled')).toBe('true');
+      const primera = ctx.lesson.flags.caseCheck;
       $<HTMLButtonElement>('#instructor-case [data-case-option]').click();
       expect(ctx.lesson.flags.caseAnswer).toBe(base.clinical!.options![0]!.id);
-      expect($<HTMLButtonElement>('#instructor-case [data-action="submitCase"]').disabled).toBe(false);
+      cases.checkCase();
+      expect(ctx.lesson.flags.caseCheck).toBe(primera);
+      expect(ctx.toast).toHaveBeenLastCalledWith('Podrás volver a comprobar en 5 s simulados.');
+      ctx.frame = { ...ctx.frame!, simTimeMs: ctx.frame!.simTimeMs + 5000 };
+      cases.render();
+      expect($('#instructor-case [data-action="checkCase"]').textContent).toBe('Comprobar');
+      cases.checkCase();
+      expect(ctx.lesson.flags.caseCheck).toMatchObject({ answer: { id: base.clinical!.options![0]!.id } });
+      expect(ctx.lesson.flags.caseChecks).toBe(2);
 
-      cases.submitCase();
-      expect(ctx.lesson.flags.caseResult).toMatchObject({ answer: { id: base.clinical!.options![0]!.id } });
-      expect($('#case-lock-note').hidden).toBe(true);
+      // «Ver solución» revela el desarrollo sin aprobar; el caso sigue abierto para comprobar.
+      cases.showSolution();
+      expect(ctx.lesson.flags.caseSolutionSeen).toBe(true);
+      expect($('#learn-case-body .case-verdict').textContent).toBe('Solución a la vista');
       expect($('#learn-case-body .case-reveal').textContent).toBe(hostile);
       expect($('#learn-case-body').querySelector('img')).toBeNull();
-      expect($('#instructor-case [data-action="restartCase"]')).not.toBeNull();
+      expect(document.querySelector('#instructor-case [data-action="showSolution"]')).toBeNull();
+      expect($('#instructor-case [data-action="checkCase"]')).not.toBeNull();
+      expect($('#case-lock-note').hidden).toBe(false);
+      expect(document.querySelector('#instructor-case [data-action="restartCase"]')).toBeNull();
 
       // «Todos los casos» vuelve a la lista sin reiniciar el caso; elegirlo de nuevo vuelve a su ficha.
       cases.list();
@@ -121,8 +147,10 @@ describe('Casos, Aula y texto recibido', () => {
     expect($('#reflection-question').textContent).toBe(hostile);
     expect($('#reflection-question').querySelector('img')).toBeNull();
     ctx.lesson.setSessionImported(true);
-    cases.submitCase();
-    expect(ctx.lesson.flags.caseResult).toBeUndefined();
+    cases.checkCase();
+    cases.showSolution();
+    expect(ctx.lesson.flags.caseCheck).toBeUndefined();
+    expect(ctx.lesson.flags.caseReveal).toBeUndefined();
   });
 });
 

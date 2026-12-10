@@ -20,7 +20,9 @@ describe('resumen de práctica TXT', () => {
       atSimMs: fr.simTimeMs,
       settings: { ...fr.settings },
     };
-    const txt = debriefText({ scenario, simS: fr.simTimeMs / 1000, result }, fr, REFERENCE_PROFILE.rules);
+    const txt = debriefText({ scenario, simS: fr.simTimeMs / 1000, result, solutionSeen: true }, fr, REFERENCE_PROFILE.rules);
+    // Comprobar no es entregar: el resumen dice que se comprobó y si se pidió la solución.
+    expect(txt).toContain(`Caso ${scenario.id} · ${c.theme}: comprobado, por revisar. Solución vista.`);
     expect(txt).not.toContain('[Pendiente]');
     expect(txt).toContain(`[No cumplido] Respuesta elegida: ${mala.text}`);
     expect(txt).toContain(`Volumen corriente: ${Math.round(fr.settings.vt * 1000)} mL`);

@@ -305,6 +305,21 @@
   gap: 4px;
   margin-bottom: 10px;
 }
+/* Comprobado el caso, el objetivo se pliega en una línea (se despliega a voluntad) y las respuestas se compactan: la
+   lista de criterios con sus pistas ocupa ese sitio. */
+.case-goal.folded {
+  margin: 8px 0;
+  padding: 4px 10px;
+}
+.case-goal-more summary {
+  cursor: pointer;
+}
+.case-goal-more[open] summary {
+  margin-bottom: 2px;
+}
+.case-options.compact .case-option {
+  padding: 3px 10px;
+}
 .case-option {
   text-align: left;
   font: inherit;
@@ -349,8 +364,19 @@
 .case-criteria {
   margin: 0 0 10px;
 }
-.case-criteria .case-verdict {
+/* El veredicto y, si aún falta, «Ver solución» en la misma línea: la ayuda no cuesta una línea más. */
+.case-verdict-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0 0 4px;
+}
+.case-verdict-row .case-link {
+  padding: 0;
+}
+.case-criteria .case-verdict {
+  margin: 0;
   font-size: var(--type-sm);
 }
 .case-checks {
@@ -382,6 +408,11 @@
 }
 .case-checks li.no .case-check {
   color: var(--shell-warning);
+}
+/* Entre dos comprobaciones el botón sigue enfocable, pero se ve inactivo. */
+.case-actions .primary-button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
 }
 .case-actions {
   display: flex;

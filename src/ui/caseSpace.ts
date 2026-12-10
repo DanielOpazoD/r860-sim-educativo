@@ -1,10 +1,16 @@
 /**
- * Casos clínicos en la misma pantalla del ventilador. El panel lateral elige el caso y dice qué lograr; bajo el equipo,
- * con scroll, está el espacio educativo: el desarrollo del caso (al entregar), los Fundamentos y la reflexión.
+ * Casos clínicos en la misma pantalla del ventilador. El panel lateral elige el caso, dice qué lograr y deja comprobarlo
+ * las veces que haga falta; bajo el equipo, con scroll, está el espacio educativo: el desarrollo del caso (al aprobar o
+ * con «Ver solución»), los Fundamentos y la reflexión.
+ *
+ * Entrega formativa. Antes, «Entregar» evaluaba y revelaba la solución a la vez: el primer intento gastaba el caso.
+ * Ahora «Comprobar» evalúa sin revelar y marca cada criterio con ✓ o × y su pista; aprobar revela la solución, y
+ * «Ver solución» la revela sin aprobar (cuenta como ayuda). «Entregar» desaparece: entregar sin aprobar sería «Ver
+ * solución», y entregar aprobando, una comprobación que aprueba. Dos botones con la misma semántica confundirían.
  */
 import { SCENARIOS } from '../scenarios';
-import { evaluateCase, type CaseResult } from './caseEvaluation';
-import { loadCaseProgress, saveCaseProgress } from './caseProgress';
+import { checkWaitMs, evaluateCase, type CaseResult } from './caseEvaluation';
+import { loadCaseProgress, recordCaseCheck, recordSolutionSeen } from './caseProgress';
 import { caseBriefNodes, caseDevelopmentNodes, caseListNodes } from './caseView';
 import type { AppContext } from './context';
 import { $ } from './dom';
@@ -13,6 +19,12 @@ import { createLazyView } from './lazyView';
 
 export type LearnBlock = 'case' | 'theory' | 'reflection';
 
+/** Lo que reveló el desarrollo: una comprobación (aprobada, o cualquiera tras ver la solución) o la petición de solución. */
+interface CaseReveal {
+  result: CaseResult;
+  vista: 'comprobado' | 'solucion';
+}
+
 export interface CaseSpace {
   init(): void;
   render(): void;
@@ -20,8 +32,10 @@ export interface CaseSpace {
   list(): void;
   /** El panel muestra el caso actual (si es un caso clínico). */
   brief(): void;
-  /** Evalúa el caso con el cuadro de ahora y revela su desarrollo. */
-  submitCase(): void;
+  /** Evalúa el caso con el cuadro de ahora y marca cada criterio; si aprueba, revela el desarrollo. */
+  checkCase(): void;
+  /** Revela la solución y el desarrollo sin aprobar: cuenta como ayuda usada. */
+  showSolution(): void;
   /** Desplaza la página al bloque del espacio educativo, cargando los Fundamentos si hace falta. */
   scrollTo(block: LearnBlock): void;
 }
@@ -43,8 +57,33 @@ export function createCaseSpace(
     async () => (await import('./teachingView')).createTeachingView(ctx),
   );
 
+  // Estado del caso en curso, en las banderas de la lección: se borra al cargar o reiniciar un escenario.
   const caseAnswer = (): string | null => (ctx.lesson.flags.caseAnswer as string | undefined) ?? null;
-  const caseResult = (): CaseResult | null => (ctx.lesson.flags.caseResult as CaseResult | undefined) ?? null;
+  const caseCheck = (): CaseResult | null => (ctx.lesson.flags.caseCheck as CaseResult | undefined) ?? null;
+  const caseReveal = (): CaseReveal | null => (ctx.lesson.flags.caseReveal as CaseReveal | undefined) ?? null;
+  const solutionSeen = (): boolean => ctx.lesson.flags.caseSolutionSeen === true;
+  const solved = (): boolean => !!caseCheck()?.passed;
+  const waitMs = (): number => checkWaitMs(caseCheck()?.atSimMs ?? null, ctx.frame?.simTimeMs ?? 0);
+
+  /**
+   * Rehace el contenido de un contenedor sin perder lo que el alumno tenía: el objetivo desplegado (la espera entre
+   * comprobaciones redibuja el panel cada segundo) y el foco del teclado, que vuelve al botón equivalente si sigue ahí.
+   */
+  function replaceKeepingFocus(host: HTMLElement, nodes: HTMLElement[]): void {
+    const activo = document.activeElement as HTMLElement | null;
+    const dentro = !!activo && host.contains(activo);
+    const accion = dentro ? activo.dataset.action : undefined;
+    const opcion = dentro ? activo.dataset.caseOption : undefined;
+    const desplegado = host.querySelector<HTMLDetailsElement>('details.case-goal-more')?.open ?? false;
+    host.replaceChildren(...nodes);
+    const objetivo = host.querySelector<HTMLDetailsElement>('details.case-goal-more');
+    if (objetivo && desplegado) objetivo.open = true;
+    if (!accion && !opcion) return;
+    const nuevo = [...host.querySelectorAll<HTMLElement>('button')].find((b) =>
+      accion ? b.dataset.action === accion : b.dataset.caseOption === opcion,
+    );
+    nuevo?.focus({ preventScroll: true });
+  }
 
   function render(): void {
     theory.render();
@@ -58,23 +97,40 @@ export function createCaseSpace(
     }
     const clinical = ctx.scenario.clinical;
     const answer = caseAnswer();
-    const result = caseResult();
-    // El panel Paciente queda siempre a mano; durante un caso sin entregar, una línea recuerda que cambiarlo altera el caso.
-    $('#case-lock-note').hidden = !clinical || !!result;
+    const check = caseCheck();
+    const reveal = caseReveal();
+    const visto = solutionSeen();
+    const waitS = Math.ceil(waitMs() / 1000);
+    // El panel Paciente queda siempre a mano; mientras el caso no esté resuelto, una línea recuerda que cambiarlo lo altera.
+    $('#case-lock-note').hidden = !clinical || solved();
     gas.render();
-    const firma = JSON.stringify([ctx.scenario.id, listing, answer, result?.atSimMs ?? null, ctx.lesson.sessionImported]);
+    const firma = JSON.stringify([
+      ctx.scenario.id,
+      listing,
+      answer,
+      ctx.lesson.flags.caseChecks ?? 0,
+      check?.atSimMs ?? null,
+      visto,
+      reveal?.vista ?? null,
+      reveal?.result.atSimMs ?? null,
+      waitS,
+      ctx.lesson.sessionImported,
+    ]);
     if (firma === paneSignature) return;
     paneSignature = firma;
-    $('#instructor-case').replaceChildren(
-      ...(listing || !clinical
+    replaceKeepingFocus(
+      $('#instructor-case'),
+      listing || !clinical
         ? caseListNodes(cases, ctx.scenario.id, loadCaseProgress())
-        : caseBriefNodes(ctx.scenario, answer, result, ctx.lesson.sessionImported)),
+        : caseBriefNodes(ctx.scenario, { answer, check, solutionSeen: visto, waitS }, ctx.lesson.sessionImported),
     );
     $('#learn-case').hidden = !clinical;
     if (clinical) {
       // La programación con que el caso arranca: la del perfil con la del caso encima, como la carga la interfaz.
       const inicial = { ...ctx.profile.defaults.settings, ...(ctx.scenario.settings ?? {}) };
-      $('#learn-case-body').replaceChildren(...caseDevelopmentNodes(ctx.scenario, ctx.frame, result, inicial, ctx.profile.rules));
+      $('#learn-case-body').replaceChildren(
+        ...caseDevelopmentNodes(ctx.scenario, ctx.frame, reveal?.result ?? null, inicial, ctx.profile.rules, reveal?.vista),
+      );
     }
   }
 
@@ -113,7 +169,7 @@ export function createCaseSpace(
         const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
         if (!button || button.disabled) return;
         const option = button.dataset.caseOption;
-        if (option && ctx.scenario.clinical && !caseResult()) {
+        if (option && ctx.scenario.clinical && !solved()) {
           ctx.lesson.flags.caseAnswer = option;
           render();
         }
@@ -128,21 +184,35 @@ export function createCaseSpace(
     render,
     list: () => show(true),
     brief: () => show(false),
-    submitCase() {
+    checkCase() {
       const spec = ctx.scenario.clinical;
-      if (!spec || caseResult()) return;
+      if (!spec || solved()) return;
       const contexto = ctx.lesson.context();
       if (!contexto) return;
-      const answer = caseAnswer();
-      if (spec.kind === 'diagnostico' && !answer) {
-        ctx.toast('Elige una respuesta antes de entregar.');
-        show(false);
+      const espera = checkWaitMs(caseCheck()?.atSimMs ?? null, contexto.frame.simTimeMs);
+      if (espera > 0) {
+        const pausa = ctx.running ? '' : ' (la simulación está en pausa)';
+        ctx.toast(`Podrás volver a comprobar en ${Math.ceil(espera / 1000)} s simulados${pausa}.`);
         return;
       }
-      const result = evaluateCase(spec, contexto, answer);
-      ctx.lesson.flags.caseResult = result;
-      saveCaseProgress(ctx.scenario.id, result.passed);
-      ctx.toast(result.passed ? 'Caso resuelto.' : 'Caso entregado: revisa el desarrollo.');
+      // Evaluar no tiene efectos: aquí se decide qué se guarda y qué se revela.
+      const result = evaluateCase(spec, contexto, caseAnswer());
+      ctx.lesson.flags.caseCheck = result;
+      ctx.lesson.flags.caseChecks = ((ctx.lesson.flags.caseChecks as number | undefined) ?? 0) + 1;
+      if (result.passed || solutionSeen()) ctx.lesson.flags.caseReveal = { result, vista: 'comprobado' } satisfies CaseReveal;
+      recordCaseCheck(ctx.scenario.id, result.passed);
+      ctx.toast(result.passed ? 'Caso resuelto.' : 'Aún falta: revisa los criterios marcados.');
+      show(false);
+    },
+    showSolution() {
+      const spec = ctx.scenario.clinical;
+      if (!spec || solved() || solutionSeen()) return;
+      const contexto = ctx.lesson.context();
+      if (!contexto) return;
+      ctx.lesson.flags.caseSolutionSeen = true;
+      ctx.lesson.flags.caseReveal = { result: evaluateCase(spec, contexto, caseAnswer()), vista: 'solucion' } satisfies CaseReveal;
+      recordSolutionSeen(ctx.scenario.id);
+      ctx.toast('Solución a la vista: si ahora lo resuelves, contará como resuelto con ayuda.');
       show(false);
     },
     scrollTo,

@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { CLINICAL_CASES } from '../../src/scenarios/cases';
 import { frame, hidePanel, open, showPanel } from './helpers';
+
+/** La pista que el caso declara para un criterio: la que «Comprobar» debe mostrar si no se cumple. */
+const pista = (caso: string, criterio: string): string =>
+  CLINICAL_CASES.find((c) => c.id === caso)!.clinical!.criteria.find((cr) => cr.id === criterio)!.hint;
 
 test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo bajo el equipo', () => {
   test('el panel abre en Paciente (perfiles, mecánica y eventos) en escritorio y cerrado en móvil; Casos tiene la lista', async ({
@@ -29,7 +34,7 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     expect(await page.locator('#view-teaching').evaluate((el) => el.closest('#aula-theory-host') !== null)).toBe(true);
   });
 
-  test('CC-01: se elige en el panel, se resuelve en el ventilador con la mecánica oculta y se revela al entregar', async ({ page }) => {
+  test('CC-01: se elige en el panel, se resuelve en el ventilador con la mecánica oculta y se revela al aprobar', async ({ page }) => {
     await open(page, { speed: 4 });
     await page.locator('.app-context').click();
     await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(8);
@@ -42,10 +47,8 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
       'href',
       'https://pubmed.ncbi.nlm.nih.gov/25336536/',
     );
-    const entregar = page.locator('#instructor-case [data-action="submitCase"]');
-    await expect(entregar).toBeDisabled();
+    const comprobar = page.locator('#instructor-case [data-action="checkCase"]');
     await page.click('[data-case-option="r"]');
-    await expect(entregar).toBeEnabled();
 
     // El panel Paciente sigue operativo durante el caso: una línea recuerda que cambiarlo altera el caso.
     await page.click('[data-instructor="patient"]');
@@ -54,9 +57,14 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     await expect(page.locator('#patient-controls [data-phys-number="resistance"]')).toBeVisible();
     await expect(page.locator('#patient-controls [data-phys-number="expResistance"]')).toBeVisible();
     await page.click('[data-instructor="case"]');
-    // Antes de entregar, el desarrollo no adelanta la respuesta.
-    await expect(page.locator('#learn-case-body')).toContainText('Se revela al entregar');
+    // Antes de aprobar, el desarrollo no adelanta la respuesta.
+    await expect(page.locator('#learn-case-body')).toContainText('Se revela al aprobar');
     await expect(page.locator('#learn-case-body .case-reveal')).toHaveCount(0);
+    await expect(page.locator('#learn-case-body .case-solution')).toHaveCount(0);
+    // Comprobar sin medir: la respuesta es la buena, pero falta la meseta; nada se revela y el caso no se gasta.
+    await comprobar.click();
+    await expect(page.locator('#instructor-case .case-verdict')).toHaveText('Aún falta');
+    await expect(page.locator('#instructor-case .case-checks li.no .case-hint')).toHaveText([pista('CC-01', 'mide')]);
     await expect(page.locator('#learn-case-body .case-solution')).toHaveCount(0);
 
     await hidePanel(page);
@@ -67,7 +75,9 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
       .toBe('valid');
     await page.click('[data-action="closeHold"]');
     await showPanel(page, 'case');
-    await entregar.click();
+    // El bloqueo dura más que la espera entre comprobaciones: se puede volver a comprobar.
+    await expect(comprobar).toHaveText('Comprobar');
+    await comprobar.click();
 
     await expect(page.locator('#instructor-case .case-criteria')).toContainText('Caso resuelto');
     await expect(page.locator('#case-lock-note')).toBeHidden();
@@ -81,6 +91,79 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     await showPanel(page, 'case');
     await page.locator('#instructor-case [data-action="scenarios"]').click();
     await expect(page.locator('#instructor-case [data-case-id="CC-01"]')).toContainText('Resuelto');
+  });
+
+  test('CC-03: «Comprobar» marca con × lo que falta y su pista sin revelar la solución; con VT 400, FR 28 y un bloqueo se resuelve y la revela', async ({
+    page,
+  }) => {
+    await open(page, { scenario: 'CC-03', speed: 4 });
+    await showPanel(page, 'case');
+    const comprobar = page.locator('#instructor-case [data-action="checkCase"]');
+    await comprobar.click();
+    await expect(page.locator('#instructor-case .case-verdict')).toHaveText('Aún falta');
+    // Con VT 600 faltan el VT, la meseta medida, la Pplat y la presión motriz; FR, PEEP y pH ya cumplen.
+    await expect(page.locator('#instructor-case .case-checks li.no .case-hint')).toHaveText(
+      ['vt', 'mide', 'pplat', 'dp'].map((id) => pista('CC-03', id)),
+    );
+    await expect(page.locator('#instructor-case .case-checks li.ok')).toHaveCount(3);
+    // La solución sigue oculta: ni el desarrollo, ni la tabla, ni la explicación.
+    await expect(page.locator('#learn-case-body .case-solution')).toHaveCount(0);
+    await expect(page.locator('#learn-case-body .case-reveal')).toHaveCount(0);
+    await expect(page.locator('#learn-case-body .case-truth')).toHaveCount(0);
+    await expect(page.locator('#instructor-case [data-action="showSolution"]')).toBeVisible();
+    // Entre dos comprobaciones hay una espera corta de tiempo simulado.
+    await expect(comprobar).toHaveAttribute('aria-disabled', 'true');
+    await expect(comprobar).toHaveText(/^Comprobar · \d s$/);
+
+    await hidePanel(page);
+    for (const [clave, valor] of [
+      ['vt', '400'],
+      ['rr', '28'],
+    ] as const) {
+      await page.click(`[data-setting-quick="${clave}"]`);
+      await page.fill('#quick-value', valor);
+      await page.locator('[data-action="confirmEdit"]').click();
+      await expect(page.locator('#quick-editor')).toBeHidden();
+    }
+    await expect.poll(async () => (await frame(page)).settings).toMatchObject({ vt: 0.4, rr: 28 });
+    // Como la solución del caso: 30 s para que el equilibrio refleje la ventilación nueva, y después el bloqueo.
+    const tAjuste = (await frame(page)).simTimeMs;
+    await page.waitForFunction((t) => (window.__ventila.frame?.simTimeMs ?? 0) >= t + 30_000, tAjuste, { timeout: 30_000 });
+    await page.click('[data-action="inspiratory"]');
+    await page.click('#hold-run');
+    await expect
+      .poll(() => page.evaluate(() => window.__ventila.frame?.procedure.last.inspHold?.quality ?? null), { timeout: 20_000 })
+      .toBe('valid');
+    await page.click('[data-action="closeHold"]');
+    await showPanel(page, 'case');
+    await comprobar.click();
+
+    await expect(page.locator('#instructor-case .case-verdict')).toHaveText('Caso resuelto');
+    await expect(page.locator('#instructor-case .case-checks li.no')).toHaveCount(0);
+    await expect(page.locator('#instructor-case [data-action="restartCase"]')).toBeVisible();
+    // Ahora sí, la solución: el veredicto, la tabla con «Tu entrega» y la explicación.
+    await expect(page.locator('#learn-case .case-verdict')).toHaveText('Caso resuelto');
+    await expect(page.locator('#learn-case .case-solution thead')).toContainText('Tu entrega');
+    await expect(page.locator('#learn-case .case-solution tbody tr').first()).toContainText('400 mL');
+    await expect(page.locator('#learn-case .case-reveal')).toHaveCount(1);
+  });
+
+  test('«Ver solución» revela el desarrollo sin aprobar y el caso queda como resuelto con ayuda', async ({ page }) => {
+    await open(page, { scenario: 'CC-05', speed: 4 });
+    await showPanel(page, 'case');
+    await expect(page.locator('#instructor-case [data-action="showSolution"]')).toHaveCount(0);
+    await page.locator('#instructor-case [data-action="checkCase"]').click();
+    await page.locator('#instructor-case [data-action="showSolution"]').click();
+    await expect(page.locator('#learn-case .case-verdict')).toHaveText('Solución a la vista');
+    await expect(page.locator('#learn-case .case-solution')).toBeVisible();
+    await expect(page.locator('#learn-case .case-solution')).toBeInViewport();
+    await showPanel(page, 'case');
+    await expect(page.locator('#instructor-case [data-action="showSolution"]')).toHaveCount(0);
+    await expect(page.locator('#instructor-case [data-action="checkCase"]')).toBeVisible();
+    await page.locator('#instructor-case [data-action="scenarios"]').click();
+    await expect(page.locator('#instructor-case [data-case-id="CC-05"]')).toContainText('Intentado');
+    const progreso = await page.evaluate(() => JSON.parse(localStorage.getItem('ventila.cases') ?? '{}') as unknown);
+    expect(progreso).toEqual({ 'CC-05': { intentos: 1, resuelto: false, sinAyuda: false, solucionVista: true } });
   });
 
   test('volver al caso en curso no lo reinicia; elegir otro caso carga su paciente y limpia la reflexión', async ({ page }) => {
@@ -138,7 +221,7 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     await page.locator('#palette-input').fill('Resumen de práctica');
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#palette-input').press('Enter')]);
     const text = fs.readFileSync(await download.path(), 'utf8');
-    expect(text).toContain('Caso CC-03 · SDRA · ventilación protectora: sin entregar.');
+    expect(text).toContain('Caso CC-03 · SDRA · ventilación protectora: sin comprobar.');
     expect(text).toContain('AJUSTES');
   });
 
@@ -152,7 +235,7 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     await expect(page.locator('#patient-controls [data-phys-number="resistance"]')).toBeVisible();
   });
 
-  test('cada caso se lee entero en el panel sin desplazarse, con el título en una línea, antes y después de entregar', async ({
+  test('cada caso se lee entero en el panel sin desplazarse, con el título en una línea, antes y después de comprobar', async ({
     page,
   }, info) => {
     test.skip(info.project.name !== 'desktop-1440', 'medición de escritorio: una vez basta');
@@ -174,11 +257,13 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
           });
         expect(await cabe(), `${id} a ${viewport.width}×${viewport.height}`).toEqual({ panel: true, titulo: true });
         await expect(page.locator('#instructor-case .case-refs a').first()).toBeInViewport();
-        const opcion = page.locator('#instructor-case [data-case-option]').first();
-        if (await opcion.count()) await opcion.click();
-        await page.locator('#instructor-case [data-action="submitCase"]').click();
+        // El peor caso: comprobar al empezar, sin respuesta elegida, con casi todos los criterios en × y su pista.
+        await page.locator('#instructor-case [data-action="checkCase"]').click();
         await expect(page.locator('#instructor-case .case-verdict')).toBeVisible();
-        expect(await cabe(), `${id} entregado a ${viewport.width}×${viewport.height}`).toEqual({ panel: true, titulo: true });
+        expect(await cabe(), `${id} comprobado a ${viewport.width}×${viewport.height}`).toEqual({ panel: true, titulo: true });
+        await page.locator('#instructor-case [data-action="showSolution"]').click();
+        await expect(page.locator('#learn-case .case-solution')).toBeAttached();
+        expect(await cabe(), `${id} con la solución a ${viewport.width}×${viewport.height}`).toEqual({ panel: true, titulo: true });
       }
     }
   });

@@ -1,6 +1,7 @@
 /**
  * Vistas del caso clínico. En el panel lateral: la lista de casos y, con un caso activo, qué debe lograr el alumno,
- * la entrega y sus referencias. Bajo el ventilador: el desarrollo, que se revela al entregar. Presentación pura.
+ * «Comprobar» con su ✓ o × por criterio y sus referencias. Bajo el ventilador: el desarrollo, que se revela al aprobar o
+ * con «Ver solución». Presentación pura.
  */
 import type { SettingRule } from '../domain/settingRules';
 import type { SettingsKey, VcSettings, VentMode } from '../domain/types';
@@ -9,7 +10,7 @@ import { DEFAULT_GAS } from '../engine/gasExchange';
 import type { EngineFrame } from '../engine/simulator';
 import type { CaseStep, ClinicalCase, Scenario } from '../scenarios';
 import type { CaseResult } from './caseEvaluation';
-import type { CaseStatus } from './caseProgress';
+import { progressLabel, type CaseProgress } from './caseProgress';
 import { autoPeepFigure } from './autoPeepFigure';
 import { element, iconNode } from './dom';
 import { unitText } from './format';
@@ -42,17 +43,17 @@ function referencias(c: ClinicalCase): HTMLElement {
 }
 
 /** Lista de casos del panel: código, tema, título y estado. */
-export function caseListNodes(cases: Scenario[], currentId: string, progress: Record<string, CaseStatus>): HTMLElement[] {
+export function caseListNodes(cases: Scenario[], currentId: string, progress: Record<string, CaseProgress>): HTMLElement[] {
   return [
     element('p', 'case-panel-lead', 'Elige un caso. Cada uno prepara el paciente y el ventilador, y te dice qué debes lograr.'),
     element(
       'div',
       'case-list',
       ...cases.map((sc) => {
-        const estado = progress[sc.id] === 'resuelto' ? 'Resuelto' : progress[sc.id] === 'intentado' ? 'Intentado' : '';
+        const estado = progressLabel(progress[sc.id]);
         const b = element(
           'button',
-          `case-item${sc.id === currentId ? ' current' : ''}${estado === 'Resuelto' ? ' solved' : ''}`,
+          `case-item${sc.id === currentId ? ' current' : ''}${progress[sc.id]?.resuelto ? ' solved' : ''}`,
           element('span', 'aula-kicker', [sc.id, sc.clinical!.theme, estado].filter(Boolean).join(' · ')),
           element('strong', '', sc.name),
         );
@@ -63,35 +64,59 @@ export function caseListNodes(cases: Scenario[], currentId: string, progress: Re
   ];
 }
 
+/** Estado del caso en curso que el panel necesita para dibujarse. */
+export interface CaseBriefState {
+  answer: string | null;
+  /** Última comprobación: un ✓ o un × por criterio, con la pista de lo que falta. */
+  check: CaseResult | null;
+  /** Se pidió «Ver solución»: cuenta como ayuda y el desarrollo ya está a la vista. */
+  solutionSeen: boolean;
+  /** Segundos simulados que faltan para poder volver a comprobar (0: ya se puede). */
+  waitS: number;
+}
+
 /**
  * Caso activo en el panel, compacto para leerse entero sin desplazarse: tema, título en una línea, viñeta, objetivo
- * (cada consigna ya nombra sus criterios), respuestas si es diagnóstico, entrega y referencias. Tras entregar, el
- * veredicto por criterio ocupa el lugar que antes no hacía falta.
+ * (cada consigna ya nombra sus criterios), respuestas si es diagnóstico, «Comprobar» y referencias. Tras comprobar, cada
+ * criterio lleva su ✓ o su ×; en un ×, la pista ocupa el lugar del texto (que queda en la ayuda emergente y en el
+ * objetivo, plegado): dice qué falta. «Ver solución» aparece tras la primera comprobación, en la línea del veredicto:
+ * primero se intenta, y así no cuesta una línea más.
  */
-export function caseBriefNodes(sc: Scenario, answer: string | null, result: CaseResult | null, imported = false): HTMLElement[] {
+export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = false): HTMLElement[] {
   const c = sc.clinical!;
+  const { answer, check, solutionSeen, waitS } = estado;
+  const resuelto = !!check?.passed;
   const volver = boton('case-back', '←', 'scenarios');
   volver.setAttribute('aria-label', 'Todos los casos');
   volver.title = 'Todos los casos';
   const titulo = element('h2', 'case-title', sc.name);
   titulo.title = sc.name;
+  // Tras comprobar, la lista de criterios dice lo mismo que el objetivo, criterio a criterio: el objetivo se pliega en una
+  // línea que se abre a voluntad, y así la lista con sus pistas cabe en el panel.
+  const objetivo = element('p', '', c.question);
+  const meta = check
+    ? element('div', 'case-goal folded', element('details', 'case-goal-more', element('summary', 'aula-kicker', 'Objetivo'), objetivo))
+    : element('div', 'case-goal', element('span', 'aula-kicker', 'Objetivo'), objetivo);
   const nodos: HTMLElement[] = [
     element('div', 'case-top', volver, element('span', 'aula-kicker', `${sc.id} · ${c.theme}`)),
     titulo,
     element('p', 'case-vignette', c.vignette),
-    element('div', 'case-goal', element('span', 'aula-kicker', 'Objetivo'), element('p', '', c.question)),
+    meta,
   ];
   if (c.kind === 'diagnostico' && c.options) {
-    // Entregado, ya no se elige: quedan sólo la respuesta del alumno y la correcta.
-    const visibles = result ? c.options.filter((o) => o.correct || o.id === answer) : c.options;
+    // Resuelto, ya no se elige: quedan sólo la respuesta del alumno y la correcta. Con la solución a la vista se marca la
+    // correcta, y se puede seguir eligiendo para comprobar.
+    const visibles = resuelto ? c.options.filter((o) => o.correct || o.id === answer) : c.options;
+    const marcar = resuelto || solutionSeen;
     const opciones = element(
       'div',
-      'case-options',
+      // Comprobado, las respuestas se compactan: dejan sitio a la lista de criterios.
+      check ? 'case-options compact' : 'case-options',
       ...visibles.map((o) => {
-        const b = element('button', `case-option${answer === o.id ? ' chosen' : ''}${result && o.correct ? ' correct' : ''}`, o.text);
+        const b = element('button', `case-option${answer === o.id ? ' chosen' : ''}${marcar && o.correct ? ' correct' : ''}`, o.text);
         b.dataset.caseOption = o.id;
         b.setAttribute('aria-pressed', String(answer === o.id));
-        b.disabled = !!result;
+        b.disabled = resuelto;
         return b;
       }),
     );
@@ -99,32 +124,52 @@ export function caseBriefNodes(sc: Scenario, answer: string | null, result: Case
     opciones.setAttribute('aria-label', 'Respuestas posibles');
     nodos.push(opciones);
   }
-  if (result) {
-    const item = (ok: boolean, texto: string): HTMLElement =>
-      element('li', ok ? 'ok' : 'no', element('span', 'case-check', ok ? iconNode('check') : '×'), element('span', '', texto));
-    const items = c.criteria.map((cr) => item(result.criteria.find((x) => x.id === cr.id)?.ok ?? false, cr.text));
-    if (c.kind === 'diagnostico') items.push(item(!!result.answer?.ok, 'Tu respuesta'));
-    nodos.push(
-      element(
-        'div',
-        'case-criteria',
-        element('p', `case-verdict ${result.passed ? 'ok' : 'revisar'}`, result.passed ? 'Caso resuelto' : 'Revisa lo que faltó'),
-        element('ul', 'case-checks', ...items),
-      ),
+  if (check) {
+    const item = (ok: boolean, texto: string, pista: string): HTMLElement => {
+      // Texto y pista juntos no caben a 1200×768 con siete criterios (CC-03) o con las respuestas a la vista (CC-01).
+      const li = element(
+        'li',
+        ok ? 'ok' : 'no',
+        element('span', 'case-check', ok ? iconNode('check') : '×'),
+        element('span', ok ? '' : 'case-hint', ok ? texto : pista),
+      );
+      if (!ok) li.title = texto;
+      li.setAttribute('aria-label', ok ? `Cumplido: ${texto}` : `Falta: ${texto}. ${pista}`);
+      return li;
+    };
+    const items = c.criteria.map((cr) => item(check.criteria.find((x) => x.id === cr.id)?.ok ?? false, cr.text, cr.hint));
+    if (c.kind === 'diagnostico')
+      items.push(
+        item(!!check.answer?.ok, 'Tu respuesta', check.answer ? (c.answerHint ?? 'Revisa tu respuesta.') : 'Elige una respuesta.'),
+      );
+    const veredicto = element(
+      'div',
+      'case-verdict-row',
+      element('p', `case-verdict ${resuelto ? 'ok' : 'revisar'}`, resuelto ? 'Caso resuelto' : 'Aún falta'),
     );
+    if (!resuelto) {
+      const ayuda = solutionSeen ? boton('case-link', 'Solución ↓', 'caseDevelopment') : boton('case-link', 'Ver solución', 'showSolution');
+      if (!solutionSeen) ayuda.title = 'Muestra la solución y el desarrollo; el caso contará como resuelto con ayuda';
+      veredicto.append(ayuda);
+    }
+    nodos.push(element('div', 'case-criteria', veredicto, element('ul', 'case-checks', ...items)));
   }
   const acciones = element('div', 'case-actions');
   // Una sesión importada no dice de qué caso es: evaluarla juzgaría al alumno por algo que no hizo aquí.
-  if (imported && !result) {
+  if (imported && !resuelto) {
     nodos.push(element('p', 'case-panel-lead', 'Sesión importada: no se evalúa como este caso.'));
     acciones.append(boton('button secondary-button', 'Reiniciar el caso', 'restartCase'));
-  } else if (!result) {
-    const entregar = boton('primary-button', 'Entregar', 'submitCase');
-    entregar.disabled = c.kind === 'diagnostico' && !answer;
-    acciones.append(entregar);
+  } else if (!resuelto) {
+    // Durante la espera el botón sigue enfocable (aria-disabled, no disabled): pulsarlo dice cuánto falta.
+    const comprobar = boton('primary-button', waitS > 0 ? `Comprobar · ${waitS} s` : 'Comprobar', 'checkCase');
+    if (waitS > 0) {
+      comprobar.setAttribute('aria-disabled', 'true');
+      comprobar.title = `Podrás volver a comprobar en ${waitS} s simulados`;
+    } else comprobar.title = 'Comprueba lo que llevas; no revela la solución';
+    acciones.append(comprobar);
   } else acciones.append(boton('button secondary-button', 'Repetir', 'restartCase'));
   acciones.append(
-    boton('case-link', result ? 'Ver desarrollo ↓' : 'Desarrollo ↓', 'caseDevelopment'),
+    boton('case-link', resuelto || solutionSeen ? 'Ver desarrollo ↓' : 'Desarrollo ↓', 'caseDevelopment'),
     boton('case-link', 'Aula ↓', 'classroom'),
   );
   nodos.push(acciones, referencias(c));
@@ -136,7 +181,7 @@ function fila(label: string, valor: string): HTMLElement {
 }
 
 /**
- * Lo que el modelo sabía y el alumno no veía: sólo tras entregar. Además de la mecánica, la variable que enseña el caso
+ * Lo que el modelo sabía y el alumno no veía: sólo con la solución a la vista. Además de la mecánica, la variable que enseña el caso
  * cuando el modelo la tiene: el espacio muerto (CC-03, CC-05 y los EPOC) y la presión crítica de la limitación al flujo
  * (CC-02, CC-06). Con coma decimal: es texto del caso, no el monitor.
  */
@@ -204,7 +249,7 @@ const ESPERA = (s: number): string => (s >= 60 ? `${Math.round(s / 60)} min` : `
 const BLOQUEO = { inspHold: 'Bloqueo inspiratorio', expHold: 'Bloqueo espiratorio' } as const;
 
 /**
- * Cómo se resuelve, de un vistazo: una tabla con cada ajuste que importa —al inicio, el que entregó el alumno y el de la
+ * Cómo se resuelve, de un vistazo: una tabla con cada ajuste que importa —al inicio, el del alumno al comprobar y el de la
  * solución (y el de otra solución válida, si la hay)— y debajo los pasos en orden, con lo que mide cada bloqueo y cuánto
  * esperar. Las filas son los ajustes que la solución cambia y los que el alumno cambió: así se ve qué tocó de más o de menos.
  */
@@ -281,7 +326,7 @@ function solucion(c: ClinicalCase, result: CaseResult, inicial: VcSettings, rule
 
 const FIGURAS = { autoPeep: autoPeepFigure } as const;
 
-/** El concepto del caso con su esquema: qué buscar y cómo medirlo, a la vista antes y después de entregar. */
+/** El concepto del caso con su esquema: qué buscar y cómo medirlo, a la vista antes y después de la solución. */
 function concepto(c: ClinicalCase): HTMLElement | null {
   if (!c.concept) return null;
   const nodos: HTMLElement[] = [element('h3', 'aula-kicker', c.concept.title)];
@@ -296,7 +341,9 @@ function concepto(c: ClinicalCase): HTMLElement | null {
 
 /**
  * Desarrollo del caso bajo el ventilador. El concepto que el caso pide medir se ve desde el inicio; la respuesta, la
- * solución, la explicación y la verdad del modelo, sólo al entregar.
+ * solución, la explicación y la verdad del modelo, sólo al aprobar o con «Ver solución». `result` es la comprobación que
+ * lo reveló o, con `vista` 'solucion', la evaluación del momento en que se pidió la solución: da la columna «Tu entrega»
+ * y el veredicto.
  */
 export function caseDevelopmentNodes(
   sc: Scenario,
@@ -304,19 +351,27 @@ export function caseDevelopmentNodes(
   result: CaseResult | null,
   inicial: VcSettings,
   rules: Record<SettingsKey, SettingRule>,
+  vista: 'comprobado' | 'solucion' = 'comprobado',
 ): HTMLElement[] {
   const c = sc.clinical!;
   const idea = concepto(c);
   if (!result)
     return [
       ...(idea ? [idea] : []),
-      element('p', 'aula-caption', 'Se revela al entregar el caso: la explicación, la respuesta y lo que el modelo sabía.'),
+      element(
+        'p',
+        'aula-caption',
+        'Se revela al aprobar el caso o con «Ver solución»: la explicación, la respuesta y lo que el modelo sabía.',
+      ),
     ];
   const elegida = c.options?.find((o) => o.id === result.answer?.id);
   const correcta = c.options?.find((o) => o.correct);
+  // Pedir la solución no es aprobar, aunque la programación de ese momento ya cumpliera: se aprueba comprobando.
+  const aprobado = vista === 'comprobado' && result.passed;
+  const veredicto = vista === 'solucion' ? 'Solución a la vista' : result.passed ? 'Caso resuelto' : 'Revisa lo que faltó';
   const nodos: HTMLElement[] = [
     element('h2', 'learn-title', sc.name),
-    element('div', `case-verdict ${result.passed ? 'ok' : 'revisar'}`, result.passed ? 'Caso resuelto' : 'Revisa lo que faltó'),
+    element('div', `case-verdict ${aprobado ? 'ok' : 'revisar'}`, veredicto),
   ];
   if (elegida) nodos.push(element('p', 'aula-caption', `Tu respuesta: ${elegida.text}. ${elegida.why}`));
   if (correcta && correcta !== elegida) nodos.push(element('p', 'aula-caption', `Correcta: ${correcta.text}. ${correcta.why}`));
