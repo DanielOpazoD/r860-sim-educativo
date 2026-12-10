@@ -169,13 +169,50 @@ function cumple(criterion: CaseCriterion, c: CaseContext): boolean {
   return test(c, criterion.params ?? {});
 }
 
-/** Evalúa el caso con el cuadro de ahora. Pura: la misma entrada da el mismo resultado, y no toca nada. */
+/**
+ * Evalúa el caso con el cuadro de ahora. Pura: la misma entrada da el mismo resultado, y no toca nada. En un caso con
+ * opciones (diagnóstico o mixto) aprueba sólo si, además de los criterios, la respuesta es la correcta: un mixto con el
+ * ajuste bien hecho y el problema mal nombrado no está resuelto.
+ */
 export function evaluateCase(spec: ClinicalCase, c: CaseContext, answerId: string | null): CaseResult {
   const criteria = spec.criteria.map((cr) => ({ id: cr.id, text: cr.text, ok: cumple(cr, c), hint: cr.hint }));
-  const option = spec.kind === 'diagnostico' ? spec.options?.find((o) => o.id === answerId) : undefined;
+  const option = spec.kind === 'ajuste' ? undefined : spec.options?.find((o) => o.id === answerId);
   const answer = option ? { id: option.id, ok: option.correct } : null;
   const passed = criteria.every((x) => x.ok) && (spec.kind === 'ajuste' || !!answer?.ok);
   return { criteria, answer, passed, atSimMs: c.frame.simTimeMs, settings: { ...c.frame.settings } };
+}
+
+/**
+ * Esta comprobación juzgó la respuesta. En un mixto, siempre que haya una elegida: es un criterio más. En un diagnóstico,
+ * sólo con lo medido en regla (antes, un ✓ o un × dejaba probar las opciones sin medir).
+ */
+export function respuestaJuzgada(spec: ClinicalCase, result: CaseResult): boolean {
+  if (spec.kind === 'ajuste' || !result.answer) return false;
+  return spec.kind === 'mixto' || result.criteria.every((x) => x.ok);
+}
+
+/** Banderas de la lección que dicen en qué punto está el caso en curso (las escribe `caseSpace.ts`). */
+type Banderas = Record<string, unknown>;
+const resuelto = (flags: Banderas): boolean => !!(flags.caseCheck as CaseResult | undefined)?.passed;
+const solucionVista = (flags: Banderas): boolean => flags.caseSolutionSeen === true;
+
+/**
+ * El caso pide nombrar el problema y el alumno todavía no lo ha hecho: ni se juzgó su respuesta, ni vio la solución, ni lo
+ * resolvió. Mientras tanto, la lectura en vivo marca lo que pasa en la curva sin nombrarlo: nombrarlo era responder por él.
+ */
+export function diagnosticoPendiente(spec: ClinicalCase | undefined, flags: Banderas): boolean {
+  if (!spec || spec.kind === 'ajuste' || !spec.options) return false;
+  return !resuelto(flags) && !solucionVista(flags) && flags.caseAnswerJudged !== true;
+}
+
+/**
+ * Los valores de la mecánica del paciente (panel Paciente y «Datos del modelo») se tapan con «?»: siempre en el modo
+ * examen, y durante un caso sin resolver salvo que se pida «Mostrar valores» (cuenta como ayuda) o la solución. Con
+ * C 50 y R 25 a la vista, CC-01 se respondía sin medir.
+ */
+export function mecanicaOculta(examMode: boolean, spec: ClinicalCase | undefined, flags: Banderas): boolean {
+  if (examMode) return true;
+  return !!spec && !resuelto(flags) && !solucionVista(flags) && flags.caseValuesShown !== true;
 }
 
 /**

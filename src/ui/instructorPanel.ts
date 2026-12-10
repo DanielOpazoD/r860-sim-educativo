@@ -20,6 +20,7 @@ import { TISSUE_PRESETS, TUBE_PRESETS } from '../domain/mechanicsPresets';
 import type { PlotsView } from './plotsView';
 import type { QuickEditor } from './quickEditor';
 import { createSideFlyouts, type SideFlyouts } from './sideFlyouts';
+import { mecanicaOculta } from './caseEvaluation';
 import { savePrefs } from './prefs';
 import { isMobile } from './labels';
 import { DEFAULT_EXP_BRANCH_R_CMH2O_S_L } from '../engine/controller';
@@ -71,41 +72,67 @@ export function createInstructorPanel(
       tb.setAttribute('title', `${teacherVisible ? 'Ocultar' : 'Mostrar'} el panel lateral`);
     }
   }
-  function syncProfileButtons(patient: EngineFrame['truth']['patient'], effort: EngineFrame['truth']['effort']): void {
+  function syncProfileButtons(patient: EngineFrame['truth']['patient'], effort: EngineFrame['truth']['effort'], oculta: boolean): void {
     // La referencia fotográfica llega después del primer pintado: los perfiles se bloquean al entrar en ella.
-    const json = JSON.stringify([patient, effort, !!ctx.fixtureId]);
+    const json = JSON.stringify([patient, effort, !!ctx.fixtureId, oculta]);
     if (json === profileTruthJson) return;
     profileTruthJson = json;
     let matched = false;
     for (const profile of PATIENT_PROFILES) {
-      const selected = matchesProfile(patient, effort, profile);
+      // Con la mecánica oculta, marcar el perfil que coincide diría sus números.
+      const selected = !oculta && matchesProfile(patient, effort, profile);
       const button = document.querySelector<HTMLButtonElement>(`#patient-profiles [data-profile="${profile.id}"]`);
       button?.classList.toggle('active', selected);
       button?.setAttribute('aria-pressed', String(selected));
       if (button) button.disabled = !!ctx.fixtureId;
       matched ||= selected;
     }
-    put('#profile-status', matched ? '' : 'Personalizado');
+    put('#profile-status', matched || oculta ? '' : 'Personalizado');
+  }
+  /**
+   * Mecánica oculta (modo examen, o un caso sin resolver sin «Mostrar valores»): cada valor del paciente y del modelo se
+   * tapa con «?», sus controles se bloquean y el deslizador desaparece (su posición también diría el valor). La nota del
+   * panel dice por qué y, en un caso, ofrece «Mostrar valores».
+   */
+  function syncMechanicsMask(oculta: boolean): void {
+    const enCaso = oculta && !ctx.examMode;
+    const texto = ctx.examMode
+      ? 'Modo examen: los valores de la mecánica están ocultos. Mídelos en el ventilador.'
+      : 'Caso en curso: los valores de la mecánica están ocultos. Mídelos en el ventilador.';
+    for (const id of ['#mech-hidden-note', '#model-hidden-note']) $(id).hidden = !oculta;
+    put('#mech-hidden-text', texto);
+    put('#model-hidden-note', texto);
+    $('#show-values').hidden = !enCaso;
+    $('.mini-muscle').hidden = oculta;
   }
   function updateTeacher(): void {
     const fr = ctx.frame as EngineFrame;
+    const oculta = mecanicaOculta(ctx.examMode, ctx.scenario.clinical, ctx.lesson.flags);
+    syncMechanicsMask(oculta);
     for (const [k, sp] of Object.entries(PHYS)) {
       const n = $<HTMLInputElement>(`[data-phys-number="${k}"]`),
         r = $<HTMLInputElement>(`[data-phys-range="${k}"]`);
       const v = sp.get(fr);
-      if (!physEditing.has(k) && !n.closest('.phys-field')?.contains(document.activeElement)) {
+      n.closest('.phys-field')?.classList.toggle('masked', oculta);
+      if (oculta) {
+        n.value = '?';
+        r.value = String(sp.min);
+      } else if (!physEditing.has(k) && !n.closest('.phys-field')?.contains(document.activeElement)) {
         n.value = String(Math.round(v * 100) / 100);
         r.value = String(v);
       }
       r.style.setProperty('--fill', `${(100 * (Number(r.value) - sp.min)) / (sp.max - sp.min)}%`);
-      if (sp.requires) syncRequires(k, n, r, sp.requires.on(fr), sp.requires.title);
+      // Oculto, el número queda de sólo lectura y no deshabilitado: sigue enfocable y con su ayuda contextual.
+      n.readOnly = oculta;
+      if (oculta) syncDisabled(k, n, r, true, 'Valor oculto', false);
+      else syncDisabled(k, n, r, sp.requires ? !sp.requires.on(fr) : false, sp.requires?.title ?? '');
     }
     const p = fr.truth.patient;
     // Con curva sigmoidea C ya no es la compliance a todo volumen: escala la curva respecto de la de referencia.
     const rotuloC = (p.sigmoid?.b ?? 0) > 0 ? 'Compliance de referencia' : (PHYS.compliance as PhysSpec).label;
     const labelC = document.querySelector('label[for="phys-compliance"]');
     if (labelC && labelC.textContent !== rotuloC) labelC.textContent = rotuloC;
-    syncProfileButtons(p, fr.truth.effort);
+    syncProfileButtons(p, fr.truth.effort, oculta);
     syncPreset(
       $<HTMLSelectElement>('#preset-tissue'),
       TISSUE_PRESETS,
@@ -121,11 +148,13 @@ export function createInstructorPanel(
     // τ con la compliance local de la unidad principal (pendiente de la curva P-V, con lo reclutado): con curva
     // sigmoidea es la que usa el motor, no crs. La segunda unidad tiene su propia rama y no entra.
     const cMain = fr.truth.cLocal - (p.second && p.second.crs > 0 ? p.second.crs : 0);
-    put('#truth-tauin', `${f(p.rInsp * cMain, 2)} s`);
+    // Tapados, los valores de la mecánica del modelo: τ, PEEPi, volumen, compliance local, codos y piezas del modelo.
+    const tapar = (sel: string, texto: string): void => put(sel, oculta ? '?' : texto);
+    tapar('#truth-tauin', `${f(p.rInsp * cMain, 2)} s`);
     // El vaciamiento pasa también por la rama espiratoria del equipo: es la constante que se lee en la curva.
-    put('#truth-tau', `${f((p.rExp + (p.rExpValve ?? DEFAULT_EXP_BRANCH_R_CMH2O_S_L)) * cMain, 2)} s`);
-    put('#truth-auto', `${f(fr.truth.peepiEndExp, 1)} cmH₂O`);
-    put('#truth-vabs', `${f(fr.truth.vAbsL * 1000, 0)} mL`);
+    tapar('#truth-tau', `${f((p.rExp + (p.rExpValve ?? DEFAULT_EXP_BRANCH_R_CMH2O_S_L)) * cMain, 2)} s`);
+    tapar('#truth-auto', `${f(fr.truth.peepiEndExp, 1)} cmH₂O`);
+    tapar('#truth-vabs', `${f(fr.truth.vAbsL * 1000, 0)} mL`);
     put('#truth-o2', `${f(fr.truth.fio2Delivered * 100, 0)} / ${f((fr.metrics.fio2?.value ?? 0) * 100, 1)} %`);
     const ox = fr.truth.oxy;
     put('#truth-shunt', ox ? `${f(ox.shunt * 100, 0)} % · ${f(ox.lowVqFrac * 100, 0)} %` : '—');
@@ -133,11 +162,11 @@ export function createInstructorPanel(
     const hc = fr.truth.circ;
     put('#truth-retorno', hc ? `${f(hc.pmsfMmHg, 1)} / ${f(hc.praMmHg, 1)} mmHg` : '—');
     put('#truth-transmision', hc ? `${f(hc.transmission * 100, 0)} %` : '—');
-    put('#truth-pvisc', `${f(fr.truth.pVisc, 2)} cmH₂O`);
-    put('#truth-clocal', `${f(fr.truth.cLocal * 1000, 1)} mL/cmH₂O`);
+    tapar('#truth-pvisc', `${f(fr.truth.pVisc, 2)} cmH₂O`);
+    tapar('#truth-clocal', `${f(fr.truth.cLocal * 1000, 1)} mL/cmH₂O`);
     const sg = fr.truth.patient.sigmoid;
-    put('#truth-knees', sg ? `${f(sg.c - 1.317 * sg.d, 0)} / ${f(sg.c + 1.317 * sg.d, 0)} cmH₂O` : 'curva lineal');
-    put('#muscle-value', `${f(fr.truth.pmus, 1)} cmH₂O`);
+    tapar('#truth-knees', sg ? `${f(sg.c - 1.317 * sg.d, 0)} / ${f(sg.c + 1.317 * sg.d, 0)} cmH₂O` : 'curva lineal');
+    tapar('#muscle-value', `${f(fr.truth.pmus, 1)} cmH₂O`);
     // Inventario honesto del modelo activo: qué piezas opcionales están encendidas en este paciente.
     const opciones: string[] = [];
     if ((p.eVisc ?? 0) > 0) opciones.push('viscoelástica');
@@ -152,26 +181,29 @@ export function createInstructorPanel(
     if ((p.circuitComplianceLPerCmH2O ?? 0) > 0) opciones.push('circuito compresible');
     if ((fr.truth.effort.expAmplitude ?? 0) > 0) opciones.push('espiración activa');
     if (fr.truth.effort.variability) opciones.push('esfuerzo variable');
-    put('#truth-opciones', opciones.length ? opciones.join(', ') : 'lineal, un compartimento');
+    tapar('#truth-opciones', opciones.length ? opciones.join(', ') : 'lineal, un compartimento');
     const vcircCell = document.getElementById('truth-vcirc-cell');
     if (vcircCell) {
       const cc = p.circuitComplianceLPerCmH2O ?? 0;
-      vcircCell.hidden = !(cc > 0);
-      put('#truth-vcirc', `${f(fr.truth.vCircL * 1000, 0)} mL`);
+      vcircCell.hidden = oculta || !(cc > 0);
+      tapar('#truth-vcirc', `${f(fr.truth.vCircL * 1000, 0)} mL`);
     }
     const recruitCell = document.getElementById('truth-recruit-cell');
     if (recruitCell) {
-      recruitCell.hidden = !p.recruit;
-      put('#truth-recruit', `${Math.round(fr.truth.recruited * 100)} %`);
+      recruitCell.hidden = oculta || !p.recruit;
+      tapar('#truth-recruit', `${Math.round(fr.truth.recruited * 100)} %`);
     }
     ($('#undo-event') as HTMLButtonElement).disabled = eventUndo.length === 0;
   }
-  /** Control que depende de otra función: deshabilitado (número, deslizador y botones) mientras esté apagada. */
-  function syncRequires(k: string, n: HTMLInputElement, r: HTMLInputElement, on: boolean, title: string): void {
-    if (n.disabled === !on) return;
+  /**
+   * Control deshabilitado (número, deslizador y botones): el que depende de otra función mientras esté apagada, y todos
+   * mientras la mecánica esté oculta (`numero` falso: el número queda de sólo lectura, enfocable).
+   */
+  function syncDisabled(k: string, n: HTMLInputElement, r: HTMLInputElement, off: boolean, title: string, numero = true): void {
+    if (r.disabled === off && n.disabled === (off && numero) && (!off || r.title === title)) return;
     for (const el of [n, r, ...$$<HTMLButtonElement>(`[data-phys-step="${k}"]`)]) {
-      el.disabled = !on;
-      if (on) el.removeAttribute('title');
+      el.disabled = off && (el !== n || numero);
+      if (!off) el.removeAttribute('title');
       else el.title = title;
     }
   }

@@ -52,6 +52,10 @@ declare global {
       waveScale: 'auto' | 'fixed';
       /** Escala de la última curva dibujada, los extremos de la señal que se ve y los ejes que avisan «escala ↑». */
       waveBounds: { bounds: EscalaCurvas; alcance: EscalaCurvas; avisos: ('pressure' | 'flow' | 'volume')[] } | null;
+      /** Banderas de la lección (estado del caso en curso). */
+      lessonFlags: Record<string, unknown>;
+      /** Rótulos de las marcas de la lectura en vivo sobre la última curva dibujada. */
+      lecturaLabels: string[];
       /** Curva Pes/PL del modelo (esofágica y transpulmonar simuladas) encendida. */
       pesPl: boolean;
       /** Modo examen: activo y cuántas mediciones ya se estimaron. */

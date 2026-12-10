@@ -610,6 +610,10 @@ export function startApp(opts: AppOptions): void {
     get waveBounds() {
       return plots.waveScaleState;
     },
+    /** Rótulos de las marcas de la lectura en vivo sobre la última curva dibujada. */
+    get lecturaLabels() {
+      return plots.lecturaLabels;
+    },
     /** Curva Pes/PL del modelo encendida. */
     get pesPl() {
       return plots.pesPl;

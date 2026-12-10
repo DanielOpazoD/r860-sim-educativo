@@ -1067,6 +1067,8 @@ test.describe('LEC-E · lectura en vivo', () => {
 
   test('CC-08: la línea sigue nombrando el esfuerzo inefectivo aunque la misma respiración cicle tarde', async ({ page }) => {
     await open(page, { scenario: 'CC-08', speed: 4 });
+    // Los nombres aparecen cuando el caso ya se respondió: aquí, con la respuesta juzgada en una comprobación.
+    await responderCaso(page, 'tardio');
     // Se anotan los rótulos que pasan por la línea: el ciclado tardío de una respiración no debe tapar al inefectivo
     // de su espiración previa, que se lee a la vez.
     await page.evaluate(() => {
@@ -1082,6 +1084,82 @@ test.describe('LEC-E · lectura en vivo', () => {
     await expect
       .poll(rotulos, { timeout: 45_000, intervals: [1000] })
       .toEqual(expect.arrayContaining(['Esfuerzo inefectivo', 'Ciclado tardío']));
+  });
+});
+
+/** Elige una respuesta del caso en curso y comprueba: la respuesta queda juzgada (en un mixto, siempre). */
+async function responderCaso(page: Page, opcion: string): Promise<void> {
+  await showPanel(page, 'case');
+  await page.locator(`#instructor-case [data-case-option="${opcion}"]`).click();
+  await page.locator('#instructor-case [data-action="checkCase"]').click();
+  await expect.poll(() => page.evaluate(() => window.__ventila.lessonFlags.caseAnswerJudged)).toBe(true);
+  await hidePanel(page);
+}
+
+test.describe('LEC-D · la lectura en vivo no responde por el alumno', () => {
+  test('CC-06: antes de responder, la marca está en la curva sin nombre; tras responder, la línea dice «Esfuerzo inefectivo»', async ({
+    page,
+  }) => {
+    await open(page, { scenario: 'CC-06', speed: 4 });
+    const lectura = page.locator('#live-reading');
+    // La marca aparece en la curva, rotulada «Asincronía»…
+    await expect.poll(() => page.evaluate(() => window.__ventila.lecturaLabels), { timeout: 30_000 }).toContain('Asincronía');
+    await expect(lectura).toBeVisible();
+    await expect(lectura).toContainText('Asincronía');
+    // …y ni la curva ni la línea dicen cuál es.
+    await expect(lectura).not.toContainText(/inefectivo/i);
+    expect(await page.evaluate(() => window.__ventila.lecturaLabels.some((l) => /inefectivo/i.test(l)))).toBe(false);
+    // La reflexión tampoco la nombra.
+    await expect(page.locator('#reflection-question')).not.toContainText(/sincron|soporte/i);
+
+    await responderCaso(page, 'inefectivos');
+    await expect(lectura).toContainText('Esfuerzo inefectivo', { timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => window.__ventila.lecturaLabels), { timeout: 30_000 }).toContain('Esfuerzo inefectivo');
+    await expect(page.locator('#reflection-question')).toContainText('soporte');
+  });
+});
+
+test.describe('EXM · la mecánica del paciente no se ve en el examen ni durante un caso', () => {
+  test('CC-01 en examen: el panel Paciente y «Datos del modelo» muestran «?» en la mecánica (ni R 25 ni τ)', async ({ page }) => {
+    await open(page, { scenario: 'CC-01', speed: 4 });
+    await expect.poll(async () => (await frame(page)).simTimeMs, { timeout: 20_000 }).toBeGreaterThan(2000);
+    await toggleExam(page);
+    await showPanel(page, 'patient');
+    const controles = page.locator('#patient-controls');
+    const valores = (): Promise<string[]> => controles.locator('input').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+    await expect(controles).not.toContainText('25');
+    expect(await valores()).not.toContain('25');
+    expect(await controles.locator('[data-phys-number]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual([
+      '?',
+      '?',
+      '?',
+      '?',
+    ]);
+    await expect(page.locator('#mech-hidden-note')).toContainText('Modo examen');
+    // En el examen no hay «Mostrar valores».
+    await expect(page.locator('#show-values')).toBeHidden();
+    await openModelData(page);
+    for (const id of ['#truth-tauin', '#truth-tau', '#truth-auto', '#truth-clocal']) await expect(page.locator(id)).toHaveText('?');
+    await expect(page.locator('#flyout-model')).not.toContainText(/\d,\d\d s/);
+    await expect(page.locator('#flyout-model .mini-muscle')).toBeHidden();
+  });
+
+  test('CC-01 fuera del examen: la mecánica queda tras «Mostrar valores», que cuenta como ayuda', async ({ page }) => {
+    await open(page, { scenario: 'CC-01', speed: 4 });
+    await expect.poll(async () => (await frame(page)).simTimeMs, { timeout: 20_000 }).toBeGreaterThan(2000);
+    await showPanel(page, 'patient');
+    const resistencia = page.locator('#patient-controls [data-phys-number="resistance"]');
+    await expect(resistencia).toHaveValue('?');
+    await expect(resistencia).not.toBeEditable();
+    await expect(page.locator('#patient-controls [data-phys-range="resistance"]')).toBeDisabled();
+    await page.locator('#show-values').click();
+    await expect(resistencia).toHaveValue('25');
+    await expect(page.locator('#mech-hidden-note')).toBeHidden();
+    const progreso = await page.evaluate(() => JSON.parse(localStorage.getItem('ventila.cases') ?? '{}'));
+    expect(progreso['CC-01']).toMatchObject({ valoresVistos: true });
+    // Fuera de un caso, sin examen, la mecánica está a la vista.
+    await page.locator('#case-lock-note [data-action="freeExplore"]').click();
+    await expect(page.locator('#patient-controls [data-phys-number="resistance"]')).toHaveValue('10');
   });
 });
 

@@ -35,12 +35,15 @@ import {
   type WaveBreath,
   type WaveMarker,
 } from '../render/plots';
+import { diagnosticoPendiente } from './caseEvaluation';
 import type { AppContext } from './context';
 import { $, element, icon, put } from './dom';
 import {
   flujoAlFinalDeLaEspiracion,
   HISTORIAL_LECTURA,
   lecturaAutoPeep,
+  lecturaFinEspiracion,
+  lecturaSinNombre,
   lecturasDeLaLinea,
   lecturasDeRespiracion,
   type ContextoLectura,
@@ -156,6 +159,8 @@ export interface PlotsView {
   readonly waveRefAt: number | null;
   /** Escala de la última curva dibujada, los extremos de la señal que se ve y los paneles que avisan «escala ↑» (para las pruebas). */
   readonly waveScaleState: { bounds: Bounds; alcance: Bounds; avisos: PanelCurva[] } | null;
+  /** Rótulos de las marcas de la lectura en vivo en la última curva dibujada (para las pruebas). */
+  readonly lecturaLabels: string[];
   setWaveWindow(s: number): void;
   setWaveStyle(style: 'sweep' | 'scroll'): void;
   setWaveScaleMode(mode: 'auto' | 'fixed'): void;
@@ -201,20 +206,26 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
   // Lectura en vivo: lo que pasó en cada respiración terminada (doble disparo, esfuerzo inefectivo…) y el estado de
   // atrapamiento que se lee en el flujo. Ayuda docente: se calcula aquí sobre lo publicado; en examen no se muestra.
   let lecturas: Lectura[] = [],
-    autoPeepTexto: string | null = null,
-    lecturaPintada = '';
+    flujoFinEsp: number | null = null,
+    lecturaPintada = '',
+    // Rótulos de las marcas de lectura de la última curva dibujada (para las pruebas).
+    rotulosPintados: string[] = [];
   const resetLecturas = (): void => {
     lecturas = [];
-    autoPeepTexto = null;
+    flujoFinEsp = null;
     renderLectura();
   };
+  /** Un caso espera que el alumno nombre el problema: la lectura marca sin nombrar (`lecturaSinNombre`). */
+  const sinNombre = (): boolean => diagnosticoPendiente(ctx.scenario.clinical, ctx.lesson.flags);
   /** La línea bajo el equipo: las lecturas recientes de la última respiración leída y, aparte, el atrapamiento mientras dure. */
   function renderLectura(): void {
     const caja = document.getElementById('live-reading');
     if (!caja) return;
-    const recientes = lecturasDeLaLinea(lecturas, ctx.simS(), 2 * waveWindow);
-    const visible = waveAids && !ctx.examMode && !ctx.fixtureId && (recientes.length > 0 || autoPeepTexto !== null);
-    const clave = visible ? `${recientes.map((l) => `${l.breathId}:${l.kind}`).join(',')}:${autoPeepTexto ?? ''}` : '';
+    const anonimas = sinNombre();
+    const recientes = lecturasDeLaLinea(lecturas, ctx.simS(), 2 * waveWindow).map((l) => (anonimas ? lecturaSinNombre(l) : l));
+    const atrapado = anonimas ? lecturaFinEspiracion(flujoFinEsp) : lecturaAutoPeep(flujoFinEsp);
+    const visible = waveAids && !ctx.examMode && !ctx.fixtureId && (recientes.length > 0 || atrapado !== null);
+    const clave = visible ? `${recientes.map((l) => `${l.breathId}:${l.kind}:${l.titulo}`).join(',')}:${atrapado ?? ''}` : '';
     if (clave === lecturaPintada) return;
     lecturaPintada = clave;
     caja.hidden = !visible;
@@ -222,10 +233,14 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       caja.replaceChildren();
       return;
     }
-    const lineas: HTMLElement[] = [];
-    for (const l of recientes) lineas.push(element('p', '', element('b', '', l.titulo), ` · ${l.porque}`));
-    if (autoPeepTexto) lineas.push(element('p', '', element('b', '', 'Aire atrapado'), ` · ${autoPeepTexto}`));
-    caja.replaceChildren(element('span', 'aula-kicker', 'Lectura en vivo'), ...lineas);
+    // Sin nombre, dos asincronías distintas dirían lo mismo: una línea basta.
+    const lineas = new Map<string, HTMLElement>();
+    for (const l of recientes)
+      if (!lineas.has(`${l.titulo}|${l.porque}`))
+        lineas.set(`${l.titulo}|${l.porque}`, element('p', '', element('b', '', l.titulo), ` · ${l.porque}`));
+    if (atrapado)
+      lineas.set('fin', element('p', '', element('b', '', anonimas ? 'Fin de la espiración' : 'Aire atrapado'), ` · ${atrapado}`));
+    caja.replaceChildren(element('span', 'aula-kicker', 'Lectura en vivo'), ...lineas.values());
   }
   // Cambios de modo aplicados, con el modo vigente y el último evento leído; null hasta el primer cuadro de una sesión.
   let modeChanges: ModeChangeMark[] = [],
@@ -389,9 +404,15 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       );
     }
     const peepTot = peepTotMarker(end);
+    const anonimas = sinNombre();
     const anotaciones: WaveMarker[] = ctx.examMode
       ? []
-      : lecturas.filter((l) => l.t >= end - waveWindow && l.t <= end).map((l) => ({ kind: 'lectura', t: l.t, label: l.titulo }));
+      : lecturas
+          .filter((l) => l.t >= end - waveWindow && l.t <= end)
+          .map((l) => ({ kind: 'lectura', t: l.t, label: (anonimas ? lecturaSinNombre(l) : l).titulo }));
+    rotulosPintados = waveAids ? anotaciones.map((m) => m.label) : [];
+    // La línea bajo el equipo depende también de si el caso ya se respondió: se repinta con la curva (cuesta una comparación).
+    renderLectura();
     const markers = waveAids
       ? [...markerCache, ...(peepTot ? [peepTot] : []), ...anotaciones].filter((m) => corte === null || m.t >= corte)
       : [];
@@ -706,7 +727,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
               breaths.slice(Math.max(0, i - 1 - HISTORIAL_LECTURA), Math.max(0, i - 1)),
             ),
           );
-          autoPeepTexto = lecturaAutoPeep(flujoAlFinalDeLaEspiracion(b, points));
+          flujoFinEsp = flujoAlFinalDeLaEspiracion(b, points);
         }
         if (lecturas.length > 60) lecturas = lecturas.slice(-60);
       }
@@ -770,6 +791,9 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       loopReference = null;
       put('#loop-reference-label', 'Sin referencia');
       dirty = true;
+    },
+    get lecturaLabels() {
+      return rotulosPintados;
     },
     get waveScaleState() {
       return ultimaEscala;
