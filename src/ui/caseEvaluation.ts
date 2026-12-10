@@ -154,8 +154,16 @@ export const CASE_TESTS: Record<string, CaseTest> = {
     if (!mejor || peep === 'off') return false;
     return peep - mejor.peep >= p.min! - 1e-9 && peep - mejor.peep <= p.max! + 1e-9;
   },
-  /** Fracción reclutada del modelo ≥ p.min: lo abierto no se perdió al fijar la PEEP (verdad del modelo, CC-10). */
-  recruitedMin: (c, p) => c.frame.truth.recruited >= p.min!,
+  /**
+   * Fracción reclutada del modelo ≥ p.min: lo abierto no se perdió al fijar la PEEP (verdad del modelo, CC-10). Con
+   * p.afterS, sólo cuando pasaron al menos esos segundos desde el último ajuste: el cierre de una clase cerca de su umbral
+   * tarda minutos (en CC-10, con la PEEP del máximo la fracción sigue en 0,89 a los 30 s y llega a 0,78 a los 4 min), así
+   * que se juzga el estado estable y no el de recién ajustada.
+   */
+  recruitedMin: (c, p) => {
+    if (p.afterS !== undefined && c.frame.simTimeMs - Math.max(c.lessonStartMs, c.settingsChangeMs) < p.afterS * 1000) return false;
+    return c.frame.truth.recruited >= p.min!;
+  },
   /** PEEP programada ≥ p.min. */
   peepMin: (c, p) => c.frame.settings.peep !== 'off' && c.frame.settings.peep >= p.min!,
   /** PEEP programada en [p.min, p.max]. */

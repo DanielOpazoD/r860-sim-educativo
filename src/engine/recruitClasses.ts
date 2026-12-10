@@ -37,10 +37,10 @@ export function normalQuantile(p: number): number {
 /**
  * Clases de unidades reclutables del paciente. Sin `dist` (o con n = 1) es UNA clase con el par `pOpen`/`pClose` y todo
  * el peso: el modelo de siempre, aritmética incluida. Con `dist`, n clases de igual peso en los cuantiles (k − ½)/n de
- * dos normales centradas en `pOpen` y `pClose` con las desviaciones declaradas, emparejadas de forma comonótona: la
- * unidad que necesita más presión para abrir es también la que se cierra antes (las regiones dependientes, con más
- * presión superpuesta; Crotti 2001). Cada cierre queda al menos 1 cmH₂O bajo su apertura y no baja de 0; cada apertura
- * no baja de 1.
+ * dos normales centradas en `pOpen` y `pClose` con las desviaciones declaradas (Crotti 2001 las midió normales, por
+ * separado). El emparejamiento comonótono es nuestro (P, E-139), no de Crotti: la unidad que necesita más presión para
+ * abrir es también la que se cierra antes, como cabría esperar de las regiones dependientes. Cada cierre queda al menos
+ * 1 cmH₂O bajo su apertura y no baja de 0; cada apertura no baja de 1.
  */
 export function recruitClasses(rc: Pick<NonNullable<PatientParams['recruit']>, 'pOpen' | 'pClose' | 'dist'>): RecruitClass[] {
   const n = rc.dist ? Math.min(MAX_RECRUIT_CLASSES, Math.max(1, Math.round(rc.dist.n))) : 1;

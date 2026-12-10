@@ -761,41 +761,67 @@ describe('CAS-10 · SDRA reclutable: la PEEP por la Cstat máxima de la decremen
     expect(k.sim.frame().settings.fio2).toBe(0.6);
     expect(k.resultado().passed).toBe(false);
   });
-  it('la decremental de la solución pasa por un máximo en 12 (≈ 37,7) y vuelve a caer a 10, con el cierre ya empezado', () => {
+  it('la decremental de la solución pasa por un máximo en 12 (≈ 37,3) y vuelve a caer a 10, con el cierre ya empezado', () => {
     const k = hastaPaso(14);
     const puntos = (k.flags.titulacion as { peep: number; cstat: number }[]).slice(1);
     expect(puntos.map((p) => p.peep)).toEqual([20, 18, 16, 14, 12, 10]);
-    expect(puntos.map((p) => Math.round(p.cstat))).toEqual([30, 33, 35, 37, 38, 37]);
-    expect(k.sim.frame().truth.recruited).toBeLessThan(0.85); // a 10 ya se cerró parte de lo ganado
+    const medidas = [30.1, 32.9, 35.3, 36.6, 37.3, 36.7];
+    puntos.forEach((p, i) => expect(Math.abs(p.cstat - medidas[i]!), `PEEP ${p.peep}`).toBeLessThan(0.3));
+    expect(puntos.reduce((a, b) => (b.cstat > a.cstat ? b : a)).peep).toBe(12);
+    expect(k.sim.frame().truth.recruited).toBeLessThan(0.8); // a 10 ya se cerró parte de lo ganado (≈ 74 %)
     expect(ok(k)).toMatchObject({ abre: true, titula: true });
   });
-  it('la solución (reabrir y fijar 14) aprueba; con 13 o 16 también; con 12 (la del máximo) o 18, no', () => {
+  it('estado estable tras reabrir: con la PEEP del máximo (12) se pierde lo que dos por encima (14) sostiene', () => {
+    // Si esta diferencia desaparece, la lección del caso deja de ser cierta: la ventana de la PEEP sería sólo una regla.
+    const estable = (peep: number) => {
+      const q = hastaPaso(-1); // titulado y reabierto con 26
+      q.ajustar({ peep });
+      q.correr(300_000);
+      const a = { r: q.sim.frame().truth.recruited, pf: pf(q) };
+      q.correr(900_000); // a los 20 min apenas cambia (< 0,01)
+      expect(Math.abs(q.sim.frame().truth.recruited - a.r), `PEEP ${peep}`).toBeLessThan(0.01);
+      return a;
+    };
+    const [m, m1, m2, m3] = [12, 13, 14, 15].map(estable) as [{ r: number; pf: number }, ...{ r: number; pf: number }[]];
+    expect(m2!.r - m.r).toBeGreaterThanOrEqual(0.05);
+    expect(m2!.pf - m.pf).toBeGreaterThanOrEqual(10);
+    // Medido: 12 → 0,78 y 166; 13 → 0,89 y 180; 14 → 0,89 y 179; 15 → 1,00 y 196.
+    expect(Math.abs(m.r - 0.78)).toBeLessThan(0.02);
+    expect(Math.abs(m.pf - 166)).toBeLessThan(3);
+    expect(Math.abs(m1!.r - 0.89)).toBeLessThan(0.02);
+    expect(Math.abs(m2!.r - 0.89)).toBeLessThan(0.02);
+    expect(Math.abs(m2!.pf - 179)).toBeLessThan(3);
+    expect(m3!.r).toBeGreaterThan(0.99);
+    expect(Math.abs(m3!.pf - 196)).toBeLessThan(3);
+  });
+  it('la solución (reabrir, fijar 14 y esperar) aprueba; con 13, 15 o 16 también; con 12 no por sí misma; con 18, por el margen', () => {
     const k = hastaPaso();
-    expect(k.sim.frame().truth.recruited).toBeGreaterThan(0.95);
-    expect(Math.abs(pf(k) - 192)).toBeLessThan(4);
+    expect(Math.abs(k.sim.frame().truth.recruited - 0.89)).toBeLessThan(0.02);
+    expect(Math.abs(pf(k) - 179)).toBeLessThan(3);
     expect(k.resultado().passed).toBe(true);
-    // Un par de minutos después se cierra la clase de cierre más alto (≈ 15): sigue aprobando.
-    k.correr(120_000);
-    expect(Math.abs(pf(k) - 183)).toBeLessThan(4);
-    expect(k.resultado().passed).toBe(true);
-    for (const [peep, aprueba] of [
-      [13, true],
-      [16, true],
-      [12, false],
-      [18, false],
-    ] as const) {
+    // Recién ajustada no se juzga: a los 30 s todavía no se asentó.
+    const pronto = hastaPaso(-1);
+    pronto.ajustar({ peep: 14 });
+    pronto.correr(30_000);
+    expect(ok(pronto)).toMatchObject({ abierto: false });
+    const tras = (peep: number) => {
       const q = hastaPaso(-1);
       q.ajustar({ peep });
-      q.correr(30_000);
-      expect(q.resultado().passed, `PEEP ${peep}`).toBe(aprueba);
-    }
+      q.correr(180_000);
+      return q;
+    };
+    for (const peep of [13, 15, 16]) expect(tras(peep).resultado().passed, `PEEP ${peep}`).toBe(true);
+    // 12: a los 3 min queda 0,80 abierto y P/F 168; no lo rechaza sólo el margen sobre el máximo.
+    expect(ok(tras(12))).toMatchObject({ peep: false, abierto: false, oxigena: false });
+    // 18 sostiene todo (P/F ≈ 191), pero sobredistiende (Cstat ≈ 33 en la decremental): fuera del margen.
+    expect(ok(tras(18))).toMatchObject({ peep: false, abierto: true, oxigena: true });
   });
-  it('sin volver a abrir, fijar 14 tras titular no lo resuelve: lo cerrado al bajar no se reabre (≈ 78 %, P/F ≈ 164)', () => {
+  it('sin volver a abrir, fijar 14 tras titular no lo resuelve: lo cerrado al bajar no se reabre (≈ 73 %, P/F ≈ 158)', () => {
     const k = hastaPaso(-2);
     k.ajustar({ peep: 14 });
-    k.correr(30_000);
-    expect(Math.abs(k.sim.frame().truth.recruited - 0.78)).toBeLessThan(0.03);
-    expect(Math.abs(pf(k) - 164)).toBeLessThan(4);
+    k.correr(180_000);
+    expect(Math.abs(k.sim.frame().truth.recruited - 0.73)).toBeLessThan(0.02);
+    expect(Math.abs(pf(k) - 158)).toBeLessThan(3);
     expect(ok(k)).toMatchObject({ abre: true, titula: true, peep: true, abierto: false, oxigena: false });
   });
   it('sin abrir, la titulación no cuenta; y una decremental que no baja del máximo no lo encuadra', () => {
@@ -825,9 +851,9 @@ describe('CAS-10 · SDRA reclutable: la PEEP por la Cstat máxima de la decremen
     const dec = new Map((baja.flags.titulacion as { peep: number; cstat: number }[]).slice(1).map((p) => [p.peep, p.cstat]));
     expect(dec.get(12)! / inc[2]!).toBeGreaterThan(1.15);
     expect(dec.get(10)! / inc[1]!).toBeGreaterThan(1.15);
-    // Gasto: ≈ 5,1 L/min a PEEP 8, ≈ 4,8 a 14 y ≈ 4,4 durante la apertura a 26.
+    // Gasto: ≈ 5,0 L/min a PEEP 8, ≈ 4,8 a 14 y ≈ 4,4 durante la apertura a 26.
     const gasto = (k: Caso): number => k.sim.frame().truth.circ!.cardiacOutputLMin;
-    expect(Math.abs(gasto(caso('CC-10')) - 5.1)).toBeLessThan(0.1);
+    expect(Math.abs(gasto(caso('CC-10')) - 5.0)).toBeLessThan(0.1);
     const ap = hastaPaso(2);
     expect(Math.abs(gasto(ap) - 4.4)).toBeLessThan(0.1);
     expect(Math.abs(gasto(hastaPaso()) - 4.8)).toBeLessThan(0.1);

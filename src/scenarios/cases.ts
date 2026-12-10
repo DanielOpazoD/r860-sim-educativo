@@ -167,11 +167,11 @@ const REF = {
       'Crotti S, Mascheroni D, Caironi P, et al. Recruitment and derecruitment during acute respiratory failure: a clinical study. Am J Respir Crit Care Med. 2001;164(1):131-40.',
     url: pubmed('11435251'),
   },
-  hickling1998: {
-    short: 'Hickling, Am J Respir Crit Care Med 1998',
+  hickling2001: {
+    short: 'Hickling, Am J Respir Crit Care Med 2001',
     citation:
-      'Hickling KG. The pressure-volume curve is greatly modified by recruitment. A mathematical model of ARDS lungs. Am J Respir Crit Care Med. 1998;158(1):194-202.',
-    url: pubmed('9655729'),
+      'Hickling KG. Best compliance during a decremental, but not incremental, positive end-expiratory pressure trial is related to open-lung positive end-expiratory pressure: a mathematical model of acute respiratory distress syndrome lungs. Am J Respir Crit Care Med. 2001;163(1):69-78.',
+    url: pubmed('11208628'),
   },
   grieco2017: {
     short: 'Grieco, Ann Transl Med 2017',
@@ -213,17 +213,19 @@ const SDRA_FOCAL = { b: 2.2, c: 4, d: 14 };
  * SDRA difuso y reclutable de CC-10 (E-139): la sigmoide del pulmón con lo que no abre (b 1,5 L, c 10, d 13: compliance
  * máxima b/4d ≈ 29 mL/cmH₂O y codo superior c + 1,32·d ≈ 27 cmH₂O, dentro de los 26 ± 6 de Roupie) y un 70 % más de
  * capacidad en unidades que abren y se cierran con umbrales DISPERSOS: 9 clases, aperturas N(26, 10) cmH₂O (de 10 a 42)
- * y cierres N(9, 4) (de 2,6 a 15,4), emparejados de forma comonótona. Crotti (2001) encontró las dos presiones
- * distribuidas como normales en SDRA, con moda 20 la de apertura y 5 la de cierre; aquí van 6 y 4 cmH₂O más arriba (P):
- * con sus modas, la Cstat a PEEP 6 queda a un 3 % del máximo y la incremental supera a la decremental en 24. Hickling (1998)
- * mostró con un modelo de este tipo que el máximo de la Cstat en la decremental queda por debajo de la PEEP que evita el
- * cierre al final de la espiración. Valores P (banco BM-RD).
+ * y cierres N(9,5, 4) (de 3,1 a 15,9), emparejados de forma comonótona (P). Crotti (2001) encontró las dos presiones
+ * distribuidas como normales en SDRA, con moda 20 la de apertura y 5 la de cierre; aquí van 6 y 4,5 cmH₂O más arriba (P):
+ * con sus modas, la Cstat a PEEP 6 queda a un 3 % del máximo y la incremental supera a la decremental en 24. El 9,5 (y no
+ * 9) pone el cierre de la clase 8 en 13,4: con PEEP 12 la PEEP total (≈ 13,1) queda debajo y se cierra; con 13 (≈ 14,1),
+ * no. Así la PEEP del máximo de la decremental (12) pierde de verdad lo que la de dos por encima sostiene. Hickling (2001)
+ * halló con un modelo de este tipo la mejor compliance de la decremental 2–3,5 cmH₂O bajo la PEEP de pulmón abierto;
+ * aquí, 3 (12 frente a 15). Valores P (banco BM-RD).
  */
 const SDRA_DIFUSO = { b: 1.5, c: 10, d: 13 };
 const RECLUTAMIENTO_DISPERSO = {
   frac: 0.7,
   pOpen: 26,
-  pClose: 9,
+  pClose: 9.5,
   tauOpenS: 0.6,
   tauCloseS: 8,
   dist: { n: 9, pOpenSd: 10, pCloseSd: 4 },
@@ -1134,21 +1136,21 @@ export const CLINICAL_CASES: Scenario[] = [
         },
         {
           id: 'abierto',
-          text: 'Con la PEEP final, lo abierto sigue abierto',
+          text: 'Tres minutos después del último ajuste, lo abierto sigue abierto',
           test: 'recruitedMin',
-          params: { min: 0.85 },
-          hint: 'Al bajar se cerró parte de lo abierto y sigue cerrado.',
+          params: { min: 0.85, afterS: 180 },
+          hint: 'Lo abierto se cerró, o aún no esperaste unos minutos.',
         },
         {
           id: 'oxigena',
-          text: 'P/F de equilibrio ≥ 170 con FiO₂ ≥ 0,6 (arranca en ≈ 130)',
+          text: 'P/F de equilibrio ≥ 175 con FiO₂ ≥ 0,6 (arranca en ≈ 130)',
           test: 'pafiEqMin',
-          params: { min: 170, fio2Min: 0.6 },
+          params: { min: 175, fio2Min: 0.6 },
           hint: 'P/F baja, o bajaste la FiO₂: el shunt no la ve.',
         },
       ],
       reveal:
-        'Este pulmón tiene unidades que abren y se cierran a presiones distintas, y no todas a la misma: en el SDRA, Crotti encontró las dos presiones repartidas como una campana, con la moda de la apertura en 20 cmH₂O y la del cierre en 5. Aquí van de ≈ 10 a ≈ 42 y de ≈ 3 a ≈ 15, algo más arriba. A PEEP 8 la Cstat es ≈ 32 mL/cmH₂O, con presión motriz ≈ 13 y PaO₂/FiO₂ ≈ 130. Subiendo la PEEP de 2 en 2 la Cstat apenas cambia (≈ 31–32 hasta 16) y después cae (≈ 27 a 20, ≈ 22 a 24): cada escalón abre algo y sobredistiende lo ya abierto, y no se ve nada que buscar. Tras abrir con PEEP 26 durante 30 s (presión pico ≈ 52), la bajada lo muestra: ≈ 30 a 20, 33 a 18, 35 a 16, 37 a 14, 37,7 a 12 y 37,2 a 10, y sigue cayendo (≈ 36 a 8 y ≈ 33 a 6). Por encima del máximo la curva presión-volumen se aplana (el codo superior, ≈ 27 cmH₂O de distensión); por debajo se cierran, una a una, las unidades de cierre más alto. El máximo no es la PEEP que mantiene el pulmón abierto: cuando aparece, ya se ha empezado a cerrar algo (a 12 queda abierto ≈ 90 % de lo ganado), como mostró Hickling con un modelo de este tipo. Suarez-Sipmann, bajando de 2 en 2 desde 24, llamó colapso al primer descenso de la compliance tras su máximo y dejó la PEEP un escalón por encima. Y bajar para buscarlo cierra lo que hay por debajo: tras titular hasta 10, fijar 14 deja abierto sólo ≈ 78 %, con PaO₂/FiO₂ ≈ 164, porque a 14 la meseta (≈ 25) no llega a reabrir lo cerrado. Volver a abrir y fijar 14 lo mantiene en ≈ 97 % y lleva la PaO₂/FiO₂ a ≈ 192 (≈ 183 cuando, en un par de minutos, se cierra la clase de cierre más alto, ≈ 15). Con 12, la PEEP del máximo, se vuelven a cerrar las de cierre por encima de 12. La PEEP también cuesta gasto: de 5,1 L/min a PEEP 8 a 4,8 a 14 y 4,4 durante la apertura. Y mecánica no es pronóstico: en el ensayo ART, en SDRA moderado-grave, el reclutamiento con PEEP titulada por la mejor compliance aumentó la mortalidad a 28 días frente a PEEP baja (55,3 % frente a 49,3 %).',
+        'Este pulmón tiene unidades que abren y se cierran a presiones distintas, y no todas a la misma: en el SDRA, Crotti encontró las dos presiones repartidas como una campana, con la moda de la apertura en 20 cmH₂O y la del cierre en 5. Aquí van de ≈ 10 a ≈ 42 y de ≈ 3 a ≈ 16, algo más arriba. A PEEP 8 la Cstat es ≈ 32 mL/cmH₂O, con presión motriz ≈ 13 y PaO₂/FiO₂ ≈ 130. Subiendo la PEEP de 2 en 2 la Cstat apenas cambia (≈ 31–32 hasta 16) y después cae (≈ 27 a 20, ≈ 22 a 24): cada escalón abre algo y sobredistiende lo ya abierto, y no se ve nada que buscar. Tras abrir con PEEP 26 durante 30 s (presión pico ≈ 52), la bajada lo muestra: ≈ 30 a 20, 33 a 18, 35 a 16, 36,6 a 14, 37,3 a 12 y 36,7 a 10, y sigue cayendo (≈ 35 a 8 y ≈ 32 a 6). Por encima del máximo la curva presión-volumen se aplana (el codo superior, ≈ 27 cmH₂O de distensión); por debajo se cierran, una a una, las unidades de cierre más alto. El máximo no es la PEEP que mantiene el pulmón abierto: cuando aparece, ya se ha empezado a cerrar algo (a 12 queda abierto ≈ 87 % de lo ganado). Hickling, con un modelo de este tipo, halló la mejor compliance de la decremental 2–3,5 cmH₂O por debajo de la PEEP de pulmón abierto; Suarez-Sipmann, bajando de 2 en 2 desde 24, llamó colapso al primer descenso de la compliance tras su máximo y dejó la PEEP un escalón por encima. Bajar para buscarlo cierra lo que hay por debajo: tras titular hasta 10, fijar 14 deja abierto sólo ≈ 73 %, con PaO₂/FiO₂ ≈ 158, porque a 14 la meseta (≈ 25) no llega a reabrir lo cerrado. Tras volver a abrir, lo que cuenta es el estado estable, que llega en 3–4 minutos y a los 20 no ha cambiado: con 12, la PEEP del máximo, queda abierto ≈ 78 % y la PaO₂/FiO₂ en ≈ 166 (a los 30 s aún parecían 89 % y 181); con 13 o 14, ≈ 89 % y ≈ 180; con 15, todo, y ≈ 196. La diferencia está en la PEEP total: con 12 vale ≈ 13,1 (≈ 1 de PEEP intrínseca), bajo el cierre de una clase (≈ 13,4), que se cierra; con 13, ≈ 14,1, ya no. Con 14 se cierra sólo la de cierre más alto (≈ 16), que necesita 15. La Cstat no lo distingue (≈ 39–40 de 12 a 15): lo dicen la fracción abierta y la oxigenación. La PEEP también cuesta gasto: de 5,0 L/min a PEEP 8 a 4,8 a 14 y 4,4 durante la apertura. Y mecánica no es pronóstico: en el ensayo ART, en SDRA moderado-grave, el reclutamiento con PEEP titulada por la mejor compliance aumentó la mortalidad a 28 días frente a PEEP baja (55,3 % frente a 49,3 %).',
       solution: {
         steps: [
           { kind: 'bloqueo', which: 'inspHold', note: 'mide la Cstat a la PEEP de partida' },
@@ -1166,14 +1168,14 @@ export const CLINICAL_CASES: Scenario[] = [
           { kind: 'ajuste', changes: { peep: 10 }, waitS: 30, note: 'baja 2: la Cstat ya cae' },
           { kind: 'bloqueo', which: 'inspHold', note: 'Cstat a PEEP 10' },
           { kind: 'ajuste', changes: { peep: 26 }, waitS: 30, note: 'vuelve a abrir lo que se cerró al bajar' },
-          { kind: 'ajuste', changes: { peep: 14 }, waitS: 30, note: 'la PEEP de la mejor Cstat más 2' },
+          { kind: 'ajuste', changes: { peep: 14 }, waitS: 180, note: 'la PEEP de la mejor Cstat más 2; espera a que se asiente' },
         ],
       },
-      references: [REF.crotti2001, REF.hickling1998, REF.suarez2007, REF.art2017],
+      references: [REF.crotti2001, REF.hickling2001, REF.suarez2007, REF.art2017],
     },
     question: '¿Por qué la PEEP se deja un poco por encima de la de mayor compliance y no en ella?',
     answer:
-      'Porque en la decremental el máximo de compliance aparece cuando ya han empezado a cerrarse las unidades de cierre más alto: a esa PEEP, lo reabierto se vuelve a perder. Un poco más arriba se sostiene.',
+      'Porque en la decremental el máximo de compliance aparece cuando ya han empezado a cerrarse las unidades de cierre más alto. En este pulmón, tras reabrir, con la PEEP del máximo (12) en unos minutos queda abierto el 78 % de lo ganado (PaO₂/FiO₂ ≈ 166); dos por encima (14), el 89 % (≈ 179), y tres por encima (15), todo (≈ 196).',
     patient: {
       crs: 0.03,
       rInsp: 10,

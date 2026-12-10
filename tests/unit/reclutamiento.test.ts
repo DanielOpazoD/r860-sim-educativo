@@ -211,7 +211,7 @@ describe('RC-02 · reclutamiento con umbrales dispersos', () => {
     expect(mejor).toBeLessThan(20);
     expect(cMax).toBeGreaterThan(1.1 * baja.get(20)!.cstat);
     expect(cMax).toBeGreaterThan(1.1 * baja.get(6)!.cstat);
-    // El máximo llega con el cierre ya empezado (Hickling) y el desreclutamiento es gradual, no un acantilado.
+    // El máximo llega con el cierre ya empezado (Hickling 2001) y el desreclutamiento es gradual, no un acantilado.
     expect(baja.get(mejor)!.r).toBeLessThan(0.99);
     const r = [14, 12, 10, 8, 6].map((p) => baja.get(p)!.r);
     for (let i = 1; i < r.length; i++) expect(r[i]!).toBeLessThan(r[i - 1]! - 0.05);
