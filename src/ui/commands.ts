@@ -7,7 +7,8 @@ export const COMMAND_IDS = [
   // casos y espacio educativo
   'classroom',
   'caseDevelopment',
-  'submitCase',
+  'checkCase',
+  'showSolution',
   'restartCase',
   'freeExplore',
   'palette',

@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { Simulator } from '../../src/engine/simulator';
 import { REFERENCE_PROFILE, defaultInit } from '../../src/profiles';
 import { SCENARIOS, findScenario, type Scenario } from '../../src/scenarios';
-import { CASE_TESTS, evaluateCase, type CaseContext, type CaseResult } from '../../src/ui/caseEvaluation';
+import { CASE_TESTS, CHECK_INTERVAL_MS, checkWaitMs, evaluateCase, type CaseContext, type CaseResult } from '../../src/ui/caseEvaluation';
 import { updateLessonFlags } from '../../src/ui/lesson';
-import { CASES_KEY, loadCaseProgress, saveCaseProgress } from '../../src/ui/caseProgress';
+import { CASES_KEY, loadCaseProgress, progressLabel, recordCaseCheck, recordSolutionSeen } from '../../src/ui/caseProgress';
 import { caseDevelopmentNodes } from '../../src/ui/caseView';
-import type { VcSettings } from '../../src/domain/types';
+import { displaySetting } from '../../src/ui/labels';
+import type { SettingsKey, VcSettings } from '../../src/domain/types';
 
 /** Simulador con la mecánica y los ajustes del caso, como lo carga la interfaz. */
 function simular(sc: Scenario): Simulator {
@@ -89,15 +90,136 @@ describe('CAS-01 · presión pico alta por resistencia', () => {
 });
 
 describe('CAS-02 · progreso', () => {
-  it('un caso resuelto no vuelve a «intentado»', () => {
+  it('cuenta los intentos y un caso resuelto no vuelve a «intentado»', () => {
     localStorage.removeItem(CASES_KEY);
-    saveCaseProgress('CC-01', false);
-    expect(loadCaseProgress()['CC-01']).toBe('intentado');
-    saveCaseProgress('CC-01', true);
-    saveCaseProgress('CC-01', false);
-    expect(loadCaseProgress()['CC-01']).toBe('resuelto');
-    localStorage.setItem(CASES_KEY, '{"CC-01":"otro","CC-02":"intentado"}');
-    expect(loadCaseProgress()).toEqual({ 'CC-02': 'intentado' });
+    recordCaseCheck('CC-01', false);
+    expect(loadCaseProgress()['CC-01']).toEqual({
+      intentos: 1,
+      resuelto: false,
+      sinAyuda: false,
+      solucionVista: false,
+      respuestaFallida: false,
+    });
+    expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Intentado');
+    recordCaseCheck('CC-01', true);
+    recordCaseCheck('CC-01', false);
+    expect(loadCaseProgress()['CC-01']).toEqual({
+      intentos: 3,
+      resuelto: true,
+      sinAyuda: true,
+      solucionVista: false,
+      respuestaFallida: false,
+    });
+    expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Resuelto');
+  });
+  it('resolverlo tras ver la solución es «resuelto con ayuda»; verla después no quita lo resuelto sin ayuda', () => {
+    localStorage.removeItem(CASES_KEY);
+    recordCaseCheck('CC-02', false);
+    recordSolutionSeen('CC-02');
+    expect(progressLabel(loadCaseProgress()['CC-02'])).toBe('Intentado');
+    recordCaseCheck('CC-02', true);
+    expect(loadCaseProgress()['CC-02']).toEqual({
+      intentos: 2,
+      resuelto: true,
+      sinAyuda: false,
+      solucionVista: true,
+      respuestaFallida: false,
+    });
+    expect(progressLabel(loadCaseProgress()['CC-02'])).toBe('Resuelto con ayuda');
+    recordCaseCheck('CC-03', true);
+    recordSolutionSeen('CC-03');
+    expect(progressLabel(loadCaseProgress()['CC-03'])).toBe('Resuelto');
+  });
+  it('en un diagnóstico, acertar después de que se juzgara mala la respuesta es «resuelto con ayuda»', () => {
+    localStorage.removeItem(CASES_KEY);
+    recordCaseCheck('CC-01', false, true);
+    expect(loadCaseProgress()['CC-01']).toEqual({
+      intentos: 1,
+      resuelto: false,
+      sinAyuda: false,
+      solucionVista: false,
+      respuestaFallida: true,
+    });
+    recordCaseCheck('CC-01', true);
+    expect(loadCaseProgress()['CC-01']).toMatchObject({ resuelto: true, sinAyuda: false, respuestaFallida: true });
+    expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Resuelto con ayuda');
+    // Lo resuelto sin ayuda no se pierde por fallar después (al repetir el caso).
+    recordCaseCheck('CC-02', true);
+    recordCaseCheck('CC-02', false, true);
+    expect(progressLabel(loadCaseProgress()['CC-02'])).toBe('Resuelto');
+  });
+  it('lee el formato anterior (entregar revelaba la solución) y descarta lo que no entiende', () => {
+    localStorage.setItem(CASES_KEY, '{"CC-01":"otro","CC-02":"intentado","CC-03":"resuelto","CC-04":[1]}');
+    expect(loadCaseProgress()).toEqual({
+      'CC-02': { intentos: 1, resuelto: false, sinAyuda: false, solucionVista: true, respuestaFallida: false },
+      'CC-03': { intentos: 1, resuelto: true, sinAyuda: true, solucionVista: false, respuestaFallida: false },
+    });
+    localStorage.removeItem(CASES_KEY);
+  });
+});
+
+/** Cifras de la solución de un caso tal como las ve el alumno (en las unidades de la tecla, con coma o punto). */
+function cifrasDeLaSolucion(sc: Scenario): Set<number> {
+  const rules = REFERENCE_PROFILE.rules;
+  const c = sc.clinical!;
+  const ajustes = [...c.solution.steps.flatMap((p) => (p.kind === 'ajuste' ? [p.changes] : [])), ...(c.solution.alternatives ?? [])];
+  const cifras = new Set<number>();
+  for (const cambio of ajustes)
+    for (const [k, v] of Object.entries(cambio) as [SettingsKey, VcSettings[SettingsKey]][]) {
+      if (typeof v !== 'number') continue;
+      for (const n of numeros(displaySetting(rules, k, v))) cifras.add(n);
+    }
+  return cifras;
+}
+const numeros = (texto: string): number[] => [...texto.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(',', '.')));
+
+describe('CAS-PIS · cada criterio tiene una pista que no da la cifra de la solución', () => {
+  const casos = SCENARIOS.filter((s) => s.clinical);
+  it('los ocho casos, con una pista por criterio (y por respuesta en los de diagnóstico)', () => {
+    expect(casos).toHaveLength(8);
+    for (const sc of casos) {
+      for (const cr of sc.clinical!.criteria) expect(cr.hint?.trim().length ?? 0, `${sc.id}/${cr.id}`).toBeGreaterThan(10);
+      if (sc.clinical!.kind === 'diagnostico') expect(sc.clinical!.answerHint?.trim().length ?? 0, sc.id).toBeGreaterThan(10);
+    }
+  });
+  it('ninguna pista contiene una cifra de la solución ni de sus alternativas', () => {
+    // La lista se calcula: CC-03 da 400 y 28; CC-05, 500, 14, 400 y 22; CC-07, 6; CC-08, 25…
+    expect(cifrasDeLaSolucion(findScenario('CC-03')!)).toEqual(new Set([400, 28]));
+    for (const sc of casos) {
+      const prohibidas = cifrasDeLaSolucion(sc);
+      const pistas = [...sc.clinical!.criteria.map((cr) => cr.hint), sc.clinical!.answerHint ?? ''];
+      for (const pista of pistas)
+        expect(
+          numeros(pista).filter((n) => prohibidas.has(n)),
+          `${sc.id}: ${pista}`,
+        ).toEqual([]);
+    }
+  });
+  it('evaluar devuelve la pista de cada criterio y no toca el progreso ni el caso', () => {
+    localStorage.removeItem(CASES_KEY);
+    const sc = findScenario('CC-03')!;
+    const sim = simular(sc);
+    sim.run(20_000);
+    const ctx = contexto(sim);
+    const antes = JSON.stringify(ctx);
+    const r = evaluateCase(sc.clinical!, ctx, null);
+    expect(r.passed).toBe(false);
+    expect(r.criteria.map((x) => x.hint)).toEqual(sc.clinical!.criteria.map((cr) => cr.hint));
+    expect(r.criteria.filter((x) => !x.ok).every((x) => typeof x.hint === 'string' && x.hint.length > 10)).toBe(true);
+    expect(JSON.stringify(ctx)).toBe(antes);
+    expect(localStorage.getItem(CASES_KEY)).toBeNull();
+  });
+});
+
+describe('CAS-ESP · entre dos comprobaciones hay una espera corta de tiempo simulado', () => {
+  it(`hasta ${CHECK_INTERVAL_MS / 1000} s simulados tras la última comprobación no se puede volver a comprobar`, () => {
+    expect(CHECK_INTERVAL_MS).toBe(5000);
+    expect(checkWaitMs(null, 12_000)).toBe(0);
+    expect(checkWaitMs(10_000, 10_000)).toBe(5000);
+    expect(checkWaitMs(10_000, 13_000)).toBe(2000);
+    expect(checkWaitMs(10_000, 15_000)).toBe(0);
+    // Si el reloj retrocede (caso reiniciado, sesión importada) no queda bloqueado.
+    expect(checkWaitMs(10_000, 1_000)).toBe(0);
   });
 });
 
@@ -741,5 +863,85 @@ describe('CP-08 · CC-04: la mejor PEEP por entrega de O₂', () => {
     const k = abierto(20, 1);
     expect(k.sim.frame().truth.circ!.do2TargetMlMin!).toBeGreaterThan(970);
     expect(do2(k)).toBe(false);
+  });
+});
+
+describe('CAS-PIS · cada pista es cierta en el estado en que se muestra', () => {
+  /** Pistas de los criterios que fallan, por id. */
+  const pistas = (k: Caso): Record<string, string> =>
+    Object.fromEntries(
+      k
+        .resultado()
+        .criteria.filter((c) => !c.ok)
+        .map((c) => [c.id, c.hint]),
+    );
+
+  it('un criterio de rango con mínimo y máximo no da la dirección: el alumno puede estar por arriba o por abajo', () => {
+    // CC-03 lo permite: con VT 400 y FR 35 el pH de equilibrio pasa de 7,45 (alcalosis), y la pista decía que con menos
+    // VT «cae la ventilación», empujando a ventilar más.
+    const direccion = /acidosis|alcalosis|\bcae\b|\bsube\b|\bbaj[oa]\b|\balt[oa]\b|hiper|hipo/i;
+    let rangos = 0;
+    for (const sc of SCENARIOS.filter((s) => s.clinical))
+      for (const cr of sc.clinical!.criteria)
+        if (/Range$/.test(cr.test) && cr.params?.min !== undefined && cr.params.max !== undefined) {
+          rangos++;
+          expect(cr.hint, `${sc.id}/${cr.id}`).not.toMatch(direccion);
+        }
+    // pH de CC-02, CC-03 y CC-08; PaCO₂ de CC-05; PEEP final de CC-04.
+    expect(rangos).toBe(5);
+  });
+
+  it('el texto que el alumno lee no nombra «Entregar», que ya no existe: el botón es «Comprobar»', () => {
+    for (const sc of SCENARIOS.filter((s) => s.clinical)) {
+      const c = sc.clinical!;
+      const textos = [c.vignette, c.question, ...c.criteria.flatMap((cr) => [cr.text, cr.hint]), c.answerHint ?? ''];
+      for (const t of textos) expect(t, sc.id).not.toMatch(/\bentregar\b/i);
+    }
+  });
+
+  it('CC-03 con VT 400 y FR 35: el pH sale alto y la presión motriz falla por la FR; las pistas lo nombran', () => {
+    const k = caso('CC-03');
+    k.ajustar({ vt: 0.4, rr: 35 });
+    k.correr(90_000);
+    k.bloqueo('inspHold');
+    expect(phEq(k)).toBeGreaterThan(7.45);
+    const p = pistas(k);
+    expect(Object.keys(p).sort()).toEqual(['dp', 'ph']);
+    // Con el mismo VT y FR 28 la presión motriz cumple: lo que la sube aquí es la FR (auto-PEEP).
+    expect(p.dp).toMatch(/\bFR\b/);
+    expect(p.ph).toMatch(/\bFR\b/);
+  });
+
+  it('CC-04 al empezar: la DO₂ es baja porque el pulmón está cerrado, y la pista no culpa a la PEEP de sobrar', () => {
+    const k = caso('CC-04');
+    expect(k.sim.frame().settings.peep).toBe(5);
+    expect(k.sim.frame().truth.recruited).toBeLessThan(0.5);
+    const p = pistas(k);
+    expect(p.do2).toBeDefined();
+    expect(p.do2).not.toMatch(/frena|sobra|baja la PEEP/i);
+    expect(p.do2).toMatch(/abiert/);
+  });
+
+  it('CC-04 abierto, medido y vuelto a cerrar: las pistas no lo mandan a repetir lo que ya hizo', () => {
+    // Mide a PEEP 5, abre con PEEP 20, baja de más (PEEP 6: bajo la presión de cierre), vuelve a PEEP 11 y mide.
+    const k = caso('CC-04');
+    k.bloqueo('inspHold');
+    k.ajustar({ peep: 20 });
+    k.correr(30_000);
+    k.ajustar({ peep: 6 });
+    k.correr(30_000);
+    k.ajustar({ peep: 11 });
+    k.correr(20_000);
+    k.bloqueo('inspHold');
+    expect((k.flags.titulacion as { peep: number }[]).map((x) => x.peep)).toEqual([5, 11]);
+    expect(k.flags.recruitedAltaMs).toBeDefined();
+    expect(k.sim.frame().truth.recruited).toBeLessThan(0.5);
+    const p = pistas(k);
+    expect(Object.keys(p).sort()).toEqual(['abre', 'despues', 'do2', 'oxigena']);
+    // Abrió y volvió a medir: la pista describe el estado (el pulmón está cerrado ahora), no una acción que falte.
+    expect(p.abre).not.toMatch(/^Falta abrir/);
+    expect(p.abre).toMatch(/ahora/);
+    expect(p.despues).not.toMatch(/volver a medir/);
+    expect(p.do2).not.toMatch(/frena/);
   });
 });

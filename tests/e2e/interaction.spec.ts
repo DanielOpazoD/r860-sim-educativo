@@ -698,10 +698,10 @@ test.describe('IMP · sesión importada', () => {
     await descarga.saveAs(ruta);
     await page.keyboard.press('Escape');
     await page.setInputFiles('#session-input', ruta);
-    // La sesión no dice de qué caso es: el panel lo avisa y no ofrece entregar.
+    // La sesión no dice de qué caso es: el panel lo avisa y no ofrece comprobar.
     await showPanel(page, 'case');
     await expect(page.locator('#instructor-case')).toContainText('Sesión importada', { timeout: 15_000 });
-    await expect(page.locator('#instructor-case [data-action="submitCase"]')).toHaveCount(0);
+    await expect(page.locator('#instructor-case [data-action="checkCase"]')).toHaveCount(0);
   });
 
   test('IMP-02 · sin Worker, la sesión importada se ve en las curvas', async ({ page }, info) => {

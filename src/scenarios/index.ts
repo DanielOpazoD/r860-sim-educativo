@@ -39,20 +39,25 @@ export interface CaseCriterion {
   test: string;
   /** Parámetros numéricos de la prueba (umbrales, peso predicho…). */
   params?: Record<string, number>;
+  /**
+   * Pista que «Comprobar» muestra si el criterio no se cumple: qué falta, sin la cifra de la solución (CAS-PIS). Se lee
+   * sola, en lugar del texto del criterio, así que nombra lo que mide.
+   */
+  hint: string;
 }
 export interface CaseOption {
   id: string;
   text: string;
   correct: boolean;
-  /** Por qué es o no es la respuesta: se muestra al entregar. */
+  /** Por qué es o no es la respuesta: se muestra con la solución. */
   why: string;
 }
 /**
- * Un paso de la solución de referencia de un caso. El desarrollo lo muestra al entregar y la prueba CAS-SOL lo ejecuta
+ * Un paso de la solución de referencia de un caso. El desarrollo lo muestra al aprobar o con «Ver solución», y la prueba CAS-SOL lo ejecuta
  * tal cual sobre el motor: lo que el alumno lee como solución es lo que aprueba el caso.
  */
 export type CaseStep =
-  /** Confirmar estos ajustes y esperar `waitS` segundos antes del paso siguiente (o de entregar). */
+  /** Confirmar estos ajustes y esperar `waitS` segundos antes del paso siguiente (o de comprobar). */
   | { kind: 'ajuste'; changes: Partial<VcSettings>; waitS: number; note?: string }
   /** Un bloqueo como el del panel (inspiratorio de 3 s, espiratorio de 4), con lo que mide. */
   | { kind: 'bloqueo'; which: 'inspHold' | 'expHold'; note: string };
@@ -63,9 +68,9 @@ export interface CaseSolution {
   alternatives?: Partial<VcSettings>[];
 }
 /**
- * Caso clínico (P): una pregunta con viñeta que se resuelve en el ventilador y se entrega para evaluarla. Los criterios
- * miden resultados sobre el cuadro (varias soluciones válidas), no clics; la mecánica del paciente queda oculta hasta
- * entregar.
+ * Caso clínico (P): una pregunta con viñeta que se resuelve en el ventilador y se comprueba las veces que haga falta. Los
+ * criterios miden resultados sobre el cuadro (varias soluciones válidas), no clics; la mecánica del paciente y la
+ * solución quedan ocultas hasta aprobar o pedir «Ver solución».
  */
 export interface ClinicalCase {
   /** Tema visible en el catálogo y en el caso. */
@@ -75,10 +80,12 @@ export interface ClinicalCase {
   /** `ajuste`: se resuelve cambiando el ventilador; `diagnostico`: se elige una opción tras inspeccionar. */
   kind: 'ajuste' | 'diagnostico';
   options?: CaseOption[];
+  /** Pista si la respuesta elegida no es la correcta (sólo diagnóstico): qué revisar, sin decir cuál es. */
+  answerHint?: string;
   criteria: CaseCriterion[];
-  /** Explicación que se revela al entregar. */
+  /** Explicación que se revela con la solución. */
   reveal: string;
-  /** Cómo se resuelve, en pasos y ajustes concretos: se revela al entregar, en una tabla, antes de la explicación. */
+  /** Cómo se resuelve, en pasos y ajustes concretos: se revela al aprobar o con «Ver solución», antes de la explicación. */
   solution: CaseSolution;
   references: CaseReference[];
   /**

@@ -1,6 +1,6 @@
 ---
 name: verify-r860
-description: Verifica Ventila Lab de punta a punta antes de decir que algo funciona. Arranca la app, comprueba que sirve el motor correcto, la conduce como un alumno (cambio de modo, entrega de un caso y «Cómo se resuelve», PaCO₂ hasta su equilibrio) y deja capturas y cifras de antes y después, cada una etiquetada como medida, inferida o supuesta. Úsala tras cualquier cambio en el motor, la gasometría, las curvas o los casos, y antes de pedir la fusión de un PR.
+description: Verifica Ventila Lab de punta a punta antes de decir que algo funciona. Arranca la app, comprueba que sirve el motor correcto, la conduce como un alumno (cambio de modo, comprobación de un caso y «Cómo se resuelve», PaCO₂ hasta su equilibrio) y deja capturas y cifras de antes y después, cada una etiquetada como medida, inferida o supuesta. Úsala tras cualquier cambio en el motor, la gasometría, las curvas o los casos, y antes de pedir la fusión de un PR.
 ---
 
 # /verify-r860
@@ -28,7 +28,7 @@ Antes de conducir, todo esto tiene que ser cierto (si no, se para con código 2)
 `window.__ventila.frame` es el cuadro del motor: `settings`, `metrics.<clave>.value`, `truth.gas` (PaCO₂ del modelo), `simTimeMs`. Los parámetros de URL útiles son `scenario=<id>` y `speed=0.1…10`; Escape cierra la bienvenida.
 
 1. **Cambio de modo** (`?scenario=SC-01&speed=2`): captura de `#view-waves` en A/C VC → «Modo actual» → `.mode-option[data-mode="AC_PC"]` → `[data-action="confirmModes"]` → espera a que `settings.mode` sea `AC_PC` y unos segundos más → segunda captura. La marca «Modo A/C PC» se dibuja en el canvas: sólo la captura la muestra.
-2. **Caso y «Cómo se resuelve»** (`?scenario=CC-05&speed=10`): ajusta VT 500 y FR 14 (`#setting-vt` en mL y `#setting-rr`, la solución que declara el caso) → entrega (`#instructor-case [data-action="submitCase"]`) → lee `#learn-case .case-verdict`, la tabla `.case-solution` y los pasos `.case-steps`.
+2. **Caso y «Cómo se resuelve»** (`?scenario=CC-05&speed=10`): ajusta VT 500 y FR 14 (`#setting-vt` en mL y `#setting-rr`, la solución que declara el caso) → comprueba (`#instructor-case [data-action="checkCase"]`; al aprobar se revela el desarrollo) → lee `#learn-case .case-verdict`, la tabla `.case-solution` y los pasos `.case-steps`.
 3. **PaCO₂ hasta el equilibrio**: sigue en CC-05 hasta que `truth.gas.paco2` quede a 1 mmHg o menos de `truth.gas.paco2Target` (con límite de 10 min simulados). Anota los minutos simulados, `tauMin` y el texto de `#case-gas`, que declara la aceleración.
 
 4. **Oxigenación** (`?scenario=CC-04&speed=10`, `truth.oxy`): con PEEP 5 la PaO₂/FiO₂ está bajo 200; PEEP 20 sostenida y luego 11 la sube al menos un 50 %; de vuelta a PEEP 5 se pierde. En CC-03, de FiO₂ 0,5 a 1,0 (`#setting-fio2`, en %) la PaO₂ sube poco: el shunt es refractario.
@@ -66,7 +66,7 @@ El script cierra el navegador y detiene su `vite` también si algo falla. Si lo 
 | Gasometría del modelo y su equilibrio acelerado (≈ 10×) | `engine/gasExchange.ts`, `ui/gasView.ts` | `tests/unit/gasometria.test.ts` (GAS-01…09) |
 | Corazón-pulmón del modelo: gasto, PAM, DO₂, volemia | `engine/circulation.ts`, `ui/gasView.ts`, `ui/patientControls.ts` | `tests/unit/corazonPulmon.test.ts` (CP-01…07), `tests/unit/casosClinicos.test.ts` (CP-08) |
 | Oxigenación del modelo: PaO₂, SaO₂, shunt y V/Q bajo | `engine/oxygenation.ts`, `ui/gasView.ts` | `tests/unit/oxigenacion.test.ts` (OXI-01…08, OXI-11), `tests/unit/casosClinicos.test.ts` (OXI-09, OXI-10) |
-| Casos clínicos: entrega, criterios y «Cómo se resuelve» | `scenarios/cases.ts`, `ui/caseEvaluation.ts`, `ui/caseView.ts` | `tests/unit/casosClinicos.test.ts` (CAS-SOL), `tests/e2e/clinicalCases.spec.ts` |
+| Casos clínicos: comprobar con pistas, «Ver solución» y «Cómo se resuelve» | `scenarios/cases.ts`, `ui/caseEvaluation.ts`, `ui/caseView.ts` | `tests/unit/casosClinicos.test.ts` (CAS-SOL), `tests/e2e/clinicalCases.spec.ts` |
 | Versión del motor y aviso al importar sesiones | `engine/version.ts`, `history/session.ts` | `tests/unit/session.test.ts` (VER-01), `tests/unit/huella.test.ts` (HUE-01) |
 | La física de cada escenario no cambia sin querer | todo `engine/` | `tests/unit/huella.test.ts` (HUE-01) |
 | Un manejador por comando del dominio | `engine/commandHandlers.ts` | `tests/unit/commandHandlers.test.ts` (ARQ-02) |

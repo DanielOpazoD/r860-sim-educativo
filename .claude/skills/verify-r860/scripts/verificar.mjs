@@ -193,7 +193,7 @@ try {
   comprobar('modo', despuesModo.modo === 'AC_PC', 'el modo no cambió a A/C PC');
   await inicio.close();
 
-  // ---------- Drive 2 · un caso: entregar y revisar «Cómo se resuelve» ----------
+  // ---------- Drive 2 · un caso: comprobar y revisar «Cómo se resuelve» ----------
   const caso = await pagina('scenario=CC-05&speed=10');
   await esperarSim(caso, 25);
   const antesCaso = await cuadro(caso);
@@ -204,7 +204,7 @@ try {
   });
   const tAjuste = (await cuadro(caso)).tSimS;
   await esperarSim(caso, tAjuste + 20); // el equilibrio objetivo se fija con las últimas respiraciones
-  await caso.evaluate(() => document.querySelector('#instructor-case [data-action="submitCase"]').click());
+  await caso.evaluate(() => document.querySelector('#instructor-case [data-action="checkCase"]').click());
   await caso.locator('#learn-case .case-solution').waitFor();
   const veredicto = (await caso.locator('#learn-case .case-verdict').first().textContent())?.trim();
   const tabla = await caso.$$eval('#learn-case .case-solution tr', (filas) =>
