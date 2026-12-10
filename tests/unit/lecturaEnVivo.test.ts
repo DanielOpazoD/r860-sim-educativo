@@ -9,6 +9,8 @@ import {
   flujoAlFinalDeLaEspiracion,
   HISTORIAL_LECTURA,
   lecturaAutoPeep,
+  lecturaFinEspiracion,
+  lecturaSinNombre,
   lecturasDeLaLinea,
   lecturasDeRespiracion,
   type ContextoLectura,
@@ -176,6 +178,32 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     const q = r.flujoFinal.at(-1)!;
     expect(q).toBeLessThan(-3);
     expect(lecturaAutoPeep(q)).toMatch(/aire atrapado.*bloqueo espiratorio/);
+  });
+
+  it('CC-06 y CC-08 sin responder: las asincronías se marcan como «Asincronía», sin su nombre, su porqué ni su remedio', () => {
+    for (const id of ['CC-06', 'CC-08']) {
+      const r = leer(escenario(id), 30_000);
+      const asincronias = r.lecturas.filter((l) => l.kind === 'inefectivo' || l.kind === 'cicladoTardio');
+      expect(asincronias.length, id).toBeGreaterThan(0);
+      for (const l of asincronias) {
+        const anonima = lecturaSinNombre(l);
+        // La marca sigue en el mismo instante de la curva: dice dónde mirar, no qué es.
+        expect(anonima.t).toBe(l.t);
+        expect(anonima.titulo).toBe('Asincronía');
+        expect(`${anonima.titulo} ${anonima.porque}`, id).not.toMatch(/inefectiv|tard|auto-PEEP|ciclado|ciclaje|disparo de|soporte/i);
+      }
+    }
+    // Las del equipo no son el diagnóstico: no cambian.
+    const pmax: Lectura = { kind: 'pmax', t: 1, breathId: 'b', titulo: 'Corte por Pmáx', porque: 'x' };
+    expect(lecturaSinNombre(pmax)).toBe(pmax);
+  });
+
+  it('CC-02 sin responder: la lectura dice lo que hace el flujo, sin nombrar el aire atrapado ni mandar a medirlo', () => {
+    const r = leer(escenario('CC-02'), 30_000);
+    const texto = lecturaFinEspiracion(r.flujoFinal.at(-1)!)!;
+    expect(texto).toMatch(/no vuelve a 0 \(-?\d+ L\/min/);
+    expect(texto).not.toMatch(/atrapad|PEEP|bloqueo/i);
+    expect(lecturaFinEspiracion(-1)).toBeNull();
   });
 
   it('SC-20: el soporte sigue cuando el esfuerzo ya terminó y la lectura dice «ciclado tardío» y que se suba el % de ciclado', () => {

@@ -9,6 +9,7 @@ export const COMMAND_IDS = [
   'caseDevelopment',
   'checkCase',
   'showSolution',
+  'showValues',
   'restartCase',
   'freeExplore',
   'palette',

@@ -21,6 +21,7 @@ import {
   getBounds,
   cursorMeasurements,
   nearestSample,
+  signalExtent,
   stableBounds,
   sweepCut,
   visiblePoints,
@@ -28,17 +29,21 @@ import {
   WAVE_MARGIN,
   type Bounds,
   type ModeChangeMark,
+  type PanelCurva,
   type Point,
   type ScaleState,
   type WaveBreath,
   type WaveMarker,
 } from '../render/plots';
+import { diagnosticoPendiente } from './caseEvaluation';
 import type { AppContext } from './context';
 import { $, element, icon, put } from './dom';
 import {
   flujoAlFinalDeLaEspiracion,
   HISTORIAL_LECTURA,
   lecturaAutoPeep,
+  lecturaFinEspiracion,
+  lecturaSinNombre,
   lecturasDeLaLinea,
   lecturasDeRespiracion,
   type ContextoLectura,
@@ -73,6 +78,60 @@ export function modeChangesFromEvents(
   return { changes, lastSeq, mode };
 }
 
+/**
+ * Cambios de paciente hechos por la persona (perfil, controles del panel, deshacer, restablecer, eventos súbitos),
+ * leídos del registro: un evento `scenario` con `patient` cuyo actor no es el propio escenario. Las perturbaciones
+ * programadas de un escenario (actor `scenario`) quedan fuera: son la lección, y su primera respiración tiene que poder
+ * hacer crecer la escala como cualquier otra.
+ */
+export function patientChangesFromEvents(events: readonly SessionEvent[], afterSeq: number): { changes: number[]; lastSeq: number } {
+  const changes: number[] = [];
+  let lastSeq = afterSeq;
+  for (const e of events) {
+    if (e.sequence <= afterSeq) continue;
+    lastSeq = Math.max(lastSeq, e.sequence);
+    if (e.kind !== 'scenario' || e.actor === 'scenario') continue;
+    const payload = e.payload as { patient?: unknown } | null;
+    if (payload && typeof payload === 'object' && payload.patient) changes.push(e.simTimeMs / 1000);
+  }
+  return { changes, lastSeq };
+}
+
+/** Cambio de paciente con la respiración que estaba en curso en ese instante (null hasta que llegue su primera muestra). */
+export interface PatientChange {
+  t: number;
+  breathId: number | null;
+}
+
+/**
+ * Resuelve la respiración de transición de cada cambio: la que estaba en curso en el instante del cambio, que es la de
+ * la primera muestra con t ≥ instante del cambio.
+ */
+export function resolveTransitionBreaths(changes: PatientChange[], points: readonly Point[]): void {
+  for (const c of changes) {
+    if (c.breathId !== null) continue;
+    let k = points.length - 1;
+    if (k < 0 || points[k]![0] < c.t) continue;
+    while (k > 0 && points[k - 1]![0] >= c.t) k--;
+    c.breathId = points[k]![5];
+  }
+}
+
+/**
+ * La traza sin las respiraciones de transición, para decidir la escala (se dibujan igual).
+ *
+ * El motor conserva el volumen absoluto al cambiar el paciente: el pulmón que estaba lleno con la compliance de antes
+ * se vacía con la de ahora, y la respiración en curso en ese instante lleva un transitorio que no se repite. Con
+ * «Restrictivo» aplicado al empezar la espiración, el flujo espiratorio de esa respiración llega a ≈ 109 L/min contra
+ * 82 de las siguientes: el eje saltaba a ±160 y aplastaba la curva estable durante una ventana entera. Sólo esa
+ * respiración —desde el instante del cambio hasta que termina— queda fuera; la siguiente ya es el paciente nuevo.
+ */
+export function withoutTransitionBreaths(points: Point[], changes: readonly PatientChange[]): Point[] {
+  const resueltos = changes.filter((c) => c.breathId !== null);
+  if (!resueltos.length) return points;
+  return points.filter((p) => !resueltos.some((c) => p[5] === c.breathId && p[0] >= c.t));
+}
+
 export interface PlotsView {
   readonly points: Point[];
   /** Valor que muestra la columna de presión (con la amortiguación de presentación). */
@@ -98,6 +157,10 @@ export interface PlotsView {
   clearWaveReference(): void;
   /** Instante de inicio de la respiración guardada como referencia (s), o null. */
   readonly waveRefAt: number | null;
+  /** Escala de la última curva dibujada, los extremos de la señal que se ve y los paneles que avisan «escala ↑» (para las pruebas). */
+  readonly waveScaleState: { bounds: Bounds; alcance: Bounds; avisos: PanelCurva[] } | null;
+  /** Rótulos de las marcas de la lectura en vivo en la última curva dibujada (para las pruebas). */
+  readonly lecturaLabels: string[];
   setWaveWindow(s: number): void;
   setWaveStyle(style: 'sweep' | 'scroll'): void;
   setWaveScaleMode(mode: 'auto' | 'fixed'): void;
@@ -143,20 +206,26 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
   // Lectura en vivo: lo que pasó en cada respiración terminada (doble disparo, esfuerzo inefectivo…) y el estado de
   // atrapamiento que se lee en el flujo. Ayuda docente: se calcula aquí sobre lo publicado; en examen no se muestra.
   let lecturas: Lectura[] = [],
-    autoPeepTexto: string | null = null,
-    lecturaPintada = '';
+    flujoFinEsp: number | null = null,
+    lecturaPintada = '',
+    // Rótulos de las marcas de lectura de la última curva dibujada (para las pruebas).
+    rotulosPintados: string[] = [];
   const resetLecturas = (): void => {
     lecturas = [];
-    autoPeepTexto = null;
+    flujoFinEsp = null;
     renderLectura();
   };
+  /** Un caso espera que el alumno nombre el problema: la lectura marca sin nombrar (`lecturaSinNombre`). */
+  const sinNombre = (): boolean => diagnosticoPendiente(ctx.scenario.clinical, ctx.lesson.flags);
   /** La línea bajo el equipo: las lecturas recientes de la última respiración leída y, aparte, el atrapamiento mientras dure. */
   function renderLectura(): void {
     const caja = document.getElementById('live-reading');
     if (!caja) return;
-    const recientes = lecturasDeLaLinea(lecturas, ctx.simS(), 2 * waveWindow);
-    const visible = waveAids && !ctx.examMode && !ctx.fixtureId && (recientes.length > 0 || autoPeepTexto !== null);
-    const clave = visible ? `${recientes.map((l) => `${l.breathId}:${l.kind}`).join(',')}:${autoPeepTexto ?? ''}` : '';
+    const anonimas = sinNombre();
+    const recientes = lecturasDeLaLinea(lecturas, ctx.simS(), 2 * waveWindow).map((l) => (anonimas ? lecturaSinNombre(l) : l));
+    const atrapado = anonimas ? lecturaFinEspiracion(flujoFinEsp) : lecturaAutoPeep(flujoFinEsp);
+    const visible = waveAids && !ctx.examMode && !ctx.fixtureId && (recientes.length > 0 || atrapado !== null);
+    const clave = visible ? `${recientes.map((l) => `${l.breathId}:${l.kind}:${l.titulo}`).join(',')}:${atrapado ?? ''}` : '';
     if (clave === lecturaPintada) return;
     lecturaPintada = clave;
     caja.hidden = !visible;
@@ -164,10 +233,14 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       caja.replaceChildren();
       return;
     }
-    const lineas: HTMLElement[] = [];
-    for (const l of recientes) lineas.push(element('p', '', element('b', '', l.titulo), ` · ${l.porque}`));
-    if (autoPeepTexto) lineas.push(element('p', '', element('b', '', 'Aire atrapado'), ` · ${autoPeepTexto}`));
-    caja.replaceChildren(element('span', 'aula-kicker', 'Lectura en vivo'), ...lineas);
+    // Sin nombre, dos asincronías distintas dirían lo mismo: una línea basta.
+    const lineas = new Map<string, HTMLElement>();
+    for (const l of recientes)
+      if (!lineas.has(`${l.titulo}|${l.porque}`))
+        lineas.set(`${l.titulo}|${l.porque}`, element('p', '', element('b', '', l.titulo), ` · ${l.porque}`));
+    if (atrapado)
+      lineas.set('fin', element('p', '', element('b', '', anonimas ? 'Fin de la espiración' : 'Aire atrapado'), ` · ${atrapado}`));
+    caja.replaceChildren(element('span', 'aula-kicker', 'Lectura en vivo'), ...lineas.values());
   }
   // Cambios de modo aplicados, con el modo vigente y el último evento leído; null hasta el primer cuadro de una sesión.
   let modeChanges: ModeChangeMark[] = [],
@@ -177,6 +250,13 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     modeChanges = [];
     modoVigente = null;
     lastModeSeq = 0;
+  };
+  // Cambios de paciente hechos por la persona, con su respiración de transición: no hace crecer la escala.
+  let patientChanges: PatientChange[] = [],
+    lastPatientSeq = 0;
+  const resetPatientChanges = (): void => {
+    patientChanges = [];
+    lastPatientSeq = 0;
   };
   const fixedBounds: Record<'waves' | 'basic', Bounds | null> = { waves: null, basic: null };
   let dirty = true,
@@ -188,7 +268,17 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
   const resetScales = (): void => {
     scales.waves = null;
     scales.basic = null;
+    avisoEscala = { pressure: -Infinity, flow: -Infinity, volume: -Infinity };
   };
+  /**
+   * Instante (s de simulación) en que cada eje congelado creció por última vez: su rótulo dice «escala ↑» durante
+   * `AVISO_ESCALA_S`. En tiempo de simulación y no de pared, para que una captura en un instante fijo sea siempre la misma.
+   */
+  const AVISO_ESCALA_S = 1;
+  let avisoEscala: Record<PanelCurva, number> = { pressure: -Infinity, flow: -Infinity, volume: -Infinity };
+  let ultimaEscala: { bounds: Bounds; alcance: Bounds; avisos: PanelCurva[] } | null = null;
+  const avisosVigentes = (end: number): PanelCurva[] =>
+    (['pressure', 'flow', 'volume'] as const).filter((k) => end >= avisoEscala[k] && end - avisoEscala[k] < AVISO_ESCALA_S);
   // Amortiguación de presentación del manómetro (P): la apertura de la válvula espiratoria dura unas decenas de ms,
   // menos que el refresco de la pantalla, así que la columna se amortigua al bajar (0,07 s) para que la transición se
   // vea como un movimiento. Sólo afecta a la columna: curvas, métricas y alarmas usan la señal sin amortiguar.
@@ -239,16 +329,35 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
     if (!h || typeof value !== 'number' || h.completedAtMs === null || h.completedAtMs < (end - waveWindow) * 1000) return null;
     return { kind: 'peeptot', t: h.completedAtMs / 1000 - 0.4, label: `PEEPtot ${f(value, 0)}`, value };
   }
+  /** VT al que va la señal en volumen controlado: el vigente o, si ya se confirmó otro, el que entrará. null en presión. */
+  function vtObjetivoMl(fr: EngineFrame): number | null {
+    const modo = fr.pending?.mode ?? fr.settings.mode;
+    if (modo !== 'AC_VC') return null;
+    return Math.max(fr.settings.vt, fr.pending?.vt ?? 0) * 1000;
+  }
   function waveBounds(canvas: 'waves' | 'basic', pts: Point[], end: number, peep: number, vtMl: number): Bounds {
-    const measured = getBounds(visiblePoints(pts, end, waveWindow), peep, vtMl);
+    const visibles = withoutTransitionBreaths(visiblePoints(pts, end, waveWindow), patientChanges);
+    // Con la respiración de referencia a la vista, los ejes se congelan: lo que se compara es la altura de la curva.
+    const comparando = waveAids && waveReference !== null && !frozen && waveScaleMode === 'auto';
+    const vtObjetivo = comparando && ctx.frame ? vtObjetivoMl(ctx.frame) : null;
+    const measured = getBounds(visibles, peep, vtObjetivo ?? vtMl);
+    const alcance = signalExtent(visibles);
     if (waveScaleMode === 'fixed') {
       fixedBounds[canvas] = fixedBounds[canvas] ? expandBounds(fixedBounds[canvas], measured) : (scales[canvas]?.bounds ?? measured);
+      ultimaEscala = { bounds: fixedBounds[canvas], alcance, avisos: [] };
       return fixedBounds[canvas];
     }
     // Congeladas no se mueven: la escala es la de lo que se ve, sin memoria.
-    if (frozen) return measured;
-    const s = stableBounds(scales[canvas], measured, end, waveWindow, waveStyle);
+    if (frozen) {
+      ultimaEscala = { bounds: measured, alcance, avisos: [] };
+      return measured;
+    }
+    // Un VT confirmado que no cabe va a tocar el techo: el eje crece al confirmarlo, antes de que la curva se recorte.
+    const techo = comparando ? { ...alcance, volume: Math.max(alcance.volume, vtObjetivo ?? -Infinity) } : null;
+    const s = stableBounds(scales[canvas], measured, end, waveWindow, waveStyle, techo);
     scales[canvas] = s;
+    for (const k of s.crecidos ?? []) avisoEscala[k] = end;
+    ultimaEscala = { bounds: s.bounds, alcance, avisos: avisosVigentes(end) };
     return s.bounds;
   }
   function renderPlots(): void {
@@ -295,12 +404,19 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       );
     }
     const peepTot = peepTotMarker(end);
+    const anonimas = sinNombre();
     const anotaciones: WaveMarker[] = ctx.examMode
       ? []
-      : lecturas.filter((l) => l.t >= end - waveWindow && l.t <= end).map((l) => ({ kind: 'lectura', t: l.t, label: l.titulo }));
+      : lecturas
+          .filter((l) => l.t >= end - waveWindow && l.t <= end)
+          .map((l) => ({ kind: 'lectura', t: l.t, label: (anonimas ? lecturaSinNombre(l) : l).titulo }));
+    rotulosPintados = waveAids ? anotaciones.map((m) => m.label) : [];
+    // La línea bajo el equipo depende también de si el caso ya se respondió: se repinta con la curva (cuesta una comparación).
+    renderLectura();
     const markers = waveAids
       ? [...markerCache, ...(peepTot ? [peepTot] : []), ...anotaciones].filter((m) => corte === null || m.t >= corte)
       : [];
+    const cambiosVisibles = patientChanges.map((c) => c.t).filter((t) => corte === null || t >= corte);
     if (view === 'waves')
       drawWave($<HTMLCanvasElement>('#waves-canvas'), ondas, end, peep, vtMl, {
         window: waveWindow,
@@ -311,6 +427,8 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         markers,
         modeChanges,
         bounds: waveBounds('waves', ondas, end, peep, vtMl),
+        scaleRaised: ultimaEscala?.avisos ?? [],
+        patientChanges: cambiosVisibles,
         pmax: fr.settings.pmax,
         triggerDetectionsS: disparos,
         reference: waveAids ? waveReference : null,
@@ -325,6 +443,8 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         markers,
         modeChanges,
         bounds: waveBounds('basic', ondas, end, peep, vtMl),
+        scaleRaised: ultimaEscala?.avisos ?? [],
+        patientChanges: cambiosVisibles,
         pmax: fr.settings.pmax,
         triggerDetectionsS: disparos,
         reference: waveAids ? waveReference : null,
@@ -523,6 +643,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         fixedBounds.basic = null;
         resetScales();
         resetModeChanges();
+        resetPatientChanges();
         resetLecturas();
       } else if (
         prev &&
@@ -576,7 +697,12 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
         for (const c of leidos.changes) modeChanges.push({ t: c.t, label: `Modo ${MODE_LABEL[c.mode]}` });
         if (modeChanges.length > 20) modeChanges = modeChanges.slice(-20);
       }
+      const cambios = patientChangesFromEvents(fr.eventsTail, lastPatientSeq);
+      lastPatientSeq = cambios.lastSeq;
+      for (const t of cambios.changes) patientChanges.push({ t, breathId: null });
       appendSamples(points, fr.samples);
+      resolveTransitionBreaths(patientChanges, points);
+      if (patientChanges.length > 20) patientChanges = patientChanges.slice(-20);
       // Con la traza ya al día se lee cada respiración terminada: la anterior aporta la espiración donde viven los
       // esfuerzos que no dispararon.
       if (nuevas.length) {
@@ -601,7 +727,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
               breaths.slice(Math.max(0, i - 1 - HISTORIAL_LECTURA), Math.max(0, i - 1)),
             ),
           );
-          autoPeepTexto = lecturaAutoPeep(flujoAlFinalDeLaEspiracion(b, points));
+          flujoFinEsp = flujoAlFinalDeLaEspiracion(b, points);
         }
         if (lecturas.length > 60) lecturas = lecturas.slice(-60);
       }
@@ -625,6 +751,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       fixedBounds.basic = null;
       resetScales();
       resetModeChanges();
+      resetPatientChanges();
       resetLecturas();
     },
     clearPoints() {
@@ -639,6 +766,7 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       fixedBounds.basic = null;
       resetScales();
       resetModeChanges();
+      resetPatientChanges();
       resetLecturas();
       dirty = true;
     },
@@ -663,6 +791,12 @@ export function createPlotsView(ctx: AppContext, deps: { teacherVisible: () => b
       loopReference = null;
       put('#loop-reference-label', 'Sin referencia');
       dirty = true;
+    },
+    get lecturaLabels() {
+      return rotulosPintados;
+    },
+    get waveScaleState() {
+      return ultimaEscala;
     },
     get waveRefAt() {
       return waveReference?.length ? waveReference[0]![0] : null;

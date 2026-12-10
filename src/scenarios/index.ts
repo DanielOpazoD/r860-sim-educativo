@@ -77,10 +77,14 @@ export interface ClinicalCase {
   theme: string;
   vignette: string;
   question: string;
-  /** `ajuste`: se resuelve cambiando el ventilador; `diagnostico`: se elige una opción tras inspeccionar. */
-  kind: 'ajuste' | 'diagnostico';
+  /**
+   * `ajuste`: se resuelve cambiando el ventilador. `diagnostico`: se elige una opción tras medir; la respuesta se juzga
+   * cuando lo medido está en regla. `mixto`: primero se nombra el problema (opciones) y después se corrige (criterios);
+   * aprueba sólo con las dos cosas, y la respuesta se juzga en cada comprobación como un criterio más.
+   */
+  kind: 'ajuste' | 'diagnostico' | 'mixto';
   options?: CaseOption[];
-  /** Pista si la respuesta elegida no es la correcta (sólo diagnóstico): qué revisar, sin decir cuál es. */
+  /** Pista si la respuesta elegida no es la correcta (diagnóstico y mixto): qué revisar, sin decir cuál es. */
   answerHint?: string;
   criteria: CaseCriterion[];
   /** Explicación que se revela con la solución. */

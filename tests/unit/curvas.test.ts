@@ -12,6 +12,7 @@ import {
   phaseBaseline,
   nearestSample,
   referenceShift,
+  signalExtent,
   stableBounds,
   sweepCut,
   timeAxisLabels,
@@ -28,7 +29,14 @@ import {
 import { formatNumber } from '../../src/domain/units';
 import type { SessionEvent, VentMode } from '../../src/domain/types';
 import { SCENARIOS, SCENARIO_WAVEFORM_CONTRACTS } from '../../src/scenarios';
-import { modeChangesFromEvents } from '../../src/ui/plotsView';
+import {
+  modeChangesFromEvents,
+  patientChangesFromEvents,
+  resolveTransitionBreaths,
+  withoutTransitionBreaths,
+  type PatientChange,
+} from '../../src/ui/plotsView';
+import { PATIENT_PROFILES, profileState } from '../../src/ui/patientProfiles';
 
 // Lo que se dibuja tiene que decir lo mismo que el número y la alarma, y no cambiar de tamaño bajo el ojo del alumno.
 // Estas pruebas reconstruyen la traza como la interfaz —cuadro a cuadro, con las muestras que publica el motor— en vez
@@ -531,5 +539,137 @@ describe('CUR-06 · un cambio de modo se ve como uno solo: marcado y sin la pasa
   it('confirmar el modo vigente (como para salir del respaldo) no es un cambio', () => {
     const { leidos } = cambiar('AC_VC', 'AC_VC', 6_000);
     expect(leidos.changes).toEqual([]);
+  });
+});
+
+describe('CUR-07 · con la respiración de referencia a la vista, los ejes no se mueven salvo para no recortar', () => {
+  const win = 12;
+  /** Simulador de un escenario sin sus perturbaciones, para cambiarlo a mano en un instante exacto. */
+  function simulador(id: string): Simulator {
+    const e = SCENARIOS.find((s) => s.id === id)!;
+    const base = defaultInit({});
+    return new Simulator(
+      defaultInit({
+        patient: { ...e.patient },
+        effort: { ...e.effort },
+        sensors: { ...e.sensors },
+        settings: { ...base.settings, ...(e.settings ?? {}) },
+        initialV: e.initialV ?? 'equilibrium',
+      }),
+      REFERENCE_PROFILE,
+    );
+  }
+  const fuera = (p: Point, b: Bounds): boolean =>
+    p[1] > b.pressure || p[1] < b.minPressure || Math.abs(p[2]) > b.flow || p[3] > b.volume || p[3] < b.minVolume;
+
+  it('la regla: sin tocar un borde nada se mueve; al tocarlo crece sólo ese eje, en el acto; y no encoge', () => {
+    const antes: Bounds = { pressure: 25, flow: 60, volume: 600, minPressure: -1.25, minVolume: -30 };
+    // Lo que pediría getBounds con la señal de VT 625: el margen de siempre, que hacía la curva nueva más baja.
+    const conMargen: Bounds = { pressure: 30, flow: 80, volume: 800, minPressure: -1.5, minVolume: -40 };
+    const alcance: Bounds = { pressure: 23.9, flow: 55, volume: 590, minPressure: 4.5, minVolume: -2 };
+    let s = stableBounds(null, antes, 20, win, 'sweep');
+    s = stableBounds(s, conMargen, 20.04, win, 'sweep', alcance);
+    expect(s.bounds, 'la señal sube pero cabe: los ejes quedan').toEqual(antes);
+    expect(s.crecidos).toEqual([]);
+    s = stableBounds(s, conMargen, 20.08, win, 'sweep', { ...alcance, flow: 60 });
+    expect(s.bounds, 'el flujo toca su techo: crece él solo, en el mismo cuadro').toEqual({ ...antes, flow: 80 });
+    expect(s.crecidos).toEqual(['flow']);
+    s = stableBounds(s, conMargen, 20.12, win, 'sweep', { ...alcance, minPressure: -3 });
+    expect(s.bounds.minPressure, 'también el suelo: un esfuerzo bajo cero').toBe(-1.5);
+    expect(s.crecidos).toEqual(['pressure']);
+    const chico: Bounds = { pressure: 20, flow: 40, volume: 400, minPressure: -1, minVolume: -20 };
+    for (const t of [30, 36.02, 48.02, 60.02]) s = stableBounds(s, chico, t, win, 'sweep', { ...alcance, flow: 30, volume: 300 });
+    expect(s.bounds, 'congelados no encogen, aunque pasen ventanas enteras').toEqual({ ...antes, flow: 80, minPressure: -1.5 });
+  });
+
+  it('un pico que iba a recortarse hace crecer la escala en el acto, y no antes', () => {
+    // SC-01 con la referencia a la vista desde los 20 s; VT de 500 a 700 sin anticipar el VT: sólo mira la señal.
+    const sim = simulador('SC-01');
+    const pts: Point[] = [];
+    let escala: ScaleState | null = null;
+    const crecimientos: string[] = [];
+    const antesDeTocar: string[] = [];
+    let recortes = 0;
+    while (sim.simTimeMs < 40_000) {
+      if (sim.simTimeMs === 20_000) expect(sim.command({ type: 'confirmSettings', changes: { vt: 0.7 } }).accepted).toBe(true);
+      for (let k = 0; k < 10; k++) sim.step();
+      const fr = sim.frame();
+      appendSamples(pts, fr.samples);
+      const end = fr.simTimeMs / 1000;
+      const vis = visiblePoints(pts, end, win);
+      const medido = getBounds(vis, 5, fr.settings.vt * 1000);
+      const alcance = signalExtent(vis);
+      const previo: Bounds | null = escala === null ? null : (escala as ScaleState).bounds;
+      escala = stableBounds(escala, medido, end, win, 'sweep', fr.simTimeMs >= 20_000 ? alcance : null);
+      if (fr.simTimeMs < 20_000 || !previo) continue;
+      if (vis.some((p) => fuera(p, escala!.bounds))) recortes++;
+      for (const k of escala.crecidos ?? []) {
+        crecimientos.push(`${k}@${end.toFixed(2)}`);
+        const tocaba =
+          k === 'pressure'
+            ? alcance.pressure >= previo.pressure || alcance.minPressure <= previo.minPressure
+            : k === 'flow'
+              ? alcance.flow >= previo.flow
+              : alcance.volume >= previo.volume || alcance.minVolume <= previo.minVolume;
+        if (!tocaba) antesDeTocar.push(`${k}@${end.toFixed(2)}`);
+      }
+      const crecio = (['pressure', 'flow', 'volume'] as const).some((k) => escala!.bounds[k] !== previo[k]);
+      if (crecio && !escala.crecidos?.length) antesDeTocar.push(`sin aviso @${end.toFixed(2)}`);
+    }
+    expect(recortes, 'ningún cuadro recorta la señal').toBe(0);
+    expect(
+      crecimientos.some((c) => c.startsWith('volume')),
+      crecimientos.join(' · '),
+    ).toBe(true);
+    expect(antesDeTocar, 'un eje crece sólo cuando la señal toca su borde').toEqual([]);
+  });
+
+  it('la respiración de transición de un cambio de paciente no hace crecer la escala', () => {
+    // «Restrictivo» al empezar la espiración (29,06 s): el pulmón lleno con la compliance de antes se vacía con la de
+    // ahora, y el flujo espiratorio de esa respiración llega a ≈ 109 L/min (82 en las siguientes).
+    const perfil = profileState(PATIENT_PROFILES.find((p) => p.id === 'stiff')!);
+    const recorrer = (descartar: boolean) => {
+      const sim = simulador('SC-01');
+      const pts: Point[] = [];
+      const cambios: PatientChange[] = [];
+      let leidos = 0,
+        escala: ScaleState | null = null,
+        maxFlujo = 0;
+      while (sim.simTimeMs < 45_000) {
+        if (sim.simTimeMs === 29_060) {
+          sim.command({ type: 'setPatient', params: { ...perfil.patient }, replace: true }, 'instructor');
+          sim.command({ type: 'setEffort', params: { ...perfil.effort }, replace: true }, 'instructor');
+        }
+        for (let k = 0; k < 5; k++) sim.step();
+        const fr = sim.frame();
+        const nuevos = patientChangesFromEvents(fr.eventsTail, leidos);
+        leidos = nuevos.lastSeq;
+        cambios.push(...nuevos.changes.map((t) => ({ t, breathId: null })));
+        appendSamples(pts, fr.samples);
+        resolveTransitionBreaths(cambios, pts);
+        const end = fr.simTimeMs / 1000;
+        const vis = visiblePoints(pts, end, win);
+        escala = stableBounds(escala, getBounds(descartar ? withoutTransitionBreaths(vis, cambios) : vis, 5, 500), end, win, 'sweep');
+        if (fr.simTimeMs >= 29_060) maxFlujo = Math.max(maxFlujo, escala.bounds.flow);
+      }
+      return { sim, cambios, maxFlujo };
+    };
+    const control = recorrer(false);
+    expect(control.maxFlujo, 'control: la transición lleva el eje a ±160').toBe(160);
+    const { sim, cambios, maxFlujo } = recorrer(true);
+    expect(cambios.map((c) => c.t)).toEqual([29.06]);
+    const enCurso = sim.breaths.find((b) => b.startSimTimeMs <= 29_060 && b.endSimTimeMs > 29_060)!;
+    expect(cambios[0]!.breathId, 'la transición es la respiración en curso al cambiar').toBe(Number(enCurso.breathId.slice(1)));
+    expect(maxFlujo, 'sin la transición, el flujo del paciente nuevo cabe en ±100').toBe(100);
+    // Las perturbaciones programadas de un escenario (el anfitrión las aplica con el actor `scenario`: SC-09 obstruye a
+    // los 12 s) no son un cambio de paciente: son la lección, y su primera respiración cuenta para la escala.
+    const otro = simulador('SC-01');
+    otro.run(5_000);
+    otro.command({ type: 'setPatient', params: { rInsp: 400 } }, 'scenario');
+    otro.run(5_000);
+    otro.command({ type: 'setPatient', params: { rInsp: 10 } }, 'instructor');
+    otro.command({ type: 'setEffort', params: { amplitude: 3 } }, 'instructor');
+    otro.run(1_000);
+    expect(patientChangesFromEvents(otro.frame().eventsTail, 0).changes).toEqual([10]);
   });
 });

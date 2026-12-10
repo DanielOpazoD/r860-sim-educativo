@@ -92,6 +92,8 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
       fx.cases.showSolution();
       if (ctx.lesson.flags.caseSolutionSeen === true) learn('case');
     },
+    // Los valores de la mecánica del paciente, tapados durante el caso: cuenta como ayuda, como «Ver solución».
+    showValues: () => fx.cases.showValues(),
     restartCase: () => instructor.loadScenario(ctx.scenario.id),
     palette: () => fx.openPalette(),
     home: () => {
