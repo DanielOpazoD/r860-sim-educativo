@@ -21,8 +21,8 @@ import { TISSUE_PRESETS, TUBE_PRESETS } from '../domain/mechanicsPresets';
 import type { PlotsView } from './plotsView';
 import type { QuickEditor } from './quickEditor';
 import { createSideFlyouts, type SideFlyouts } from './sideFlyouts';
-import { mecanicaOculta } from './caseEvaluation';
-import { savePrefs } from './prefs';
+import { mecanicaOculta, pesPlAlAbrir } from './caseEvaluation';
+import { loadPrefs, savePrefs } from './prefs';
 import { isMobile } from './labels';
 import { DEFAULT_EXP_BRANCH_R_CMH2O_S_L } from '../engine/controller';
 
@@ -295,6 +295,10 @@ export function createInstructorPanel(
     eventUndo.length = 0;
     deps.metrics.resetLog();
     deps.plots.reset();
+    // CC-09 se lee en la curva Pes/PL: se enciende sin guardarse; otro escenario vuelve a la elegida.
+    const pesPl = pesPlAlAbrir(sc.clinical, ctx.fixtureId ? deps.plots.pesPl : loadPrefs().pesPlCurve);
+    deps.plots.setPesPl(pesPl);
+    $<HTMLInputElement>('#pes-pl-curve').checked = pesPl;
     if (ctx.frozen) ctx.toggleFreeze();
     $('#monitor').classList.add('loading');
     ctx.client.loadScenario(sc, false, carga?.seed); // la lección se reinicia al llegar el primer cuadro de la sesión nueva

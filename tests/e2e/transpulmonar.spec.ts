@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { open } from './helpers';
+import { open, showPanel } from './helpers';
 
 // PLU-E2E · presión transpulmonar en la interfaz: tres filas de la tabla de mediciones rotuladas como del modelo
 // («esofágica simulada») y una curva Pes/PL apagada por omisión, que se enciende en «Personalizar vista».
@@ -58,4 +58,32 @@ test('PLU-E2E-02 · la curva Pes/PL está apagada por omisión y se recuerda al 
   expect(await page.evaluate(() => window.__ventila.pesPl)).toBe(true);
   await page.click('#wave-options-button');
   await expect(page.locator('#pes-pl-curve')).toBeChecked();
+});
+
+test('PLU-E2E-03 · CC-09 abre con la curva Pes/PL encendida, sin guardarla, y los bloqueos dan la PL que juzga el caso', async ({
+  page,
+}, info) => {
+  await open(page, { scenario: 'CC-09', speed: 4, instructor: 0 });
+  // El caso se lee en la curva: encendida al abrirlo, aunque la preferencia guardada no la pida.
+  expect(await page.evaluate(() => window.__ventila.pesPl)).toBe(true);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ventila.prefs') ?? '{}').pesPlCurve)).toBeUndefined();
+  await page.click('#wave-options-button');
+  await expect(page.locator('#pes-pl-curve')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => (window.__ventila.frame?.simTimeMs ?? 0) > 20_000, null, { timeout: 30_000 });
+  await bloqueo(page, 'expiratory', 'expHold');
+  await bloqueo(page, 'inspiratory', 'inspHold');
+  await page.locator('#waves-canvas').screenshot({ path: info.outputPath('cc09-curva-pes-pl.png') });
+  await page.click('[data-view="data"]');
+  const fila = (k: string) => page.locator(`#view-data tr[data-row="${k}"]`);
+  // Pplat ≈ 32 con la PL de meseta < 20 y la teleespiratoria negativa (CAS-09: 32,4; 18,2; −3,2).
+  await expect(fila('pplat')).toContainText(/Pplat\s*3[12]\D/);
+  await expect(fila('plPlat')).toContainText(/1[78]\.\d/);
+  await expect(fila('plEe')).toContainText(/[−-]3\.\d/);
+  await page.screenshot({ path: info.outputPath('cc09-tabla-pl.png') });
+  // Otro escenario vuelve a la curva elegida (apagada): el caso no la guardó.
+  await showPanel(page, 'patient');
+  await page.locator('#case-lock-note [data-action="freeExplore"]').click();
+  await expect(page.locator('#scenario-name')).toHaveText('Banco lineal pasivo');
+  expect(await page.evaluate(() => window.__ventila.pesPl)).toBe(false);
 });
