@@ -262,6 +262,7 @@ export function validatePatientParams(p: {
   rExp: number;
   r2: number;
   p0: number;
+  pesOffsetCmH2O?: number;
   rExpValve?: number;
   expValveOpenMs?: number;
   pressureLoopGain?: number;
@@ -380,6 +381,7 @@ export function validatePatientParams(p: {
       }
     }
   }
+  if (p.pesOffsetCmH2O !== undefined && (p.pesOffsetCmH2O < -10 || p.pesOffsetCmH2O > 25)) r.push('Pes de reposo fuera de −10–25 cmH₂O');
   if (p.circulation !== undefined) {
     const c = p.circulation;
     const RANGOS = {

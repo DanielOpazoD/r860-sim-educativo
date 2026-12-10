@@ -41,6 +41,24 @@ export const CASE_TESTS: Record<string, CaseTest> = {
   expHold: (c) => bloqueo(c, 'expHold') !== null,
   /** VT programado ≤ p.mlPerKg × p.pbw (mL). */
   vtMaxPerKg: (c, p) => c.frame.settings.vt * 1000 <= p.mlPerKg! * p.pbw! + 1e-6,
+  /** VT programado entre p.min y p.max mL/kg de p.pbw: ni de más ni por debajo de lo protector (CC-09). */
+  vtRangePerKg: (c, p) => {
+    const ml = c.frame.settings.vt * 1000;
+    return ml >= p.min! * p.pbw! - 1e-6 && ml <= p.max! * p.pbw! + 1e-6;
+  },
+  /**
+   * PL teleespiratoria del último bloqueo espiratorio válido tras el último ajuste ≥ p.min. Es del modelo (esofágica
+   * simulada, PEEPtot − Pes,ee): el ventilador no la mide. Sin valor publicado (músculo activo, pared fuera del modelo), no.
+   */
+  plEeMin: (c, p) => {
+    const v = bloqueo(c, 'expHold')?.values.plEe?.value;
+    return typeof v === 'number' && v >= p.min!;
+  },
+  /** PL de meseta por cociente de elastancias del último bloqueo inspiratorio válido tras el último ajuste ≤ p.max. */
+  plPlatMax: (c, p) => {
+    const v = bloqueo(c, 'inspHold')?.values.plPlat?.value;
+    return typeof v === 'number' && v <= p.max!;
+  },
   /**
    * VT espirado medio del último minuto ≥ p.mlPerKg × p.pbw (mL): el soporte no se quedó corto. Se juzga la media de la
    * misma ventana que la sincronía, no la última respiración: con un esfuerzo variable el VTe salta ±50 mL entre ciclos.
@@ -213,6 +231,15 @@ export function diagnosticoPendiente(spec: ClinicalCase | undefined, flags: Band
 export function mecanicaOculta(examMode: boolean, spec: ClinicalCase | undefined, flags: Banderas): boolean {
   if (examMode) return true;
   return !!spec && !resuelto(flags) && !solucionVista(flags) && flags.caseValuesShown !== true;
+}
+
+/**
+ * Curva Pes/PL al abrir un escenario: la que el alumno eligió en «Personalizar vista» (`preferida`, apagada si falta), o
+ * encendida si el caso se lee en ella (CC-09). El caso no la guarda como preferencia: al cargar otro escenario vuelve a la
+ * elegida. Encenderla no regala nada: es una curva rotulada como del modelo y las cifras que juzga el caso piden bloqueos.
+ */
+export function pesPlAlAbrir(spec: ClinicalCase | undefined, preferida: boolean | undefined): boolean {
+  return spec?.pesPlCurve === true || preferida === true;
 }
 
 /**

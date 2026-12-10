@@ -13,7 +13,7 @@ import type { ControllerEvent, HoldKind, HoldOutcome } from './controllerTypes';
 import type { VcController } from './controller';
 import { msToS, sToMs } from '../domain/units';
 import { guardFiniteness } from './metrics';
-import { esophagealPressure, MAX_PES_PAW_RATIO } from './patient';
+import { esophagealPressure, MAX_PES_PAW_RATIO, PES_OFFSET_CMH2O } from './patient';
 
 export { MAX_PES_PAW_RATIO };
 
@@ -111,6 +111,8 @@ export class ProcedureManager {
     private readonly chestWallL: () => number | null = () => null,
     /** true si la pared queda fuera del modelo para la mecánica vigente (Crs/Ccw ≥ 0,9): la PL no se publica. */
     private readonly paredFuera: () => boolean = () => false,
+    /** Pes de reposo del paciente (cmH₂O), la del canal continuo: por omisión la del adulto. */
+    private readonly pesOffset: () => number = () => PES_OFFSET_CMH2O,
   ) {}
 
   private nextId(): string {
@@ -406,7 +408,7 @@ export class ProcedureManager {
    */
   private pesAt(vAbsL: number, pmus: number): number | null {
     const ccw = this.chestWallL();
-    return ccw === null || !(ccw > 0) ? null : esophagealPressure(vAbsL, ccw, pmus);
+    return ccw === null || !(ccw > 0) ? null : esophagealPressure(vAbsL, ccw, pmus, this.pesOffset());
   }
 
   /** Por qué no se publica la PL de una oclusión, o null si se puede. */

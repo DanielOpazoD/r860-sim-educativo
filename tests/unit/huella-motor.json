@@ -1,5 +1,5 @@
 {
-  "motor": "0.9.2",
+  "motor": "0.9.3",
   "escenarios": {
     "SC-01": {
       "hash": "cc699774c2dbafd5",
@@ -160,6 +160,11 @@
       "hash": "2f492a1995836d12",
       "gas": "3130ac720c1c04d9",
       "respiraciones": 5
+    },
+    "CC-09": {
+      "hash": "f1ef0eae6c819dba",
+      "gas": "99fca8673bec0650",
+      "respiraciones": 10
     }
   }
 }
