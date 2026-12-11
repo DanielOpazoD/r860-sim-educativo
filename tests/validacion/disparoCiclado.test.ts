@@ -9,9 +9,9 @@ import { asincronia, disparoYPresurizacion, escenario, informe, media, veredicto
 // --- banco de pulmón activo (Tassaux 2002, Garnier 2015) --------------------------------------------------------------
 
 /**
- * Protocolo de Tassaux 2002 (C25): soporte 10, 15, 20 y 25 cmH₂O sobre PEEP 5, esfuerzos de 5 a 25 cmH₂O con 1 s de
- * inspiración, en el pulmón normal del simulador (SC-01: C 50 mL/cmH₂O, R 10). La forma del esfuerzo (medio seno de 1 s)
- * y la frecuencia (15/min) son P: el resumen no las da. Presurización en la más rápida (rampa 0), como en los bancos; el
+ * Protocolo de Tassaux 2002 (C25): soporte 10, 15, 20 y 25 cmH₂O, esfuerzos de 5 a 25 cmH₂O con 1 s de inspiración, en
+ * el pulmón normal del simulador (SC-01: C 50 mL/cmH₂O, R 10). La PEEP (5), la forma del esfuerzo (medio seno de 1 s) y
+ * la frecuencia (15/min) son P: el resumen no las da. Presurización en la más rápida (rampa 0), como en los bancos; el
  * disparo por flujo y el flujo de base, los del equipo por omisión.
  */
 const SOPORTES = [10, 15, 20, 25] as const;
@@ -35,9 +35,16 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
 
   // Garnier 2015 (C24): retardo inspiratorio en PSV invasiva entre 75 y 149 ms en 13 ventiladores de UCI recientes
   // (ASL 5000). La definición (inicio del esfuerzo → Pva de vuelta a PEEP) y las condiciones son las del banco de
-  // Tassaux, no las suyas, que el resumen no da: P. El modelo es más rápido que el más rápido de los trece.
+  // Tassaux, no las suyas, que el resumen no da: P. El modelo es más rápido que el más rápido de los trece. No es una
+  // magnitud independiente: el lazo de presión y el disparo se calibraron con el retardo del banco de Thille 2009 (C04).
   it('VAL-01 · el banco mide el retardo en las 20 condiciones (validez de la comparación de abajo)', () => {
     for (const m of medidas) expect(m.retardoMs).toBeGreaterThan(0);
+  });
+  // Guarda de la cifra de hoy (61,6 ms): el `it.fails` de abajo sólo dice «fuera del rango», y seguiría fallando con
+  // 20 o con 230 ms; ésta delata la deriva en los dos sentidos.
+  it('VAL-01 · guarda: retardo medio entre 50 y 75 ms', () => {
+    expect(retardo).toBeGreaterThanOrEqual(50);
+    expect(retardo).toBeLessThan(75);
   });
   it.fails('VAL-01 · retardo inspiratorio en soporte dentro del rango de 13 ventiladores de UCI (75–149 ms)', () => {
     informe('VAL-01', {
@@ -50,7 +57,9 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
   });
 
   // Tassaux 2002 (C25): a los 300 ms la presurización llega al 75 % del ideal con el Evita 4 y el Servo 300, al 35 % con
-  // el Galileo; a los 500 ms, al 85 % y al 50 %. Tolerancia: el rango de los tres equipos de UCI.
+  // el Galileo; a los 500 ms, al 85 % y al 50 %. Tolerancia: el rango de los tres equipos de UCI. Tampoco independiente
+  // del todo: la ganancia del lazo se ajustó con el PTP de 0,3 s del banco de Thille 2009 (C04), y esto es ese PTP
+  // dividido por PS·0,3 s.
   it('VAL-02 · presurización a 300 y 500 ms dentro del rango de los equipos de UCI (35–75 % y 50–85 % del ideal)', () => {
     informe('VAL-02', { ptp300, ptp500 });
     expect(ptp300).toBeGreaterThanOrEqual(0.35);
@@ -80,7 +89,11 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
     expect(res.every((x) => x < 0)).toBe(true);
   });
   // Fuera: con la τ inspiratoria del perfil obstructivo (0,9 s) el soporte cicla con el esfuerzo o antes en 17 de las 20
-  // condiciones; sólo es tardío con soporte alto y esfuerzo débil.
+  // condiciones; sólo es tardío con soporte alto y esfuerzo débil. La guarda acota la cifra de hoy (−0,08 s).
+  it('VAL-03 · guarda: en el obstructivo el retraso medio está entre −0,15 y 0 s', () => {
+    expect(resumen.obstructivo).toBeGreaterThan(-0.15);
+    expect(resumen.obstructivo).toBeLessThan(0);
+  });
   it.fails('VAL-03 · ciclado tardío en el obstructivo: de media y en la mayoría de las condiciones', () => {
     expect(resumen.obstructivo).toBeGreaterThan(0);
     expect(resumen.obsTardios).toBeGreaterThan(resumen.n / 2);
@@ -89,7 +102,10 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
 
 // --- pacientes EPOC en soporte (Tassaux 2005, Chiumello 2007) -------------------------------------------------------
 
-/** La EPOC en soporte del simulador (CC-08: C 60, Rinsp 15, Rexp 25, tubo 7,5, Pmus 7 a 22/min, Ti neural 0,8 s). */
+/**
+ * La EPOC en soporte del simulador (CC-08: C 60, Rinsp 15, Rexp 25, tubo 7,5, Pmus 7 a 22/min, Ti neural 0,8 s). El caso
+ * se diseñó con Tassaux 2005 como referencia (docs/08: «1,26 → 0,25 s»): VAL-04…07 no son del todo independientes.
+ */
 function epoc(ps: number, ets: number): Condiciones {
   const e = escenario('CC-08');
   return { patient: e.patient, effort: e.effort, settings: { ...e.settings, psupport: ps, expTriggerPct: ets } };
@@ -140,7 +156,8 @@ describe('VAL · ciclado en la EPOC (Tassaux 2005)', () => {
 
 describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
   // Chiumello 2007 (C27): trece EPOC, ciclaje al 5 y al 40 % con soporte 5 y 15. Retraso = fin del flujo inspiratorio −
-  // mínimo de la Pes; PEEPi dinámica. Media ± DE del resumen. PEEP externa 5, la del caso (el estudio usó 0 y 6: P).
+  // mínimo de la Pes; PEEPi dinámica. Media ± DE del resumen. PEEP externa 5, la del caso: el estudio cruzó PEEP 0 y 6 y
+  // el resumen no separa las cifras por PEEP (P).
   const PUB = {
     retraso: { 5: [0.4, 0.2, 0.29, 0.16], 15: [0.93, 0.5, 0.52, 0.25] },
     peepi: { 5: [3.9, 1.8, 3.1, 2.1], 15: [2.4, 2.0, 1.7, 1.4] },
@@ -164,11 +181,10 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
 
   // El modelo queda dentro de ±2 DE en las cuatro condiciones, pero con soporte 15 la PEEPi SUBE al pasar del 5 al
   // 40 %, al revés que en los pacientes: con el 5 % la mitad de los esfuerzos no dispara, la frecuencia de máquina cae
-  // y los que disparan llegan tras una espiración larga. Se deja como fallo conocido con la cifra medida.
-  it('VAL-09 · el banco mide la PEEPi dinámica en las cuatro condiciones (validez de la comparación de abajo)', () => {
-    for (const ps of [5, 15] as const) for (const x of m[ps]) expect(Number.isFinite(x.peepiDin)).toBe(true);
-  });
-  it.fails('VAL-09 · PEEP intrínseca dinámica: baja al pasar del 5 al 40 % con soporte 5 y con soporte 15', () => {
+  // y los que disparan llegan tras una espiración larga. Lo que está dentro va en un `it`; el sentido con soporte 15,
+  // en un `it.fails` con una guarda de la cifra de hoy (+0,58 cmH₂O).
+  const subidaPs15 = m[15][1].peepiDin - m[15][0].peepiDin;
+  it('VAL-09 · PEEPi dinámica dentro de ±2 DE en las cuatro condiciones, y baja del 5 al 40 % con soporte 5', () => {
     for (const ps of [5, 15] as const) {
       const [m5, s5, m40, s40] = PUB.peepi[ps];
       const a = veredictoDE(m[ps][0].peepiDin, m5, s5),
@@ -183,6 +199,13 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
       expect(Math.abs(a.z), `PS ${ps}, 5 %`).toBeLessThanOrEqual(2);
       expect(Math.abs(b.z), `PS ${ps}, 40 %`).toBeLessThanOrEqual(2);
     }
-    for (const ps of [5, 15] as const) expect(m[ps][1].peepiDin, `PS ${ps}`).toBeLessThan(m[ps][0].peepiDin);
+    expect(m[5][1].peepiDin).toBeLessThan(m[5][0].peepiDin);
+  });
+  it('VAL-09 · guarda: con soporte 15 la PEEPi dinámica sube entre 0,2 y 1 cmH₂O del 5 al 40 %', () => {
+    expect(subidaPs15).toBeGreaterThan(0.2);
+    expect(subidaPs15).toBeLessThan(1);
+  });
+  it.fails('VAL-09 · con soporte 15 la PEEPi dinámica baja al pasar del 5 al 40 %, como en los pacientes', () => {
+    expect(subidaPs15).toBeLessThan(0);
   });
 });
