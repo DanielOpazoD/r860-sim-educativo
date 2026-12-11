@@ -882,49 +882,101 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     for (const b of k.sim.breaths.filter((x) => x.startSimTimeMs > k.sim.simTimeMs - 60_000)) r[b.type] = (r[b.type] ?? 0) + 1;
     return r;
   };
+  const ok = (k: Caso, id: string) => k.resultado().criteria.find((c) => c.id === id)!.ok;
+  /** Desde el respaldo (100 s después del calentamiento), confirmar CPAP/PS con estos cambios. */
+  const desdeRespaldo = (cambios: Partial<VcSettings>) => {
+    const k = caso('CC-11');
+    k.correr(100_000);
+    expect(k.sim.controller.respaldoActivo).toBe('apnea');
+    k.ajustar({ mode: 'CPAP_PS', ...cambios });
+    return k;
+  };
   it('como en la viñeta: con soporte 16, VT ≈ 10 mL/kg, la PaCO₂ cae, el impulso se apaga y salta el respaldo por apnea', () => {
     const k = caso('CC-11');
     const vt = k.sim.breaths.reduce((a, b) => a + b.vtExp, 0) / k.sim.breaths.length;
     expect((vt * 1000) / pbw175).toBeGreaterThan(9);
     expect((vt * 1000) / pbw175).toBeLessThan(11);
-    const s = seguir(k, 70_000);
-    expect(s.paMin).toBeLessThan(25); // el desarrollo: ≈ 22
+    const s = seguir(k, 100_000);
+    expect(s.paMin).toBeGreaterThan(29); // el desarrollo: ≈ 31
+    expect(s.paMin).toBeLessThan(33);
     expect(s.fMin).toBe(0); // bajo el umbral apneico: la Pmus queda plana
     expect(k.sim.controller.respaldoActivo).toBe('apnea');
-    expect(s.respaldoS! + 20).toBeGreaterThan(50);
-    expect(s.respaldoS! + 20).toBeLessThan(75);
-    // En el respaldo la PaCO₂ vuelve a ≈ 40 y los esfuerzos (≈ 5–6 cmH₂O) disparan respiraciones asistidas.
+    expect(s.respaldoS! + 20).toBeGreaterThan(70); // ≈ 1,5 min desde el inicio
+    expect(s.respaldoS! + 20).toBeLessThan(100);
+    // En el respaldo la PaCO₂ vuelve a ≈ 39 y los esfuerzos (≈ 5 cmH₂O) disparan respiraciones asistidas.
     k.correr(150_000);
-    expect(k.sim.gas.paco2).toBeGreaterThan(37);
-    expect(k.sim.gas.paco2).toBeLessThan(44);
-    expect(k.sim.effort.chemoFactor * 6).toBeGreaterThan(4);
-    expect(k.sim.effort.chemoFactor * 6).toBeLessThan(7.5);
+    expect(k.sim.gas.paco2).toBeGreaterThan(36);
+    expect(k.sim.gas.paco2).toBeLessThan(43);
+    expect(k.sim.effort.chemoFactor * 6).toBeGreaterThan(3);
+    expect(k.sim.effort.chemoFactor * 6).toBeLessThan(7);
     expect(tipos(k).assisted).toBeGreaterThan(12);
     expect(k.resultado().passed).toBe(false);
   });
-  it('desde el respaldo: volver a CPAP/PS con 16 lo repite; con 14 faltan esfuerzos; con 12 o menos respira sin pausas', () => {
-    const desde = (psupport: number) => {
-      const k = caso('CC-11');
-      k.correr(100_000);
-      k.ajustar({ mode: 'CPAP_PS', psupport });
-      return { k, s: seguir(k, 180_000) };
+  it('la PaCO₂ parte de la habitual, no de un equilibrio con el esfuerzo fijo, y el receptor la ve con retardo', () => {
+    const k = new Caso(findScenario('CC-11')!); // ya corrió 20 s
+    expect(k.sim.gas.fijandoEquilibrio).toBe(false);
+    const sim = simular(findScenario('CC-11')!);
+    expect(sim.gas.paco2).toBe(40);
+    sim.run(5_000);
+    expect(sim.gas.paco2).toBeGreaterThan(39); // antes: ≈ 22,5, el equilibrio de PS 16 con la Pmus programada
+    expect(sim.effort.chemoPaco2!).toBeCloseTo(40, 1);
+  });
+  it('desde el respaldo: volver a CPAP/PS con 16 lo repite; con 14 o 15 oscila; con 13 o menos respira sin pausas', () => {
+    const d16 = desdeRespaldo({ psupport: 16 });
+    const s16 = seguir(d16, 180_000);
+    expect(s16.respaldoS).not.toBeNull();
+    expect(s16.respaldoS!).toBeLessThan(120); // el desarrollo: ≈ 1,5 min
+    for (const ps of [14, 15]) {
+      const d = desdeRespaldo({ psupport: ps });
+      const s = seguir(d, 300_000);
+      expect(s.fMin, `PS ${ps}`).toBeLessThan(0.1); // en los valles del vaivén el impulso casi se apaga
+    }
+    for (const ps of [13, 12, 8]) {
+      const d = desdeRespaldo({ psupport: ps });
+      const s = seguir(d, 300_000);
+      expect(s.respaldoS, `PS ${ps}`).toBeNull();
+      expect(d.resultado().passed, `PS ${ps}`).toBe(true);
+    }
+  });
+  it('el vaivén no aprueba: con 14 o 15, ni a 1 min ni a 3 ni en ningún momento de 10 min; con 8 aprueba a los 3 min', () => {
+    // Revisión física: con un minuto, PS 14 aprobaba 81 de 180 comprobaciones y PS 15 38, las dos ya a los 65 s.
+    for (const ps of [14, 15]) {
+      const k = desdeRespaldo({ psupport: ps });
+      k.correr(65_000);
+      expect(k.resultado().passed, `PS ${ps} a 1 min`).toBe(false);
+      k.correr(120_000);
+      expect(k.resultado().passed, `PS ${ps} a 3 min`).toBe(false);
+      for (let i = 0; i < 84; i++) {
+        k.correr(5_000);
+        expect(k.resultado().passed, `PS ${ps} a ${(k.sim.simTimeMs - k.settingsChangeMs) / 1000} s`).toBe(false);
+      }
+    }
+    const bien = desdeRespaldo({ psupport: 8 });
+    bien.correr(65_000);
+    expect(bien.resultado().passed).toBe(false); // aún no hay 3 min que juzgar
+    bien.correr(130_000);
+    expect(bien.resultado().passed).toBe(true);
+  });
+  it('un disparo sensible no aprueba: con 1 L/min el latido dispara sin esfuerzo, también con soporte 8', () => {
+    // Revisión física: con PS 16 y 1 L/min el impulso se apagaba, el latido disparaba ≈ 15/min y el caso aprobaba.
+    const comprobar = (k: Caso) => {
+      for (const t of [185_000, 120_000, 300_000]) {
+        k.correr(t);
+        const r = k.resultado();
+        expect(r.passed).toBe(false);
+        expect(ok(k, 'esfuerzo')).toBe(false);
+      }
     };
-    const d16 = desde(16);
-    expect(d16.s.respaldoS).not.toBeNull();
-    expect(d16.s.respaldoS!).toBeLessThan(120); // el desarrollo: ≈ 1,5 min
-    const d14 = desde(14);
-    expect(d14.s.fMin).toBeLessThan(0.1); // en los valles del vaivén el impulso casi se apaga
-    let pierde = false;
-    for (let i = 0; i < 4 && !pierde; i++) {
-      d14.k.correr(30_000);
-      pierde = d14.k.resultado().criteria.find((c) => c.id === 'disparo')!.ok === false;
-    }
-    expect(pierde).toBe(true);
-    for (const ps of [12, 8]) {
-      const d = desde(ps);
-      expect(d.s.respaldoS, `PS ${ps}`).toBeNull();
-      expect(d.k.resultado().passed, `PS ${ps}`).toBe(true);
-    }
+    const alEmpezar = caso('CC-11');
+    alEmpezar.ajustar({ flowTrigger: 1 / 60 });
+    comprobar(alEmpezar);
+    expect(alEmpezar.sim.effort.chemoFactor).toBe(0);
+    expect(ok(alEmpezar, 'disparo')).toBe(false);
+    const respaldo16 = desdeRespaldo({ psupport: 16, flowTrigger: 1 / 60 });
+    comprobar(respaldo16);
+    expect(ok(respaldo16, 'disparo')).toBe(false);
+    // Con soporte 8 hay esfuerzos, pero el latido dispara 0,16 s antes de cada uno: tampoco los pide el paciente.
+    comprobar(desdeRespaldo({ psupport: 8, flowTrigger: 1 / 60 }));
   });
   it('con soporte 8, cinco minutos después: PaCO₂ ≈ 40, Pmus ≈ 6 cmH₂O y VT ≈ 6,5 mL/kg', () => {
     const k = caso('CC-11');
@@ -945,6 +997,8 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
   });
   it('bajar el soporte no saca del respaldo: hay que confirmar el modo; ni la frecuencia mínima ni quedarse en él resuelven', () => {
     const k = caso('CC-11');
+    k.correr(100_000);
+    expect(k.sim.controller.respaldoActivo).toBe('apnea');
     k.ajustar({ psupport: 8 });
     k.correr(185_000);
     expect(k.sim.controller.respaldoActivo).toBe('apnea');
@@ -955,6 +1009,58 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     m.ajustar({ minRate: 16, backupPinsp: 10, backupTinspS: 1 });
     m.correr(180_000);
     expect(m.resultado().passed).toBe(false);
+  });
+  describe('cada condición de los criterios cuenta por sí sola', () => {
+    // Un estado que aprueba (soporte 8, en CPAP/PS desde hace 3 min) y una sola condición rota cada vez.
+    const base = desdeRespaldo({ psupport: 8 });
+    base.correr(200_000);
+    const f0 = base.sim.frame();
+    const juzgar = (frame: typeof f0) =>
+      Object.fromEntries(
+        evaluateCase(
+          base.sc.clinical!,
+          { frame, scenarioId: 'CC-11', lessonStartMs: 0, patientChangeMs: -1, settingsChangeMs: base.settingsChangeMs, flags: {} },
+          'sobreasistencia',
+        ).criteria.map((c) => [c.id, c.ok]),
+      );
+    const tramo = f0.trends.filter((t) => t.tMs > f0.simTimeMs - 180_000);
+    const conTrends = (cambiar: (t: (typeof tramo)[number], i: number) => (typeof tramo)[number]) => ({
+      ...f0,
+      trends: f0.trends.map((t) => (tramo.includes(t) ? cambiar(t, tramo.indexOf(t)) : t)),
+    });
+    it('el estado de partida aprueba los tres', () => {
+      expect(juzgar(f0)).toEqual({ soporte: true, disparo: true, esfuerzo: true });
+    });
+    it('respaldo activo ahora: falla «soporte»', () => {
+      expect(juzgar({ ...f0, live: { ...f0.live, respaldo: 'apnea' } }).soporte).toBe(false);
+    });
+    it('otro modo: falla «soporte»', () => {
+      expect(juzgar({ ...f0, settings: { ...f0.settings, mode: 'AC_PC' } }).soporte).toBe(false);
+    });
+    it('una respiración asistida (del respaldo) en la ventana: falla «soporte»', () => {
+      const r = juzgar(conTrends((t, i) => (i === 3 ? { ...t, type: 'assisted' } : t)));
+      expect(r.soporte).toBe(false);
+      expect(r.esfuerzo).toBe(true);
+    });
+    it('una obligatoria en la ventana: falla «soporte»', () => {
+      expect(juzgar(conTrends((t, i) => (i === 3 ? { ...t, type: 'backup' } : t))).soporte).toBe(false);
+    });
+    it('una respiración sin esfuerzo (autodisparo): falla «esfuerzo» y no «disparo»', () => {
+      const r = juzgar(conTrends((t, i) => (i === 3 ? { ...t, pmusAlDisparo: 0.3 } : t)));
+      expect(r.esfuerzo).toBe(false);
+      expect(r.disparo).toBe(true);
+      expect(r.soporte).toBe(true);
+    });
+    it('todas sin esfuerzo: fallan «disparo» y «esfuerzo» aunque el equipo las llame espontáneas', () => {
+      const r = juzgar(conTrends((t) => ({ ...t, pmusAlDisparo: 0 })));
+      expect(r.disparo).toBe(false);
+      expect(r.esfuerzo).toBe(false);
+      expect(r.soporte).toBe(true);
+    });
+    it('faltan esfuerzos (un 10 % sin respiración): falla «disparo»', () => {
+      const quitar = new Set(tramo.filter((_, i) => i % 10 === 0));
+      expect(juzgar({ ...f0, trends: f0.trends.filter((t) => !quitar.has(t)) }).disparo).toBe(false);
+    });
   });
 });
 

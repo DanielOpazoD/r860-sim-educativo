@@ -125,6 +125,12 @@ export interface TrendPoint {
   type: string;
   /** Tiempo inspiratorio mecánico de la respiración (s): con el Ti neural del modelo mide el ciclado tardío o precoz. */
   tInspS: number;
+  /**
+   * Verdad del modelo (docente, no del equipo): Pmus máxima del músculo entre 0,5 s antes y 0,15 s después del inicio
+   * de la respiración, la ventana con que la lectura en vivo decide si un disparo tuvo esfuerzo. Con menos de 0,5 cmH₂O
+   * la respiración no la pidió el paciente aunque el equipo la llame espontánea o asistida (autodisparo).
+   */
+  pmusAlDisparo: number;
 }
 
 export interface EngineFrame {
@@ -414,6 +420,7 @@ export class Simulator {
           cstatHold: this.procedures.last.inspHold?.values.cstat?.value ?? null,
           type: ev.record.type,
           tInspS: ev.record.tInspS,
+          pmusAlDisparo: this.ring.maxPmus(ev.record.startSimTimeMs - 500, ev.record.startSimTimeMs + 150),
         });
         if (this.trends.length > 900) this.trends.shift();
         this.alarms.onBreath(ev.record, this.lastMetrics, t);

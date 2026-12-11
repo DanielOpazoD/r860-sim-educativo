@@ -7,6 +7,7 @@
 import type { ProcedureResult, VcSettings } from '../domain/types';
 import type { CaseCriterion, ClinicalCase } from '../scenarios';
 import { LESSON_TESTS, type LessonContext } from './lesson';
+import { ESFUERZO_MIN_CMH2O } from './lecturaEnVivo';
 
 export type CaseContext = LessonContext;
 type Params = Record<string, number>;
@@ -22,10 +23,13 @@ function bloqueo(c: CaseContext, kind: 'inspHold' | 'expHold'): ProcedureResult 
   const desde = Math.max(c.lessonStartMs, c.settingsChangeMs);
   return h && h.quality === 'valid' && h.passiveMechanicsValid !== false && despues(h, desde) ? h : null;
 }
-/** Respiraciones del último minuto, sólo si todo el minuto es posterior al último ajuste; si no, null. */
-function ventana(c: CaseContext): { type: string; tInspS: number; vte: number }[] | null {
+/**
+ * Respiraciones de los últimos `segundos` (por omisión, un minuto), sólo si toda la ventana es posterior al último
+ * ajuste; si no, null.
+ */
+function ventana(c: CaseContext, segundos = SYNC_WINDOW_S): { type: string; tInspS: number; vte: number; pmusAlDisparo?: number }[] | null {
   const ahora = c.frame.simTimeMs;
-  const desde = ahora - SYNC_WINDOW_S * 1000;
+  const desde = ahora - segundos * 1000;
   if (desde < Math.max(c.lessonStartMs, c.settingsChangeMs)) return null;
   return c.frame.trends.filter((t) => t.tMs > desde);
 }
@@ -171,24 +175,42 @@ export const CASE_TESTS: Record<string, CaseTest> = {
   /** Frecuencia programada ≤ p.max. */
   rrMax: (c, p) => c.frame.settings.rr <= p.max!,
   /**
-   * En el último minuto disparan al menos p.fraction de los esfuerzos del paciente. Cuentan sólo las respiraciones que
-   * disparó el paciente: con una frecuencia mínima igual a la suya, las obligatorias del respaldo cumplían el criterio
-   * aunque el ventilador no viera ningún esfuerzo, y CC-06 y CC-08 se resolvían imponiendo la frecuencia (auditoría).
+   * En la ventana (p.ventanaS, por omisión el último minuto) disparan al menos p.fraction de los esfuerzos del paciente.
+   * Cuentan sólo las respiraciones que disparó el paciente: con una frecuencia mínima igual a la suya, las obligatorias
+   * del respaldo cumplían el criterio aunque el ventilador no viera ningún esfuerzo, y CC-06 y CC-08 se resolvían
+   * imponiendo la frecuencia (auditoría). Y de ésas, sólo las que llevan un esfuerzo de verdad (Pmus del modelo ≥ 0,5
+   * cmH₂O al disparar): en CC-11, con el impulso apagado, el latido autodisparaba ≈ 15/min con un umbral sensible y
+   * el criterio se cumplía sin un solo esfuerzo (revisión física).
    */
   effortsTriggered: (c, p) => {
-    const w = ventana(c);
+    const segundos = p.ventanaS ?? SYNC_WINDOW_S;
+    const w = ventana(c, segundos);
     const e = c.frame.truth.effort;
     if (!w || !e.enabled) return false;
-    const disparadas = w.filter((b) => b.type === 'spontaneous' || b.type === 'assisted').length;
-    return disparadas >= p.fraction! * e.ratePerMin;
+    const disparadas = w.filter(
+      (b) => (b.type === 'spontaneous' || b.type === 'assisted') && (b.pmusAlDisparo ?? 0) >= ESFUERZO_MIN_CMH2O,
+    ).length;
+    return disparadas >= (p.fraction! * e.ratePerMin * segundos) / 60;
   },
   /**
-   * El equipo ventila en CPAP/PS en su modo, sin respaldo, y todas las respiraciones del último minuto las disparó el
-   * paciente (CC-11): ni el respaldo por apnea o por VMesp, ni la frecuencia mínima. Las que dispara el paciente durante
-   * el respaldo se llaman asistidas: también delatan que el equipo no está en su modo.
+   * Sin autodisparo en la ventana (p.ventanaS, por omisión un minuto): cada respiración que el equipo atribuye al
+   * paciente llevó un esfuerzo de verdad (Pmus del modelo ≥ 0,5 cmH₂O al disparar), y hay al menos una (CC-11).
    */
-  soporteSinRespaldo: (c) => {
-    const w = ventana(c);
+  disparosConEsfuerzo: (c, p) => {
+    const w = ventana(c, p.ventanaS ?? SYNC_WINDOW_S);
+    const delPaciente = w?.filter((b) => b.type === 'spontaneous' || b.type === 'assisted');
+    if (!delPaciente?.length) return false;
+    return delPaciente.every((b) => (b.pmusAlDisparo ?? 0) >= ESFUERZO_MIN_CMH2O);
+  },
+  /**
+   * El equipo ventila en CPAP/PS en su modo, sin respaldo, y todas las respiraciones de la ventana (p.ventanaS, por
+   * omisión un minuto) las disparó el paciente (CC-11): ni el respaldo por apnea o por VMesp, ni la frecuencia mínima.
+   * Las que dispara el paciente durante el respaldo se llaman asistidas: también delatan que el equipo no está en su
+   * modo. Una ventana de varios minutos exige el estado estable: con soporte 14–15 la PaCO₂ oscila en ciclos de
+   * ≈ 70–100 s, y con un minuto el caso aprobaba en las fases tranquilas (revisión física).
+   */
+  soporteSinRespaldo: (c, p) => {
+    const w = ventana(c, p.ventanaS ?? SYNC_WINDOW_S);
     if (!w || !w.length || c.frame.settings.mode !== 'CPAP_PS' || c.frame.live.respaldo !== null) return false;
     return w.every((b) => b.type === 'spontaneous');
   },

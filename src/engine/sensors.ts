@@ -148,6 +148,20 @@ export class SampleRing {
   get totalPushed(): number {
     return this.total;
   }
+  /**
+   * Pmus máxima (cmH₂O, el músculo sin el latido) de las muestras con t en [t0Ms, t1Ms], o 0 si no hay ninguna. Recorre
+   * hacia atrás desde la última: lo que se pide es siempre reciente.
+   */
+  maxPmus(t0Ms: number, t1Ms: number): number {
+    let max = 0;
+    for (let k = 1; k <= this.count; k++) {
+      const idx = (this.head - k + this.capacity) % this.capacity;
+      const t = this.buf.t[idx] as number;
+      if (t < t0Ms) break;
+      if (t <= t1Ms) max = Math.max(max, this.buf.pmus[idx] as number);
+    }
+    return max;
+  }
   /** Devuelve las últimas `n` muestras en orden temporal (copias). */
   last(n: number): RingSamples {
     const m = Math.min(n, this.count);
