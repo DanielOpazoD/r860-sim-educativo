@@ -97,6 +97,13 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
   // el flujo caía con la relajación metida dentro del tiempo inspiratorio. Con el esfuerzo sostenido hasta 1 s, como el
   // de un ventilador que mueve el banco, cicla tarde en las 20 condiciones (banco BM-CO, E-142). El margen es corto
   // (0,04 s en la peor condición): con la τ de 0,9 s de SC-16 el flujo al acabar el esfuerzo está poco por encima del 25 %.
+  // El signo depende de medir desde el inicio de la relajación (1 s): desde la Pmus al 50 % sería −0,012 s (docs/11 §6).
+  // Guarda de la cifra de hoy (+0,092 s): el `it` de abajo seguiría verde con una deriva hacia un ciclado más tardío
+  // (presurización de 300 ms: +0,15 s).
+  it('VAL-03 · guarda: en el obstructivo el retraso medio está entre +0,04 y +0,15 s', () => {
+    expect(resumen.obstructivo).toBeGreaterThan(0.04);
+    expect(resumen.obstructivo).toBeLessThan(0.15);
+  });
   it('VAL-03 · ciclado tardío en el obstructivo: de media y en la mayoría de las condiciones', () => {
     expect(resumen.obstructivo).toBeGreaterThan(0);
     expect(resumen.obsTardios).toBeGreaterThan(resumen.n / 2);

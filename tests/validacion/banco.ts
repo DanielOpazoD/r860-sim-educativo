@@ -107,6 +107,7 @@ export function simular(c0: Condiciones): Simulator {
     }),
     REFERENCE_PROFILE,
   );
+  // Los parámetros del esfuerzo quedan fijados aquí: un setEffort posterior no cambiaría esta Pmus (el banco no lo usa).
   const forma = c.formaEsfuerzo,
     e = c.effort;
   if (forma && e) {

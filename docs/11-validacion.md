@@ -50,7 +50,7 @@ paciente de CC-08, diseñado con Tassaux 2005 como referencia.
 | VAL-01 | Retardo inspiratorio en PSV (inicio del esfuerzo → Pva de vuelta a PEEP) | Banco de Tassaux: SC-01 (C 50, R 10), PS 10–25 × Pmus 5–25 a 15/min, esfuerzo de 1 s (subida en medio seno hasta el pico a 0,5 s, meseta hasta 1 s y relajación exponencial de 0,15 s después: `esfuerzoBancoTassaux`, E-142), PEEP 5, rampa 0, disparo por omisión; media de 20 condiciones | C24 Garnier 2015 (PMID 25735713) | 75–149 ms (13 ventiladores de UCI) | 64,4 ms (56–84) | −10,6 ms bajo el más rápido (−14 %) | **fuera** (`it.fails`; guarda 50–75 ms) | P | Más rápido que cualquiera de los trece. Definición y condiciones de Tassaux, no las de Garnier (el resumen no las da). No independiente: el disparo y el lazo se calibraron con el retardo del banco de Thille 2009 (66 ms frente a < 70). |
 | VAL-02 | Presurización a 300 y 500 ms (% del ideal: ∫(Pva − PEEP)dt / (PS·t)) | Mismo banco | C25 Tassaux 2002 (PMID 12209273) | 35–75 % y 50–85 % (Galileo – Evita 4/Servo 300) | 66,1 % y 79,3 % | dentro del rango | dentro | P | La definición del «ideal» como área es la habitual; el resumen no la escribe. No independiente: es el PTP de 0,3 s con que se ajustó la ganancia del lazo frente a Thille 2009 (1,97 frente a 1,6), dividido por PS·0,3 s. |
 | VAL-03a | Ciclado precoz en el restrictivo | SC-21 (C 25, R 10), misma rejilla, ciclaje 25 %, 30 s por condición | C25 Tassaux 2002 | precoz con cada equipo | precoz en 20/20 (media −0,37 s) | — | dentro | O (cualitativo) | Con el medio seno anterior, −0,40 s y débil (ninguna perturbación lo cambiaba); ahora lo detecta R × 2. Depende de la subida, no publicada: con una rampa hasta 1 s sólo es precoz en 10/20 (BM-CO). |
-| VAL-03b | Ciclado tardío en el obstructivo | SC-16 (C 60, Rinsp 15, Rexp 25, EFL), misma rejilla | C25 Tassaux 2002 | tardío con cada equipo | media +0,09 s; tardío en 20/20 (el menor, +0,04 s) | — | dentro | O (cualitativo) | Estaba fuera (−0,08 s, tardío en 3/20) con un esfuerzo en medio seno que ya volvía a 0 al acabar su segundo: la causa era el protocolo, no el motor (§6, BM-CO). El margen es corto y su tamaño depende de la relajación, no publicada; el signo, no. |
+| VAL-03b | Ciclado tardío en el obstructivo | SC-16 (C 60, Rinsp 15, Rexp 25, EFL), misma rejilla | C25 Tassaux 2002 | tardío con cada equipo | media +0,09 s; tardío en 20/20 (el menor, +0,04 s) | — | dentro (guarda +0,04 a +0,15 s) | O (cualitativo) | Estaba fuera (−0,08 s, tardío en 3/20) con un esfuerzo en medio seno que ya volvía a 0 al acabar su segundo: la causa era el protocolo, no el motor (§6, BM-CO). El margen es corto y su tamaño depende de la relajación, no publicada. El signo depende de medir desde el inicio de la relajación (el Ti de 1 s del estudio): desde la Pmus al 50 o al 25 % sería precoz (§6). Débil (§4). |
 | VAL-04 | Retraso del ciclado (ciclado − fin del esfuerzo neural) | CC-08 (EPOC: C 60, Rinsp 15, Rexp 25, tubo 7,5; Pmus 7 a 22/min, Ti 0,8 s), PS 12, ciclaje 10 y 70 % | C26 Tassaux 2005 (PMID 16109983) | 1,26 ± 0,72 s y 0,25 ± 0,18 s | 0,84 s y 0,04 s | z −0,59 y −1,16 | dentro / en el borde | P | Soporte de los pacientes no publicado (P). El resumen no define el retraso: se usa el fin neural. CC-08 se diseñó con este estudio como referencia (docs/08). |
 | VAL-05 | Esfuerzos sin disparo | Igual | C26 | 9 ± 5 y 2 ± 3 /min | 3,1 y 0 /min | z −1,18 y −0,67 | en el borde / dentro | O | Débil: ninguna perturbación de §4 lo saca de ±2 DE (DE grandes). |
 | VAL-06 | PEEP intrínseca dinámica (Pmus al empezar el flujo inspiratorio) | Igual | C26 | 6,5 ± 2,2 y 4,8 ± 1,9 cmH₂O | 4,5 y 2,7 | z −0,91 y −1,11 | dentro / en el borde | P | El resumen dice «PEEP intrínseca», sin decir que sea la dinámica ni cómo se midió; aquí, la Pmus verdadera sin corregir la espiración activa. |
@@ -97,6 +97,10 @@ comparaciones no usan ese banco y no cambian.
 - **No las detecta ninguna perturbación**: VAL-05 (con DE
   de 5 y 3 esfuerzos/min, ±2 DE abarca de 0 a 19; con retardo de 200 ms, 8,3/min) y VAL-11 (R × 2 lo lleva a 91 y 241
   mL, C ÷ 2 a 12 y 32, siempre dentro de ±2 DE).
+- **Poca discriminación**: VAL-03b sólo exige una τ inspiratoria ≥ ≈ 0,45 s. La única perturbación que lo cambia por su
+  sentido es C ÷ 2 (−0,005 s), y el pulmón normal SC-01 ya es tardío en 14/20. R × 2 y esfuerzo ÷ 2 sólo lo tumban por
+  la prueba de validez (esfuerzos sin disparo). Una guarda (+0,04 a +0,15 s) delata la deriva hacia un ciclado más
+  tardío (presurización de 300 ms: +0,15 s).
 - **No ven el disparo**: VAL-04…07 siguen dentro con retardo de disparo 0 y 200 ms (VAL-05 3,1 y 8,3/min; VAL-07 1,39 y
   2,27).
 - **Media comparación débil**: la mitad SDRA de VAL-12 y la parte de la Rrs de VAL-14a no salen de ±2 DE sin tejido
@@ -176,7 +180,11 @@ también (−0,26 s): con esa forma, un banco real tampoco cicla tarde. Se cambi
 (`esfuerzoBancoTassaux`), no el motor: la subida en medio seno hasta 0,5 s se conserva (VAL-01 y VAL-02 leen los
 primeros 0,5 s), con meseta hasta 1 s y la relajación del motor (0,15 s); la forma dentro del segundo y la relajación
 son P. VAL-01 y VAL-02 cambian poco (61,6 → 64,4 ms; 66,9 y 79,7 → 66,1 y 79,3 %), por la respiración anterior, más
-larga (*inferido*). Límites: el retraso es corto (+0,04 s en la peor condición) y su tamaño depende de la relajación;
+larga (*inferido*). Límites: el retraso es corto (+0,04 s en la peor condición) y su tamaño depende de la relajación.
+Todas las respiraciones ciclan ya dentro de la relajación, con la Pmus al 65 % del pico, así que el signo depende de
+dónde se fije el fin del esfuerzo (*medido*, revisión): desde el inicio de la relajación (1 s, el Ti del «paciente» del
+estudio, que coincide con el mínimo de la Pes de VAL-08) +0,092 s y 20/20; desde la Pmus al 50 % (1,104 s) −0,012 s y
+5/20; al 25 % (1,208 s) −0,116 s y 2/20. Lo que se valida es «cicla 44–268 ms después de que empiece a relajarse»;
 con la τ 0,45 ya es tardío (+0,012 s) y el pulmón normal (SC-01) queda en el límite (−0,005 s); la parte restrictiva
 depende de la subida (con una rampa hasta 1 s, precoz sólo en 10/20).
 
@@ -188,7 +196,7 @@ volumen atrapado 43 y 121 mL, dentro de ±2 DE. El «fuera» venía de una condi
 
 ## 7. Cómo se reproduce
 
-- `npx vitest run tests/validacion`: 23 pruebas en verde y 4 fallos esperados (`it.fails`); entra también en
+- `npx vitest run tests/validacion`: 24 pruebas en verde y 4 fallos esperados (`it.fails`); entra también en
   `npm run check`.
 - `VAL_INFORME=1 npx vitest run tests/validacion`: imprime las cifras del modelo de la tabla de §3.
 - `VAL_SENSIBILIDAD=R2|C05|VISC0|PMUS2|PMUS05|RAMPA`: la tabla de §4. Las filas de `TRIGGER_DELAY_S` exigen editar
