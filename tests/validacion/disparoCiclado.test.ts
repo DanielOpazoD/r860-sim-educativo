@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EffortParams, VcSettings } from '../../src/domain/types';
-import { asincronia, disparoYPresurizacion, escenario, informe, media, veredictoDE, type Condiciones } from './banco';
+import { asincronia, disparoYPresurizacion, escenario, esfuerzoBancoTassaux, informe, media, veredictoDE, type Condiciones } from './banco';
 
 // VAL-01…VAL-09 · disparo, presurización y ciclado del soporte de presión frente a estudios publicados (docs/11).
 // Cada cifra publicada está en el resumen de PubMed del estudio (fuentes C24–C27 de evidence.json); las condiciones
@@ -10,19 +10,23 @@ import { asincronia, disparoYPresurizacion, escenario, informe, media, veredicto
 
 /**
  * Protocolo de Tassaux 2002 (C25): soporte 10, 15, 20 y 25 cmH₂O, esfuerzos de 5 a 25 cmH₂O con 1 s de inspiración, en
- * el pulmón normal del simulador (SC-01: C 50 mL/cmH₂O, R 10). La PEEP (5), la forma del esfuerzo (medio seno de 1 s) y
- * la frecuencia (15/min) son P: el resumen no las da. Presurización en la más rápida (rampa 0), como en los bancos; el
- * disparo por flujo y el flujo de base, los del equipo por omisión.
+ * el pulmón normal del simulador (SC-01: C 50 mL/cmH₂O, R 10). El esfuerzo lo hacía un ventilador de UCI moviendo un
+ * compartimento del banco (D): la Pmus dura el segundo de inspiración y se relaja después (`esfuerzoBancoTassaux`,
+ * E-142; antes, un medio seno que ya volvía a 0 en 1 s: banco BM-CO). La subida hasta el pico, la relajación, la PEEP
+ * (5) y la frecuencia (15/min) son P: el resumen no las da. Presurización en la más rápida (rampa 0), como en los
+ * bancos; el disparo por flujo y el flujo de base, los del equipo por omisión.
  */
 const SOPORTES = [10, 15, 20, 25] as const;
 const ESFUERZOS = [5, 10, 15, 20, 25] as const;
 function bancoActivo(patientId: string, ps: number, amplitude: number, extra: Partial<VcSettings> = {}): Condiciones {
   const e = escenario(patientId);
-  const effort: EffortParams = { enabled: true, amplitude, ratePerMin: 15, tiS: 1, phaseS: 0.5, shape: 'halfSine' };
+  // `shape` sólo describe el esfuerzo (pico en tiS y relajación después); la Pmus la da `esfuerzoBancoTassaux`.
+  const effort: EffortParams = { enabled: true, amplitude, ratePerMin: 15, tiS: 1, phaseS: 0.5, shape: 'riseRelax' };
   return {
     patient: e.patient,
     effort,
     settings: { mode: 'CPAP_PS', psupport: ps, peep: 5, riseMs: 0, expTriggerPct: 0.25, minRate: 'off', pmax: 45, ...extra },
+    formaEsfuerzo: esfuerzoBancoTassaux,
   };
 }
 const rejilla = <T>(f: (ps: number, a: number) => T): T[] => SOPORTES.flatMap((ps) => ESFUERZOS.map((a) => f(ps, a)));
@@ -40,7 +44,7 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
   it('VAL-01 · el banco mide el retardo en las 20 condiciones (validez de la comparación de abajo)', () => {
     for (const m of medidas) expect(m.retardoMs).toBeGreaterThan(0);
   });
-  // Guarda de la cifra de hoy (61,6 ms): el `it.fails` de abajo sólo dice «fuera del rango», y seguiría fallando con
+  // Guarda de la cifra de hoy (64,4 ms): el `it.fails` de abajo sólo dice «fuera del rango», y seguiría fallando con
   // 20 o con 230 ms; ésta delata la deriva en los dos sentidos.
   it('VAL-01 · guarda: retardo medio entre 50 y 75 ms', () => {
     expect(retardo).toBeGreaterThanOrEqual(50);
@@ -70,7 +74,8 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
 
   // Tassaux 2002 (C25), cualitativo: con cada equipo el ciclado fue tardío en el pulmón obstructivo y precoz en el
   // restrictivo. Mecánica: los perfiles rápidos del simulador, obstructivo (SC-16: C 60, Rinsp 15) y restrictivo
-  // (SC-21: C 25, R 10); ciclaje 25 %, el del equipo por omisión. Retraso = ciclado − fin del esfuerzo de 1 s.
+  // (SC-21: C 25, R 10); ciclaje 25 %, el del equipo por omisión. Retraso = ciclado − fin del tiempo inspiratorio del
+  // «paciente» (1 s, donde empieza la relajación).
   const retraso = (id: string): number[] => rejilla((ps, a) => asincronia(bancoActivo(id, ps, a), 30).retrasoNeural);
   const obs = retraso('SC-16'),
     res = retraso('SC-21');
@@ -88,13 +93,11 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
     informe('VAL-03', resumen);
     expect(res.every((x) => x < 0)).toBe(true);
   });
-  // Fuera: con la τ inspiratoria del perfil obstructivo (0,9 s) el soporte cicla con el esfuerzo o antes en 17 de las 20
-  // condiciones; sólo es tardío con soporte alto y esfuerzo débil. La guarda acota la cifra de hoy (−0,08 s).
-  it('VAL-03 · guarda: en el obstructivo el retraso medio está entre −0,15 y 0 s', () => {
-    expect(resumen.obstructivo).toBeGreaterThan(-0.15);
-    expect(resumen.obstructivo).toBeLessThan(0);
-  });
-  it.fails('VAL-03 · ciclado tardío en el obstructivo: de media y en la mayoría de las condiciones', () => {
+  // Estuvo fuera (media −0,08 s, tardío en 3/20) con un esfuerzo en medio seno que ya volvía a 0 al acabar su segundo:
+  // el flujo caía con la relajación metida dentro del tiempo inspiratorio. Con el esfuerzo sostenido hasta 1 s, como el
+  // de un ventilador que mueve el banco, cicla tarde en las 20 condiciones (banco BM-CO, E-142). El margen es corto
+  // (0,04 s en la peor condición): con la τ de 0,9 s de SC-16 el flujo al acabar el esfuerzo está poco por encima del 25 %.
+  it('VAL-03 · ciclado tardío en el obstructivo: de media y en la mayoría de las condiciones', () => {
     expect(resumen.obstructivo).toBeGreaterThan(0);
     expect(resumen.obsTardios).toBeGreaterThan(resumen.n / 2);
   });
