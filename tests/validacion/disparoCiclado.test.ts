@@ -205,7 +205,9 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
     expect(subidaPs15).toBeGreaterThan(0.2);
     expect(subidaPs15).toBeLessThan(1);
   });
+  // «Baja» exige la mitad de la caída publicada (0,7): una caída de centésimas, que el patrón alternante de esfuerzos
+  // puede dar por azar (con un retardo de disparo de 20 ms baja 0,03), no cuenta como sentido corregido.
   it.fails('VAL-09 · con soporte 15 la PEEPi dinámica baja al pasar del 5 al 40 %, como en los pacientes', () => {
-    expect(subidaPs15).toBeLessThan(0);
+    expect(subidaPs15).toBeLessThan(-0.35);
   });
 });
