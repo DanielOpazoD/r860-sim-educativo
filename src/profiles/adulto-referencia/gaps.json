@@ -459,6 +459,16 @@
         "respuesta de la frecuencia del paciente al CO₂",
         "apnea por sobreasistencia con la cinética del CO₂ de un adulto real"
       ]
+    },
+    {
+      "id": "U-58",
+      "question": "Cómo era el esfuerzo del banco de Tassaux 2002 (C25) dentro de su segundo de inspiración y cómo se relajaba, y qué mecánica tenían sus pulmones normal, obstructivo y restrictivo. El resumen sólo dice que lo movía un ventilador de UCI con 1 s de inspiración; el texto completo no se pudo leer.",
+      "policy": "P: se sostiene la Pmus hasta 1 s y se relaja después con la constante del motor (E-142); la subida es la del protocolo anterior. BM-CO mide que el signo del ciclado del obstructivo no depende de esas elecciones (cualquier subida, relajación de 0,02 a 0,3 s) pero sí su tamaño, y que la parte restrictiva de VAL-03 depende de la subida (con una rampa, precoz sólo en 10 de 20).",
+      "status": "nueva (2026-12-11)",
+      "blocks": [
+        "una comparación cuantitativa del retraso del ciclado con C25",
+        "VAL-03 restrictivo con un esfuerzo en rampa"
+      ]
     }
   ],
   "disabledFeatures": [

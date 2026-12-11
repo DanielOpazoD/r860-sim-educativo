@@ -176,8 +176,9 @@ describe('BM-RF · Ppico − P2 en VC a flujo constante', () => {
 });
 
 describe('BM-RF · ciclado del soporte en el obstructivo (VAL-03b, Tassaux 2002)', () => {
-  // El banco activo de VAL-03 (disparoCiclado.test.ts): SC-16, PS 10–25 × Pmus 5–25, medio seno de 1 s a 15/min, PEEP 5,
-  // rampa 0, ciclaje 25 %, 30 s por condición. Retraso = ciclado − fin del esfuerzo neural.
+  // El banco activo de VAL-03 tal como era al medir este banco (disparoCiclado.test.ts antes de E-142): SC-16, PS 10–25 ×
+  // Pmus 5–25, medio seno de 1 s a 15/min, PEEP 5, rampa 0, ciclaje 25 %, 30 s por condición. Retraso = ciclado − fin
+  // del esfuerzo neural. Hoy VAL-03 usa un esfuerzo sostenido hasta 1 s (esfuerzoBancoTassaux; la causa, en BM-CO).
   const condicion = (patient: PatientParams, ps: number, amplitude: number): Condiciones => {
     const effort: EffortParams = { enabled: true, amplitude, ratePerMin: 15, tiS: 1, phaseS: 0.5, shape: 'halfSine' };
     return {

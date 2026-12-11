@@ -1,4 +1,5 @@
 import { Simulator } from '../../src/engine/simulator';
+import { DEFAULT_RELAX_TAU_S } from '../../src/engine/effort';
 import { chestWallCompliance } from '../../src/engine/patient';
 import { REFERENCE_PROFILE, defaultInit } from '../../src/profiles';
 import { SCENARIOS } from '../../src/scenarios';
@@ -19,10 +20,36 @@ export interface Condiciones {
   patient: PatientParams;
   effort?: EffortParams;
   settings: Partial<VcSettings>;
+  /**
+   * Forma del pulso de Pmus que el generador del motor no tiene (normalizada: pico 1), en función del tiempo desde el
+   * inicio del esfuerzo y de sus parámetros. Con ella `simular` sustituye, en la instancia y sólo en esta simulación,
+   * `pmusAt` por amplitud × forma con el período y la fase de `effort`; el motor no cambia. La usan el banco de
+   * Tassaux (VAL-01…03, `esfuerzoBancoTassaux`) y BM-CO.
+   */
+  formaEsfuerzo?: (tau: number, e: EffortParams) => number;
+}
+
+/**
+ * Esfuerzo del banco de Tassaux 2002 (C25, VAL-01…03; E-142). El resumen dice que un compartimento lo movía un
+ * ventilador de UCI «para imitar el esfuerzo inspiratorio» con un tiempo inspiratorio de 1 s (D): la Pmus se sostiene
+ * mientras dura la inspiración del ventilador que mueve el banco y se relaja después, cuando ese ventilador pasa a
+ * espiración; el tiempo inspiratorio del «paciente» termina donde empieza la relajación. La forma dentro de esa
+ * inspiración no está publicada (P): se conserva la subida en medio seno hasta el pico a mitad de `tiS` del protocolo
+ * anterior (VAL-01 y VAL-02 leen los primeros 0,5 s y su Pmus es la misma), con meseta hasta `tiS` y relajación
+ * exponencial con la constante del motor (`relaxTauS`, por omisión `DEFAULT_RELAX_TAU_S`, P). El protocolo anterior,
+ * un medio seno que vuelve a 0 en `tiS`, metía toda la relajación dentro del tiempo inspiratorio: banco BM-CO.
+ */
+export function esfuerzoBancoTassaux(tau: number, e: EffortParams): number {
+  const ti = e.tiS;
+  if (tau < 0) return 0;
+  if (tau < ti / 2) return Math.sin((Math.PI * tau) / ti);
+  if (tau < ti) return 1;
+  const v = Math.exp(-(tau - ti) / Math.max(1e-3, e.relaxTauS ?? DEFAULT_RELAX_TAU_S));
+  return v < 1e-3 ? 0 : v;
 }
 
 /** Paciente, esfuerzo y programación de un escenario del catálogo (copias: la prueba puede cambiarlas). */
-export function escenario(id: string): Required<Condiciones> {
+export function escenario(id: string): Required<Omit<Condiciones, 'formaEsfuerzo'>> {
   const e = SCENARIOS.find((s) => s.id === id);
   if (!e) throw new Error(`no existe el escenario ${id}`);
   return { patient: structuredClone(e.patient), effort: structuredClone(e.effort), settings: structuredClone(e.settings ?? {}) };
@@ -64,13 +91,13 @@ function perturbar(c: Condiciones): Condiciones {
     default:
       throw new Error(`VAL_SENSIBILIDAD desconocida: ${modo}`);
   }
-  return { patient: p, effort: e, settings };
+  return { patient: p, effort: e, settings, formaEsfuerzo: c.formaEsfuerzo };
 }
 
 export function simular(c0: Condiciones): Simulator {
   const c = perturbar(c0);
   const base = defaultInit({});
-  return new Simulator(
+  const sim = new Simulator(
     defaultInit({
       patient: structuredClone(c.patient),
       effort: c.effort ? structuredClone(c.effort) : { ...base.effort, enabled: false },
@@ -80,6 +107,17 @@ export function simular(c0: Condiciones): Simulator {
     }),
     REFERENCE_PROFILE,
   );
+  // Los parámetros del esfuerzo quedan fijados aquí: un setEffort posterior no cambiaría esta Pmus (el banco no lo usa).
+  const forma = c.formaEsfuerzo,
+    e = c.effort;
+  if (forma && e) {
+    if (e.variability?.periodFrac || e.variability?.amplitudeFrac || e.chemo || e.reverse || e.expAmplitude)
+      throw new Error('formaEsfuerzo sólo admite un esfuerzo periódico fijo');
+    const periodo = 60 / e.ratePerMin;
+    sim.effort.pmusAt = (tS: number): number =>
+      e.enabled && e.amplitude > 0 ? e.amplitude * forma((((tS - e.phaseS) % periodo) + periodo) % periodo, e) : 0;
+  }
+  return sim;
 }
 
 /**
@@ -149,7 +187,10 @@ export function iniciosNeurales(e: EffortParams, t0: number, t1: number): number
   return out;
 }
 
-/** Fin de la inspiración neural desde el inicio del esfuerzo: el pico de 'riseRelax', el final de 'halfSine'. */
+/**
+ * Fin de la inspiración neural desde el inicio del esfuerzo: el pico de 'riseRelax' (donde empieza la relajación), el
+ * final de 'halfSine'; con `esfuerzoBancoTassaux`, `tiS` (fin de la meseta, donde empieza la relajación).
+ */
 export const tiNeural = (e: EffortParams): number => Math.min(e.tiS, 0.8 * (60 / e.ratePerMin));
 
 export const media = (xs: number[]): number => xs.reduce((s, x) => s + x, 0) / xs.length;
