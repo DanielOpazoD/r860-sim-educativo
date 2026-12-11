@@ -104,6 +104,104 @@ describe('IQ-01 · el quimiorreceptor del generador', () => {
   });
 });
 
+describe('IQ-04 · lo que una mutación dejaba pasar (revisión física)', () => {
+  it('los valores por omisión son los del banco: brecha 6, retardo 6 s, τ 20 s y tope 3', () => {
+    expect(DEFAULT_CHEMO).toEqual({ gapMmHg: 6, delayS: 6, tauS: 20, maxFactor: 3 });
+    const g = new EffortGenerator(esfuerzo({}));
+    for (let t = 0; t < 400; t += DT) g.chemoStep(DT, 70, 40);
+    expect(g.chemoFactor).toBeCloseTo(3, 6);
+  });
+  it('al encenderse, el receptor parte de la PaCO₂ habitual con su retardo lleno: la PaCO₂ de ahora llega a los 6 s', () => {
+    // Revisión física: la cola del retardo se llenaba con la primera PaCO₂ y el retardo no existía al empezar.
+    const g = new EffortGenerator(esfuerzo({}));
+    for (let t = 0; t < 5.9; t += DT) g.chemoStep(DT, 25, 40);
+    expect(g.chemoPaco2!).toBeCloseTo(40, 6);
+    expect(g.chemoFactor).toBeCloseTo(1, 6);
+    for (let t = 5.9; t < 20; t += DT) g.chemoStep(DT, 25, 40);
+    expect(g.chemoPaco2!).toBeLessThan(35);
+  });
+  it('un tope que no es el de omisión se respeta', () => {
+    for (const maxFactor of [1.5, 2]) {
+      const g = new EffortGenerator(esfuerzo({ maxFactor }));
+      for (let t = 0; t < 400; t += DT) g.chemoStep(DT, 70, 40);
+      expect(g.chemoFactor).toBeCloseTo(maxFactor, 6);
+    }
+  });
+  it('con variabilidad el impulso también escala cada esfuerzo: en el umbral apneico no hay ninguno', () => {
+    const variable = (chemo?: EffortParams['chemo']): EffortParams => ({
+      ...esfuerzo(chemo),
+      variability: { amplitudeFrac: 0.12, periodFrac: 0.1 },
+    });
+    const g = new EffortGenerator(variable({}), 7);
+    let max = 0;
+    for (let t = 0; t < 400; t += DT) {
+      g.chemoStep(DT, 33, 40);
+      if (t > 300) max = Math.max(max, g.pmusAt(t));
+    }
+    expect(max).toBe(0);
+    // A la PaCO₂ habitual, el mismo esfuerzo que sin impulso (misma semilla, mismos sorteos).
+    const a = new EffortGenerator(variable({}), 7);
+    const b = new EffortGenerator(variable(), 7);
+    for (let t = 0; t < 120; t += DT) {
+      a.chemoStep(DT, 40, 40);
+      expect(a.pmusAt(t)).toBeCloseTo(b.pmusAt(t), 9);
+    }
+  });
+  it('la contracción espiratoria activa se escala con el mismo factor que la inspiratoria', () => {
+    const conEsp = (chemo: EffortParams['chemo']): EffortParams => ({ ...esfuerzo(chemo), expAmplitude: 2, expTiS: 0.6 });
+    const minimo = (paco2: number): number => {
+      const g = new EffortGenerator(conEsp({}));
+      let min = 0;
+      for (let t = 0; t < 400; t += DT) {
+        g.chemoStep(DT, paco2, 40);
+        if (t > 300) min = Math.min(min, g.pmusAt(t));
+      }
+      return min;
+    };
+    // El valle es la cola de la relajación más el pulso espiratorio: los dos escalan con f, así que f = 0,5 lo reduce a
+    // la mitad (con el pulso espiratorio sin escalar, el valle bajaría más que eso).
+    expect(minimo(40)).toBeLessThan(-1);
+    expect(minimo(37)).toBeCloseTo(0.5 * minimo(40), 3);
+    expect(minimo(33)).toBe(0); // en el umbral, tampoco espiración activa
+  });
+  it('la PaCO₂ habitual es la del paciente, no 40: un retenedor crónico (60) respira con su amplitud a 60', () => {
+    const base = defaultInit({});
+    const sim = new Simulator(
+      defaultInit({
+        patient: { ...SANO, gas: { paco2Basal: 60, hco3: 32 } },
+        effort: esfuerzo({}),
+        sensors: { fio2TauS: 6, fio2Bias: 0, flowNoiseFraction: 0 },
+        settings: { ...base.settings, ...PS(8) },
+      }),
+      REFERENCE_PROFILE,
+    );
+    expect(sim.gas.paco2).toBe(60); // la gasometría parte de la habitual
+    sim.run(10_000);
+    expect(sim.effort.chemoPaco2!).toBeGreaterThan(58);
+    expect(sim.effort.chemoFactor).toBeGreaterThan(0.8);
+    expect(sim.effort.chemoFactor).toBeLessThan(1.2); // con 40 de referencia sería el tope (3)
+  });
+  it('si el impulso se enciende con la gasometría aún fijando su equilibrio, el receptor espera a que termine', () => {
+    const base = defaultInit({});
+    const sim = new Simulator(
+      defaultInit({
+        patient: { ...SANO },
+        effort: esfuerzo(),
+        sensors: { fio2TauS: 6, fio2Bias: 0, flowNoiseFraction: 0 },
+        settings: { ...base.settings, ...PS(8) },
+      }),
+      REFERENCE_PROFILE,
+    );
+    expect(sim.gas.fijandoEquilibrio).toBe(true);
+    sim.run(1_000);
+    expect(sim.command({ type: 'setEffort', params: { chemo: {} } }).accepted).toBe(true);
+    sim.run(9_000);
+    expect(sim.effort.chemoPaco2).toBeNull(); // aún dentro de los 20 s
+    sim.run(20_000);
+    expect(sim.effort.chemoPaco2).not.toBeNull();
+  });
+});
+
 describe('IQ-02 · validación', () => {
   it('acepta los valores por omisión y rechaza los que salen de su rango', () => {
     expect(validateEffort(esfuerzo({}))).toEqual([]);

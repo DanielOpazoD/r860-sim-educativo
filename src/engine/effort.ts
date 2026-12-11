@@ -92,7 +92,9 @@ export class EffortGenerator {
     const n = Math.max(0, Math.round((c.delayS ?? DEFAULT_CHEMO.delayS) / dtS));
     if (this.quimioVista === null) this.quimioVista = eupneaMmHg;
     if (!this.quimioCola || this.quimioCola.length !== n) {
-      this.quimioCola = new Float64Array(n).fill(paco2);
+      // Al empezar, el receptor parte de la PaCO₂ habitual y su historia (el retardo) también: la primera PaCO₂ que ve
+      // llega con todo su retardo. Si cambia el retardo a mitad de camino, la cola nueva parte de la PaCO₂ de ahora.
+      this.quimioCola = new Float64Array(n).fill(this.quimioCola ? paco2 : eupneaMmHg);
       this.quimioIdx = 0;
     }
     let retrasada = paco2;
