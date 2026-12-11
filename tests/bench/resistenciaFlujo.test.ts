@@ -37,6 +37,9 @@ import {
  * - Con K2 0, trazas idénticas paso a paso; con K2 1 el paso de 4 ms y el de 1 ms dan las mismas respiraciones; no hay
  *   bisecciones nuevas en el nodo.
  *
+ * Decisión: se probó en el motor (CC-02, CC-06, CC-08 y SC-16) y no se incorporó. Lo visible cambiaba un 0–3 %, el
+ * tubo domina la dependencia del flujo y VAL-13 sin tubo pasaba por construcción. Ver docs/11 §6.
+ *
  * Por qué sólo en inspiración (P): las fuentes (Tantucci 1991, Guérin 1993 y 2001) miden la dependencia del flujo en
  * insuflaciones a flujo constante; ninguna da un K2 espiratorio. En la espiración de la EPOC lo que manda es la
  * compresión dinámica (limitación al flujo), que el motor ya modela aparte (`efl`, CC-02, CC-06, SC-16) y que no es un
