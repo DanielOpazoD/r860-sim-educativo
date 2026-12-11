@@ -4,7 +4,7 @@ import type { PatientParams } from '../../src/domain/types';
 import { escenario, indice, informe, pendiente, registrar, simular, veredictoDE } from './banco';
 
 // VAL-10…VAL-14 · mecánica pasiva y espiración frente a estudios con pacientes ventilados (docs/11). Pacientes: los de
-// los casos clínicos, tal como están en el catálogo. Para las maniobras de oclusión se les quita el latido (la
+// los casos clínicos, tal como están en el catálogo (salvo VAL-10/11, ajustado a la meseta publicada). Para las maniobras de oclusión se les quita el latido (la
 // oscilación cardiogénica): el clínico la promedia o la descarta, y una muestra suelta a 4 ms la llevaría encima.
 
 const sinLatido = (id: string): PatientParams => ({ ...escenario(id).patient, cardiac: undefined });
@@ -12,36 +12,63 @@ const sinLatido = (id: string): PatientParams => ({ ...escenario(id).patient, ca
 // --- atrapamiento con frecuencia alta en el SDRA (Richard 2002) ----------------------------------------------------
 
 /**
- * Richard 2002 (C28): diez SDRA/LPA con VT 6 mL/kg, PEEP total 13 ± 3 y FR 17 → 30; la PEEP externa se bajó de 11,9 a
- * 9,7 para mantener la total. Aquí, el SDRA de CC-03 (VT 425 mL = 6 mL/kg de su peso predicho, 70,7 kg) con PEEP externa
- * 12 y 10. La relación I:E no está en el resumen: la del caso, 1:2 (P).
+ * Richard 2002 (C28): diez SDRA/LPA con VT 6 mL/kg, PEEP total 13 ± 3, meseta 23 ± 4 y FR 17 → 30; la PEEP externa se
+ * bajó de 11,9 a 9,7 para mantener la total. Aquí, el SDRA de CC-03 (VT 425 mL = 6 mL/kg de su peso predicho, 70,7 kg)
+ * con PEEP externa 12 y 10. Tal como está en el catálogo, CC-03 da en este protocolo una meseta de 27,6 y una presión
+ * motriz de 15 (Crs ≈ 28): más rígido que los pacientes del estudio, cuya meseta y PEEP total implican una presión
+ * motriz de ≈ 10 (Crs ≈ 42). Su compliance y la capacidad de su sigmoide se multiplican por 1,4, el factor con que la
+ * meseta a FR 17 queda en 23 (P, como la I:E 1:2, la del caso: el resumen no la da). Meseta: bloqueo teleinspiratorio
+ * de 2 s; PEEP total: bloqueo teleespiratorio de 4 s; las dos, Pva media del último ciclo cardíaco (0,75 s).
  */
-function richard(rr: number, peepE: number): { peepi: number; atrapadoMl: number } {
+const COMPLIANCE_RICHARD = 1.4;
+function pacienteRichard(): PatientParams {
+  const p = escenario('CC-03').patient;
+  p.crs *= COMPLIANCE_RICHARD;
+  if (p.sigmoid) p.sigmoid.b *= COMPLIANCE_RICHARD;
+  return p;
+}
+function richard(rr: number, peepE: number): { peepi: number; atrapadoMl: number; meseta: number; peepTotal: number } {
   const e = escenario('CC-03');
-  const sim = simular({ patient: e.patient, settings: { ...e.settings, vt: 0.425, rr, ie: 1 / 2, peep: peepE } });
+  const sim = simular({ patient: pacienteRichard(), settings: { ...e.settings, vt: 0.425, rr, ie: 1 / 2, peep: peepE } });
   sim.run(60_000);
   // Volumen atrapado (verdad del modelo): sobre el de equilibrio a la PEEP externa, al empezar la última respiración.
   const atrapadoMl = (sim.breaths.at(-1)!.truthVStartL - sim.patient.equilibriumVolume(peepE)) * 1000;
-  // PEEP intrínseca como la mide el clínico: oclusión teleespiratoria y Pva media del último ciclo cardíaco (0,75 s).
-  expect(sim.command({ type: 'requestHold', kind: 'expHold', durationS: 4 }).accepted).toBe(true);
-  while (sim.controller.phase !== 'holdExp') sim.step();
-  const tr = registrar(sim, 3900);
-  let suma = 0;
-  const desde = indice(tr, tr.t.at(-1)! - 0.75);
-  for (let i = desde; i < tr.t.length; i++) suma += tr.paw[i]!;
-  return { peepi: suma / (tr.t.length - desde) - peepE, atrapadoMl };
+  const fase = (): string => sim.controller.phase;
+  const pawBloqueo = (kind: 'inspHold' | 'expHold', durS: number): number => {
+    expect(sim.command({ type: 'requestHold', kind, durationS: durS }).accepted).toBe(true);
+    const enCurso = kind === 'inspHold' ? 'holdInsp' : 'holdExp';
+    while (fase() !== enCurso) sim.step();
+    const tr = registrar(sim, durS * 1000 - 100);
+    let suma = 0;
+    const desde = indice(tr, tr.t.at(-1)! - 0.75);
+    for (let i = desde; i < tr.t.length; i++) suma += tr.paw[i]!;
+    return suma / (tr.t.length - desde);
+  };
+  const peepTotal = pawBloqueo('expHold', 4);
+  sim.run(10_000);
+  while (fase() !== 'exp') sim.step();
+  const meseta = pawBloqueo('inspHold', 2);
+  return { peepi: peepTotal - peepE, atrapadoMl, meseta, peepTotal };
 }
 
 describe('VAL · atrapamiento con frecuencia alta en el SDRA (Richard 2002)', () => {
   const baja = richard(17, 12);
   const alta = richard(30, 10);
 
-  it('VAL-10 · el banco mide la PEEPi en las dos frecuencias (validez de la comparación de abajo)', () => {
-    for (const x of [baja.peepi, alta.peepi]) expect(Number.isFinite(x)).toBe(true);
+  it('VAL-10 · condiciones del estudio: meseta 23 ± 4 y PEEP total 13 ± 3 cmH₂O con las dos frecuencias', () => {
+    informe('VAL-10 condiciones', {
+      meseta17: baja.meseta,
+      peepTotal17: baja.peepTotal,
+      meseta30: alta.meseta,
+      peepTotal30: alta.peepTotal,
+    });
+    for (const r of [baja, alta]) {
+      expect(Math.abs(r.meseta - 23)).toBeLessThanOrEqual(4);
+      expect(Math.abs(r.peepTotal - 13)).toBeLessThanOrEqual(3);
+    }
   });
 
-  // Fuera: con FR 30 el modelo atrapa un tercio de lo medido. Se deja la comparación tal cual, con la cifra.
-  it.fails('VAL-10 · PEEP intrínseca: 1,3 ± 0,4 con FR 17 y 3,9 ± 1,1 cmH₂O con FR 30', () => {
+  it('VAL-10 · PEEP intrínseca: 1,3 ± 0,4 con FR 17 y 3,9 ± 1,1 cmH₂O con FR 30', () => {
     const a = veredictoDE(baja.peepi, 1.3, 0.4),
       b = veredictoDE(alta.peepi, 3.9, 1.1);
     informe('VAL-10', { fr17: baja.peepi, z17: a.z, fr30: alta.peepi, z30: b.z });
@@ -114,7 +141,8 @@ describe('VAL · resistencia por oclusión a flujo constante', () => {
 
   // Tantucci 1991 (C30): en seis EPOC ventilados, con 0,5 L de inflado, la Rrs total fue mínima a 1,28 L/s de media
   // (a/V̇ del tejido que cae, cV̇ de la vía aérea que sube). Sólo da la media: tolerancia ×2 (0,64–2,56 L/s), y que el
-  // mínimo sea interior. El modelo no tiene un mínimo interior, ni con el tubo del caso ni sin él. Hasta 1,6 L/s: con
+  // mínimo sea interior. El resumen no dice si su Rrs incluye el tubo: la comparación se hace con el tubo del caso (P),
+  // y se mide también sin él. El modelo no tiene un mínimo interior en ninguno de los dos. Hasta 1,6 L/s: con
   // 0,5 L a 2 L/s el Tinsp (0,25 s, FR 60) no deja hacer el bloqueo. Se mide fuera de `it.fails`, para que un fallo del
   // banco no pase por el fallo esperado de la comparación.
   const FLUJOS = [0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1, 1.28, 1.6];
@@ -124,6 +152,17 @@ describe('VAL · resistencia por oclusión a flujo constante', () => {
   const argmin = (r: number[]): number => FLUJOS[r.indexOf(Math.min(...r))]!;
   it('VAL-13 · el banco mide la Rrs en todos los flujos (validez de la comparación de abajo)', () => {
     for (const r of [...conTubo, ...sinTubo]) expect(Number.isFinite(r)).toBe(true);
+  });
+  // Guarda de la cifra de hoy: con el tubo la Rrs sube con el flujo de 18,8 a 25,1; sin él baja de 18,2 a 15,5.
+  it('VAL-13 · guarda: la Rrs con tubo sube con el flujo (17–21 → 22,5–27,5) y sin tubo baja', () => {
+    for (let k = 1; k < FLUJOS.length; k++) {
+      expect(conTubo[k]!).toBeGreaterThan(conTubo[k - 1]!);
+      expect(sinTubo[k]!).toBeLessThan(sinTubo[k - 1]!);
+    }
+    expect(conTubo[0]!).toBeGreaterThan(17);
+    expect(conTubo[0]!).toBeLessThan(21);
+    expect(conTubo.at(-1)!).toBeGreaterThan(22.5);
+    expect(conTubo.at(-1)!).toBeLessThan(27.5);
   });
   it.fails('VAL-13 · la Rrs de la EPOC es mínima con un flujo de 0,64–2,56 L/s (1,28 de media) al inflar 0,5 L', () => {
     informe('VAL-13', { flujos: FLUJOS, conTubo, minConTubo: argmin(conTubo), sinTubo, minSinTubo: argmin(sinTubo) });
@@ -141,7 +180,9 @@ describe('VAL · resistencia por oclusión a flujo constante', () => {
  * Kondili 2002 (C31): diez SDRA en VC pasivo (VT 0,5–0,6 L), el volumen espirado partido en cinco tramos iguales; τe de
  * cada tramo por regresión de V sobre V̇, compliance efectiva por las oclusiones (aquí, la presión elástica estática del
  * modelo), Rtot = τe/Ceff, Rrs = Rtot − Rtubo − Rcircuito y τe(rs) = Rrs·Ceff. Con PEEP 0, del primer tramo al último τe(rs)
- * subió 52 ± 31 % y Rrs 46 ± 36 %; la PEEP lo volvió «más rápido y relativamente constante». FR 10 e I:E 1:3: P.
+ * subió 52 ± 31 % y Rrs 46 ± 36 %; la PEEP lo volvió «más rápido y relativamente constante». FR 10 e I:E 1:3: P. El
+ * resumen dice «hacia el final de la espiración», no «del primer tramo al último» (P); Kondili resta tubo y circuito
+ * sólo en los tramos sin limitación al flujo, y aquí se restan siempre; la Ceff es la verdad del modelo (P).
  */
 function tramos(peep: number | 'off'): { rrs: number[]; tauRs: number[] } {
   const p = sinLatido('CC-03');
@@ -217,6 +258,11 @@ describe('VAL · vaciamiento por tramos en el SDRA (Kondili 2002)', () => {
   // Fuera, cualitativo: el vaciamiento «relatively constant» con PEEP. En el modelo la cola lenta es del tejido
   // viscoelástico, que la PEEP no cambia, y con la sigmoide del caso la compliance efectiva de los primeros tramos cae
   // más que la del último: la τe(rs) del vaciamiento se hace MENOS uniforme, no más.
+  // Guarda de la cifra de hoy (+179 % con PEEP 15, +89 % con PEEP 0).
+  it('VAL-14 · guarda: con PEEP 15 la τe(rs) sube entre el 125 y el 235 % del primer tramo al último', () => {
+    expect(subida(peep15.tauRs)).toBeGreaterThan(125);
+    expect(subida(peep15.tauRs)).toBeLessThan(235);
+  });
   it.fails('VAL-14 · con PEEP 15 la τe(rs) se vuelve más uniforme entre tramos que con PEEP 0', () => {
     informe('VAL-14 PEEP 15', { tauRs: subida(peep15.tauRs), rrs: subida(peep15.rrs), rrsTramos: peep15.rrs, tauTramos: peep15.tauRs });
     expect(subida(peep15.tauRs)).toBeLessThan(subida(zeep.tauRs));
