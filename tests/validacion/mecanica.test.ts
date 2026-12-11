@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_EXP_BRANCH_R_CMH2O_S_L } from '../../src/engine/ventilatorConstants';
 import type { PatientParams } from '../../src/domain/types';
-import { escenario, indice, informe, pendiente, registrar, simular, veredictoDE } from './banco';
+import { escenario, indice, informe, oclusion, pendiente, registrar, simular, veredictoDE } from './banco';
 
 // VAL-10…VAL-14 · mecánica pasiva y espiración frente a estudios con pacientes ventilados (docs/11). Pacientes: los de
 // los casos clínicos, tal como están en el catálogo (salvo VAL-10/11, ajustado a la meseta publicada). Para las maniobras de oclusión se les quita el latido (la
@@ -88,40 +88,6 @@ describe('VAL · atrapamiento con frecuencia alta en el SDRA (Richard 2002)', ()
 });
 
 // --- oclusión teleinspiratoria a flujo constante (Pesenti 1991, Tantucci 1991) --------------------------------------
-
-/**
- * Inflado a flujo constante y oclusión teleinspiratoria de 5 s: Ppico (última muestra con flujo), P1 (primera sin
- * flujo) y P2 (al final de la oclusión). Rmin = (Ppico − P1)/V̇, ΔR = (P1 − P2)/V̇, Rmax = (Ppico − P2)/V̇. El flujo sale
- * de VT y Tinsp con I:E 1:3 y una FR entera, así que se lee del propio Tinsp.
- */
-function oclusion(
-  patient: PatientParams,
-  vt: number,
-  flujo: number,
-  peep: number | 'off',
-): { flujo: number; rmin: number; dr: number; rmax: number } {
-  const rr = Math.max(3, Math.round((60 * flujo) / (vt * 4)));
-  const q = vt / (60 / rr / 4);
-  const sim = simular({
-    patient,
-    settings: { mode: 'AC_VC', vt, rr, ie: 1 / 3, peep, pmax: 100, plimit: 100, pausePct: 0, assistControl: false },
-  });
-  sim.run(20_000);
-  while (sim.controller.phase !== 'exp') sim.step();
-  while (sim.controller.phase === 'exp') sim.step();
-  expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 5 }).accepted).toBe(true);
-  const tr = registrar(sim, (2 * (60 / rr) + 5.3) * 1000);
-  // P1 es la primera muestra de la oclusión: la Pva ya sin la caída resistiva, antes de que el tejido se relaje.
-  // (el paso en que empieza el bloqueo aún lleva el flujo de la insuflación).
-  // Sin bloqueo (la presión tocó Pmáx, o el Tinsp no lo deja) no hay medida: NaN, que la prueba de validez del banco
-  // delata antes que la comparación.
-  const i = tr.fase.findIndex((f, k) => f === 'holdInsp' && tr.q[k] === 0);
-  if (i <= 0) return { flujo: q, rmin: Number.NaN, dr: Number.NaN, rmax: Number.NaN };
-  const ppico = tr.paw[i - 1]!,
-    p1 = tr.paw[i]!,
-    p2 = tr.paw[indice(tr, tr.t[i]! + 4.95)]!;
-  return { flujo: q, rmin: (ppico - p1) / q, dr: (p1 - p2) / q, rmax: (ppico - p2) / q };
-}
 
 describe('VAL · resistencia por oclusión a flujo constante', () => {
   // Pesenti 1991 (C29): con PEEP 0, ΔRrs (Rmax − Rmin) 3,08 ± 1,9 en el SDRA y 1,66 ± 0,77 cmH₂O·s/L en anestesiados

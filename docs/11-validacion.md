@@ -142,7 +142,12 @@ Hipótesis, no comprobadas salvo donde se dice:
   pacientes de Chiumello no tenían, de media, tantos esfuerzos perdidos (el resumen no lo dice).
 - **VAL-13, sin mínimo de la Rrs** (*inferido*): la vía aérea del paciente es lineal; el único término cV̇ es el del
   tubo, y el término a/V̇ del tejido es pequeño frente a él. Con el tubo la Rrs sube desde el primer flujo; sin él sólo
-  baja. Haría falta un Rohrer del paciente del orden de 0,6 cmH₂O·s²/L² para que el mínimo cayera en 1,28 L/s.
+  baja. *Medido* en el banco BM-RF (`tests/bench/resistenciaFlujo.test.ts`), aislado del motor: un Rohrer del paciente
+  de 0,6 a 1,5 cmH₂O·s²/L² (K1 = R − 0,5) pone un mínimo interior en ≈ 1 L/s, pero sólo sin el tubo y poco profundo
+  (0,2 cmH₂O·s/L); con el tubo 7,5 (K2 6) no hay mínimo con ningún K2 del paciente. En los casos de EPOC cambiaría lo
+  que ve el alumno un 0–3 % y no mejora VAL-03b ni VAL-09b. Se probó en el motor y no se incorporó: sumaba un
+  parámetro y la distinción «K1 frente a R a 0,5 L/s» sin fidelidad visible, y el pase de VAL-13 sin tubo habría sido
+  circular (el K2 sale de la ventana que deja el propio mínimo).
 - **VAL-14c, la PEEP no uniforma el vaciamiento** (*medido*): la subida del final es la cola viscoelástica, que la PEEP
   no cambia, y la sigmoide hace caer la compliance efectiva de los primeros tramos con PEEP 15. Kondili la atribuye al
   cierre de vía aérea, que el motor no modela.

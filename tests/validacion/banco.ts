@@ -188,6 +188,41 @@ export function informe(id: string, datos: Record<string, unknown>): void {
 // --- mediciones ----------------------------------------------------------------------------------------------------
 
 /**
+ * Inflado a flujo constante y oclusión teleinspiratoria de 5 s: Ppico (última muestra con flujo), P1 (primera sin
+ * flujo) y P2 (al final de la oclusión). Rmin = (Ppico − P1)/V̇, ΔR = (P1 − P2)/V̇, Rmax = (Ppico − P2)/V̇. El flujo sale
+ * de VT y Tinsp con I:E 1:3 y una FR entera, así que se lee del propio Tinsp. Lo usan VAL-12 y VAL-13
+ * (`mecanica.test.ts`) y el banco BM-RF (`tests/bench/resistenciaFlujo.test.ts`).
+ */
+export function oclusion(
+  patient: PatientParams,
+  vt: number,
+  flujo: number,
+  peep: number | 'off',
+): { flujo: number; rmin: number; dr: number; rmax: number; ppico: number; p2: number } {
+  const rr = Math.max(3, Math.round((60 * flujo) / (vt * 4)));
+  const q = vt / (60 / rr / 4);
+  const sim = simular({
+    patient,
+    settings: { mode: 'AC_VC', vt, rr, ie: 1 / 3, peep, pmax: 100, plimit: 100, pausePct: 0, assistControl: false },
+  });
+  sim.run(20_000);
+  while (sim.controller.phase !== 'exp') sim.step();
+  while (sim.controller.phase === 'exp') sim.step();
+  if (!sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 5 }).accepted) throw new Error('bloqueo inspiratorio rechazado');
+  const tr = registrar(sim, (2 * (60 / rr) + 5.3) * 1000);
+  // P1 es la primera muestra de la oclusión: la Pva ya sin la caída resistiva, antes de que el tejido se relaje.
+  // (el paso en que empieza el bloqueo aún lleva el flujo de la insuflación).
+  // Sin bloqueo (la presión tocó Pmáx, o el Tinsp no lo deja) no hay medida: NaN, que la prueba de validez del banco
+  // delata antes que la comparación.
+  const i = tr.fase.findIndex((f, k) => f === 'holdInsp' && tr.q[k] === 0);
+  if (i <= 0) return { flujo: q, rmin: Number.NaN, dr: Number.NaN, rmax: Number.NaN, ppico: Number.NaN, p2: Number.NaN };
+  const ppico = tr.paw[i - 1]!,
+    p1 = tr.paw[i]!,
+    p2 = tr.paw[indice(tr, tr.t[i]! + 4.95)]!;
+  return { flujo: q, rmin: (ppico - p1) / q, dr: (p1 - p2) / q, rmax: (ppico - p2) / q, ppico, p2 };
+}
+
+/**
  * Disparo y presurización en soporte de presión, desde el inicio del esfuerzo neural (el reloj de los bancos de
  * pulmón activo): retardo inspiratorio (último instante con la Pva bajo PEEP − 0,05 cmH₂O en los primeros 400 ms) y
  * área de Pva − PEEP en 300 y 500 ms como fracción del área ideal PS·t (una presión cuadrada desde el inicio).
