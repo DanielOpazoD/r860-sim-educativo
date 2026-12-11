@@ -297,6 +297,14 @@ export interface EffortParams {
   variability?: { amplitudeFrac: number; periodFrac: number };
   /** Disparo reverso (P): contracción evocada por cada respiración iniciada por la máquina (mandatory/backup), no por el paciente. Pulso 'riseRelax' de amplitud `amplitude` que arranca `delayS` tras el inicio de la insuflación, pico en `tiS` y relajación `relaxTauS` (los del esfuerzo). `ratio` = 1 evoca en todas, 2 en una de cada dos, 3 en una de cada tres. Ausente = sin entrainment. */
   reverse?: { amplitude: CmH2O; delayS: number; ratio?: 1 | 2 | 3 };
+  /**
+   * Impulso químico (P, E-140): con él la amplitud de cada esfuerzo (y de su pulso espiratorio) responde a la PaCO₂ del
+   * modelo. `amplitude` pasa a ser la Pmus a la PaCO₂ habitual del paciente (`gas.paco2Basal`); cada esfuerzo la escala
+   * por 1 + (PaCO₂ vista − habitual) / `gapMmHg`, acotado a [0, `maxFactor`], con la PaCO₂ vista retrasada `delayS` y
+   * filtrada con `tauS`. Bajo el umbral apneico (habitual − brecha) no hay esfuerzo. La frecuencia neural no cambia.
+   * Ausente = amplitud fija, como siempre. Los campos que falten toman DEFAULT_CHEMO (src/engine/effort.ts).
+   */
+  chemo?: { gapMmHg?: number; delayS?: number; tauS?: number; maxFactor?: number };
 }
 
 export interface SensorParams {

@@ -524,6 +524,11 @@ export class Simulator {
     this.gas.move(vLung - this.lungVPrev, gp);
     this.lungVPrev = vLung;
     this.gas.step(dtS, gp);
+    // Impulso químico (E-140): el quimiorreceptor ve la PaCO₂ arterial del modelo; es la única realimentación del gas.
+    // Sin `chemo` el paso sólo olvida el estado del receptor y el esfuerzo es el de siempre. Mientras la gasometría fija
+    // su equilibrio inicial (los primeros 20 s) el receptor espera: el equilibrio es el de la amplitud programada, y una
+    // apnea en esa ventana lo fijaba con la ventilación de la apnea (PaCO₂ de más de 100 mmHg).
+    if (!this.gas.fijandoEquilibrio) this.effort.chemoStep(dtS, this.gas.paco2, gp.paco2Basal);
     // El gasto sale de la presión media de la última respiración y alimenta el Fick de la oxigenación.
     this.circulation.step(
       dtS,

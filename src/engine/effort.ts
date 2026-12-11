@@ -5,6 +5,16 @@ import { mulberry32 } from './sensors';
 export const DEFAULT_RELAX_TAU_S = 0.15;
 
 /**
+ * Impulso químico por omisión (E-140; banco BM-IQ). `gapMmHg`: distancia del umbral apneico bajo la PaCO₂ habitual, que
+ * fija también la pendiente (respirando sin ayuda, V̇E eupneica / brecha ≈ 1,2 L/min/mmHg con 7,5 L/min). Medida bajo
+ * la eupnea: 3–6 Torr en el sueño NREM (Skatrud y Dempsey 1983), 1,5–5,8 con PS (Meza 1998); 6 es el borde alto, P,
+ * elegido por estabilidad: con la cinética del CO₂ acelerada (ACELERACION_TEJIDOS) una brecha de 3–4 da respiración
+ * periódica ya con PS 5–10, y con los depósitos de un adulto real no. `delayS`: retardo pulmón → quimiorreceptor, P.
+ * `tauS`: un solo quimiorreceptor entre el periférico rápido y el central lento, P. `maxFactor`: tope del músculo, P.
+ */
+export const DEFAULT_CHEMO = { gapMmHg: 6, delayS: 6, tauS: 20, maxFactor: 3 };
+
+/**
  * Esfuerzo muscular sintético (P): dos formas de pulso de Pmus con amplitud, frecuencia y duración,
  * cuya fase es independiente del reloj del ventilador. 'riseRelax' es la fisiológica (subida hasta el
  * pico al final de la inspiración neural y relajación exponencial del diafragma, P). Pmus > 0 favorece
@@ -19,6 +29,15 @@ export class EffortGenerator {
   /** Disparo reverso: respiraciones de máquina contadas y onset de la contracción evocada pendiente. */
   private machineCount = 0;
   private reverseOnsetS: number | null = null;
+  /** Impulso químico: PaCO₂ que ve el quimiorreceptor (null hasta el primer paso), su retardo y la PaCO₂ habitual. */
+  private quimioVista: number | null = null;
+  private quimioCola: Float64Array | null = null;
+  private quimioIdx = 0;
+  private quimioEupnea = 40;
+  /** Factor del esfuerzo en curso y del anterior, fijados al empezar cada uno (la forma del pulso no se rompe). */
+  private quimioK = Number.NEGATIVE_INFINITY;
+  private quimioF = 1;
+  private quimioFPrev = 1;
   constructor(params: EffortParams, seed = 1) {
     this.params = { ...params };
     this.rng = mulberry32(seed);
@@ -59,6 +78,53 @@ export class EffortGenerator {
     this.ampFactor = 1 + (v?.amplitudeFrac ?? 0) * (2 * this.rng() - 1);
   }
   /**
+   * Avanza el quimiorreceptor un paso con la PaCO₂ arterial del modelo y la habitual del paciente (sólo con `chemo`).
+   * La PaCO₂ vista parte de la habitual: el primer esfuerzo vale la amplitud programada.
+   */
+  chemoStep(dtS: number, paco2: number, eupneaMmHg: number): void {
+    const c = this.params.chemo;
+    if (!c) {
+      this.quimioVista = null;
+      this.quimioCola = null;
+      return;
+    }
+    this.quimioEupnea = eupneaMmHg;
+    const n = Math.max(0, Math.round((c.delayS ?? DEFAULT_CHEMO.delayS) / dtS));
+    if (this.quimioVista === null) this.quimioVista = eupneaMmHg;
+    if (!this.quimioCola || this.quimioCola.length !== n) {
+      this.quimioCola = new Float64Array(n).fill(paco2);
+      this.quimioIdx = 0;
+    }
+    let retrasada = paco2;
+    if (n > 0) {
+      retrasada = this.quimioCola[this.quimioIdx]!;
+      this.quimioCola[this.quimioIdx] = paco2;
+      this.quimioIdx = (this.quimioIdx + 1) % n;
+    }
+    const tau = c.tauS ?? DEFAULT_CHEMO.tauS;
+    this.quimioVista += (retrasada - this.quimioVista) * (1 - Math.exp(-dtS / tau));
+  }
+  /** Factor del impulso químico ahora (1 sin `chemo`): 1 a la PaCO₂ habitual, 0 en el umbral apneico y por debajo. */
+  get chemoFactor(): number {
+    const c = this.params.chemo;
+    if (!c || this.quimioVista === null) return 1;
+    const brecha = c.gapMmHg ?? DEFAULT_CHEMO.gapMmHg;
+    return Math.max(0, Math.min(c.maxFactor ?? DEFAULT_CHEMO.maxFactor, 1 + (this.quimioVista - this.quimioEupnea) / brecha));
+  }
+  /** PaCO₂ que ve el quimiorreceptor (mmHg), o null sin impulso químico. */
+  get chemoPaco2(): number | null {
+    return this.params.chemo ? this.quimioVista : null;
+  }
+  /** Factor del esfuerzo número `k` (fórmula periódica): se fija la primera vez que se pide y vale todo el esfuerzo. */
+  private factorDelEsfuerzo(k: number): number {
+    if (k > this.quimioK || k < this.quimioK - 1) {
+      this.quimioFPrev = k === this.quimioK + 1 ? this.quimioF : this.chemoFactor;
+      this.quimioF = this.chemoFactor;
+      this.quimioK = k;
+    }
+    return k === this.quimioK ? this.quimioF : this.quimioFPrev;
+  }
+  /**
    * Disparo reverso (P): cada respiración iniciada por la máquina ('mandatory'/'backup') puede evocar una
    * contracción fase-bloqueada; una de cada `ratio` la programa `delayS` después del inicio de la insuflación.
    * Sólo una evocada pendiente: una notificación que llega antes de la anterior la sobrescribe.
@@ -86,20 +152,32 @@ export class EffortGenerator {
     if (!v || (v.amplitudeFrac === 0 && v.periodFrac === 0)) {
       const period = 60 / p.ratePerMin;
       const tau = (((tS - p.phaseS) % period) + period) % period;
+      if (p.chemo) {
+        // El factor se fija al empezar cada esfuerzo: cambia entre uno y otro, no dentro.
+        const f = this.factorDelEsfuerzo(Math.floor((tS - p.phaseS) / period));
+        return this.pulse(tau, p.amplitude * f, p.tiS) + this.expPulse(tau, p.tiS, period, f) + evocado;
+      }
       return this.pulse(tau, p.amplitude, p.tiS) + this.expPulse(tau, p.tiS, period, 1) + evocado;
     }
-    // Con variabilidad los esfuerzos se encadenan: cada uno sortea su período y su amplitud (monótono en t).
+    // Con variabilidad los esfuerzos se encadenan: cada uno sortea su período y su amplitud (monótono en t), y con
+    // impulso químico fija además su factor.
     if (this.onsetS === null) {
       this.onsetS = p.phaseS;
       this.draw();
+      if (p.chemo) this.quimioF = this.chemoFactor;
     }
     while (tS >= this.onsetS + this.periodS) {
       this.onsetS += this.periodS;
       this.draw();
+      if (p.chemo) this.quimioF = this.chemoFactor;
     }
     if (tS < this.onsetS) return evocado;
     const tau = tS - this.onsetS,
       ti = Math.min(p.tiS, 0.8 * this.periodS);
+    if (p.chemo) {
+      const f = this.ampFactor * this.quimioF;
+      return this.pulse(tau, p.amplitude * f, ti) + this.expPulse(tau, ti, this.periodS, f) + evocado;
+    }
     return this.pulse(tau, p.amplitude * this.ampFactor, ti) + this.expPulse(tau, ti, this.periodS, this.ampFactor) + evocado;
   }
 }

@@ -171,6 +171,18 @@ export function validateEffort(e: EffortParams): string[] {
       if (ratio !== undefined && ratio !== 1 && ratio !== 2 && ratio !== 3) r.push('esfuerzo: ratio del disparo reverso debe ser 1, 2 o 3');
     }
   }
+  if (e.chemo !== undefined) {
+    const c = e.chemo;
+    const fuera = (x: number | undefined, min: number, max: number): boolean =>
+      x !== undefined && !(Number.isFinite(x) && x >= min && x <= max);
+    if (!c || typeof c !== 'object') r.push('esfuerzo: impulso químico debe ser un objeto');
+    else {
+      if (fuera(c.gapMmHg, 2, 20)) r.push('esfuerzo: brecha del umbral apneico fuera de 2–20 mmHg');
+      if (fuera(c.delayS, 0, 30)) r.push('esfuerzo: retardo del quimiorreceptor fuera de 0–30 s');
+      if (fuera(c.tauS, 0.5, 300)) r.push('esfuerzo: constante de tiempo del quimiorreceptor fuera de 0,5–300 s');
+      if (fuera(c.maxFactor, 1, 5)) r.push('esfuerzo: factor máximo del impulso fuera de 1–5');
+    }
+  }
   return r;
 }
 
