@@ -170,6 +170,11 @@
       "hash": "d13da68051f6d1fb",
       "gas": "c94fe16e6f3e6571",
       "respiraciones": 10
+    },
+    "CC-11": {
+      "hash": "684615dc9a747884",
+      "gas": "d031914d6fad3461",
+      "respiraciones": 7
     }
   }
 }

@@ -182,6 +182,16 @@ export const CASE_TESTS: Record<string, CaseTest> = {
     const disparadas = w.filter((b) => b.type === 'spontaneous' || b.type === 'assisted').length;
     return disparadas >= p.fraction! * e.ratePerMin;
   },
+  /**
+   * El equipo ventila en CPAP/PS en su modo, sin respaldo, y todas las respiraciones del último minuto las disparó el
+   * paciente (CC-11): ni el respaldo por apnea o por VMesp, ni la frecuencia mínima. Las que dispara el paciente durante
+   * el respaldo se llaman asistidas: también delatan que el equipo no está en su modo.
+   */
+  soporteSinRespaldo: (c) => {
+    const w = ventana(c);
+    if (!w || !w.length || c.frame.settings.mode !== 'CPAP_PS' || c.frame.live.respaldo !== null) return false;
+    return w.every((b) => b.type === 'spontaneous');
+  },
   /** Criterio de ciclado espiratorio ≤ p.max (fracción del flujo pico): sin ciclado precoz. */
   etsMax: (c, p) => c.frame.settings.expTriggerPct <= p.max! + 1e-9,
   /** Ti mecánico medio del último minuto ≤ Ti neural + p.maxS (sin ciclado tardío). */

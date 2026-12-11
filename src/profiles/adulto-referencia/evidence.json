@@ -1902,11 +1902,14 @@
       "status": "P (el controlador lineal con tope y un solo receptor; brecha 6 mmHg, borde alto de lo medido, elegida por estabilidad con la cinética acelerada; retardo 6 s, τ 20 s y tope 3; la frecuencia neural fija; los ajustes del caso) / D (umbral apneico 1,5–6 mmHg bajo la eupnea en el sueño, apnea central y respiración periódica con presión de soporte, ausencia de apnea en vigilia tras hiperventilar: C23)",
       "source": "C23",
       "locator": "C23: resúmenes de Skatrud y Dempsey 1983, Meza 1998, Parthasarathy y Tobin 2002, Nakayama 2002, Hirshman 1975 y Khoo 1982 (PubMed, 10-12-2026); petición del usuario 10-12-2026 (banco previo y criterio de parada)",
-      "implemented": "src/engine/effort.ts (DEFAULT_CHEMO, chemoStep, chemoFactor, chemoPaco2, factorDelEsfuerzo); src/engine/simulator.ts (paso del quimiorreceptor tras la gasometría); src/domain/types.ts (EffortParams.chemo); src/domain/validation.ts; src/engine/version.ts",
+      "implemented": "src/engine/effort.ts (DEFAULT_CHEMO, chemoStep, chemoFactor, chemoPaco2, factorDelEsfuerzo); src/engine/simulator.ts (paso del quimiorreceptor tras la gasometría); src/domain/types.ts (EffortParams.chemo); src/domain/validation.ts; src/engine/version.ts; src/scenarios/cases.ts (CC-11, ESFUERZO_QUIMICO, REF.meza1998, REF.parthasarathy2002, REF.skatrud1983); src/scenarios/index.ts (contrato de curvas de CC-11); src/ui/caseEvaluation.ts (soporteSinRespaldo)",
       "tests": [
         "tests/bench/impulsoQuimico.test.ts (BM-IQ)",
         "tests/unit/impulsoQuimico.test.ts (IQ-01, IQ-02, IQ-03)",
-        "tests/unit/huella.test.ts (HUE-01)"
+        "tests/unit/casosClinicos.test.ts (CAS-11, CAS-SOL, CAS-DIA, CAS-OPC)",
+        "tests/unit/reconocerCurvas.test.ts (LEC-IQ)",
+        "tests/unit/huella.test.ts (HUE-01)",
+        "tests/e2e/clinicalCases.spec.ts (CASOS)"
       ]
     }
   ]

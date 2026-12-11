@@ -213,8 +213,8 @@ const numeros = (texto: string): number[] => [...texto.matchAll(/\d+(?:[.,]\d+)?
 
 describe('CAS-PIS · cada criterio tiene una pista que no da la cifra de la solución', () => {
   const casos = SCENARIOS.filter((s) => s.clinical);
-  it('los diez casos, con una pista por criterio (y por respuesta en los de diagnóstico)', () => {
-    expect(casos).toHaveLength(10);
+  it('los once casos, con una pista por criterio (y por respuesta en los de diagnóstico)', () => {
+    expect(casos).toHaveLength(11);
     for (const sc of casos) {
       for (const cr of sc.clinical!.criteria) expect(cr.hint?.trim().length ?? 0, `${sc.id}/${cr.id}`).toBeGreaterThan(10);
       if (sc.clinical!.kind !== 'ajuste') expect(sc.clinical!.answerHint?.trim().length ?? 0, sc.id).toBeGreaterThan(10);
@@ -860,6 +860,104 @@ describe('CAS-10 · SDRA reclutable: la PEEP por la Cstat máxima de la decremen
   });
 });
 
+describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso químico (E-140)', () => {
+  const pbw175 = 50 + 2.3 * (175 / 2.54 - 60);
+  /** Corre en pasos de 0,5 s y anota la PaCO₂ mínima, el factor mínimo del impulso y cuándo entró el respaldo. */
+  const seguir = (k: Caso, ms: number) => {
+    const t0 = k.sim.simTimeMs;
+    let paMin = Infinity,
+      fMin = Infinity,
+      respaldoS: number | null = null;
+    while (k.sim.simTimeMs < t0 + ms) {
+      k.correr(500);
+      paMin = Math.min(paMin, k.sim.gas.paco2);
+      fMin = Math.min(fMin, k.sim.effort.chemoFactor);
+      if (respaldoS === null && k.sim.controller.respaldoActivo) respaldoS = (k.sim.simTimeMs - t0) / 1000;
+    }
+    return { paMin, fMin, respaldoS };
+  };
+  /** Tipos de las respiraciones del último minuto. */
+  const tipos = (k: Caso) => {
+    const r: Record<string, number> = {};
+    for (const b of k.sim.breaths.filter((x) => x.startSimTimeMs > k.sim.simTimeMs - 60_000)) r[b.type] = (r[b.type] ?? 0) + 1;
+    return r;
+  };
+  it('como en la viñeta: con soporte 16, VT ≈ 10 mL/kg, la PaCO₂ cae, el impulso se apaga y salta el respaldo por apnea', () => {
+    const k = caso('CC-11');
+    const vt = k.sim.breaths.reduce((a, b) => a + b.vtExp, 0) / k.sim.breaths.length;
+    expect((vt * 1000) / pbw175).toBeGreaterThan(9);
+    expect((vt * 1000) / pbw175).toBeLessThan(11);
+    const s = seguir(k, 70_000);
+    expect(s.paMin).toBeLessThan(25); // el desarrollo: ≈ 22
+    expect(s.fMin).toBe(0); // bajo el umbral apneico: la Pmus queda plana
+    expect(k.sim.controller.respaldoActivo).toBe('apnea');
+    expect(s.respaldoS! + 20).toBeGreaterThan(50);
+    expect(s.respaldoS! + 20).toBeLessThan(75);
+    // En el respaldo la PaCO₂ vuelve a ≈ 40 y los esfuerzos (≈ 5–6 cmH₂O) disparan respiraciones asistidas.
+    k.correr(150_000);
+    expect(k.sim.gas.paco2).toBeGreaterThan(37);
+    expect(k.sim.gas.paco2).toBeLessThan(44);
+    expect(k.sim.effort.chemoFactor * 6).toBeGreaterThan(4);
+    expect(k.sim.effort.chemoFactor * 6).toBeLessThan(7.5);
+    expect(tipos(k).assisted).toBeGreaterThan(12);
+    expect(k.resultado().passed).toBe(false);
+  });
+  it('desde el respaldo: volver a CPAP/PS con 16 lo repite; con 14 faltan esfuerzos; con 12 o menos respira sin pausas', () => {
+    const desde = (psupport: number) => {
+      const k = caso('CC-11');
+      k.correr(100_000);
+      k.ajustar({ mode: 'CPAP_PS', psupport });
+      return { k, s: seguir(k, 180_000) };
+    };
+    const d16 = desde(16);
+    expect(d16.s.respaldoS).not.toBeNull();
+    expect(d16.s.respaldoS!).toBeLessThan(120); // el desarrollo: ≈ 1,5 min
+    const d14 = desde(14);
+    expect(d14.s.fMin).toBeLessThan(0.1); // en los valles del vaivén el impulso casi se apaga
+    let pierde = false;
+    for (let i = 0; i < 4 && !pierde; i++) {
+      d14.k.correr(30_000);
+      pierde = d14.k.resultado().criteria.find((c) => c.id === 'disparo')!.ok === false;
+    }
+    expect(pierde).toBe(true);
+    for (const ps of [12, 8]) {
+      const d = desde(ps);
+      expect(d.s.respaldoS, `PS ${ps}`).toBeNull();
+      expect(d.k.resultado().passed, `PS ${ps}`).toBe(true);
+    }
+  });
+  it('con soporte 8, cinco minutos después: PaCO₂ ≈ 40, Pmus ≈ 6 cmH₂O y VT ≈ 6,5 mL/kg', () => {
+    const k = caso('CC-11');
+    k.ajustar({ psupport: 8 });
+    k.correr(120_000);
+    k.ajustar({ mode: 'CPAP_PS' });
+    k.correr(300_000);
+    expect(k.sim.gas.paco2).toBeGreaterThan(38.5);
+    expect(k.sim.gas.paco2).toBeLessThan(42);
+    expect(k.sim.effort.chemoFactor * 6).toBeGreaterThan(5);
+    expect(k.sim.effort.chemoFactor * 6).toBeLessThan(7);
+    const ult = k.sim.breaths.filter((b) => b.startSimTimeMs > k.sim.simTimeMs - 60_000);
+    const vt = ult.reduce((a, b) => a + b.vtExp, 0) / ult.length;
+    expect((vt * 1000) / pbw175).toBeGreaterThan(5.8);
+    expect((vt * 1000) / pbw175).toBeLessThan(7.2);
+    expect(Object.keys(tipos(k))).toEqual(['spontaneous']);
+    expect(tipos(k).spontaneous).toBeGreaterThanOrEqual(15);
+  });
+  it('bajar el soporte no saca del respaldo: hay que confirmar el modo; ni la frecuencia mínima ni quedarse en él resuelven', () => {
+    const k = caso('CC-11');
+    k.ajustar({ psupport: 8 });
+    k.correr(185_000);
+    expect(k.sim.controller.respaldoActivo).toBe('apnea');
+    const r = k.resultado();
+    expect(r.criteria.find((c) => c.id === 'soporte')!.ok).toBe(false);
+    expect(r.passed).toBe(false);
+    const m = caso('CC-11');
+    m.ajustar({ minRate: 16, backupPinsp: 10, backupTinspS: 1 });
+    m.correr(180_000);
+    expect(m.resultado().passed).toBe(false);
+  });
+});
+
 describe('CAS-AUD · los casos de sincronía no se resuelven con atajos', () => {
   const tras = (id: string, cambios: Partial<VcSettings>, ms = 65_000) => {
     const k = caso(id);
@@ -942,8 +1040,8 @@ describe('CAS-SOL · la solución que muestra el desarrollo resuelve el caso', (
 
 describe('CAS-SOL · en un caso mixto, el ajuste correcto no basta: también hay que nombrar el problema', () => {
   const mixtos = SCENARIOS.filter((s) => s.clinical?.kind === 'mixto');
-  it('CC-02, CC-06, CC-07, CC-08, CC-09 y CC-10 son mixtos', () => {
-    expect(mixtos.map((s) => s.id)).toEqual(['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10']);
+  it('CC-02, CC-06, CC-07, CC-08, CC-09, CC-10 y CC-11 son mixtos', () => {
+    expect(mixtos.map((s) => s.id)).toEqual(['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10', 'CC-11']);
   });
   for (const sc of mixtos)
     it(`${sc.id}: con la solución aprueba la respuesta correcta y no aprueba ninguna equivocada`, () => {
@@ -987,15 +1085,15 @@ describe('CAS-SOL · en un caso mixto, el ajuste correcto no basta: también hay
 
 describe('CAS-DIA · los casos piden nombrar el problema y sus títulos no lo nombran', () => {
   const casos = SCENARIOS.filter((s) => s.clinical);
-  it('siete de diez casos evalúan el diagnóstico (antes, uno: CC-01)', () => {
+  it('ocho de once casos evalúan el diagnóstico (antes, uno: CC-01)', () => {
     const conDiagnostico = casos.filter((s) => s.clinical!.kind !== 'ajuste' && (s.clinical!.options?.length ?? 0) > 1);
-    expect(conDiagnostico.map((s) => s.id)).toEqual(['CC-01', 'CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10']);
-    expect(casos).toHaveLength(10);
+    expect(conDiagnostico.map((s) => s.id)).toEqual(['CC-01', 'CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10', 'CC-11']);
+    expect(casos).toHaveLength(11);
   });
   // Lo que el alumno lee antes de responder: título, tema, descripción, viñeta y objetivo.
   const NOMBRES =
-    /atrap|auto-?PEEP|PEEP intr|hiperinfl|inefectiv|no disparan|autodisparo|ciclad[oa] (tard|precoz)|asincron|doble disparo|fuga|sincron|colaps|atelect|se cierra|sobredist|PL teleespiratoria (es |queda )?negativa/i;
-  for (const id of ['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10'])
+    /atrap|auto-?PEEP|PEEP intr|hiperinfl|inefectiv|no disparan|autodisparo|ciclad[oa] (tard|precoz)|asincron|doble disparo|fuga|sincron|colaps|atelect|se cierra|sobredist|sobreasist|soporte de más|apnea central|umbral (de )?apnea|hipocapn|PL teleespiratoria (es |queda )?negativa/i;
+  for (const id of ['CC-02', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10', 'CC-11'])
     it(`${id}: título, tema, descripción, viñeta y objetivo no nombran el problema`, () => {
       const sc = findScenario(id)!;
       const c = sc.clinical!;
@@ -1028,6 +1126,31 @@ describe('CAS-DIA · los casos piden nombrar el problema y sus títulos no lo no
 });
 
 describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el modelo', () => {
+  it('CC-11: más soporte adelanta la apnea; durante ella la Pmus es plana; con 2 L/min el latido dispara al ventilador', () => {
+    const apneaS = (psupport: number) => {
+      const sc = findScenario('CC-11')!;
+      const sim = simular({ ...sc, settings: { ...sc.settings, psupport } });
+      while (!sim.controller.respaldoActivo && sim.simTimeMs < 200_000) sim.run(100);
+      return sim.simTimeMs / 1000;
+    };
+    expect(apneaS(20)).toBeLessThan(apneaS(16));
+    expect(apneaS(16)).toBeLessThan(apneaS(12));
+    const k = caso('CC-11');
+    while (k.sim.effort.chemoFactor > 0) k.correr(500);
+    let pmus = 0;
+    for (let i = 0; i < 2500; i++) {
+      k.sim.step();
+      pmus = Math.max(pmus, k.sim.effort.pmusAt(k.sim.simTimeMs / 1000));
+    }
+    expect(pmus).toBeLessThan(0.5); // 10 s sin un esfuerzo que la lectura en vivo cuente (ESFUERZO_MIN_CMH2O)
+    const sc = findScenario('CC-11')!;
+    const sensible = simular({ ...sc, settings: { ...sc.settings, flowTrigger: 2 / 60 } });
+    sensible.run(180_000);
+    // La PaCO₂ queda en el umbral apneico (≈ 33): sin esfuerzo que valga, el latido dispara y no hay alarma de apnea.
+    expect(sensible.effort.chemoFactor).toBeLessThan(0.2);
+    expect(sensible.controller.respaldoActivo).toBeNull();
+    expect(sensible.breaths.filter((b) => b.startSimTimeMs > 120_000).length).toBeGreaterThan(10);
+  });
   it('CC-02: sin fuga (el VT espirado es el inspirado) y la PEEP de 5 queda bajo la presión crítica', () => {
     const k = caso('CC-02');
     const m = k.sim.frame().metrics;

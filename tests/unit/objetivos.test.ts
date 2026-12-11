@@ -373,8 +373,9 @@ describe('ALM · los límites por omisión vigilan sin molestar', () => {
     // el lazo de presión del equipo el soporte no hace el pico de flujo inicial de la fuente ideal, el ciclado por
     // flujo deja de cortar antes de tiempo las respiraciones de esfuerzo débil y ninguna sale bajo 250 mL.
     // SC-18 ya no da VTesp bajo: sus respiraciones apiladas bajan del límite una a una, nunca tres seguidas, y el equipo
-    // exige tres (URM SW10 8-25).
-    expect(ruidosos.sort()).toEqual(['CC-05: mveLow', 'CC-06: vteHigh', 'SC-18: ppeakLow,vteHigh']);
+    // exige tres (URM SW10 8-25). CC-11 alarma de apnea, pasa al respaldo y avisa del volumen minuto bajo: es su viñeta
+    // (la sobreasistencia apaga el impulso químico, E-140).
+    expect(ruidosos.sort()).toEqual(['CC-05: mveLow', 'CC-06: vteHigh', 'CC-11: apnea,backup,mveLow', 'SC-18: ppeakLow,vteHigh']);
   });
 });
 

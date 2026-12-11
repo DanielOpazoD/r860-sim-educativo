@@ -1080,6 +1080,8 @@ export const SCENARIO_WAVEFORM_CONTRACTS: Record<string, ScenarioWaveformContrac
   'CC-09': { atSimTimeMs: 18_000, ranges: { ppeak: [36, 39], peakInspFlow: [22, 26], maxVolume: [390, 410] } },
   // VC con PEEP 8 en un SDRA reclutable: Ppico = PEEP + VT/C (≈ 32 mL/cmH₂O, sin abrir) + R·Q.
   'CC-10': { atSimTimeMs: 18_000, ranges: { ppeak: [25, 28], peakInspFlow: [22, 26], maxVolume: [390, 410] } },
+  // Soporte 16 antes de la apnea (el impulso químico espera a que la gasometría fije su equilibrio): Ppico = PEEP + 16.
+  'CC-11': { atSimTimeMs: 18_000, ranges: { ppeak: [20, 23], peakInspFlow: [60, 75], maxVolume: [680, 730] } },
 };
 
 // Los casos clínicos son escenarios con bloque `clinical`: comparten la carga y el motor, no el catálogo guiado.
