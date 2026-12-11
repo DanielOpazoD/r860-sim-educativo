@@ -1,0 +1,280 @@
+import { Simulator } from '../../src/engine/simulator';
+import { chestWallCompliance } from '../../src/engine/patient';
+import { REFERENCE_PROFILE, defaultInit } from '../../src/profiles';
+import { SCENARIOS } from '../../src/scenarios';
+import type { EffortParams, PatientParams, VcSettings } from '../../src/domain/types';
+
+// Banco de validación externa (VAL-nn, docs/11-validacion.md). Reproduce en el motor las condiciones de un estudio
+// publicado y mide lo mismo que midió el estudio, con instrumentos propios: lee la Pva, el flujo, el volumen y la Pmus
+// del motor paso a paso y calcula las cifras aquí, sin los analizadores del propio motor (breathAnalysis, métricas,
+// procedimientos), para que la comparación no sea el modelo midiéndose a sí mismo. Del motor sólo se toman, además de
+// las señales, los registros de respiración (inicio y Ti mecánico), que son el reloj del ventilador, y, donde el estudio
+// las estimó con oclusiones, dos verdades del modelo: la presión elástica estática (VAL-14) y el volumen de equilibrio
+// a la PEEP externa (VAL-11).
+
+/** Sensores sin dispersión: el banco compara la física, no el ruido de lectura del canal de volumen. */
+export const SENSORES_IDEALES = { fio2TauS: 6, fio2Bias: 0, flowNoiseFraction: 0 };
+
+export interface Condiciones {
+  patient: PatientParams;
+  effort?: EffortParams;
+  settings: Partial<VcSettings>;
+}
+
+/** Paciente, esfuerzo y programación de un escenario del catálogo (copias: la prueba puede cambiarlas). */
+export function escenario(id: string): Required<Condiciones> {
+  const e = SCENARIOS.find((s) => s.id === id);
+  if (!e) throw new Error(`no existe el escenario ${id}`);
+  return { patient: structuredClone(e.patient), effort: structuredClone(e.effort), settings: structuredClone(e.settings ?? {}) };
+}
+
+/**
+ * Prueba de sensibilidad (docs/11 §4). `VAL_SENSIBILIDAD` cambia una condición en todas las simulaciones a la vez:
+ * `R2` duplica las resistencias del paciente; `C05` divide su compliance por dos (también la capacidad de la sigmoide
+ * y la de la segunda unidad); `VISC0` le quita el tejido viscoelástico; `PMUS2` y `PMUS05` duplican o dividen por dos
+ * el esfuerzo; `RAMPA` pone la presurización en 300 ms. Una validación que sigue en verde con la condición cambiada no
+ * la está midiendo; sin la variable no cambia nada.
+ */
+function perturbar(c: Condiciones): Condiciones {
+  const modo = process.env.VAL_SENSIBILIDAD;
+  if (!modo) return c;
+  const p = structuredClone(c.patient);
+  const e = c.effort ? structuredClone(c.effort) : undefined;
+  const settings = { ...c.settings };
+  switch (modo) {
+    case 'R2':
+      p.rInsp *= 2;
+      p.rExp *= 2;
+      break;
+    case 'C05':
+      p.crs *= 0.5;
+      if (p.sigmoid) p.sigmoid.b *= 0.5;
+      if (p.second) p.second.crs *= 0.5;
+      break;
+    case 'VISC0':
+      p.eVisc = 0;
+      break;
+    case 'PMUS2':
+    case 'PMUS05':
+      if (e) e.amplitude *= modo === 'PMUS2' ? 2 : 0.5;
+      break;
+    case 'RAMPA':
+      settings.riseMs = 300;
+      break;
+    default:
+      throw new Error(`VAL_SENSIBILIDAD desconocida: ${modo}`);
+  }
+  return { patient: p, effort: e, settings };
+}
+
+export function simular(c0: Condiciones): Simulator {
+  const c = perturbar(c0);
+  const base = defaultInit({});
+  return new Simulator(
+    defaultInit({
+      patient: structuredClone(c.patient),
+      effort: c.effort ? structuredClone(c.effort) : { ...base.effort, enabled: false },
+      sensors: { ...SENSORES_IDEALES },
+      settings: { ...base.settings, ...c.settings },
+      initialV: 'equilibrium',
+    }),
+    REFERENCE_PROFILE,
+  );
+}
+
+/**
+ * Traza de un tramo: tiempo (s), Pva, flujo (L/s, + inspiratorio), volumen pulmonar absoluto (L), Pmus, Pes simulada
+ * (su cambio: V/Ccw − Pmus, lo que ve un balón esofágico) y presión elástica estática (la meseta a la que tendería una
+ * oclusión larga en ese volumen, lo que miden las oclusiones espiratorias).
+ */
+export interface Traza {
+  t: Float64Array;
+  paw: Float64Array;
+  q: Float64Array;
+  v: Float64Array;
+  pmus: Float64Array;
+  pes: Float64Array;
+  pst: Float64Array;
+  fase: string[];
+}
+
+/** Avanza `ms` y registra las señales de cada paso de integración (4 ms). */
+export function registrar(sim: Simulator, ms: number): Traza {
+  const n = Math.round(ms / sim.clock.dtMs);
+  const ccw = chestWallCompliance(sim.patient.params);
+  const tr: Traza = {
+    t: new Float64Array(n),
+    paw: new Float64Array(n),
+    q: new Float64Array(n),
+    v: new Float64Array(n),
+    pmus: new Float64Array(n),
+    pes: new Float64Array(n),
+    pst: new Float64Array(n),
+    fase: new Array<string>(n),
+  };
+  for (let i = 0; i < n; i++) {
+    sim.step();
+    const t = sim.simTimeMs / 1000;
+    const pmus = sim.effort.pmusAt(t);
+    tr.t[i] = t;
+    tr.paw[i] = sim.controller.paw;
+    tr.q[i] = sim.controller.q;
+    tr.v[i] = sim.patient.vTotal;
+    tr.pmus[i] = pmus;
+    tr.pes[i] = sim.patient.vTotal / ccw - pmus;
+    tr.pst[i] = sim.patient.pelStatic();
+    tr.fase[i] = sim.controller.phase;
+  }
+  return tr;
+}
+
+/** Índice de la primera muestra con t ≥ ts. */
+export function indice(tr: Traza, ts: number): number {
+  let lo = 0,
+    hi = tr.t.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (tr.t[m]! < ts) lo = m + 1;
+    else hi = m;
+  }
+  return lo;
+}
+
+/** Inicios de los esfuerzos neurales (s) dentro de [t0, t1). El período es fijo: sin variabilidad de período. */
+export function iniciosNeurales(e: EffortParams, t0: number, t1: number): number[] {
+  if (e.variability?.periodFrac) throw new Error('el banco necesita un período neural fijo');
+  const periodo = 60 / e.ratePerMin;
+  const out: number[] = [];
+  for (let k = Math.ceil((t0 - e.phaseS) / periodo); e.phaseS + k * periodo < t1; k++) out.push(e.phaseS + k * periodo);
+  return out;
+}
+
+/** Fin de la inspiración neural desde el inicio del esfuerzo: el pico de 'riseRelax', el final de 'halfSine'. */
+export const tiNeural = (e: EffortParams): number => Math.min(e.tiS, 0.8 * (60 / e.ratePerMin));
+
+export const media = (xs: number[]): number => xs.reduce((s, x) => s + x, 0) / xs.length;
+
+/** Pendiente de y sobre x por mínimos cuadrados. */
+export function pendiente(x: number[], y: number[]): number {
+  const mx = media(x),
+    my = media(y);
+  let sxy = 0,
+    sxx = 0;
+  for (let i = 0; i < x.length; i++) {
+    sxy += (x[i]! - mx) * (y[i]! - my);
+    sxx += (x[i]! - mx) ** 2;
+  }
+  return sxy / sxx;
+}
+
+// --- veredicto ---------------------------------------------------------------------------------------------------
+
+/**
+ * Tolerancia de los estudios con pacientes (media ± DE): el paciente del modelo es uno, no la media de una cohorte,
+ * así que se compara con la dispersión de la cohorte. Dentro: a 1 DE o menos de la media; en el borde: entre 1 y 2
+ * DE (aún entre los pacientes del estudio si la distribución es normal); fuera: más de 2 DE.
+ */
+export function veredictoDE(modelo: number, m: number, de: number): { z: number; veredicto: 'dentro' | 'en el borde' | 'fuera' } {
+  const z = (modelo - m) / de;
+  return { z, veredicto: Math.abs(z) <= 1 ? 'dentro' : Math.abs(z) <= 2 ? 'en el borde' : 'fuera' };
+}
+
+/** Informe de cifras para docs/11 (`VAL_INFORME=1 npx vitest run tests/validacion`): no cambia lo que se comprueba. */
+export function informe(id: string, datos: Record<string, unknown>): void {
+  if (process.env.VAL_INFORME)
+    process.stdout.write(`${id} ${JSON.stringify(datos, (_k, v: unknown) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v))}\n`);
+}
+
+// --- mediciones ----------------------------------------------------------------------------------------------------
+
+/**
+ * Disparo y presurización en soporte de presión, desde el inicio del esfuerzo neural (el reloj de los bancos de
+ * pulmón activo): retardo inspiratorio (último instante con la Pva bajo PEEP − 0,05 cmH₂O en los primeros 400 ms) y
+ * área de Pva − PEEP en 300 y 500 ms como fracción del área ideal PS·t (una presión cuadrada desde el inicio).
+ */
+export function disparoYPresurizacion(c: Condiciones): { retardoMs: number; ptp300: number; ptp500: number } {
+  const peep = c.settings.peep as number,
+    ps = c.settings.psupport!;
+  const sim = simular(c);
+  sim.run(8000);
+  const tr = registrar(sim, 16_000);
+  const r = { retardoMs: [] as number[], ptp300: [] as number[], ptp500: [] as number[] };
+  const dt = sim.clock.dtMs / 1000;
+  for (const t0 of iniciosNeurales(c.effort!, tr.t[0]! + dt, tr.t.at(-1)! - 1)) {
+    let ultimoBajo = 0,
+      a300 = 0,
+      a500 = 0;
+    for (let i = indice(tr, t0); i < indice(tr, t0 + 0.5); i++) {
+      const tau = tr.t[i]! - t0;
+      if (tr.paw[i]! < peep - 0.05 && tau < 0.4) ultimoBajo = tau;
+      const a = (tr.paw[i]! - peep) * dt;
+      if (tau <= 0.3) a300 += a;
+      a500 += a;
+    }
+    r.retardoMs.push(ultimoBajo * 1000);
+    r.ptp300.push(a300 / (ps * 0.3));
+    r.ptp500.push(a500 / (ps * 0.5));
+  }
+  return { retardoMs: media(r.retardoMs), ptp300: media(r.ptp300), ptp500: media(r.ptp500) };
+}
+
+export interface Asincronia {
+  /** Ciclado − fin de la inspiración neural (s): positivo, ciclado tardío; negativo, precoz. Media de los disparados. */
+  retrasoNeural: number;
+  /** Ciclado − instante de la Pes mínima del esfuerzo (s): la definición de Chiumello 2007. */
+  retrasoPes: number;
+  /** Esfuerzos sin disparo por minuto. */
+  sinDisparoMin: number;
+  /** PEEPi dinámica (cmH₂O): la Pmus que el esfuerzo ya ejercía cuando el flujo pasó a inspiratorio. */
+  peepiDin: number;
+  /** PTP de disparo (cmH₂O·s): ∫Pmus desde el inicio del esfuerzo hasta el inicio de la respiración. */
+  ptpDisparo: number;
+  tiMecanico: number;
+  vtL: number;
+}
+
+/** Interacción paciente-ventilador en CPAP/PS durante `s` segundos tras 60 s de estabilización. */
+export function asincronia(c: Condiciones, s = 60): Asincronia {
+  const sim = simular(c);
+  sim.run(60_000);
+  const n0 = sim.breaths.length;
+  const tr = registrar(sim, s * 1000);
+  sim.run(5000); // que cierren las respiraciones que empezaron dentro del tramo
+  const e = c.effort!;
+  const tin = tiNeural(e);
+  const resp = sim.breaths.slice(n0).filter((b) => b.type === 'spontaneous');
+  const dt = sim.clock.dtMs / 1000;
+  const r = { retrasoNeural: [] as number[], retrasoPes: [] as number[], peepiDin: [] as number[], ptpDisparo: [] as number[] };
+  let sinDisparo = 0;
+  const inicios = iniciosNeurales(e, tr.t[0]!, tr.t.at(-1)! - 2);
+  for (const t0 of inicios) {
+    // Disparado: una respiración espontánea empieza durante la inspiración neural del esfuerzo.
+    const b = resp.find((x) => x.startSimTimeMs / 1000 >= t0 && x.startSimTimeMs / 1000 < t0 + tin);
+    if (!b) {
+      sinDisparo++;
+      continue;
+    }
+    const tb = b.startSimTimeMs / 1000,
+      tc = tb + b.tInspS;
+    r.retrasoNeural.push(tc - (t0 + tin));
+    let iMin = indice(tr, t0);
+    for (let i = iMin; i < indice(tr, t0 + tin + 0.3); i++) if (tr.pes[i]! < tr.pes[iMin]!) iMin = i;
+    r.retrasoPes.push(tc - tr.t[iMin]!);
+    let iq = indice(tr, t0);
+    while (iq < tr.t.length - 1 && tr.q[iq]! <= 0) iq++;
+    r.peepiDin.push(tr.pmus[iq]!);
+    let ptp = 0;
+    for (let i = indice(tr, t0); i < indice(tr, tb); i++) ptp += tr.pmus[i]! * dt;
+    r.ptpDisparo.push(ptp);
+  }
+  const dentro = resp.filter((x) => x.startSimTimeMs / 1000 >= tr.t[0]! && x.startSimTimeMs / 1000 < tr.t.at(-1)! - 2);
+  return {
+    retrasoNeural: media(r.retrasoNeural),
+    retrasoPes: media(r.retrasoPes),
+    sinDisparoMin: (sinDisparo * 60) / (tr.t.at(-1)! - 2 - tr.t[0]!),
+    peepiDin: media(r.peepiDin),
+    ptpDisparo: media(r.ptpDisparo),
+    tiMecanico: media(dentro.map((x) => x.tInspS)),
+    vtL: media(dentro.map((x) => x.vtInsp)),
+  };
+}
