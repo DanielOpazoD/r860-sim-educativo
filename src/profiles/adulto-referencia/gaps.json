@@ -447,6 +447,18 @@
       "blocks": [
         "estimación de Pmus y de presión transpulmonar dinámica desde la ΔPocc"
       ]
+    },
+    {
+      "id": "U-57",
+      "question": "El impulso respiratorio de los escenarios es fijo: la Pmus no responde a la PaCO₂, al oxígeno ni a la vigilia. El impulso químico (E-140) es opcional y sólo lo usa CC-11.",
+      "policy": "P: se conserva apagado por omisión para no cambiar la huella ni las lecciones que dependen de un esfuerzo fijo (CC-06 declara que su PaCO₂ sube más que en Thille por eso). El controlador de E-140 es mínimo: un solo receptor con retardo y τ, lineal con tope, sin hipoxia, sin impulso de vigilia ni histéresis del umbral, y con la frecuencia neural fija (sólo cambia la amplitud). Su brecha de 6 mmHg es la del borde alto de lo medido porque, con los depósitos de CO₂ acelerados ≈ 10 veces (ACELERACION_TEJIDOS), una brecha de 3–4 da respiración periódica ya con PS 5–10; con los depósitos reales desaparece la oscilación amplia (con PS 14–16 queda un vaivén de 2–4 mmHg). Con los depósitos reales y la brecha de 6, el soporte de más da esfuerzos débiles y perdidos (PaCO₂ ≈ 32–39), no 30 s de apnea: la apnea y el respaldo de CC-11 son de la cinética acelerada. CC-11 tiene oscilaciones sostenidas al alcance del alumno (PS 14–15, 16 con apnea a los 60 s o con frecuencia mínima, disparos de 5–9 L/min), declaradas en el caso; su ventana de 3 min no las aprueba. Cerrarlo pide receptores periférico y central, frecuencia y amplitud que respondan, el estado de vigilia, y depósitos sin acelerar (o un retardo y una ganancia recalibrados para ellos).",
+      "status": "nueva (2026-12-10)",
+      "blocks": [
+        "impulso que responde al soporte en los escenarios y casos existentes",
+        "respiración periódica con parámetros fisiológicos sin acelerar",
+        "respuesta de la frecuencia del paciente al CO₂",
+        "apnea por sobreasistencia con la cinética del CO₂ de un adulto real"
+      ]
     }
   ],
   "disabledFeatures": [

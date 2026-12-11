@@ -286,7 +286,24 @@ describe('Entrada en la interfaz', () => {
       ...ITEMS_CURVA.map((i) => i.escenario),
     ]);
     for (const id of conEntrada) expect(findScenario(id), id).toBeDefined();
-    expect(SCENARIOS).toHaveLength(34);
+    expect(SCENARIOS).toHaveLength(35);
     expect(conEntrada.size).toBeGreaterThanOrEqual(20);
+  });
+});
+// Impulso químico (CC-11, E-140): la apnea central no es una asincronía. Sin esfuerzo la lectura no ve un inefectivo,
+// y el autodisparo del latido con 2 L/min se nombra como tal. Sólo se leen los últimos 115 s: el búfer de puntos guarda
+// 120 s y antes la lectura no tiene la Pmus.
+describe('LEC-IQ · la lectura en vivo con el impulso químico', () => {
+  const kinds = (r: { lecturas: Lectura[] }, t0: number, t1: number): Set<string> =>
+    new Set(r.lecturas.filter((l) => l.t >= t0 && l.t <= t1).map((l) => l.kind));
+  it('CC-11: en la apnea y el respaldo no hay autodisparo ni inefectivos; con disparo de 2 L/min, el latido autodispara', () => {
+    const conSoporte = kinds(leer('CC-11', 1, 300), 185, 300);
+    expect(conSoporte.has('autodisparo')).toBe(false);
+    expect(conSoporte.has('inefectivo')).toBe(false);
+    const sensible = kinds(leer('CC-11', 1, 300, { flowTrigger: 2 / 60 }), 185, 300);
+    expect(sensible.has('autodisparo')).toBe(true);
+    expect(sensible.has('inefectivo')).toBe(false);
+    const vaiven = kinds(leer('CC-11', 1, 300, {}, { enS: 120, ajustes: { mode: 'CPAP_PS', psupport: 14 } }), 185, 300);
+    expect(vaiven.has('autodisparo')).toBe(false);
   });
 });

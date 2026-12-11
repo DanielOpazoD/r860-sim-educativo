@@ -27,7 +27,7 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
       await expect(page.locator('#case-gas')).toContainText('inicio');
       await expect(page.locator('#case-gas')).not.toContainText('Tiende');
       await page.click('[data-instructor="case"]');
-      await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(10);
+      await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(11);
       await expect(page.locator('#instructor-case [data-case-id]').first()).toBeVisible();
     }
     await expect(page.locator('[data-instructor]')).toHaveCount(2);
@@ -39,7 +39,7 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
   test('CC-01: se elige en el panel, se resuelve en el ventilador con la mecánica oculta y se revela al aprobar', async ({ page }) => {
     await open(page, { speed: 4 });
     await page.locator('.app-context').click();
-    await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(10);
+    await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(11);
     await page.locator('#instructor-case [data-case-id="CC-01"]').click();
     await expect(page.locator('#instructor-case .case-title')).toHaveText('Presión pico alta');
     await expect(page.locator('#scenario-name')).toHaveText('Presión pico alta');
@@ -268,7 +268,7 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
       { width: 1200, height: 768 },
     ]) {
       await page.setViewportSize(viewport);
-      for (const id of ['CC-01', 'CC-02', 'CC-03', 'CC-04', 'CC-05', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10']) {
+      for (const id of ['CC-01', 'CC-02', 'CC-03', 'CC-04', 'CC-05', 'CC-06', 'CC-07', 'CC-08', 'CC-09', 'CC-10', 'CC-11']) {
         await open(page, { scenario: id, paused: 1 });
         const titulo = page.locator('#instructor-case .case-title');
         await expect(titulo).toBeVisible();
@@ -347,7 +347,7 @@ test.describe('LEC-RC-E2E · práctica «Reconocer curvas»', () => {
     // De vuelta en la lista, la práctica dice la mejor serie; la lectura en vivo vuelve a la curva.
     await page.locator('#instructor-case [data-action="scenarios"]').click();
     await expect(page.locator('#instructor-case [data-action="curves"]')).toContainText('Mejor 5 de 6');
-    await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(10);
+    await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(11);
   });
 
   test('la pregunta y la respuesta caben en el panel sin desplazarse', async ({ page }, info) => {

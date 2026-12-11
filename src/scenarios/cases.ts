@@ -178,6 +178,24 @@ const REF = {
     citation: 'Grieco DL, Chen L, Brochard L. Transpulmonary pressure: importance and limits. Ann Transl Med. 2017;5(14):285.',
     url: pubmed('28828360'),
   },
+  meza1998: {
+    short: 'Meza, J Appl Physiol 1998',
+    citation:
+      'Meza S, Mendez M, Ostrowski M, Younes M. Susceptibility to periodic breathing with assisted ventilation during sleep in normal subjects. J Appl Physiol (1985). 1998;85(5):1929-40.',
+    url: pubmed('9804601'),
+  },
+  parthasarathy2002: {
+    short: 'Parthasarathy, Am J Respir Crit Care Med 2002',
+    citation:
+      'Parthasarathy S, Tobin MJ. Effect of ventilator mode on sleep quality in critically ill patients. Am J Respir Crit Care Med. 2002;166(11):1423-9.',
+    url: pubmed('12406837'),
+  },
+  skatrud1983: {
+    short: 'Skatrud, J Appl Physiol 1983',
+    citation:
+      'Skatrud JB, Dempsey JA. Interaction of sleep state and chemical stimuli in sustaining rhythmic ventilation. J Appl Physiol Respir Environ Exerc Physiol. 1983;55(3):813-22.',
+    url: pubmed('6415011'),
+  },
 } as const;
 const k2 = (id: string): number => TUBE_PRESETS.find((t) => t.id === id)!.r2;
 const tejido = (id: string) => {
@@ -300,6 +318,22 @@ const PS_BASE = { mode: 'CPAP_PS' as const, peep: 5, flowTrigger: 2 / 60, minRat
  *   14 y la PEEP que pide la PL lo dejaba en 2,7 con una PAM de 57: el caso enseñaría a no subirla, al revés que Pirrone
  *   (2016) y Fumagalli (2019), que la titularon en obesos hasta ≈ 21 cmH₂O.
  */
+/**
+ * CC-11, sobreasistencia en el destete (E-140): el esfuerzo responde a la PaCO₂ (`effort.chemo`, valores por omisión:
+ * umbral apneico 6 mmHg bajo la PaCO₂ habitual de 40, retardo 6 s, τ 20 s). Pmus 6 a 16/min a la PaCO₂ habitual, una
+ * Pmus que con soporte 8 deja la PaCO₂ cerca de 40. Con soporte 16 cada esfuerzo recibe un VT grande, la PaCO₂ cae bajo
+ * el umbral y el impulso se apaga: apnea central, alarma y respaldo (Meza 1998; Parthasarathy y Tobin 2002). El disparo
+ * va en 3 L/min: con 2, el latido de los casos dispara al ventilador durante la apnea (autodisparo, otro caso: CC-07).
+ */
+const ESFUERZO_QUIMICO: EffortParams = {
+  enabled: true,
+  amplitude: 6,
+  ratePerMin: 16,
+  tiS: 0.9,
+  phaseS: 0.3,
+  shape: 'riseRelax',
+  chemo: {},
+};
 const OBESO_PARED = { chestWallComplianceL: 0.05, pmsfMmHg: 12, abdominalFraction: 0.8 };
 
 export const CLINICAL_CASES: Scenario[] = [
@@ -1195,5 +1229,98 @@ export const CLINICAL_CASES: Scenario[] = [
     observe: 'La Cstat a la misma PEEP depende de lo que se abrió antes.',
     caution:
       'Nueve clases de unidades con umbrales de apertura y cierre repartidos, sobre una curva presión-volumen fija: sin gravedad, sin regiones y con una sola presión pleural. Los umbrales están algo por encima de las modas de Crotti. Las cifras valen con VT 400, FR 20 e I:E 1:2: otro ajuste cambia la PEEP intrínseca y desplaza el máximo y la diferencia entre él y dos por encima. La maniobra de apertura aquí es inocua; en el ensayo ART, la estrategia de reclutamiento con PEEP titulada aumentó la mortalidad y el barotrauma. No es una pauta clínica.',
+  },
+  {
+    id: 'CC-11',
+    name: 'Alarmas de apnea en el destete',
+    synthetic: true,
+    category: 'Sincronía',
+    level: 2,
+    description: 'Un posoperado en presión de soporte hace alarmas de apnea una y otra vez.',
+    clinical: {
+      theme: 'Destete · control respiratorio',
+      vignette: `Hombre de 58 años, 175 cm, segundo día tras una cirugía abdominal, poco sedado. Con soporte 16 cmH₂O y PEEP 5 respira volúmenes grandes; en uno o dos minutos salta la alarma de apnea y el equipo pasa a su respaldo. Al volver al soporte, se repite.`,
+      question: `Responde por qué deja de respirar y corrígelo: en CPAP/PS, sin respaldo, con al menos el 95 % de sus esfuerzos disparados y cada respiración pedida por él. Comprueba 3 minutos después de tu último cambio.`,
+      kind: 'mixto',
+      options: [
+        {
+          id: 'fatiga',
+          text: 'Fatiga muscular: le falta soporte',
+          correct: false,
+          why: 'Los esfuerzos vuelven en cuanto sube la PaCO₂: en el respaldo dispara casi todos. Con más soporte la apnea llega antes.',
+        },
+        {
+          id: 'sobreasistencia',
+          text: 'Soporte de más: el CO₂ bajo apaga el impulso',
+          correct: true,
+          why: 'Cada esfuerzo recibe un volumen grande, la PaCO₂ cae unos milímetros bajo la habitual y el centro respiratorio deja de mandar esfuerzos: una apnea central. En el respaldo la PaCO₂ sube y los esfuerzos vuelven; al volver al mismo soporte, se repite.',
+        },
+        {
+          id: 'sedacion',
+          text: 'Sedación excesiva que suprime el impulso',
+          correct: false,
+          why: 'Con la misma sedación, menos soporte devuelve un esfuerzo regular: lo que apaga el impulso es la PaCO₂ baja que deja el soporte.',
+        },
+        {
+          id: 'umbral',
+          text: 'Disparo poco sensible: no ve sus esfuerzos',
+          correct: false,
+          why: 'Durante la apnea no hay esfuerzo que ver: la Pmus queda plana. Con 2 L/min el latido dispara al ventilador sin que el paciente lo pida.',
+        },
+      ],
+      answerHint: 'Tu respuesta no explica por qué el paciente deja de respirar con el soporte y vuelve a hacerlo en el respaldo.',
+      criteria: [
+        // Tres minutos: con soporte 14–15 la PaCO₂ oscila en ciclos de ≈ 70–100 s y un minuto aprobaba en las fases
+        // tranquilas; tres cubren dos ciclos. Los disparos cuentan sólo con esfuerzo verdadero: con 1 L/min el latido
+        // disparaba sin esfuerzo y aprobaba (revisión física, CAS-11).
+        {
+          id: 'soporte',
+          text: '3 min en CPAP/PS, sin respaldo, todo disparado por el paciente',
+          test: 'soporteSinRespaldo',
+          params: { ventanaS: 180 },
+          hint: 'No hay 3 min en CPAP/PS sin respaldo.',
+        },
+        {
+          id: 'disparo',
+          text: 'En los últimos 3 min disparan al menos el 95 % de los esfuerzos',
+          test: 'effortsTriggered',
+          params: { fraction: 0.95, ventanaS: 180 },
+          hint: 'Faltan disparos del paciente, o faltan 3 min.',
+        },
+        {
+          id: 'esfuerzo',
+          text: 'En los últimos 3 min cada respiración la pide un esfuerzo suyo',
+          test: 'disparosConEsfuerzo',
+          params: { ventanaS: 180 },
+          hint: 'Hay disparos sin esfuerzo suyo, o faltan 3 min.',
+        },
+      ],
+      reveal:
+        'Con soporte 16 cada esfuerzo recibe ≈ 700 mL (10 mL/kg de peso predicho) y la PaCO₂, que parte de la habitual (40), baja a ≈ 31 mmHg en menos de un minuto. El impulso respiratorio depende de la PaCO₂: unos milímetros bajo la habitual (aquí 6: de 40 a 34) el centro respiratorio deja de mandar esfuerzos y la Pmus queda plana. Es una apnea central, no un esfuerzo que el ventilador no ve. A los 30 s sin respirar el equipo alarma y pasa a su respaldo (A/C PC), ≈ 1,5 min después de empezar; en él la PaCO₂ vuelve a ≈ 39 y los esfuerzos, a ≈ 5 cmH₂O. Confirmar otra vez CPAP/PS con 16 lo repite en ≈ 1,5 min. Con 14 o 15 el ritmo no se sostiene ni se apaga del todo: la PaCO₂ sube y baja (≈ 33–41 y ≈ 31–43 mmHg) en ciclos de ≈ 70 y ≈ 100 s, con pausas de 15 a 30 s sin esfuerzo que pueden no hacer saltar la alarma. Es la respiración periódica que Meza provocó con presión de soporte, y por eso el caso se juzga sobre 3 minutos, dos ciclos. Con 13 o menos respira sin pausas; con 8, PaCO₂ ≈ 40, Pmus ≈ 6 cmH₂O y VT ≈ 460 mL (6,6 mL/kg). Dos cosas del equipo: bajar el soporte no saca del respaldo, hay que confirmar el modo; y si la PaCO₂ aún está baja al bajarlo, puede llegar una última apnea. En el respaldo la lectura en vivo marca ciclado tardío en cada respiración: es cierto (la insuflación de 1,7 s dura más que el esfuerzo), pero no es el problema. Un disparo más sensible tampoco lo resuelve: con 1 o 2 L/min el latido dispara al ventilador durante la apnea y la alarma calla, pero esas respiraciones no las pide el paciente. Como en el modelo la frecuencia del esfuerzo es fija, el soporte de más sólo puede acabar en esfuerzos más débiles y en apnea, no en una frecuencia más lenta. Meza provocó respiración periódica con apneas centrales en 11 de 12 sanos dormidos al subir la presión de soporte, con el umbral de apnea entre 1,5 y 5,8 mmHg bajo su PCO₂; Parthasarathy y Tobin vieron apneas centrales con presión de soporte en 6 de 11 críticos, más a menudo con insuficiencia cardíaca (83 % frente a 20 %), por la hipocapnia y la falta de frecuencia de respaldo. Despierto, el impulso no depende sólo del CO₂: tras hiperventilar, Skatrud y Dempsey no vieron apneas en vigilia y sí en sueño. Al revés que en el EPOC con aire atrapado de CC-06, aquí el disparo no falla: falta el esfuerzo.',
+      solution: {
+        steps: [
+          {
+            kind: 'ajuste',
+            changes: { psupport: 8 },
+            waitS: 120,
+            note: 'menos soporte; si la PaCO₂ aún está baja puede venir una última apnea y el respaldo',
+          },
+          { kind: 'ajuste', changes: { mode: 'CPAP_PS' }, waitS: 185, note: 'confirma el modo: el equipo sale del respaldo' },
+        ],
+      },
+      references: [REF.meza1998, REF.parthasarathy2002, REF.skatrud1983],
+    },
+    question: '¿Por qué más soporte puede dejar a un paciente sin respirar?',
+    answer:
+      'Porque el soporte baja la PaCO₂, y el impulso respiratorio depende de ella: unos milímetros bajo la habitual, en sueño o con sedación, el centro respiratorio deja de mandar esfuerzos.',
+    patient: { crs: 0.05, rInsp: 8, rExp: 8, p0: 0, ...INTUBADO_H },
+    effort: ESFUERZO_QUIMICO,
+    sensors: idealSensors,
+    settings: { ...PS_BASE, psupport: 16, expTriggerPct: 0.25, flowTrigger: 3 / 60, apneaTimeS: 30 },
+    initialV: 'equilibrium',
+    perturbations: [],
+    observe: 'Respiraciones grandes, después una apnea y el respaldo del equipo.',
+    caution:
+      'El impulso del modelo responde sólo a la PaCO₂: sin oxígeno, vigilia ni reflejos, con frecuencia neural fija y el umbral de apnea 6 mmHg bajo la PaCO₂ habitual (propuesto: lo medido en sueño va de 1,5 a 6). La PaCO₂ del modelo sube y baja ≈ 10 veces más deprisa que en un paciente, y el receptor no: con la cinética de un adulto real, soporte 16 o 20 deja esfuerzos débiles y perdidos (PaCO₂ ≈ 32–39) sin llegar a 30 s de apnea. La apnea y el vaivén con el respaldo de este caso dependen de esa aceleración. Hay más oscilaciones sostenidas al alcance: soporte 15, o 16 con la apnea a los 60 s o con frecuencia mínima, o disparos de 5–9 L/min. No es una pauta clínica.',
   },
 ];

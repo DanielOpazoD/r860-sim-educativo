@@ -125,6 +125,12 @@ export interface TrendPoint {
   type: string;
   /** Tiempo inspiratorio mecánico de la respiración (s): con el Ti neural del modelo mide el ciclado tardío o precoz. */
   tInspS: number;
+  /**
+   * Verdad del modelo (docente, no del equipo): Pmus máxima del músculo entre 0,5 s antes y 0,15 s después del inicio
+   * de la respiración, la ventana con que la lectura en vivo decide si un disparo tuvo esfuerzo. Con menos de 0,5 cmH₂O
+   * la respiración no la pidió el paciente aunque el equipo la llame espontánea o asistida (autodisparo).
+   */
+  pmusAlDisparo: number;
 }
 
 export interface EngineFrame {
@@ -168,8 +174,12 @@ export class Simulator {
   readonly o2: O2Sensor;
   readonly flowSensor: FlowSensor;
   readonly metrics = new MetricEngine();
-  /** CO₂ arterial de modelo: lo alimenta el volumen pulmonar verdadero, no el sensor del ventilador. */
-  readonly gas = new GasExchange();
+  /**
+   * CO₂ arterial de modelo: lo alimenta el volumen pulmonar verdadero, no el sensor del ventilador. Parte del equilibrio
+   * de las primeras respiraciones; con impulso químico (`effort.chemo`, E-140), de la PaCO₂ habitual del paciente: un
+   * equilibrio fijado con el esfuerzo programado ya sería una PaCO₂ que el impulso debería haber corregido.
+   */
+  readonly gas: GasExchange;
   readonly oxygenation = new Oxygenation();
   readonly circulation = new Circulation();
   /** Presión media de la vía aérea de la última respiración (cmH₂O); antes de la primera, la PEEP. Mueve el gasto. */
@@ -258,6 +268,7 @@ export class Simulator {
     );
     // Un primer equilibrio sin avanzar el tiempo: el cuadro de t = 0 ya lleva oxigenación, como lleva gasometría.
     const gp0 = gasParams(this.patient.params.gas);
+    this.gas = new GasExchange(init.effort.chemo ? gp0.paco2Basal : 'equilibrium');
     this.circulation.step(0, circulationParams(this.patient.params.circulation), this.patient.params.crs, this.presionMedia, true);
     this.oxygenation.step(
       0,
@@ -409,6 +420,7 @@ export class Simulator {
           cstatHold: this.procedures.last.inspHold?.values.cstat?.value ?? null,
           type: ev.record.type,
           tInspS: ev.record.tInspS,
+          pmusAlDisparo: this.ring.maxPmus(ev.record.startSimTimeMs - 500, ev.record.startSimTimeMs + 150),
         });
         if (this.trends.length > 900) this.trends.shift();
         this.alarms.onBreath(ev.record, this.lastMetrics, t);
@@ -524,6 +536,12 @@ export class Simulator {
     this.gas.move(vLung - this.lungVPrev, gp);
     this.lungVPrev = vLung;
     this.gas.step(dtS, gp);
+    // Impulso químico (E-140): el quimiorreceptor ve la PaCO₂ arterial del modelo; es la única realimentación del gas.
+    // Sin `chemo` el paso sólo olvida el estado del receptor y el esfuerzo es el de siempre. Con `chemo` desde el inicio
+    // la gasometría parte de la PaCO₂ habitual y no fija equilibrio; si el impulso se enciende después (setEffort) en
+    // los primeros 20 s, el receptor espera a que la gasometría lo fije: una apnea en esa ventana lo fijaba con la
+    // ventilación de la apnea (PaCO₂ de más de 100 mmHg).
+    if (!this.gas.fijandoEquilibrio) this.effort.chemoStep(dtS, this.gas.paco2, gp.paco2Basal);
     // El gasto sale de la presión media de la última respiración y alimenta el Fick de la oxigenación.
     this.circulation.step(
       dtS,
