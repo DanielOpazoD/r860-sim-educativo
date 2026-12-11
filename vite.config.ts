@@ -21,7 +21,7 @@ export default defineConfig({
   server: { port: Number(process.env.PORT) || 5173, strictPort: true },
   preview: { port: Number(process.env.PORT) || 4173, strictPort: true },
   test: {
-    include: ['tests/unit/**/*.test.ts', 'tests/bench/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts', 'tests/bench/**/*.test.ts', 'tests/validacion/**/*.test.ts'],
     environment: 'node',
     reporters: ['default'],
     // Estas pruebas simulan minutos de ventilación paso a paso: varias tardan segundos por derecho propio. Con los 5 s

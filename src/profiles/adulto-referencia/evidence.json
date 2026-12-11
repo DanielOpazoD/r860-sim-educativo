@@ -289,6 +289,54 @@
       "title": "Impulso químico y umbral apneico: Skatrud JB, Dempsey JA. Interaction of sleep state and chemical stimuli in sustaining rhythmic ventilation. J Appl Physiol 1983;55(3):813–22 (PMID 6415011); Meza S, Mendez M, Ostrowski M, Younes M. Susceptibility to periodic breathing with assisted ventilation during sleep in normal subjects. J Appl Physiol 1998;85(5):1929–40 (PMID 9804601); Parthasarathy S, Tobin MJ. Effect of ventilator mode on sleep quality in critically ill patients. Am J Respir Crit Care Med 2002;166(11):1423–9 (PMID 12406837); Nakayama H, Smith CA, Rodman JR, Skatrud JB, Dempsey JA. Effect of ventilatory drive on carbon dioxide sensitivity below eupnea during sleep. Am J Respir Crit Care Med 2002;165(9):1251–60 (PMID 11991874); Hirshman CA, McCullough RE, Weil JV. Normal values for hypoxic and hypercapnic ventilatory drives in man. J Appl Physiol 1975;38(6):1095–8 (PMID 1141125); Khoo MC, Kronauer RE, Strohl KP, Slutsky AS. Factors inducing periodic breathing in humans: a general model. J Appl Physiol 1982;53(3):644–59 (PMID 7129986)",
       "kind": "literatura clínica",
       "note": "NO es documentación del fabricante. Resúmenes leídos en PubMed (E-utilities, efetch, 2026-12-10). Skatrud y Dempsey: tras hiperventilación pasiva, apnea en el sueño NREM con una PETCO₂ 3–6 Torr bajo la del sueño, y en vigilia no. Meza: con presión de soporte en sanos dormidos, umbral apneico 1,5 a 5,8 Torr bajo la PCO₂ eupneica; respiración periódica con apneas centrales en 11 de 12 al subir el soporte. Parthasarathy y Tobin: con presión de soporte, apneas centrales en 6 de 11 críticos, por hipocapnia, sin frecuencia de respaldo ni impulso de vigilia; insuficiencia cardíaca en el 83 % de los que tuvieron apneas frente al 20 % de los demás (p = 0,04). Nakayama: en perros dormidos, apnea con una caída de la PETCO₂ de ≈ 5 mmHg. Hirshman: pendiente hipercápnica media 2,69 ± 0,19 (EEM) en sanos; el resumen no da las unidades, así que no se usa como cifra. Khoo: modelo general de la respiración periódica; la desestabilizan la ganancia del controlador, el retardo pulmón–quimiorreceptor y un lavado pulmonar lento, y la estabilizan los depósitos PULMONARES de CO₂ y O₂, apenas los de los tejidos; ciclo de ≈ 30 s a nivel del mar; el resumen no da cifras de retardo. Ninguno da la constante del quimiorreceptor ni el retardo pulmón–receptor que usa el modelo: son P."
+    },
+    {
+      "id": "C24",
+      "title": "Garnier M, Quesnel C, Fulgencio JP, Degrain M, Carteaux G, Bonnet F, Similowski T, Demoule A. Multifaceted bench comparative evaluation of latest intensive care unit ventilators. Br J Anaesth 2015;115(1):89–98 (PMID 25735713; doi:10.1093/bja/aev028)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Resumen leído en PubMed (E-utilities, efetch, 11-12-2026); el texto completo no se leyó. Fuente de validación externa (docs/11-validacion.md): no se usó para calibrar el motor, pero el retardo que compara es la magnitud con que se calibró el disparo frente a Thille 2009 (C04). Trece ventiladores de UCI recientes en el pulmón ASL 5000: retardo inspiratorio en PSV invasiva entre 75 y 149 ms según el equipo (78–165 en no invasiva). El «porcentaje de la curva ideal» (57–86 %) no se usa: el resumen no lo define. Usada en VAL-01."
+    },
+    {
+      "id": "C25",
+      "title": "Tassaux D, Strasser S, Fonseca S, Dalmas E, Jolliet P. Comparative bench study of triggering, pressurization, and cycling between the home ventilator VPAP II and three ICU ventilators. Intensive Care Med 2002;28(9):1254–61 (PMID 12209273; doi:10.1007/s00134-002-1421-4)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Resumen leído en PubMed (E-utilities, efetch, 11-12-2026); el texto completo no se leyó. Fuente de validación externa (docs/11-validacion.md): no se usó para calibrar el motor, pero la presurización que compara es el PTP de 0,3 s con que se ajustó la ganancia del lazo frente a Thille 2009 (C04). El resumen no da la PEEP del banco. Pulmón de dos compartimentos, uno movido por otro ventilador como esfuerzo: soporte 10, 15, 20 y 25 cmH₂O, esfuerzos de 5 a 25 cmH₂O con 1 s de inspiración, mecánica normal, obstructiva y restrictiva. Presurización a 300 ms: 75 % del ideal (Evita 4, Servo 300), 35 % (Galileo); a 500 ms: 85 % y 50 %. Ciclado tardío en el obstructivo y precoz en el restrictivo con todos los equipos. Usada en VAL-02 y VAL-03."
+    },
+    {
+      "id": "C26",
+      "title": "Tassaux D, Gainnier M, Battisti A, Jolliet P. Impact of expiratory trigger setting on delayed cycling and inspiratory muscle workload. Am J Respir Crit Care Med 2005;172(10):1283–9 (PMID 16109983; doi:10.1164/rccm.200407-880OC)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Resumen leído en PubMed (E-utilities, efetch, 11-12-2026); el texto completo no se leyó. Fuente de validación externa (docs/11-validacion.md). No se usó para ajustar parámetros del motor, pero sí como referencia del diseño del caso CC-08 (commit 1326449; docs/08-casos-clinicos.md, «1,26 → 0,25 s»), cuyo paciente usan VAL-04 a VAL-07: no son del todo independientes. El resumen dice «PEEP intrínseca» sin decir cómo se midió. Diez pacientes intubados con enfermedad obstructiva en presión de soporte, ciclaje al 10, 25, 50 y 70 % del pico. Con 70 frente a 10 %: retraso del ciclado 0,25 ± 0,18 frente a 1,26 ± 0,72 s; PEEP intrínseca 4,8 ± 1,9 frente a 6,5 ± 2,2 cmH₂O; esfuerzos sin disparo 2 ± 3 frente a 9 ± 5 /min; PTP de disparo 0,9 ± 0,8 frente a 2,1 ± 0,7 cmH₂O·s. Usada en VAL-04 a VAL-07."
+    },
+    {
+      "id": "C27",
+      "title": "Chiumello D, Polli F, Tallarini F, Chierichetti M, Motta G, Azzari S, Colombo R, Rech R, Pelosi P, Raimondi F, Gattinoni L. Effect of different cycling-off criteria and positive end-expiratory pressure during pressure support ventilation in patients with chronic obstructive pulmonary disease. Crit Care Med 2007;35(11):2547–52 (PMID 17893630; doi:10.1097/01.CCM.0000287594.80110.34)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Resumen leído en PubMed (E-utilities, efetch, 11-12-2026); el texto completo no se leyó. Fuente de validación externa (docs/11-validacion.md): no se usó para calibrar el motor. Trece EPOC ventilados, ciclaje al 5 y al 40 % con soporte 5 y 15 cmH₂O, cruzados con PEEP 0 y 6; el resumen no separa las cifras por PEEP. Retraso (fin del flujo inspiratorio − mínimo de la Pes): con soporte 5, 0,40 ± 0,20 → 0,29 ± 0,16 s; con 15, 0,93 ± 0,50 → 0,52 ± 0,25 s. PEEP intrínseca dinámica: 3,9 ± 1,8 → 3,1 ± 2,1 y 2,4 ± 2,0 → 1,7 ± 1,4 cmH₂O. Usada en VAL-08 y VAL-09."
+    },
+    {
+      "id": "C28",
+      "title": "Richard JC, Brochard L, Breton L, Aboab J, Vandelet P, Tamion F, Maggiore SM, Mercat A, Bonmarchand G. Influence of respiratory rate on gas trapping during low volume ventilation of patients with acute lung injury. Intensive Care Med 2002;28(8):1078–83 (PMID 12185428; doi:10.1007/s00134-002-1349-8)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Resumen leído en PubMed (E-utilities, efetch, 11-12-2026); el texto completo no se leyó. Fuente de validación externa (docs/11-validacion.md): no se usó para calibrar el motor. Diez pacientes con LPA grave, VT 6 mL/kg, PEEP total 13 ± 3 y meseta 23 ± 4 cmH₂O; FR 17 ± 3 → 30 ± 3, con la PEEP externa bajada de 11,9 ± 3,4 a 9,7 ± 2,9. PEEP intrínseca 1,3 ± 0,4 → 3,9 ± 1,1 cmH₂O; volumen atrapado 70 ± 43 → 244 ± 127 mL. La I:E no está en el resumen. Usada en VAL-10 y VAL-11."
+    },
+    {
+      "id": "C29",
+      "title": "Pesenti A, Pelosi P, Rossi N, Virtuani A, Brazzi L, Rossi A. The effects of positive end-expiratory pressure on respiratory resistance in patients with the adult respiratory distress syndrome and in normal anesthetized subjects. Am Rev Respir Dis 1991;144(1):101–7 (PMID 2064114; doi:10.1164/ajrccm/144.1.101)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Resumen leído en PubMed (E-utilities, efetch, 11-12-2026); el texto completo no se leyó. Fuente de validación externa (docs/11-validacion.md): no se usó para calibrar el motor. 21 anestesiados sanos y 11 SDRA, oclusión teleinspiratoria a flujo constante. Con PEEP 0, ΔRrs (Rrsmax − Rrsmin) 3,08 ± 1,9 en el SDRA frente a 1,66 ± 0,77 cmH₂O·s/L en los sanos; Rrsexp50 7,38 ± 1,92 frente a 5,35 ± 1,97. Resumen truncado a 250 palabras: el flujo y el VT de la maniobra no constan. El tejido sano del motor salió de D'Angelo 1989, otra cohorte de anestesiados. Usada en VAL-12."
+    },
+    {
+      "id": "C30",
+      "title": "Tantucci C, Corbeil C, Chassé M, Braidy J, Matar N, Milic-Emili J. Flow resistance in patients with chronic obstructive pulmonary disease in acute respiratory failure. Effects of flow and volume. Am Rev Respir Dis 1991;144(2):384–9 (PMID 1859064; doi:10.1164/ajrccm/144.2.384)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Resumen leído en PubMed (E-utilities, efetch, 11-12-2026); el texto completo no se leyó. Fuente de validación externa (docs/11-validacion.md): no se usó para calibrar el motor. Seis EPOC ventilados: Rrs = a/V̇ + b + cV̇ en cada volumen de inflado (0,1 a 1 L); con 0,5 L, Rrs mínima a 1,28 L/s de media (sin dispersión en el resumen). Usada en VAL-13."
+    },
+    {
+      "id": "C31",
+      "title": "Kondili E, Prinianakis G, Athanasakis H, Georgopoulos D. Lung emptying in patients with acute respiratory distress syndrome: effects of positive end-expiratory pressure. Eur Respir J 2002;19(5):811–9 (PMID 12030718; doi:10.1183/09031936.02.00255102)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Resumen leído en PubMed (E-utilities, efetch, 11-12-2026); el texto completo no se leyó. Fuente de validación externa (docs/11-validacion.md): no se usó para calibrar el motor. Diez SDRA en ventilación mecánica, VT 0,5–0,6 L, PEEP 0, 5, 10 y 15. El volumen espirado en cinco tramos iguales; τe por regresión V/V̇ y compliance efectiva por oclusiones; Rrs = Rtot − Rtubo − Rcircuito. Con PEEP 0, la τe(rs) sube 52 ± 31 % hacia el final de la espiración por una subida de la Rrs de 46 ± 36 %; la PEEP baja la Rrs del final y deja un vaciamiento más rápido y relativamente constante. Usada en VAL-14."
     }
   ],
   "claims": [
@@ -1911,6 +1959,18 @@
         "tests/unit/objetivos.test.ts (ALM)",
         "tests/unit/huella.test.ts (HUE-01)",
         "tests/e2e/clinicalCases.spec.ts (CASOS)"
+      ]
+    },
+    {
+      "id": "E-141",
+      "claim": "Validación externa del motor frente a estudios publicados (docs/11-validacion.md), sin cambiar la física: catorce comparaciones (VAL-01 a VAL-14) que reproducen en el motor las condiciones de un estudio con pacientes o de un banco de ventiladores, miden lo mismo con instrumentos propios de la prueba (tests/validacion/banco.ts: Pva, flujo, volumen y Pmus paso a paso, sin los analizadores del motor) y lo contrastan con la cifra del resumen. Tolerancia: ±2 DE y el sentido del cambio para medias ± DE (dentro |z| ≤ 1, en el borde hasta 2); el rango entre equipos para los bancos; factor 2 para una media sin DE. Cada comparación se parte: lo que está dentro en un it; lo que está fuera en un it.fails, junto a una guarda (it) que acota la cifra de hoy en los dos sentidos. Dentro o en el borde en todo (9): VAL-02 (presurización 66,9 y 79,7 % frente a 35–75 y 50–85 %), VAL-04 a VAL-07 (ciclado en la EPOC con ciclaje 10 y 70 %: retraso 0,84 y 0,04 s, esfuerzos sin disparo 3,1 y 0 /min, PEEPi dinámica 4,5 y 2,7, PTP de disparo 1,53 y 0,58), VAL-08 (retraso fin del flujo − Pes mínima; z de −0,83 a +1,96), VAL-10 y VAL-11 (SDRA de CC-03 con compliance × 1,4 para reproducir la meseta publicada, 22,8 y 22,3 frente a 23 ± 4: PEEPi 0,79 y 2,29 frente a 1,3 ± 0,4 y 3,9 ± 1,1; volumen atrapado 43 y 121 mL frente a 70 ± 43 y 244 ± 127) y VAL-12 (ΔRrs 3,56 en el SDRA y 1,80 en el sano a 0,5 L/s). Con alguna parte fuera (5): VAL-01 (retardo inspiratorio 61,6 ms frente a 75–149 ms de trece equipos; guarda 50–75), VAL-03 (el obstructivo cicla tarde en 3 de 20 condiciones; el restrictivo, precoz en 20 de 20, sí), VAL-09 (magnitudes dentro, pero con soporte 15 la PEEPi dinámica sube 0,58 al pasar del 5 al 40 %), VAL-13 (la Rrs de la EPOC no tiene mínimo interior en flujo) y VAL-14 (con PEEP 0 la τe(rs) y la Rrs suben +89 y +74 %, dentro; con PEEP 15 la Rrs sube menos y cada tramo se vacía más deprisa, pero la τe(rs) se hace menos uniforme, al revés que en los pacientes). Prueba de sensibilidad (resistencias × 2, compliance ÷ 2, sin tejido viscoelástico, esfuerzo × 2 y ÷ 2, rampa 300 ms; y, editando una copia del motor, retardo de disparo 0 y 0,2 s): VAL-05, VAL-11 y la parte restrictiva de VAL-03 no cambian con ninguna, VAL-04 a VAL-07 no ven el retardo de disparo, y la mitad SDRA de VAL-12 y la Rrs de VAL-14 no ven el tejido viscoelástico. Se excluyen las fuentes usadas para calibrar (C04, C07, Thille 2008); VAL-01 y VAL-02 vuelven a medir magnitudes calibradas con C04, y VAL-04 a VAL-07 usan el paciente de CC-08, diseñado con C26 como referencia.",
+      "status": "D (cifras publicadas de los resúmenes: C24–C31) / P (condiciones que los resúmenes no dan: mecánica del banco, PEEP y forma del esfuerzo, soporte de los pacientes, I:E, flujo de las oclusiones; la compliance de CC-03 × 1,4 para la meseta de C28; definiciones de retraso, presurización y PEEPi donde el resumen no las escribe; verdades del modelo en lugar de las estimaciones clínicas; la política de tolerancia ±2 DE y las guardas)",
+      "source": "C24, C25, C26, C27, C28, C29, C30, C31",
+      "locator": "C24–C31: resúmenes de PubMed (efetch, 11-12-2026); petición del usuario 11-12-2026 (validación externa sin tocar la física)",
+      "implemented": "tests/validacion/banco.ts (simular, registrar, disparoYPresurizacion, asincronia, veredictoDE, perturbar); vite.config.ts (tests/validacion en la inclusión de Vitest); docs/11-validacion.md",
+      "tests": [
+        "tests/validacion/disparoCiclado.test.ts (VAL-01, VAL-02, VAL-03, VAL-04, VAL-05, VAL-06, VAL-07, VAL-08, VAL-09)",
+        "tests/validacion/mecanica.test.ts (VAL-10, VAL-11, VAL-12, VAL-13, VAL-14)"
       ]
     }
   ]
