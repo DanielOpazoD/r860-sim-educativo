@@ -1,10 +1,13 @@
 /**
- * Gasometría del modelo en el panel lateral: PaCO₂ y pH de ahora con su valor al inicio y la trayectoria de la PaCO₂;
- * PaO₂, SaO₂ y P/F; y gasto, PAM y entrega de O₂. El equipo no la mide: se rotula «modelo» y nunca va al monitor. Junto al
- * rótulo, la salvedad de que el modelo llega a su equilibrio ≈ 10 veces más deprisa que un paciente (ACELERACION_EQUILIBRIO).
+ * Gasometría del modelo en el panel lateral, en una línea: PaCO₂, pH y SaO₂. El valor al inicio y la trayectoria de la
+ * PaCO₂ aparecen después de un cambio (ajuste o paciente), que es cuando dicen algo. PaO₂ y P/F, y gasto, PAM y entrega de
+ * O₂, viven en «Datos del modelo», junto a la salvedad de que el modelo llega a su equilibrio ≈ 10 veces más deprisa que
+ * un paciente; en el panel sólo salen cuando el caso abierto las juzga (`cifrasDelCaso`). El equipo no la mide: se rotula
+ * «modelo» y nunca va al monitor.
  */
 import { formatTexto as f } from '../domain/units';
-import { ACELERACION_EQUILIBRIO, EQUILIBRIUM_WINDOW_S } from '../engine/gasExchange';
+import { EQUILIBRIUM_WINDOW_S } from '../engine/gasExchange';
+import type { Scenario } from '../scenarios';
 import type { AppContext } from './context';
 import { $, element } from './dom';
 
@@ -22,6 +25,14 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
   const el = document.createElementNS(SVG, tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
   return el;
+}
+
+/** Cifras de la gasometría que sólo salen en el panel cuando el caso las juzga: P/F (con la PaO₂) y la circulación. */
+export type CifraDelCaso = 'pf' | 'hemo';
+const CIFRA_DEL_CRITERIO: Record<string, CifraDelCaso> = { pafiEqMin: 'pf', do2EqMin: 'hemo' };
+/** Las cifras que el caso necesita ver para resolverse, según los criterios que lo juzgan (CC-04: P/F y DO₂; CC-10: P/F). */
+export function cifrasDelCaso(sc: Scenario): Set<CifraDelCaso> {
+  return new Set((sc.clinical?.criteria ?? []).flatMap((c) => (CIFRA_DEL_CRITERIO[c.test] ? [CIFRA_DEL_CRITERIO[c.test]!] : [])));
 }
 
 /** Trayectoria de la PaCO₂ en miniatura: lo ocurrido, el punto de ahora y la marca del último cambio. */
@@ -106,18 +117,17 @@ export function createGasView(ctx: AppContext): { render(): void } {
     const contexto = ctx.lesson.context();
     const cambioMs = contexto ? Math.max(contexto.patientChangeMs, contexto.settingsChangeMs) : -1;
     const cambioS = cambioMs >= 0 ? cambioMs / 1000 : null;
+    const cifras = cifrasDelCaso(ctx.scenario);
     const pct = (s: number): string => f(s * 100, 0);
     const nueva = JSON.stringify([
       f(inicio.paco2, 0),
       f(inicio.ph, 2),
       f(g.paco2, 0),
       f(g.ph, 2),
-      f(inicio.pao2, 0),
-      f(o.pao2, 0),
       pct(o.sao2),
-      f(o.pafi, 0),
-      h ? [f(h.cardiacOutputLMin, 1), f(h.mapMmHg, 0), f(h.do2MlMin, 0)] : null,
-      puntos.length,
+      cifras.has('pf') ? [f(inicio.pao2, 0), f(o.pao2, 0), f(o.pafi, 0)] : null,
+      cifras.has('hemo') && h ? [f(h.cardiacOutputLMin, 1), f(h.mapMmHg, 0), f(h.do2MlMin, 0)] : null,
+      cambioS !== null ? puntos.length : 0,
       cambioS,
     ]);
     if (nueva === firma) return;
@@ -136,46 +146,42 @@ export function createGasView(ctx: AppContext): { render(): void } {
         element('b', '', ahora),
         unidad ? element('small', '', ` ${unidad}`) : '',
       );
-    // «P/F», la abreviatura de la cabecera: con «PaO₂/FiO₂» la fila se parte en dos en el panel estrecho.
-    const abreviatura = element('abbr', 'gas-abbr', 'P/F');
-    abreviatura.title = 'PaO₂/FiO₂ (mmHg)';
-    const pf = element('span', 'gas-now', element('small', '', abreviatura), ' ', element('b', '', f(o.pafi, 0)));
+    // El valor al inicio sólo tras un cambio: antes es el mismo número dos veces.
     const valor = (nombre: string, ahora: string, unidad: string, alInicio: string): HTMLElement =>
-      element('span', 'gas-item', cifra(nombre, ahora, unidad), element('small', 'gas-start', `inicio ${alInicio}`));
-    const resumen = `PaCO₂ de ${f(inicio.paco2, 0)} al inicio a ${f(g.paco2, 0)} mmHg ahora.`;
-    // La salvedad de la aceleración docente va en la cabecera, junto a «modelo»: el destino es el de un paciente, el ritmo
-    // no. En una línea propia restaba al panel el alto que necesita un caso para leerse entero. La cabecera ocupa la fila
-    // entera y la tendencia, al final, cede ancho: así la salvedad no se lo quita a las cifras de abajo. Sólo el CO₂ va
-    // acelerado: la PaO₂ sigue a su equilibrio en segundos también en un paciente.
-    const rapida = element('small', 'gas-rapida', `PaCO₂ ≈ ${ACELERACION_EQUILIBRIO}× más rápida`);
-    rapida.title = `Equilibrio de la PaCO₂ ≈ ${ACELERACION_EQUILIBRIO} veces más rápido que en un paciente real`;
-    rapida.setAttribute('aria-label', rapida.title);
-    const cabeza = element('div', 'gas-head', element('span', 'gas-title', 'Gasometría'), element('small', 'gas-tag', 'modelo'), rapida);
-    if (puntos.length > 1) cabeza.append(tendencia(puntos, cambioS, resumen));
-    host.replaceChildren(
       element(
-        'div',
-        'gas-card',
-        cabeza,
-        valor('PaCO₂', f(g.paco2, 0), 'mmHg', f(inicio.paco2, 0)),
-        valor('pH', f(g.ph, 2), '', f(inicio.ph, 2)),
-        valor('PaO₂', f(o.pao2, 0), 'mmHg', f(inicio.pao2, 0)),
-        // Dos filas: una tercera le quita a un caso el alto que necesita para leerse entero. La PaO₂ lleva el «inicio».
-        element('span', 'gas-item', cifra('SaO₂', pct(o.sao2), '%'), pf),
-        // El corazón-pulmón en una sola línea a todo el ancho: en media columna se partía en dos y desbordaba un caso.
-        ...(h
-          ? [
-              element(
-                'span',
-                'gas-item gas-hemo',
-                conTitulo(cifra('GC', f(h.cardiacOutputLMin, 1), 'L/min'), 'Gasto cardíaco del modelo'),
-                conTitulo(cifra('PAM', f(h.mapMmHg, 0), 'mmHg'), 'Presión arterial media del modelo'),
-                conTitulo(cifra('DO₂', f(h.do2MlMin, 0), 'mL/min'), 'Entrega de O₂: gasto × contenido arterial de O₂'),
-              ),
-            ]
-          : []),
-      ),
-    );
+        'span',
+        'gas-item',
+        cifra(nombre, ahora, unidad),
+        ...(cambioS !== null ? [element('small', 'gas-start', `inicio ${alInicio}`)] : []),
+      );
+    const cabeza = element('span', 'gas-head', element('span', 'gas-title', 'Gasometría'), element('small', 'gas-tag', 'modelo'));
+    const nodos: (HTMLElement | SVGSVGElement)[] = [
+      cabeza,
+      // Sin «mmHg»: con la unidad, la línea no cabía en el panel (346 px) y la SaO₂ bajaba a otra. Es la de siempre.
+      valor('PaCO₂', f(g.paco2, 0), '', f(inicio.paco2, 0)),
+      valor('pH', f(g.ph, 2), '', f(inicio.ph, 2)),
+      element('span', 'gas-item', cifra('SaO₂', pct(o.sao2), '%')),
+    ];
+    if (cambioS !== null && puntos.length > 1)
+      nodos.push(tendencia(puntos, cambioS, `PaCO₂ de ${f(inicio.paco2, 0)} al inicio a ${f(g.paco2, 0)} mmHg ahora.`));
+    if (cifras.has('pf')) {
+      // «P/F», la abreviatura de la cabecera: con «PaO₂/FiO₂» la fila se parte en dos en el panel estrecho.
+      const abreviatura = element('abbr', 'gas-abbr', 'P/F');
+      abreviatura.title = 'PaO₂/FiO₂ (mmHg)';
+      const pf = element('span', 'gas-now', element('small', '', abreviatura), ' ', element('b', '', f(o.pafi, 0)));
+      nodos.push(element('span', 'gas-item gas-fila', valor('PaO₂', f(o.pao2, 0), 'mmHg', f(inicio.pao2, 0)), pf));
+    }
+    if (cifras.has('hemo') && h)
+      nodos.push(
+        element(
+          'span',
+          'gas-item gas-fila gas-hemo',
+          conTitulo(cifra('GC', f(h.cardiacOutputLMin, 1), 'L/min'), 'Gasto cardíaco del modelo'),
+          conTitulo(cifra('PAM', f(h.mapMmHg, 0), 'mmHg'), 'Presión arterial media del modelo'),
+          conTitulo(cifra('DO₂', f(h.do2MlMin, 0), 'mL/min'), 'Entrega de O₂: gasto × contenido arterial de O₂'),
+        ),
+      );
+    host.replaceChildren(element('div', 'gas-card', ...nodos));
   }
 
   return { render };

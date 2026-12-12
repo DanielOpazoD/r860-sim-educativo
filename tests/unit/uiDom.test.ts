@@ -203,20 +203,26 @@ describe('Casos, Aula y texto recibido', () => {
     const { ctx } = harness;
     const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
     cases.init();
-    // Ahora e inicio de PaCO₂ y pH, rotulados como del modelo; sin columna de equilibrio ni avisos.
-    expect($('#case-gas').querySelectorAll('.gas-item')).toHaveLength(5);
-    expect($('#case-gas').textContent).toContain('DO₂');
+    // Una línea: PaCO₂, pH y SaO₂ de ahora, rotulados como del modelo; sin «inicio» hasta un cambio, sin circulación ni P/F
+    // fuera de los casos que las juzgan, sin columna de equilibrio ni avisos. La salvedad de la aceleración docente
+    // (E-128) está en «Datos del modelo» (FDU-04, e2e).
+    const gas = (): string => $('#case-gas').textContent ?? '';
+    expect($('#case-gas').querySelectorAll('.gas-now b')).toHaveLength(3);
+    for (const t of ['PaCO₂', 'pH', 'SaO₂']) expect(gas()).toContain(t);
+    for (const t of ['GC', 'PAM', 'DO₂', 'P/F', 'inicio', 'Tiende', 'rápida']) expect(gas()).not.toContain(t);
+    expect($('#case-gas .gas-tag').textContent).toBe('modelo');
+    // Tras un cambio, el valor al inicio.
+    ctx.lesson.noteSettingsChange();
+    cases.render();
+    expect(gas()).toContain('inicio');
+    // CC-04 juzga la P/F y la DO₂: las muestra.
+    const scenarioAntes = ctx.scenario;
+    ctx.scenario = SCENARIOS.find((s) => s.id === 'CC-04')!;
+    cases.render();
     expect($('#case-gas abbr').textContent).toBe('P/F');
     expect($('#case-gas abbr').title).toBe('PaO₂/FiO₂ (mmHg)');
-    expect($('#case-gas').textContent).toContain('PaCO₂');
-    expect($('#case-gas').textContent).toContain('inicio');
-    expect($('#case-gas').textContent).not.toContain('Tiende');
-    expect($('#case-gas .gas-tag').textContent).toBe('modelo');
-    // La salvedad de la aceleración docente (E-128), visible y con la frase entera para lectores de pantalla.
-    expect($('#case-gas .gas-rapida').textContent).toBe('PaCO₂ ≈ 10× más rápida');
-    expect($('#case-gas .gas-rapida').getAttribute('aria-label')).toBe(
-      'Equilibrio de la PaCO₂ ≈ 10 veces más rápido que en un paciente real',
-    );
+    expect(gas()).toContain('DO₂');
+    ctx.scenario = scenarioAntes;
     $<HTMLTextAreaElement>('#reflection-notes').value = 'reflexión';
     // Un caso de ajuste: en uno con diagnóstico pendiente la reflexión no muestra su pregunta hasta responder.
     ctx.scenario = { ...SCENARIOS.find((s) => s.clinical?.kind === 'ajuste')!, question: hostile };

@@ -66,23 +66,23 @@
   z-index: 2;
   background: var(--shell-surface);
 }
-/* Gasometría del modelo: ahora e inicio con su trayectoria, oxigenación y circulación. Rotulada «modelo»: el equipo no la mide. */
+/* Gasometría del modelo en una línea: PaCO₂, pH y SaO₂; tras un cambio, el valor al inicio y la trayectoria. Rotulada
+   «modelo»: el equipo no la mide. P/F y la circulación sólo si el caso las juzga, cada una en su fila. */
 .case-gas-host {
   padding: 6px 16px;
   border-bottom: 1px solid var(--shell-line);
   background: var(--shell-raised);
 }
 .gas-card {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 2px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
   font-variant-numeric: tabular-nums;
 }
 .gas-head {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
+  display: inline-flex;
+  align-items: baseline;
   gap: 6px;
 }
 .gas-title {
@@ -101,10 +101,12 @@
 }
 .gas-trend {
   display: block;
-  flex: 0 1 120px;
+  flex: 1 1 60px;
+  max-width: 120px;
   min-width: 48px;
   margin-left: auto;
   height: 18px;
+  align-self: center;
 }
 .gas-trend-line {
   fill: none;
@@ -134,8 +136,8 @@
   font-size: var(--type-2xs);
   color: var(--shell-muted);
 }
-.gas-hemo {
-  grid-column: 1 / -1;
+.gas-fila {
+  flex-basis: 100%;
   gap: 0 12px;
 }
 .gas-abbr {
@@ -146,11 +148,6 @@
   font-weight: 600;
 }
 .gas-start {
-  font-size: var(--type-2xs);
-  color: var(--shell-muted);
-  white-space: nowrap;
-}
-.gas-rapida {
   font-size: var(--type-2xs);
   color: var(--shell-muted);
   white-space: nowrap;

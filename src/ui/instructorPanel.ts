@@ -25,6 +25,7 @@ import { mecanicaOculta, pesPlAlAbrir } from './caseEvaluation';
 import { loadPrefs, savePrefs } from './prefs';
 import { isMobile } from './labels';
 import { DEFAULT_EXP_BRANCH_R_CMH2O_S_L } from '../engine/controller';
+import { ACELERACION_EQUILIBRIO } from '../engine/gasExchange';
 
 /** Cómo cargar un escenario además de su id: lo que la práctica «Reconocer curvas» cambia de él. */
 export interface CargaEscenario {
@@ -176,6 +177,11 @@ export function createInstructorPanel(
     put('#truth-shunt', ox ? `${f(ox.shunt * 100, 0)} % · ${f(ox.lowVqFrac * 100, 0)} %` : '—');
     put('#truth-pao2', ox ? `${f(ox.pAO2, 0)} / ${f(ox.pvo2, 0)} mmHg` : '—');
     const hc = fr.truth.circ;
+    // La gasometría que no cabe en la línea del panel: oxigenación, circulación y el ritmo acelerado del CO₂ (E-128).
+    put('#truth-pafi', ox ? `${f(ox.pao2, 0)} mmHg · ${f(ox.pafi, 0)}` : '—');
+    put('#truth-gasto', hc ? `${f(hc.cardiacOutputLMin, 1)} L/min · ${f(hc.mapMmHg, 0)} mmHg` : '—');
+    put('#truth-do2', hc ? `${f(hc.do2MlMin, 0)} mL/min` : '—');
+    put('#truth-rapida', `PaCO₂ ≈ ${ACELERACION_EQUILIBRIO}× más rápida`);
     put('#truth-retorno', hc ? `${f(hc.pmsfMmHg, 1)} / ${f(hc.praMmHg, 1)} mmHg` : '—');
     put('#truth-transmision', hc ? `${f(hc.transmission * 100, 0)} %` : '—');
     tapar('#truth-pvisc', `${f(fr.truth.pVisc, 2)} cmH₂O`);
