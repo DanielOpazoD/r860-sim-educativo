@@ -46,7 +46,7 @@ export interface LabelBox {
 }
 
 /** ¿Pisa un rótulo de alto `height` con línea base `y`, entre x0 y x1, alguno de los ya escritos? (4 px de aire). */
-function pisa(taken: LabelBox[], x0: number, x1: number, y: number, height: number): boolean {
+function pisaAlguno(taken: LabelBox[], x0: number, x1: number, y: number, height: number): boolean {
   return taken.some((b) => x0 < b.x1 + 4 && x1 > b.x0 - 4 && Math.abs(y - b.y) < height + 2);
 }
 
@@ -64,7 +64,7 @@ export function leyendaBaseline(
   height: number,
   lineas = 3,
 ): number {
-  for (let k = 0; k <= lineas; k++) if (!pisa(taken, x0, x1, preferred + k * linea, height)) return preferred + k * linea;
+  for (let k = 0; k <= lineas; k++) if (!pisaAlguno(taken, x0, x1, preferred + k * linea, height)) return preferred + k * linea;
   return preferred;
 }
 
@@ -73,7 +73,7 @@ export function leyendaBaseline(
  * del punto; si ahí choca —en una oclusión Ppico cae justo en «Inicio», los dos arriba del todo—, va debajo del punto.
  */
 export function labelBaseline(taken: LabelBox[], x0: number, x1: number, preferred: number, below: number, height: number): number {
-  const choca = (y: number): boolean => pisa(taken, x0, x1, y, height);
+  const choca = (y: number): boolean => pisaAlguno(taken, x0, x1, y, height);
   return choca(preferred) && !choca(below) ? below : preferred;
 }
 
