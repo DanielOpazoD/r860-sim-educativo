@@ -3,18 +3,17 @@ import type { EffortParams, PatientParams } from '../../src/domain/types';
 import { TRIGGER_DELAY_S } from '../../src/engine/trigger';
 import {
   bancoGarnier,
+  bancoMarjanovic,
   disparoYPresurizacion,
   escenario,
   esfuerzoBancoTassaux,
-  indice,
   informe,
-  iniciosNeurales,
   media,
+  promedioRetardos,
   pulmonBanco,
-  registrar,
-  simular,
-  sinusoideAsl,
-  type Condiciones,
+  retardosDisparo,
+  type FormaSubida,
+  type Medida,
 } from '../validacion/banco';
 
 /**
@@ -49,7 +48,7 @@ import {
  *   flujo a 2 L/min; pulmones normal (C 70 mL/cmH₂O, R 5), restrictivo (C 30, R 10) y obstructivo (C 120, R 20). DT =
  *   «del comienzo de la caída de la Pva (comienzo del esfuerzo) a la entrega de flujo»; DP = de la subida de la Pva a la
  *   vuelta a presión positiva; DI = DT + DP. Las cifras por equipo sólo están en la figura 3 (ΔP frente a tiempo); leídas
- *   en ella (± 5 ms, O de figura), el R860: normal DT ≈ 93 y DI ≈ 148 ms; restrictivo ≈ 95 y ≈ 119; obstructivo ≈ 259 y
+ *   en ella (± 5 ms, a ojo), el R860: normal DT ≈ 93 y DI ≈ 148 ms; restrictivo ≈ 95 y ≈ 119; obstructivo ≈ 259 y
  *   ≈ 288. Sin diferencias significativas entre equipos (los seis, DI ≈ 145–155 ms en el normal); los autores dicen que
  *   sus retardos «tienden a ser mayores que los observados antes» y lo atribuyen a la mecánica y a BTPS. No publica la
  *   frecuencia del esfuerzo en el soporte ni la forma exacta del «sinusoidal» del ASL (U-59).
@@ -84,53 +83,72 @@ import {
  * apertura a la vuelta de la Pva sobre la PEEP: la ganancia del lazo frente a lo que pide el paciente).
  *
  * Resultado (motor 0.9.5, `VAL_INFORME=1 npx vitest run tests/bench/retardoDisparo.test.ts`; 30 s por condición tras
- * 20 s; ms desde el inicio del esfuerzo salvo DT y DI de Marjanovic; todo medido en el modelo). Banco de Garnier: media
- * de los esfuerzos de 10 y 20 y de los soportes 12 y 7; «cos», subida (1 − cos)/2; «sen», cuarto de seno:
+ * 20 s; ms desde el inicio del esfuerzo salvo DT y DI de Marjanovic; todo medido en el modelo, con el paso de 4 ms como
+ * resolución). Banco de Garnier: media de los esfuerzos de 10 y 20 y de los soportes 12 y 7; subida «cos», (1 − cos)/2;
+ * «rampa», lineal; «sen», cuarto de seno. ΔT = inicio del esfuerzo → apertura de la válvula; PD = apertura → Pva de vuelta
+ * a la PEEP (la «subida del lazo»):
  *
- * | Banco | Condición | Retardo (ID) | ΔT | Detección + respuesta + subida del lazo | Referencia |
- * | --- | --- | --- | --- | --- | --- |
- * | Tassaux (VAL-01 hasta E-143) | SC-01, PS 10–25 × Pmus 5–25 | 64,4 | 62,4 | 22,4 + 40 + 2,0 | Garnier 75–149 |
- * | Thille (SYN-05) | C 100, R 5, PS 5–20, tres esfuerzos | 63,7; peor 84 | 58,7 | 18,7 + 40 + 5,0 | Engström < 70; peor < 100 |
- * | Garnier, cos, 1 L/min | C 70 R 5 · C 50 R 10 · C 100 R 5 | 75 · 85 · 84,5 (media 81,5) | 80,5 | 40,5 + 40 + 1 | Engström 91; 75–149 |
- * | Garnier, cos, 2 L/min | ídem | 92 · 103 · 98 (97,7) | 94,7 | 54,7 + 40 + 3 | ídem |
- * | Garnier, sen, 1 L/min | ídem | 57 · 52 · 60 (56,3) | 47,3 | 7,3 + 40 + 9 | ídem |
- * | Garnier, sen, 2 L/min | ídem | 62 · 56 · 62 (60) | 50,7 | 10,7 + 40 + 9,3 | ídem |
- * | Marjanovic, cos · sen | normal C 70 R 5 | 84 · 60; DT 52 · 48, DI 56 · 52; ΔP 0,99 · 0,84 | 80 · 56 | 40 + 40 + 4 · 16 + 40 + 4 | R860: DT ≈ 93, DI ≈ 148, ΔP 1,9 |
- * | Marjanovic, cos · sen | restrictivo C 30 R 10 | 88 · 64; DI 52 · 52; ΔP 0,98 · 0,71 | 88 · 64 | 48 + 40 + 0 · 24 + 40 + 0 | R860: DT ≈ 95, DI ≈ 119, ΔP 1,5 |
- * | Marjanovic, cos · sen | obstructivo C 120 R 20 | 184 · 188; DI 140 · 168; ΔP 2,47 · 0,76 | 184 · 188 | 144 + 40 + 0 · 148 + 40 + 0 | R860: DT ≈ 259, DI ≈ 288, ΔP 2,3 |
+ * | Banco | Condición | Retardo (ID) | ΔT | PD | Detección + respuesta + PD | Referencia |
+ * | --- | --- | --- | --- | --- | --- | --- |
+ * | Tassaux (VAL-01 hasta E-143) | SC-01, PS 10–25 × Pmus 5–25 | 64,4 | 62,4 | 2,0 | 22,4 + 40 + 2,0 | Garnier 75–149 |
+ * | Thille (SYN-05) | C 100, R 5, PS 5–20, tres esfuerzos | 63,7; peor 84 | 58,7 | 5,0 | 18,7 + 40 + 5,0 | Engström: DT < 50, ID < 70; peor < 100 |
+ * | Garnier, cos, 1 L/min | C 70 R 5 · C 50 R 10 · C 100 R 5 | 75 · 85 · 84,5 (81,5) | 80,5 | 1 | 40,5 + 40 + 1 | 13 equipos: ID 75–149, ΔT 63–98, PD 7–78; Engström ID 91 |
+ * | Garnier, cos, 1,3 · 1,5 L/min | ídem | 86,7 · 90 | — | — | — | ídem |
+ * | Garnier, cos, 2 L/min | ídem | 92 · 103 · 98 (97,7) | 94,7 | 3 | 54,7 + 40 + 3 | ídem |
+ * | Garnier, rampa, 1 L/min | ídem | 51 · 52 · 55 (52,7) | 49 | 3,7 | 9 + 40 + 3,7 | ídem |
+ * | Garnier, rampa, 2 L/min | ídem | 59 · 60 · 63 (60,7) | 55,3 | 5,3 | 15,3 + 40 + 5,3 | ídem |
+ * | Garnier, sen, 1 L/min | ídem | 57 · 52 · 60 (56,3) | 47,3 | 9 | 7,3 + 40 + 9 | ídem |
+ * | Garnier, sen, 2 L/min | ídem | 62 · 56 · 62 (60) | 50,7 | 9,3 | 10,7 + 40 + 9,3 | ídem |
+ * | Marjanovic, cos · sen | normal C 70 R 5 | 84 · 60; DT 52 · 48, DI 56 · 52; ΔP 0,99 · 0,84 | 80 · 56 | 4 · 4 | 40 + 40 + 4 · 16 + 40 + 4 | R860: DT ≈ 93, DI ≈ 148, ΔP 1,9 |
+ * | Marjanovic, cos · sen | restrictivo C 30 R 10 | 88 · 64; DI 52 · 52; ΔP 0,98 · 0,71 | 88 · 64 | 0 · 0 | 48 + 40 + 0 · 24 + 40 + 0 | R860: DT ≈ 95, DI ≈ 119, ΔP 1,5 |
+ * | Marjanovic, cos · sen | obstructivo C 120 R 20 | 184 · 188; DI 140 · 168; ΔP 2,47 · 0,76 | 184 · 188 | 0 · 0 | 144 + 40 + 0 · 148 + 40 + 0 | R860: DT ≈ 259, DI ≈ 288, ΔP 2,3 |
  *
- * Veredicto por hipótesis, con los criterios de arriba:
+ * Veredicto por hipótesis, con los criterios de arriba (revisado tras la revisión adversarial; las cifras no cambian):
  *
  * - (a) **Descartada** para Garnier y Thille: miden lo mismo que VAL-01 y el instrumento de VAL-01
  *   (`disparoYPresurizacion`) da en el banco de Garnier exactamente lo que da éste (diferencia 0). Thille y Garnier no
  *   se contradicen por definición. La de Marjanovic, desde el comienzo de la caída de la Pva, acorta la cifra del modelo
  *   (normal: 84 → 56) en vez de alargarla.
- * - (b) **Confirmada en parte**: la diferencia entre VAL-01 y Garnier es la detección, no la respuesta ni el lazo. El
- *   esfuerzo de Tassaux sube en cuarto de seno (P0.1 = 31 % de la amplitud: 1,5–7,7 cmH₂O) y cruza el umbral en 22 ms;
- *   el de Garnier, con la subida (1 − cos)/2 de 0,5 s (P0.1 = 10 %: 1 y 2 cmH₂O), en 40. En las condiciones publicadas de
- *   Garnier el modelo da 81,5 ms (75–86 por pulmón) con el umbral de 1 L/min y 97,7 con 2: dentro del rango y a menos
- *   de 20 ms del Engström (91). No con todas las elecciones P: con la subida en cuarto de seno da 52–62 ms, fuera. La
- *   forma del «sinusoidal» del ASL 5000 no está publicada (U-59), así que el veredicto de VAL-01 es débil. A favor de la
- *   subida de pendiente nula (inferido, no demostrado): con ella el ΔT del modelo (80,5) cae en el de los trece
- *   (63–98, media 79), y el Engström no está entre los cinco con ΔT < 75; con el cuarto de seno (47) quedaría por
- *   debajo del equipo más rápido de Garnier, y en Thille, con esfuerzos de subida rápida, el Engström detectó en < 50.
- *   El mismo motor sigue en el banco de Thille: 63,7 de media (< 70) y 84 en el peor caso (< 100).
- * - (c) **No confirmada**: en el banco de Garnier el modelo no queda por debajo del Engström más que la dispersión P
- *   (cos: 75–103 frente a 91). En el de Marjanovic sí queda muy por debajo del R860 (DI 52–56 frente a ≈ 148, ΔP 0,8–1,0
- *   frente a 1,9), pero los seis equipos de ese banco dan ≈ 145–155 y sus autores lo atribuyen al banco; Marjanovic solo
- *   no basta (criterio fijado antes). Y no hay cambio admisible: con `TRIGGER_DELAY_S` de 75 ms (copia de trabajo,
- *   deshecha) el banco de Thille sube a 102,7 (peor 116) y con 105 ms a 128 (peor 144), fuera del Engström (< 70); el
- *   DI de Marjanovic llegaría a 100 y 136 con una ΔP de 2,3 y 3,7, más honda que la del R860. El mismo equipo de GE da
- *   < 70 en un banco y 91 en otro: el modelo acierta los dos con la subida de pendiente nula, y no podría acertar a la
- *   vez Thille y el R860 de Marjanovic cambiando el retardo.
+ * - (b) **Parcial**, que no basta para dar VAL-01 por dentro: la diferencia entre VAL-01 y Garnier es la detección, no la
+ *   respuesta ni el lazo. El esfuerzo de Tassaux sube en cuarto de seno (P0.1 = 31 % de la amplitud) y cruza el umbral en
+ *   22 ms. En las condiciones publicadas de Garnier el ID cae en el rango sólo con la subida (1 − cos)/2 (P0.1 = 10 %:
+ *   81,5 ms; 86,7, 90 y 97,7 con umbrales de 1,3, 1,5 y 2 L/min); con una rampa (52,7) o un cuarto de seno (56,3), fuera.
+ *   El criterio pedía «todas las elecciones P»: no se cumple. La forma no está publicada (U-59) y la (1 − cos)/2 se
+ *   eligió en el protocolo con estas cifras delante; la fuente del modelo del ASL 5000 (Fresnel, Muir y Letellier,
+ *   EPJ Nonlinear Biomed Phys 2014) sólo dice «semionda sinusoidal», sin ecuación ni pendiente inicial, que encaja más
+ *   con un seno, y BM-CO modeló el mismo esfuerzo del ASL (C32) como sin(πτ/Ti). El argumento del ΔT (con el coseno,
+ *   80,5 ms, dentro de 63–98) sólo mira un componente: con el coseno la PD es 1 ms (0 en 9 de 12 condiciones, una muestra
+ *   de 4 ms en las otras 3), bajo la de los trece (7–78); con el cuarto de seno la PD (9) cae dentro y el ΔT (47,3)
+ *   fuera; con la rampa, los dos fuera (49 y 3,7). **Ninguna de las tres formas reproduce ΔT y PD a la vez**: el −9,6 ms
+ *   frente al Engström cuadra la suma, no los componentes. VAL-01 queda **indeterminado** por la forma, con la
+ *   subcomparación de componentes fuera. El mismo motor sigue en el banco de Thille: 63,7 de media (< 70) y 84 en el
+ *   peor caso (< 100); allí el ID cuadra con el Engström, pero el ΔT (58,7) es más lento que el suyo (< 50).
+ * - (c) **No confirmada con el criterio fijado antes**, que pedía a la vez Garnier y Marjanovic: en el banco de Garnier el
+ *   modelo no queda por debajo del Engström más que la dispersión P (cos: 75–103 frente a 91). En el de Marjanovic sí
+ *   queda muy por debajo del R860 (DI 52–56 frente a ≈ 148, ΔP 0,8–1,0 frente a 1,9), y es el único dato directo del
+ *   R860: se declara como comparación fuera (VAL-15). El bloque de hipótesis dice que sus autores achacan los retardos
+ *   altos a su banco; lo que dicen es que tienden a ser mayores que los de estudios anteriores por «different respiratory
+ *   mechanics and BTPS conditions», y la mecánica está reproducida en este banco. Su Discusión añade que ningún equipo
+ *   disparó en menos de 50 ms; el DT del modelo con su definición es 48–52, en ese suelo o bajo él. Aun así no hay cambio
+ *   admisible del motor: con `TRIGGER_DELAY_S` de 75 ms (copia de trabajo, deshecha) el banco de Thille sube a 102,7
+ *   (peor 116) y con 105 ms a 128 (peor 144), fuera del Engström (< 70); el DI de Marjanovic llegaría a 100 y 136 con una
+ *   ΔP de 2,3 y 3,7, más honda que la del R860. El retardo fijo mueve el ID y la ΔP a la vez y no puede acercar las dos
+ *   al R860 sin romper Thille.
  *
- * Lo que queda sin explicar (U-60): en el banco de Marjanovic los seis equipos dejan caer la Pva 1,2–2,4 cmH₂O antes de
- * presurizar, casi toda la Pmus (con P0.1 = 2 cmH₂O), como si el circuito estuviera casi cerrado hasta el disparo; el
- * regulador de PEEP del modelo (U-43) deja pasar el flujo de base y la Pva cae la mitad. Su presurización tras el
- * disparo (DI − DT ≈ 55 ms) también es más lenta que la del modelo (≈ 4 ms) y que la PD media de Garnier (20).
+ * Qué sale de dónde (marcas de E-143): del resumen de PubMed, el rango 75–149 de Garnier; del texto completo y del
+ * suplemento de Garnier, leídos una vez el 11-12-2026 y no releídos en la revisión (D, sin copia en el repositorio), el
+ * ΔT 63–98, la PD 7–78, el Engström 91 ms, la «presión inspiratoria de 12», los esfuerzos de 10 y 20 y las fracciones
+ * de la sinusoide; del texto completo y del suplemento de Marjanovic, ídem, PS 10, PEEP 10, 2 L/min y P0.1 2; de su
+ * figura 3, leída a ojo (D, ± 5 ms), las cifras del R860. Las de Thille, de la nota de C04.
  *
- * Decisión: el motor no cambia. VAL-01 pasa a medirse en las condiciones del suplemento de Garnier (`bancoGarnier` en
- * `banco.ts`, E-143) y se compara también con la cifra del Engström; su dependencia de la forma queda en una guarda.
+ * Lo que queda sin explicar (U-60, hipótesis): en el banco de Marjanovic los seis equipos dejan caer la Pva 1,2–2,4 cmH₂O
+ * antes de presurizar, casi toda la Pmus (con P0.1 = 2 cmH₂O), como si el circuito estuviera casi cerrado hasta el
+ * disparo; el regulador de PEEP del modelo (U-43) deja pasar el flujo de base y la Pva cae la mitad. Su presurización
+ * tras el disparo (DI − DT ≈ 55 ms) también es más lenta que la del modelo (≈ 4 ms) y que la PD media de Garnier (20).
+ *
+ * Decisión: el motor no cambia (rompería Thille y la caída de la Pva). VAL-01 se mide en las condiciones del suplemento
+ * de Garnier (`bancoGarnier` en `banco.ts`, E-143) y queda indeterminado (U-59), con una guarda por forma y la
+ * subcomparación de componentes declarada fuera; Marjanovic entra como VAL-15, fuera.
  */
 
 /** Pulmones «normales» candidatos para el banco de Garnier (P): el de Marjanovic en el ASL 5000, SC-01 y el de Thille. */
@@ -139,115 +157,6 @@ const PULMONES: [string, PatientParams][] = [
   ['C50R10', pulmonBanco(50, 10)],
   ['C100R5', pulmonBanco(100, 5)],
 ];
-
-/** Lo medido en una respiración disparada, en ms desde el inicio del esfuerzo (salvo donde se dice). */
-interface Respiracion {
-  /** Cruce del umbral de flujo (primera muestra espiratoria con flujo ≥ umbral). */
-  umbral: number;
-  /** Apertura de la válvula: inicio de la respiración en el reloj del ventilador. */
-  inicio: number;
-  /** Mínimo de la Pva antes de la presurización. */
-  minimo: number;
-  /** Última muestra con la Pva bajo PEEP − 0,05 (la definición de VAL-01, Garnier y Thille). */
-  vuelta: number;
-  /** Comienzo de la caída de la Pva: primera muestra 0,05 bajo la Pva al inicio del esfuerzo (Marjanovic). */
-  caida: number;
-  /** Última muestra 0,05 bajo la Pva al inicio del esfuerzo (fin del DI de Marjanovic). */
-  vueltaRel: number;
-  /** Caída máxima de la Pva respecto a la del inicio del esfuerzo (cmH₂O, positiva): la ΔP de Marjanovic. */
-  dp: number;
-}
-
-export interface Medida {
-  /** Retardo inspiratorio de VAL-01 / Garnier / Thille: inicio del esfuerzo → vuelta de la Pva a la PEEP (ms). */
-  id: number;
-  /** Retardo de disparo: inicio del esfuerzo → apertura de la válvula (ms). */
-  dt: number;
-  detec: number;
-  respuesta: number;
-  subida: number;
-  /** Instante del mínimo de la Pva (ms). */
-  minimo: number;
-  /** DT y DI de Marjanovic, desde el comienzo de la caída de la Pva (ms). */
-  dtM: number;
-  diM: number;
-  /** Comienzo de la caída de la Pva tras el inicio del esfuerzo (ms). */
-  caida: number;
-  dp: number;
-  sinDisparo: number;
-  n: number;
-}
-
-/** Retardos de una condición: media de las respiraciones disparadas en 30 s, tras 20 s de estabilización. */
-export function medir(c: Condiciones, ventanaS = 0.6): Medida {
-  const peep = c.settings.peep as number;
-  const umbral = c.settings.flowTrigger ?? 2 / 60;
-  const sim = simular(c);
-  sim.run(20_000);
-  const tr = registrar(sim, 30_000);
-  sim.run(5000); // que cierren (y queden en `breaths`) las respiraciones que empezaron dentro del tramo
-  const dt = sim.clock.dtMs / 1000;
-  const resp = sim.breaths.filter((b) => b.type === 'spontaneous');
-  const out: Respiracion[] = [];
-  let sinDisparo = 0;
-  for (const t0 of iniciosNeurales(c.effort!, tr.t[0]! + dt, tr.t.at(-1)! - ventanaS)) {
-    const b = resp.find((x) => x.startSimTimeMs / 1000 >= t0 && x.startSimTimeMs / 1000 < t0 + ventanaS);
-    if (!b) {
-      sinDisparo++;
-      continue;
-    }
-    const i0 = indice(tr, t0),
-      i1 = indice(tr, t0 + ventanaS);
-    const p0 = tr.paw[i0 - 1]!;
-    let iu = -1,
-      iMin = i0,
-      vuelta = 0,
-      caida = Number.NaN,
-      vueltaRel = 0;
-    for (let i = i0; i < i1; i++) {
-      const tau = tr.t[i]! - t0;
-      if (iu < 0 && tr.fase[i] === 'exp' && tr.q[i]! >= umbral) iu = i;
-      if (tr.paw[i]! < tr.paw[iMin]!) iMin = i;
-      if (tr.paw[i]! < peep - 0.05) vuelta = tau;
-      if (tr.paw[i]! < p0 - 0.05) {
-        if (Number.isNaN(caida)) caida = tau;
-        vueltaRel = tau;
-      }
-    }
-    out.push({
-      umbral: iu < 0 ? Number.NaN : (tr.t[iu]! - t0) * 1000,
-      inicio: (b.startSimTimeMs / 1000 - t0) * 1000,
-      minimo: (tr.t[iMin]! - t0) * 1000,
-      vuelta: vuelta * 1000,
-      caida: caida * 1000,
-      vueltaRel: vueltaRel * 1000,
-      dp: p0 - tr.paw[iMin]!,
-    });
-  }
-  const m = (f: (r: Respiracion) => number): number => media(out.map(f));
-  return {
-    id: m((r) => r.vuelta),
-    dt: m((r) => r.inicio),
-    detec: m((r) => r.umbral),
-    respuesta: m((r) => r.inicio - r.umbral),
-    subida: m((r) => r.vuelta - r.inicio),
-    minimo: m((r) => r.minimo),
-    dtM: m((r) => r.inicio - r.caida),
-    diM: m((r) => r.vueltaRel - r.caida),
-    caida: m((r) => r.caida),
-    dp: m((r) => r.dp),
-    sinDisparo,
-    n: out.length,
-  };
-}
-
-/** Media de cada campo de varias medidas (las cuentas se suman). */
-function promedio(ms: Medida[]): Medida {
-  const r = {} as Record<keyof Medida, number>;
-  for (const k of Object.keys(ms[0]!) as (keyof Medida)[])
-    r[k] = k === 'sinDisparo' || k === 'n' ? ms.reduce((s, x) => s + x[k], 0) : media(ms.map((x) => x[k]));
-  return r;
-}
 
 // --- bancos ---------------------------------------------------------------------------------------------------------
 
@@ -258,7 +167,7 @@ function bancoTassaux(): Medida {
     for (const amplitude of [5, 10, 15, 20, 25]) {
       const effort: EffortParams = { enabled: true, amplitude, ratePerMin: 15, tiS: 1, phaseS: 0.5, shape: 'riseRelax' };
       ms.push(
-        medir({
+        retardosDisparo({
           patient: escenario('SC-01').patient,
           effort,
           settings: { mode: 'CPAP_PS', psupport: ps, peep: 5, riseMs: 0, expTriggerPct: 0.25, minRate: 'off', pmax: 45 },
@@ -266,7 +175,7 @@ function bancoTassaux(): Medida {
         }),
       );
     }
-  return promedio(ms);
+  return promedioRetardos(ms);
 }
 
 /**
@@ -280,7 +189,7 @@ function bancoThille(): { media: Medida; peor: Medida } {
   for (const ps of [5, 10, 15, 20])
     for (const amplitude of [0.56, 3.4, 6.8]) {
       const effort: EffortParams = { enabled: true, amplitude, ratePerMin: 15, tiS: 0.1, relaxTauS: 0.4, phaseS: 0.5, shape: 'riseRelax' };
-      const m = medir({
+      const m = retardosDisparo({
         patient: pulmonBanco(100, 5),
         effort,
         settings: { mode: 'CPAP_PS', psupport: ps, peep: 5, flowTrigger: 1 / 60, biasFlow: 2 / 60, riseMs: 0, minRate: 'off', pmax: 45 },
@@ -288,44 +197,46 @@ function bancoThille(): { media: Medida; peor: Medida } {
       if (ps === 5 && amplitude === 6.8) peor = m;
       ms.push(m);
     }
-  return { media: promedio(ms), peor: peor! };
+  return { media: promedioRetardos(ms), peor: peor! };
 }
 
 /** Banco de Garnier (`bancoGarnier`) en un pulmón: media de los esfuerzos de 10 y 20 y de los soportes 12 y 7. */
-const garnier = (patient: PatientParams, coseno: boolean, flowTriggerLpm: number): Medida =>
-  promedio([12, 7].flatMap((ps) => [10, 20].map((a) => medir(bancoGarnier(patient, a, ps, { coseno, flowTriggerLpm })))));
+const garnier = (patient: PatientParams, forma: FormaSubida, flowTriggerLpm: number): Medida =>
+  promedioRetardos([12, 7].flatMap((ps) => [10, 20].map((a) => retardosDisparo(bancoGarnier(patient, a, ps, { forma, flowTriggerLpm })))));
 
-/**
- * Banco de Marjanovic 2017 (R860): PS 10, PEEP 10, disparo 2 L/min, P0.1 = 2 cmH₂O, sinusoidal 10/10/10 % del ciclo.
- * La frecuencia no está publicada (P: 12/min, la de su volumen control; 0,5 s por tramo); la amplitud sale de la P0.1.
- */
-function bancoMarjanovic(patient: PatientParams, coseno: boolean): Medida {
-  const forma = sinusoideAsl(0.5, 0.5, 0.5, coseno);
-  return medir({
-    patient,
-    effort: { enabled: true, amplitude: 2 / forma(0.1), ratePerMin: 12, tiS: 1, phaseS: 0.5, shape: 'riseRelax' },
-    settings: { mode: 'CPAP_PS', psupport: 10, peep: 10, flowTrigger: 2 / 60, riseMs: 0, expTriggerPct: 0.25, minRate: 'off', pmax: 45 },
-    formaEsfuerzo: (tau) => forma(tau),
-  });
-}
+/** ΔT (63–98 ms) y PD (7–78 ms) de los trece equipos de Garnier, del suplemento (D, no releído: U-59). */
+const DT_GARNIER = [63, 98] as const,
+  PD_GARNIER = [7, 78] as const;
+const dentroDe = (x: number, [a, b]: readonly [number, number]): boolean => x >= a && x <= b;
 
 describe('BM-RD · retardo inspiratorio del soporte en cada banco, hipótesis por separado', () => {
   const tassaux = bancoTassaux();
   const thille = bancoThille();
-  const tabla = (coseno: boolean, lpm: number): Record<string, Medida> =>
-    Object.fromEntries(PULMONES.map(([n, p]) => [n, garnier(p, coseno, lpm)]));
-  const g = { cos1: tabla(true, 1), cos2: tabla(true, 2), sen1: tabla(false, 1), sen2: tabla(false, 2) };
-  const mediaId = (t: Record<string, Medida>): number => media(Object.values(t).map((x) => x.id));
+  const tabla = (forma: FormaSubida, lpm: number): Record<string, Medida> =>
+    Object.fromEntries(PULMONES.map(([n, p]) => [n, garnier(p, forma, lpm)]));
+  const g = {
+    cos1: tabla('coseno', 1),
+    cos2: tabla('coseno', 2),
+    sen1: tabla('seno', 1),
+    sen2: tabla('seno', 2),
+    ram1: tabla('rampa', 1),
+    ram2: tabla('rampa', 2),
+  };
+  // Sensibilidad al umbral: «máxima sensibilidad sin autodisparo» no da cifra; en Thille fue 0,8 ± 0,3 L/min sin PEEP y
+  // 1,3 ± 0,8 con PEEP 5 (nota de C04). El motor no se autodispara: 1 L/min es el mínimo del equipo.
+  const umbrales = { 1.3: tabla('coseno', 1.3), 1.5: tabla('coseno', 1.5) };
+  const mediaDe = (t: Record<string, Medida>, f: (m: Medida) => number): number => media(Object.values(t).map(f));
+  const mediaId = (t: Record<string, Medida>): number => mediaDe(t, (x) => x.id);
   const marj = {
     cos: {
-      normal: bancoMarjanovic(pulmonBanco(70, 5), true),
-      restrictivo: bancoMarjanovic(pulmonBanco(30, 10), true),
-      obstructivo: bancoMarjanovic(pulmonBanco(120, 20), true),
+      normal: bancoMarjanovic(pulmonBanco(70, 5), 'coseno'),
+      restrictivo: bancoMarjanovic(pulmonBanco(30, 10), 'coseno'),
+      obstructivo: bancoMarjanovic(pulmonBanco(120, 20), 'coseno'),
     },
     sen: {
-      normal: bancoMarjanovic(pulmonBanco(70, 5), false),
-      restrictivo: bancoMarjanovic(pulmonBanco(30, 10), false),
-      obstructivo: bancoMarjanovic(pulmonBanco(120, 20), false),
+      normal: bancoMarjanovic(pulmonBanco(70, 5), 'seno'),
+      restrictivo: bancoMarjanovic(pulmonBanco(30, 10), 'seno'),
+      obstructivo: bancoMarjanovic(pulmonBanco(120, 20), 'seno'),
     },
   };
 
@@ -345,7 +256,7 @@ describe('BM-RD · retardo inspiratorio del soporte en cada banco, hipótesis po
 
   it('BM-RD · (a) Garnier y Thille miden lo mismo que VAL-01; la definición de Marjanovic acorta la cifra, no la alarga', () => {
     for (const [, p] of PULMONES) {
-      const a = medir(bancoGarnier(p, 10, 12)).id,
+      const a = retardosDisparo(bancoGarnier(p, 10, 12)).id,
         b = disparoYPresurizacion(bancoGarnier(p, 10, 12)).retardoMs;
       expect(Math.abs(a - b)).toBeLessThan(1);
     }
@@ -353,19 +264,43 @@ describe('BM-RD · retardo inspiratorio del soporte en cada banco, hipótesis po
     for (const m of [...Object.values(marj.cos), ...Object.values(marj.sen)]) expect(m.diM).toBeLessThanOrEqual(m.id);
   });
 
-  it('BM-RD · (b) en las condiciones de Garnier, dentro del rango con la subida (1 − cos)/2 y fuera con el cuarto de seno; Thille sigue < 70', () => {
+  it('BM-RD · (b) en las condiciones de Garnier el ID cae dentro sólo con la subida (1 − cos)/2; con la rampa o el cuarto de seno, fuera; Thille sigue < 70', () => {
     informe('BM-RD Thille', thille);
-    for (const [k, t] of Object.entries(g)) informe(`BM-RD Garnier ${k}`, { media: mediaId(t), ...t });
+    for (const [k, t] of Object.entries(g))
+      informe(`BM-RD Garnier ${k}`, { id: mediaId(t), dt: mediaDe(t, (m) => m.dt), pd: mediaDe(t, (m) => m.subida), ...t });
     expect(thille.media.id).toBeLessThan(70);
     expect(thille.peor.id).toBeLessThan(100);
     for (const t of [g.cos1, g.cos2]) {
       expect(mediaId(t)).toBeGreaterThanOrEqual(75);
       expect(mediaId(t)).toBeLessThanOrEqual(149);
     }
-    for (const t of [g.sen1, g.sen2]) for (const m of Object.values(t)) expect(m.id).toBeLessThan(75);
+    for (const t of [g.sen1, g.sen2, g.ram1, g.ram2]) for (const m of Object.values(t)) expect(m.id).toBeLessThan(75);
     // La diferencia con el banco de Tassaux es la detección: la respuesta es la misma y el lazo apenas suma.
-    expect(media(Object.values(g.cos1).map((m) => m.detec)) - tassaux.detec).toBeGreaterThan(12);
+    expect(mediaDe(g.cos1, (m) => m.detec) - tassaux.detec).toBeGreaterThan(12);
     for (const m of Object.values(g.cos1)) expect(m.subida).toBeLessThan(5);
+  });
+
+  it('BM-RD · (b) componentes: ninguna de las tres formas da a la vez el ΔT y la PD dentro de los de los trece equipos de Garnier', () => {
+    for (const t of [g.cos1, g.cos2, g.sen1, g.sen2, g.ram1, g.ram2]) {
+      const dt = mediaDe(t, (m) => m.dt),
+        pd = mediaDe(t, (m) => m.subida);
+      expect(dentroDe(dt, DT_GARNIER) && dentroDe(pd, PD_GARNIER)).toBe(false);
+    }
+    // Con la forma que pone el ID dentro, (1 − cos)/2, el ΔT cae dentro y la PD queda bajo el equipo más lento en presurizar.
+    expect(
+      dentroDe(
+        mediaDe(g.cos1, (m) => m.dt),
+        DT_GARNIER,
+      ),
+    ).toBe(true);
+    expect(mediaDe(g.cos1, (m) => m.subida)).toBeLessThan(PD_GARNIER[0]);
+  });
+
+  it('BM-RD · sensibilidad al umbral de disparo (subida (1 − cos)/2): el ID crece con el umbral y queda en el rango de 1 a 2 L/min', () => {
+    const ids = [g.cos1, umbrales[1.3], umbrales[1.5], g.cos2].map(mediaId);
+    informe('BM-RD umbral 1 · 1,3 · 1,5 · 2 L/min', { ids });
+    for (let i = 1; i < ids.length; i++) expect(ids[i]!).toBeGreaterThan(ids[i - 1]!);
+    for (const x of ids) expect(dentroDe(x, [75, 149])).toBe(true);
   });
 
   it('BM-RD · (c) cerca del Engström de GE en el banco de Garnier; muy por debajo del R860 en el de Marjanovic', () => {

@@ -3,19 +3,25 @@ import type { EffortParams, VcSettings } from '../../src/domain/types';
 import {
   asincronia,
   bancoGarnier,
+  bancoMarjanovic,
   disparoYPresurizacion,
   escenario,
   esfuerzoBancoTassaux,
   informe,
   media,
+  promedioRetardos,
   pulmonBanco,
+  retardosDisparo,
   veredictoDE,
   type Condiciones,
+  type FormaSubida,
 } from './banco';
 
-// VAL-01…VAL-09 · disparo, presurización y ciclado del soporte de presión frente a estudios publicados (docs/11).
-// Cada cifra publicada está en el resumen de PubMed del estudio (fuentes C24–C27 de evidence.json); las condiciones
-// que el resumen no da (mecánica del pulmón de banco, nivel de soporte de los pacientes) son una elección declarada.
+// VAL-01…VAL-09 y VAL-15 · disparo, presurización y ciclado del soporte de presión frente a estudios publicados
+// (docs/11). Las cifras publicadas salen del resumen de PubMed (fuentes C24–C27 de evidence.json), salvo las de VAL-01
+// que no están en él y las de VAL-15 (C33), del texto completo, el suplemento y una figura: lo dice cada una. Las
+// condiciones que la fuente no da (mecánica del pulmón de banco, nivel de soporte de los pacientes) son una elección
+// declarada.
 
 // --- bancos de pulmón activo (Garnier 2015, Tassaux 2002) --------------------------------------------------------------
 
@@ -43,44 +49,107 @@ function bancoActivo(patientId: string, ps: number, amplitude: number, extra: Pa
 const rejilla = <T>(f: (ps: number, a: number) => T): T[] => SOPORTES.flatMap((ps) => ESFUERZOS.map((a) => f(ps, a)));
 
 describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
-  // Garnier 2015 (C24, texto completo y suplemento; E-143): retardo inspiratorio en PSV invasiva, ID = ΔT + PD, del
-  // inicio del esfuerzo a la vuelta de la Pva a la basal (la definición de `disparoYPresurizacion`), entre 75 y 149 ms
-  // en 13 ventiladores de UCI (media 100 ± 20); el Engström de GE, el predecesor del R860, 91 ms. Se compara en las
-  // condiciones del suplemento (`bancoGarnier`): antes se medía en el banco de Tassaux, cuyo esfuerzo sube en cuarto de
-  // seno y cruza el umbral en 22 ms en vez de ≈ 40 (banco BM-RD). P: la forma de la subida ((1 − cos)/2, U-59), el
-  // pulmón «normal» (el de Marjanovic 2017 en el mismo simulador, C 70 y R 5; SC-01, C 50 y R 10; el de Thille, C 100 y
-  // R 5) y si la «presión inspiratoria de 12» es el soporte (12) o la presión absoluta (soporte 7): la media de las 12
-  // condiciones (3 pulmones × 2 soportes × 2 esfuerzos). Tolerancia: el rango de los trece y, frente al Engström, la DE
-  // entre los trece (20 ms). No es independiente del todo: el disparo y el lazo se calibraron con Thille 2009 (C04).
+  // Garnier 2015 (C24; E-143): retardo inspiratorio en PSV invasiva, ID = ΔT + PD, del inicio del esfuerzo a la vuelta
+  // de la Pva a la basal (la definición de `disparoYPresurizacion`), entre 75 y 149 ms en 13 ventiladores de UCI (media
+  // 100 ± 20); ΔT 63–98 y PD 7–78 ms; el Engström de GE, el predecesor del R860, 91 ms. El rango de 75–149 está en el
+  // resumen; el resto (ΔT, PD, el Engström y las condiciones del banco) sale del texto completo y del suplemento, leídos
+  // una vez el 11-12-2026 y no releídos en la revisión: no hay copia en el repositorio. Se mide en las condiciones del
+  // suplemento (`bancoGarnier`): antes se medía en el banco de Tassaux, cuyo esfuerzo sube en cuarto de seno (banco
+  // BM-RD). P: el pulmón «normal» (C 70 y R 5, el de Marjanovic en el mismo simulador; SC-01, C 50 y R 10; el de Thille,
+  // C 100 y R 5), si la «presión inspiratoria de 12» es el soporte (12) o la presión absoluta (soporte 7) y el umbral
+  // (1 L/min; con 1,3, 1,5 y 2 sube a 86,7, 90 y 97,7 ms: BM-RD): la media de 12 condiciones (3 × 2 × 2).
+  //
+  // INDETERMINADO (U-59): el veredicto lo decide la forma de la subida del esfuerzo, que no está publicada. Con (1 − cos)/2
+  // el ID cae dentro (81,4 ms); con una rampa (52,7) o un cuarto de seno (56,3), fuera. La primera se eligió con las
+  // cifras delante, la fuente del modelo del ASL 5000 sólo dice «semionda sinusoidal» y BM-CO modeló la misma forma del
+  // ASL (C32) como medio seno: no hay razón publicada para preferirla. Por eso no hay un `it` que diga «dentro»: sólo
+  // guardas de la cifra de cada forma, y la subcomparación de los componentes, que queda fuera con las tres.
   const PULMONES_GARNIER = [pulmonBanco(70, 5), pulmonBanco(50, 10), pulmonBanco(100, 5)];
-  const garnier = (coseno: boolean): number[] =>
-    PULMONES_GARNIER.flatMap((p) =>
-      [12, 7].flatMap((ps) => [10, 20].map((a) => disparoYPresurizacion(bancoGarnier(p, a, ps, { coseno })).retardoMs)),
-    );
-  const idGarnier = garnier(true);
-  const retardo = media(idGarnier);
-  it('VAL-01 · el banco mide el retardo en las 12 condiciones (validez de la comparación de abajo)', () => {
-    for (const x of idGarnier) expect(x).toBeGreaterThan(0);
+  const FORMAS: FormaSubida[] = ['coseno', 'rampa', 'seno'];
+  const condicionesGarnier = (forma: FormaSubida): Condiciones[] =>
+    PULMONES_GARNIER.flatMap((p) => [12, 7].flatMap((ps) => [10, 20].map((a) => bancoGarnier(p, a, ps, { forma }))));
+  const idGarnier = Object.fromEntries(
+    FORMAS.map((f) => [f, condicionesGarnier(f).map((c) => disparoYPresurizacion(c).retardoMs)]),
+  ) as Record<FormaSubida, number[]>;
+  const retardo = Object.fromEntries(FORMAS.map((f) => [f, media(idGarnier[f])])) as Record<FormaSubida, number>;
+  // ΔT (inicio del esfuerzo → apertura de la válvula) y PD (apertura → Pva de vuelta a la basal) con cada forma.
+  const componentes = Object.fromEntries(
+    FORMAS.map((f) => {
+      const m = promedioRetardos(condicionesGarnier(f).map((c) => retardosDisparo(c)));
+      return [f, { dt: m.dt, pd: m.subida }];
+    }),
+  ) as Record<FormaSubida, { dt: number; pd: number }>;
+  informe('VAL-01', {
+    ...Object.fromEntries(FORMAS.map((f) => [f, { id: retardo[f], ...componentes[f] }])),
+    min: Math.min(...idGarnier.coseno),
+    max: Math.max(...idGarnier.coseno),
   });
-  it('VAL-01 · retardo inspiratorio en soporte dentro del rango de 13 ventiladores de UCI (75–149 ms) y a ±20 ms del Engström de GE (91)', () => {
-    informe('VAL-01', { retardoMs: retardo, min: Math.min(...idGarnier), max: Math.max(...idGarnier) });
-    expect(retardo).toBeGreaterThanOrEqual(75);
-    expect(retardo).toBeLessThanOrEqual(149);
-    expect(Math.abs(retardo - 91)).toBeLessThanOrEqual(20);
+  it('VAL-01 · el banco mide el retardo en las 12 condiciones con cada forma de la subida (validez de las comparaciones de abajo)', () => {
+    for (const f of FORMAS) for (const x of idGarnier[f]) expect(x, f).toBeGreaterThan(0);
   });
-  // Guarda de la cifra de hoy (81,4 ms): el `it` de arriba seguiría verde con una deriva de 30 ms hacia arriba.
-  it('VAL-01 · guarda: retardo medio entre 75 y 90 ms', () => {
-    expect(retardo).toBeGreaterThanOrEqual(75);
-    expect(retardo).toBeLessThan(90);
+  // Guardas por forma (U-59). (1 − cos)/2, pendiente nula al empezar (P0.1 del 10 % de la amplitud): 81,4 ms, dentro del
+  // rango y a −9,6 ms del Engström; ΔT 80,5, PD 0,9.
+  it('VAL-01 · guarda, subida (1 − cos)/2: retardo medio entre 75 y 90 ms', () => {
+    expect(retardo.coseno).toBeGreaterThanOrEqual(75);
+    expect(retardo.coseno).toBeLessThan(90);
   });
-  // Débil: el veredicto depende de la forma de la subida, que no está publicada (U-59). Con un cuarto de seno, la de
-  // Tassaux, la P0.1 triplica la de (1 − cos)/2 y el retardo cae bajo el rango; esta guarda lo deja escrito.
-  it('VAL-01 · dependencia de la forma (U-59): con la subida en cuarto de seno el retardo sale 50–70 ms, bajo el rango', () => {
-    const sen = media(garnier(false));
-    informe('VAL-01 cuarto de seno', { retardoMs: sen });
-    expect(sen).toBeGreaterThanOrEqual(50);
-    expect(sen).toBeLessThan(70);
+  // Rampa lineal (P0.1 del 20 %): 52,7 ms, fuera; ΔT 49, PD 3,7.
+  it('VAL-01 · guarda, subida en rampa: retardo medio entre 45 y 60 ms', () => {
+    expect(retardo.rampa).toBeGreaterThanOrEqual(45);
+    expect(retardo.rampa).toBeLessThan(60);
   });
+  // Cuarto de seno, la subida de Tassaux y del medio seno de BM-CO (P0.1 del 31 %): 56,3 ms, fuera; ΔT 47,3, PD 9.
+  it('VAL-01 · guarda, subida en cuarto de seno: retardo medio entre 50 y 70 ms', () => {
+    expect(retardo.seno).toBeGreaterThanOrEqual(50);
+    expect(retardo.seno).toBeLessThan(70);
+  });
+  // Subcomparación publicada, fuera con las tres formas: el ID de (1 − cos)/2 cuadra la suma, no los componentes. Con
+  // ella la PD (0,9 ms; 0 en 8 de 12 condiciones) queda bajo el equipo que presuriza más deprisa (7 ms); con la rampa y
+  // el cuarto de seno el ΔT (49 y 47) queda bajo el que detecta más deprisa (63 ms).
+  const dentroDe = (x: number, a: number, b: number): boolean => x >= a && x <= b;
+  it('VAL-01 · guarda de los componentes: PD < 3 ms con (1 − cos)/2; ΔT < 55 ms con la rampa y el cuarto de seno', () => {
+    informe('VAL-01 componentes', componentes);
+    expect(componentes.coseno.pd).toBeLessThan(3);
+    expect(dentroDe(componentes.coseno.dt, 63, 98)).toBe(true);
+    expect(componentes.rampa.dt).toBeLessThan(55);
+    expect(componentes.seno.dt).toBeLessThan(55);
+  });
+  it.fails('VAL-01 · con alguna forma de la subida, ΔT y PD a la vez dentro de los de los trece equipos (63–98 y 7–78 ms)', () => {
+    expect(FORMAS.some((f) => dentroDe(componentes[f].dt, 63, 98) && dentroDe(componentes[f].pd, 7, 78))).toBe(true);
+  });
+
+  // Marjanovic 2017 (C33; E-143): el único banco leído con el GE R860. ASL 5000; PS 10, PEEP 10, disparo por flujo a 2
+  // L/min, esfuerzo sinusoidal con P0.1 = 2 cmH₂O (texto completo y suplemento, leídos una vez el 11-12-2026, no
+  // releídos). DT y DI se miden desde el comienzo de la caída de la Pva, no desde el inicio del esfuerzo
+  // (`retardosDisparo`: dtM, diM, dp). Las cifras por equipo sólo están en la figura 3, leídas a ojo (± 5 ms): el R860 en
+  // el pulmón normal (C 70, R 5), DT ≈ 93, DI ≈ 148 ms y caída de la Pva ≈ 1,9 cmH₂O; los seis equipos, DI ≈ 145–155 y
+  // caída 1,2–2,4. Tolerancia: ±20 ms del R860 (la de VAL-01 frente al Engström) y el rango de caída de los seis. P: la
+  // frecuencia (12/min) y la forma (U-59); se exige con alguna de las dos formas. Los autores atribuyen que sus retardos
+  // sean mayores que los de bancos anteriores a «different respiratory mechanics and BTPS conditions»; la mecánica está
+  // reproducida aquí. Por qué el modelo cae menos y presuriza antes es U-60 (hipótesis, sin comprobar).
+  const marjanovic = { coseno: bancoMarjanovic(pulmonBanco(70, 5), 'coseno'), seno: bancoMarjanovic(pulmonBanco(70, 5), 'seno') };
+  it('VAL-15 · el banco de Marjanovic dispara todos los esfuerzos con las dos formas (validez de la comparación)', () => {
+    informe('VAL-15', marjanovic);
+    for (const m of Object.values(marjanovic)) {
+      expect(m.sinDisparo).toBe(0);
+      expect(m.n).toBeGreaterThan(0);
+    }
+  });
+  // Guarda de la cifra de hoy: DI 56 y 52 ms, caída 0,99 y 0,84 cmH₂O, DT 52 y 48 ms (en el suelo que da la Discusión:
+  // ningún equipo disparó en menos de 50 ms).
+  it('VAL-15 · guarda: en el pulmón normal, DI 45–65 ms, caída de la Pva 0,7–1,1 cmH₂O y DT 45–55 ms con las dos formas', () => {
+    for (const m of Object.values(marjanovic)) {
+      expect(dentroDe(m.diM, 45, 65)).toBe(true);
+      expect(dentroDe(m.dp, 0.7, 1.1)).toBe(true);
+      expect(dentroDe(m.dtM, 45, 55)).toBe(true);
+    }
+  });
+  it.fails(
+    'VAL-15 · retardo inspiratorio del R860 en el pulmón normal (DI ≈ 148 ± 20 ms) con una caída de la Pva como la de los seis equipos (1,2–2,4 cmH₂O)',
+    () => {
+      expect(Object.values(marjanovic).some((m) => Math.abs(m.diM - 148) <= 20 && dentroDe(m.dp, 1.2, 2.4))).toBe(true);
+    },
+  );
 
   const medidas = rejilla((ps, a) => disparoYPresurizacion(bancoActivo('SC-01', ps, a)));
   const ptp300 = media(medidas.map((m) => m.ptp300));

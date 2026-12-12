@@ -472,17 +472,18 @@
     },
     {
       "id": "U-59",
-      "question": "Qué forma tiene el esfuerzo «sinusoidal» del ASL 5000 dentro de su subida (pendiente nula al empezar, (1 − cos)/2, o máxima, cuarto de seno) en los bancos de Garnier 2015 (C24) y Marjanovic 2017 (C33), y qué mecánica tenía el pulmón normal de Garnier. Los artículos dan las duraciones de subida, meseta y relajación y la amplitud (o la P0.1), no la forma.",
-      "policy": "P: VAL-01 usa la subida (1 − cos)/2 y tres pulmones normales candidatos (C 70/R 5, C 50/R 10, C 100/R 5), y una guarda deja escrito que con el cuarto de seno el retardo saldría 52–62 ms, fuera del rango (BM-RD, E-143). El veredicto de VAL-01 es débil hasta que se conozca la forma.",
+      "question": "Qué forma tiene el esfuerzo «sinusoidal» del ASL 5000 dentro de su subida —pendiente nula al empezar ((1 − cos)/2), constante (rampa) o máxima (cuarto de seno)— en los bancos de Garnier 2015 (C24) y Marjanovic 2017 (C33), y qué mecánica tenía el pulmón normal de Garnier. Los artículos dan las duraciones de subida, meseta y relajación y la amplitud (o la P0.1), no la forma.",
+      "policy": "P: VAL-01 se mide con las tres formas y queda indeterminado: 81,4 ms con (1 − cos)/2, dentro de 75–149; 52,7 con la rampa y 56,3 con el cuarto de seno, fuera. Sólo guardas, una por forma (BM-RD, E-143); ninguna forma reproduce a la vez el ΔT y la PD de los trece equipos. Lo que se sabe de la forma: la fuente del modelo de Pmus del ASL 5000 (Fresnel, Muir y Letellier, EPJ Nonlinear Biomedical Physics 2014) sólo dice «semionda sinusoidal», sin ecuación ni pendiente inicial, lo que encaja más con un seno que con (1 − cos)/2. El repositorio no es coherente consigo mismo: el banco BM-CO (E-142, ya en main) modeló el semisinusoidal del ASL 5000 de C32 como sin(πτ/Ti), con la pendiente máxima al empezar, y la (1 − cos)/2 de VAL-01 se eligió con las cifras delante y es la única forma que lo pone dentro. Hasta que se conozca la forma (el manual del ASL 5000 o los autores), ninguna se prefiere.",
       "status": "nueva (2026-12-11)",
       "blocks": [
-        "un veredicto de VAL-01 que no dependa de la forma del esfuerzo"
+        "un veredicto de VAL-01 (dentro o fuera)",
+        "una forma única del esfuerzo del ASL 5000 para BM-CO y VAL-01"
       ]
     },
     {
       "id": "U-60",
       "question": "Por qué en el banco de Marjanovic 2017 (C33) los seis ventiladores, el R860 entre ellos, dejan caer la Pva 1,2–2,4 cmH₂O antes de presurizar con un esfuerzo de P0.1 = 2 cmH₂O (casi toda la Pmus, como con la vía cerrada) y tardan ≈ 145–155 ms en volver a la basal, cuando en los bancos de Thille 2009 y Garnier 2015 el mismo tipo de equipos (y el Engström de GE) tarda < 70 y ≈ 91–100 ms.",
-      "policy": "P: no se cambia el motor. El regulador de PEEP del modelo (U-43) deja caer la Pva 0,8–1,0 cmH₂O en ese banco y el retardo queda en 52–56 ms desde la caída de la Pva; subir el retardo de disparo para acercarlo rompería el banco de Thille (E-143). Se mantiene como discrepancia declarada con el único dato directo del R860.",
+      "policy": "Hipótesis, no comprobada: los equipos reales cierran casi del todo el circuito hasta el disparo y presurizan más despacio que el lazo del modelo; el regulador de PEEP del modelo (U-43) deja pasar el flujo de base y la Pva cae 0,8–1,0 cmH₂O, con el retardo en 52–56 ms desde la caída. Los autores lo atribuyen a otra mecánica y a BTPS, pero la mecánica está reproducida en el banco del modelo. P: no se cambia el motor; subir el retardo de disparo para acercarlo rompería el banco de Thille y haría la caída más honda que la del R860 (E-143). La discrepancia es la comparación VAL-15, declarada fuera (it.fails con guarda).",
       "status": "nueva (2026-12-11)",
       "blocks": [
         "una comparación cuantitativa del disparo con el R860 medido en un banco"

@@ -88,7 +88,7 @@ Los documentos principales, cada uno con una pregunta distinta (los tres primero
 | `docs/02-diferencias-frente-al-dossier.md` | En qué se apartó del plan inicial, qué se corrigió y tras qué revisión | A mano, por versiones, incluidos los errores propios |
 | `docs/01-resultados.md` | Qué pruebas existen hoy y cuál fue su resultado | Generado por `npm run results:doc` |
 | `docs/10-diseno-oxigenacion.md` | Cómo se diseñó la oxigenación y cómo se añadirá el corazón-pulmón | A mano; A implementada, B y C pendientes |
-| `docs/11-validacion.md` | Cuánto se aparta el motor de estudios publicados (VAL-01…14), con el error medido y lo que queda fuera | A mano, desde `VAL_INFORME=1 npx vitest run tests/validacion` |
+| `docs/11-validacion.md` | Cuánto se aparta el motor de estudios publicados (VAL-01…15), con el error medido y lo que queda fuera | A mano, desde `VAL_INFORME=1 npx vitest run tests/validacion` |
 
 Los números que aparecen dentro de la prosa (cobertura, recuentos, escenarios, modos) no se escriben a mano: los inyecta `npm run docs:facts` desde los artefactos reales y la integración continua falla si se desvían. El reparto entre lo generado y lo escrito está en `docs/04-arquitectura.md` §7.
 
