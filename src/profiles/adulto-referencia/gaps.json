@@ -488,6 +488,15 @@
       "blocks": [
         "una comparación cuantitativa del disparo con el R860 medido en un banco"
       ]
+    },
+    {
+      "id": "U-61",
+      "question": "Con qué frecuencia neural, qué mecánica (τ inspiratoria) y cuántos esfuerzos inefectivos respiraban los trece EPOC de Chiumello 2007 (C27) en cada condición (soporte 5 y 15, ciclaje 5 y 40 %). El resumen no lo da y el texto completo es de pago.",
+      "policy": "P: VAL-08 y VAL-09 usan el paciente de CC-08 (22/min, Rinsp 15 con tubo 7,5) en las cuatro condiciones. BM-PS (E-144) midió que el sentido de VAL-09b lo deciden la frecuencia neural (con soporte 15 se corrige entre 18 y 15/min) y la τ inspiratoria (con Rinsp 5); con 22/min hay 12,4 esfuerzos perdidos por minuto con soporte 15 y 5 % en un patrón 1:1. No se cambia el protocolo: la única frecuencia leída en pacientes con esfuerzos inefectivos (Thille 2008, C34, 26,5/min) da el sentido contrario, y ajustar la mecánica a VAL-08 sería circular. VAL-09b queda fuera (it.fails con guarda).",
+      "status": "nueva (2026-12-11)",
+      "blocks": [
+        "un veredicto de VAL-09b que no dependa de la frecuencia y la mecánica elegidas para CC-08"
+      ]
     }
   ],
   "disabledFeatures": [

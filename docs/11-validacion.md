@@ -1,10 +1,10 @@
 # Validación externa del motor frente a estudios publicados
 
 Registro: E-141 en `src/profiles/adulto-referencia/evidence.json` (fuentes C24–C31), E-142 (el esfuerzo del banco de
-Tassaux; fuente C32) y E-143 (el banco de Garnier para VAL-01 y el de Marjanovic para VAL-15; fuente C33). Pruebas:
-`tests/validacion/` (`disparoCiclado.test.ts`, VAL-01…09 y VAL-15; `mecanica.test.ts`, VAL-10…14; instrumentos en
-`banco.ts`); bancos previos en `tests/bench/` (BM-RF, BM-CO, BM-RD). Cifras del modelo medidas el 11-12-2026 sobre el
-motor 0.9.5, sin cambiar la física.
+Tassaux; fuente C32), E-143 (el banco de Garnier para VAL-01 y el de Marjanovic para VAL-15; fuente C33) y E-144 (la
+causa de VAL-09b; fuente C34). Pruebas: `tests/validacion/` (`disparoCiclado.test.ts`, VAL-01…09 y VAL-15;
+`mecanica.test.ts`, VAL-10…14; instrumentos en `banco.ts`); bancos previos en `tests/bench/` (BM-RF, BM-CO, BM-RD,
+BM-PS). Cifras del modelo medidas el 11-12-2026 sobre el motor 0.9.5, sin cambiar la física.
 
 ## 1. Alcance
 
@@ -72,7 +72,7 @@ leídas a ojo en la figura 3 de Marjanovic (± 5 ms).
 | VAL-07 | PTP de disparo (∫Pmus del inicio del esfuerzo al disparo) | Igual | C26 | 2,1 ± 0,7 y 0,9 ± 0,8 cmH₂O·s | 1,53 y 0,58 | z −0,82 y −0,40 | dentro | O | |
 | VAL-08 | Retraso del ciclado (fin del flujo − mínimo de la Pes) | CC-08, PS 5 y 15, ciclaje 5 y 40 %, PEEP 5 | C27 Chiumello 2007 (PMID 17893630) | PS 5: 0,40 ± 0,20 → 0,29 ± 0,16 s; PS 15: 0,93 ± 0,50 → 0,52 ± 0,25 s | PS 5: 0,27 → 0,16; PS 15: 1,91 → 0,38 | z −0,63, −0,83; +1,96, −0,55 | dentro; PS 15 con 5 %, en el borde | P | El estudio cruzó PEEP 0 y 6 y el resumen no separa las cifras por PEEP; aquí 5, la del caso. Pes = V/Ccw − Pmus del modelo. |
 | VAL-09a | PEEPi dinámica en las cuatro condiciones, y su caída del 5 al 40 % con PS 5 | Igual | C27 | PS 5: 3,9 ± 1,8 → 3,1 ± 2,1; PS 15: 2,4 ± 2,0 → 1,7 ± 1,4 cmH₂O | PS 5: 2,17 → 2,01; PS 15: 3,09 → 3,67 | z −0,96, −0,52, +0,34, +1,41 | dentro / en el borde | P | Ahora en un `it`: antes sólo se comprobaba dentro del `it.fails`. |
-| VAL-09b | Caída de la PEEPi dinámica del 5 al 40 % con PS 15 | Igual | C27 | baja 0,7 | sube 0,58 | sentido contrario | **fuera** (`it.fails`; guarda +0,2 a +1,0) | P | Con PS 15 y 5 %, 12,4 esfuerzos/min no disparan. |
+| VAL-09b | Caída de la PEEPi dinámica del 5 al 40 % con PS 15 | Igual | C27 | baja 0,7 | sube 0,58 | sentido contrario | **fuera** (`it.fails`; guarda +0,2 a +1,0) | P | Con PS 15 y 5 %, 12,4 esfuerzos/min no disparan: patrón 1:1 estricto, con la inspiración (2,24 s) casi del período neural (2,73 s). Causa medida en BM-PS (E-144, §6): el protocolo, no el motor; el sentido lo deciden la frecuencia neural y la τ inspiratoria del paciente, no publicadas. El impulso químico lo empeora (+2,08); la PEEPi por la Pes (+0,61) y la PEEP 0 y 6 (idéntica) no lo cambian. |
 | VAL-10 | PEEP intrínseca (oclusión teleespiratoria de 4 s, Pva media del último 0,75 s − PEEP externa) | CC-03 (SDRA, tubo 8, tejido de SDRA) con su compliance y su sigmoide × 1,4, para que la meseta sea la publicada; VT 425 mL (6 mL/kg), I:E 1:2; FR 17 con PEEP 12 y FR 30 con PEEP 10. Condiciones medidas: meseta 22,8 y 22,3, PEEP total 12,8 y 12,3 | C28 Richard 2002 (PMID 12185428) | 1,3 ± 0,4 y 3,9 ± 1,1 cmH₂O (meseta 23 ± 4, PEEP total 13 ± 3) | 0,79 y 2,29 | z −1,28 y −1,47 | en el borde | P | Antes, con CC-03 sin ajustar (meseta 27,6, presión motriz 15, Crs ≈ 28 frente a ≈ 42 de los pacientes), 0,54 y 1,68: fuera por z −2,02. El «fuera» dependía de una condición publicada que no se reproducía (§6). El factor 1,4 y la I:E son P; una prueba exige que meseta y PEEP total queden dentro de las del estudio. |
 | VAL-11 | Volumen atrapado sobre el equilibrio a la PEEP externa | Igual | C28 | 70 ± 43 y 244 ± 127 mL | 43 y 121 mL | z −0,64 y −0,97 | dentro | P | Verdad del modelo, no espiración prolongada. Antes 22 y 65 mL. Débil: ninguna perturbación de §4 lo saca de ±2 DE. |
 | VAL-12 | ΔRrs = Rmax − Rmin por oclusión teleinspiratoria a flujo constante, PEEP 0 | CC-03 y CC-05 sin latido, VT 0,5 L a 0,5 y a 1 L/s | C29 Pesenti 1991 (PMID 2064114) | SDRA 3,08 ± 1,9; sanos anestesiados 1,66 ± 0,77 cmH₂O·s/L | 0,5 L/s: 3,56 y 1,80; 1 L/s: 1,88 y 0,91 | z +0,25, +0,19; −0,63, −0,98 | dentro | P | Flujo y VT no publicados (P). La mitad SDRA es débil: sin tejido viscoelástico (ΔRrs 0) da z −1,62 y pasa; lo delata la mitad sana. El tejido sano del motor salió de D'Angelo 1989, otra cohorte de anestesiados: esa mitad no es del todo independiente. |
@@ -84,7 +84,8 @@ leídas a ojo en la figura 3 de Marjanovic (± 5 ms).
 
 Resumen: de 15 comparaciones, 10 quedan dentro o en el borde en todo lo que comparan (VAL-02, 03, 04, 05, 06, 07, 08,
 10, 11 y 12) y 5 tienen al menos una parte fuera (VAL-01, 09b, 13, 14c y 15). En VAL-01 la parte fuera son los
-componentes (ΔT y PD a la vez, con cualquiera de las tres formas); el ID es indeterminado (U-59). En la
+componentes (ΔT y PD a la vez, con cualquiera de las tres formas); el ID es indeterminado (U-59). VAL-09b sigue fuera
+tras el banco BM-PS (E-144): ninguna hipótesis adoptable corrige el sentido (§6). En la
 primera versión eran 14 comparaciones, 8 dentro y 6 fuera: VAL-10 salía fuera porque la compliance del paciente no
 reproducía la meseta del estudio y VAL-03b porque el esfuerzo del banco no reproducía el de Tassaux; VAL-01 se medía en
 el banco de Tassaux y no en el de Garnier (§6).
@@ -171,16 +172,15 @@ Entran, pero **no son del todo independientes**:
 Los textos completos de Thille 2008 (Springer) y Lourens no se pudieron leer; el de Garnier (BJA) y su suplemento sí, el
 11-12-2026 (E-143), y de ahí salen las condiciones de VAL-01, el ΔT, la PD y la cifra del Engström; el de Marjanovic
 2017 y su suplemento también (VAL-15). Se leyeron una vez y no se releyeron en la revisión (§1). El de Thille 2009 no se
-releyó (PMC pidió CAPTCHA y HAL cerró el acceso automático): sus cifras son las de la nota de C04. El resto sale de los
-resúmenes de PubMed (efetch, 11-12-2026).
+releyó (PMC pidió CAPTCHA y HAL cerró el acceso automático): sus cifras son las de la nota de C04. El de Chiumello 2007
+(VAL-08 y VAL-09) es de pago y no se leyó. El resto sale de los resúmenes de PubMed (efetch, 11-12-2026); el de Thille
+2008 (C34) se usa en BM-PS sólo como dato del protocolo, no como comparación (calibró CC-06).
 
 ## 6. Lo que queda fuera y por qué (hipótesis), y lo corregido
 
 Hipótesis, no comprobadas salvo donde se dice:
 
-- **VAL-09b, la PEEPi sube con soporte 15** (*medido* en el modelo): con ciclaje al 5 % la mitad de los esfuerzos no
-  dispara, la frecuencia de máquina cae y los que disparan llegan tras una espiración larga, con menos PEEPi. Los
-  pacientes de Chiumello no tenían, de media, tantos esfuerzos perdidos (el resumen no lo dice).
+- **VAL-09b, la PEEPi sube con soporte 15**: causa *medida* en el banco BM-PS (abajo); queda fuera.
 - **VAL-13, sin mínimo de la Rrs** (*inferido*): la vía aérea del paciente es lineal; el único término cV̇ es el del
   tubo, y el término a/V̇ del tejido es pequeño frente a él. Con el tubo la Rrs sube desde el primer flujo; sin él sólo
   baja. *Medido* en el banco BM-RF (`tests/bench/resistenciaFlujo.test.ts`), aislado del motor: un Rohrer del paciente
@@ -198,6 +198,45 @@ Hipótesis, no comprobadas salvo donde se dice:
 - **VAL-14c, la PEEP no uniforma el vaciamiento** (*medido*): la subida del final es la cola viscoelástica, que la PEEP
   no cambia, y la sigmoide hace caer la compliance efectiva de los primeros tramos con PEEP 15. Kondili la atribuye al
   cierre de vía aérea, que el motor no modela.
+
+**VAL-09b, causa medida y sigue fuera** (*medido* en el banco BM-PS, `tests/bench/peepiSoporte.test.ts`, E-144). Las
+hipótesis se escribieron antes de medir (commit aparte). Del texto de Chiumello sólo se leyó el resumen (el completo es
+de pago): no da frecuencia, VT, P0.1 ni esfuerzos inefectivos por condición, y da que sólo con soporte 5 el 40 % bajó el
+VT y el esfuerzo. Thille 2008 (C34, resumen) da en esta clase de pacientes frecuencia, esfuerzo y PaCO₂ sin cambio al
+bajar el soporte de 20 a 13, en contra de la hipótesis principal (que el impulso y la frecuencia bajen con más soporte).
+PEEPi en cmH₂O, «subida» = 40 % − 5 % con PS 15 (el `it.fails` pide < −0,35):
+
+| Hipótesis | Variante | Subida con PS 15 | Perdidos/min, PS 15 y 5 % | Retraso VAL-08, PS 15 y 5 % (0,93 ± 0,50 s) | Conclusión |
+| --- | --- | --- | --- | --- | --- |
+| — | VAL-09 de hoy | +0,58 (3,09 → 3,67) | 12,4 | 1,91 | el «fuera» |
+| H1 · impulso químico (`effort.chemo`, E-140) | las cuatro condiciones, 240 s | +2,08 (1,53 → 3,62) | 15,5 (Pmus 2,6) | 3,07 | descartada: empeora; con PS 5 el 40 % no baja VT ni Pmus |
+| H2 · frecuencia neural con PS 15 | 26 · 18 · 15 · 12/min | +1,22 · −0,01 · −2,10 · −1,99 | 17,6 · 8,3 · 4,1 · 0 | 2,44 · 1,92 · 1,89 · 1,86 | se corrige entre 18 y 15; no adoptable (no publicada; Thille: 26,5) |
+| H3 · PEEPi como caída de la Pes | misma traza | +0,61 | 12,4 | 1,91 | descartada (difiere 0,01–0,14) |
+| H4 · PEEP externa 0 y 6 | el diseño publicado | +0,58 | 12,4 | 1,91 | descartada: idéntica a PEEP 5 (pulmón lineal sin limitación al flujo) |
+| H5 · esfuerzos perdidos | mecanismo | — | 1 en la inspiración, 4 en el refractario, 7 en espiración | — | 1:1 estricto; el retroceso elástico supera la Pmus |
+| H6 · espiración activa | 1 · 2 · 4 cmH₂O | −1,23 · −1,61 · −1,76 | 12,4 · 12,4 · 10,3 | 2,46 · 2,60 · 2,08 | no confirmada: aleja VAL-08; no se adopta |
+| H7 · τ inspiratoria de CC-08 | Rinsp 10 · 5 | −0,11 · −0,40 | 9,3 · 6,2 | 1,26 · 0,89 | se corrige con 5; no adoptable (mecánica no publicada) |
+
+Con soporte 15 y 5 % la inspiración mecánica (2,24 s) casi llena el período neural (2,73 s): el esfuerzo siguiente cae al
+final de la inspiración o al empezar la espiración, con el pulmón 0,63 L por encima, y no dispara; el que sigue dispara
+tras ≈ 3 s de espiración, con menos PEEPi (3,09 frente a 3,67 con el 40 %, que es 1:1 sin perdidos). Los 11 perdidos que
+empiezan en espiración no llegan al umbral de disparo (flujo máximo +0,9 L/min frente a 2) y en 10 el retroceso
+elástico sobre la Pva (≈ 8–12 cmH₂O) supera la Pmus (6–8) todo el tramo: es el esfuerzo inefectivo fisiológico, no el
+disparo del motor. La predicción de H5 («≥ 90 % de los perdidos en la inspiración o el refractario») falló y su criterio
+de parada se cumplió tal como se escribió; el diagnóstico añadido después lo descarta (suponía la PEEPi media, ≈ 3, y
+no la del comienzo de la espiración). El sentido lo deciden dos condiciones del paciente que Chiumello no publica, la
+frecuencia neural y la τ inspiratoria (U-61): con 15/min las dos PEEPi caen en ±1 DE (3,95 → 1,85) y con Rinsp 5 el
+retraso de VAL-08 es el de los pacientes (0,89 s). No se adopta ninguna: no hay cifra publicada de esos pacientes, y la
+única frecuencia leída en pacientes así (Thille 2008, 26,5/min) cae del lado del «fuera» (+1,22). Por eso VAL-09b sigue
+**fuera** y no pasa a indeterminado. Las perturbaciones de §4 que lo detectan (C ÷ 2, esfuerzo × 2 y ÷ 2, rampa 300 ms)
+también le dan la vuelta: el sentido es frágil, como cabe esperar de un patrón 1:1 que depende de si el esfuerzo cae
+antes o después del final de la inspiración.
+
+Observación sin hipótesis previa (*medida*): sin impulso químico, con soporte 5 la PaCO₂ del modelo llega a 183–189 mmHg
+(VT 223–226 mL a 22/min con el espacio muerto del EPOC), frente a 53 ± 19 en los pacientes; no realimenta la mecánica,
+pero esa condición del modelo no es un paciente que respire así de forma sostenida. CC-08 con su soporte (12) sí hace lo
+que enseña su desarrollo: subir el ciclaje del 5 al 25 y al 50 % baja la PEEPi (4,19 → 3,54 → 2,95); con soporte 15,
+del 5 al 25, 40 y 50 % la sube (3,09 → 4,50, 3,67 y 3,38).
 
 **VAL-03b, corregido en el protocolo** (*medido* en el banco BM-CO, `tests/bench/cicladoObstructivo.test.ts`, E-142).
 La explicación anterior (*inferida*: la τ de SC-16, ≈ 0,9 s, más corta que la del pulmón de Tassaux) no era la causa.
@@ -289,7 +328,8 @@ volumen atrapado 43 y 121 mL, dentro de ±2 DE. El «fuera» venía de una condi
 ## 7. Cómo se reproduce
 
 - `npx vitest run tests/validacion`: 29 pruebas en verde y 5 fallos esperados (`it.fails`); entra también en
-  `npm run check`.
+  `npm run check`. BM-PS (E-144) no cambió el protocolo: las cuentas son las de antes.
+- `VAL_INFORME=1 npx vitest run tests/bench/peepiSoporte.test.ts`: las cifras de BM-PS (§6), nueve pruebas.
 - `VAL_INFORME=1 npx vitest run tests/validacion`: imprime las cifras del modelo de la tabla de §3.
 - `VAL_SENSIBILIDAD=R2|C05|VISC0|PMUS2|PMUS05|RAMPA`: la tabla de §4. Las filas de `TRIGGER_DELAY_S` exigen editar
   `src/engine/trigger.ts` en una copia y deshacerlo: no se hace en una rama.

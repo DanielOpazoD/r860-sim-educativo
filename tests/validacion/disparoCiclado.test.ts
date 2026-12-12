@@ -293,7 +293,11 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
   // El modelo queda dentro de ±2 DE en las cuatro condiciones, pero con soporte 15 la PEEPi SUBE al pasar del 5 al
   // 40 %, al revés que en los pacientes: con el 5 % la mitad de los esfuerzos no dispara, la frecuencia de máquina cae
   // y los que disparan llegan tras una espiración larga. Lo que está dentro va en un `it`; el sentido con soporte 15,
-  // en un `it.fails` con una guarda de la cifra de hoy (+0,58 cmH₂O).
+  // en un `it.fails` con una guarda de la cifra de hoy (+0,58 cmH₂O). Causa medida en el banco BM-PS (E-144): con el 5 %
+  // la inspiración (2,24 s) casi llena el período neural (2,73 s) y el patrón es 1:1 estricto; cada esfuerzo perdido cae
+  // con el pulmón 0,6 L por encima y el retroceso elástico supera su Pmus (no es el disparo del motor). El sentido lo
+  // deciden la frecuencia neural (se corrige entre 18 y 15/min) y la τ inspiratoria de CC-08 (con Rinsp 5), que el
+  // resumen no publica; el impulso químico lo empeora (+2,08) y ni la definición por la Pes ni la PEEP 0 y 6 lo cambian.
   const subidaPs15 = m[15][1].peepiDin - m[15][0].peepiDin;
   it('VAL-09 · PEEPi dinámica dentro de ±2 DE en las cuatro condiciones, y baja del 5 al 40 % con soporte 5', () => {
     for (const ps of [5, 15] as const) {
