@@ -252,7 +252,8 @@ describe('BM-CO · ciclado del obstructivo en el banco de Tassaux, hipótesis po
     // con el esfuerzo sostenido, después de que empiece a bajar a 1 s.
     expect(base.enRelajacion).toBeGreaterThan(0.8);
     expect(base.pmusAlCiclar).toBeGreaterThan(0.1);
-  });
+    // Nueve formas × 20 condiciones × 30 s: en la CI con cobertura tarda ≈ 67 s, por encima de los 60 s por omisión.
+  }, 240_000);
 
   it('BM-CO · H2: el restrictivo sigue precoz con el esfuerzo sostenido (la comparación no es «todo tarde»)', () => {
     const sc21 = escenario('SC-21').patient;
