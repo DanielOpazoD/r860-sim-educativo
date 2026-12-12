@@ -37,11 +37,35 @@ export interface WaveMarker {
   value?: number;
 }
 
-/** Caja de un rótulo ya escrito sobre la curva: extremos en x y línea base. */
+/** Caja de un rótulo ya escrito sobre la curva: extremos en x y línea base; `texto`, para las pruebas. */
 export interface LabelBox {
   x0: number;
   x1: number;
   y: number;
+  texto?: string;
+}
+
+/** ¿Pisa un rótulo de alto `height` con línea base `y`, entre x0 y x1, alguno de los ya escritos? (4 px de aire). */
+function pisa(taken: LabelBox[], x0: number, x1: number, y: number, height: number): boolean {
+  return taken.some((b) => x0 < b.x1 + 4 && x1 > b.x0 - 4 && Math.abs(y - b.y) < height + 2);
+}
+
+/**
+ * Línea base de la leyenda «Antes · Después» de la curva de referencia. Su sitio es arriba a la izquierda, pero tras
+ * confirmar un VT nuevo «Inicio» y «Ppico» pueden caer en esa esquina: entonces baja una línea, y otra, hasta `lineas`,
+ * como la meseta anotada busca un sitio libre. Si no lo hay, se queda arriba.
+ */
+export function leyendaBaseline(
+  taken: LabelBox[],
+  x0: number,
+  x1: number,
+  preferred: number,
+  linea: number,
+  height: number,
+  lineas = 3,
+): number {
+  for (let k = 0; k <= lineas; k++) if (!pisa(taken, x0, x1, preferred + k * linea, height)) return preferred + k * linea;
+  return preferred;
 }
 
 /**
@@ -49,7 +73,7 @@ export interface LabelBox {
  * del punto; si ahí choca —en una oclusión Ppico cae justo en «Inicio», los dos arriba del todo—, va debajo del punto.
  */
 export function labelBaseline(taken: LabelBox[], x0: number, x1: number, preferred: number, below: number, height: number): number {
-  const choca = (y: number): boolean => taken.some((b) => x0 < b.x1 + 4 && x1 > b.x0 - 4 && Math.abs(y - b.y) < height + 2);
+  const choca = (y: number): boolean => pisa(taken, x0, x1, y, height);
   return choca(preferred) && !choca(below) ? below : preferred;
 }
 
@@ -531,6 +555,8 @@ export interface WaveLayout {
   plotW: number;
   win: number;
   meseta: { cajas: CajaLienzo[]; colocacion: ColocacionMeseta } | null;
+  /** Rótulos escritos sobre la Pva (marcas, cambios, leyenda, PEEP, Pmáx): las pruebas comprueban que no se pisan. */
+  rotulos: LabelBox[];
 }
 
 /**
@@ -744,10 +770,12 @@ export function drawWave(
     rowH = h / specs.length;
   const xfn = (t: number): number => left + (style === 'sweep' ? (((t % win) + win) % win) / win : (t - (end - win)) / win) * plotW;
   let mesetaDibujada: WaveLayout['meseta'] = null;
+  let rotulosPva: LabelBox[] = [];
   specs.forEach((sp, i) => {
     // Rótulos fijos del panel que no entran en `escritos` (no mueven las marcas de siempre), pero que la meseta anotada
     // tampoco debe pisar: «Antes · Después», PEEP y Pmáx.
     const fijos: LabelBox[] = [];
+    let leyenda: string | null = null;
     const ytop = i * rowH + 21,
       ybottom = (i + 1) * rowH - (i === specs.length - 1 ? 13 : 7),
       ph = ybottom - ytop;
@@ -825,12 +853,12 @@ export function drawWave(
       if (peep > 0) {
         line(ctx, left, yf(peep), w - right, yf(peep), AYUDA.peepLinea, 0.9);
         text(ctx, 'PEEP', w - right - 2, yf(peep) - 2, '2xs', PLOT_TEXT_COLORS.lineaPeep, 'right');
-        fijos.push({ x0: w - right - 2 - ctx.measureText('PEEP').width, x1: w - right - 2, y: yf(peep) - 2 });
+        fijos.push({ x0: w - right - 2 - ctx.measureText('PEEP').width, x1: w - right - 2, y: yf(peep) - 2, texto: 'PEEP' });
       }
       if (typeof options.pmax === 'number' && Number.isFinite(options.pmax) && options.pmax > sp.min && options.pmax < sp.max) {
         line(ctx, left, yf(options.pmax), w - right, yf(options.pmax), AYUDA.pmaxLinea, 0.9);
         text(ctx, 'Pmáx', w - right - 2, yf(options.pmax) - 2, '2xs', PLOT_TEXT_COLORS.marcaPpico, 'right');
-        fijos.push({ x0: w - right - 2 - ctx.measureText('Pmáx').width, x1: w - right - 2, y: yf(options.pmax) - 2 });
+        fijos.push({ x0: w - right - 2 - ctx.measureText('Pmáx').width, x1: w - right - 2, y: yf(options.pmax) - 2, texto: 'Pmáx' });
       }
       ctx.restore();
       // Cada disparo detectado por el sensor queda marcado en el borde inferior; no distingue esfuerzo de autodisparo por fuga.
@@ -895,11 +923,8 @@ export function drawWave(
       }
       ctx.stroke();
       ctx.restore();
-      if (i === 0) {
-        text(ctx, 'Antes', left + 5, ytop + 11, '2xs', PLOT_TEXT_COLORS.antes);
-        text(ctx, 'Después', left + 44, ytop + 11, '2xs', sp.color);
-        fijos.push({ x0: left + 5, x1: left + 44 + ctx.measureText('Después').width, y: ytop + 11 });
-      }
+      // La leyenda «Antes · Después» se escribe al final, cuando ya se sabe dónde están las marcas.
+      if (i === 0) leyenda = sp.color;
     }
     for (const [lista, color] of [
       [segments, sp.color],
@@ -917,7 +942,7 @@ export function drawWave(
     const escritos: LabelBox[] = [];
     const rotular = (s: string, x: number, y: number, color: string): void => {
       text(ctx, s, x, y, '2xs', color);
-      escritos.push({ x0: x, x1: x + ctx.measureText(s).width, y });
+      escritos.push({ x0: x, x1: x + ctx.measureText(s).width, y, texto: s });
     };
     for (const marker of options.markers ?? []) {
       if (marker.t < end - win || marker.t > end) continue;
@@ -1013,6 +1038,14 @@ export function drawWave(
         const base = labelBaseline(escritos, x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
         rotular(rotulo, x0, base, PLOT_TEXT_COLORS.anotacion);
       }
+    if (leyenda) {
+      ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
+      const x1 = left + 44 + ctx.measureText('Después').width;
+      const base = leyendaBaseline([...escritos, ...fijos], left + 5, x1, ytop + 11, MON_FS['2xs'] + 3, MON_FS['2xs']);
+      text(ctx, 'Antes', left + 5, base, '2xs', PLOT_TEXT_COLORS.antes);
+      text(ctx, 'Después', left + 44, base, '2xs', leyenda);
+      fijos.push({ x0: left + 5, x1, y: base, texto: 'Antes · Después' });
+    }
     // Meseta anotada: va la última, para que su regla de colocación vea todos los rótulos ya escritos.
     if (i === 0 && sp.index === 1 && options.meseta) {
       const m = options.meseta;
@@ -1021,6 +1054,7 @@ export function drawWave(
       if (visible)
         mesetaDibujada = dibujarMeseta(ctx, m, { xfn, yf, left, right: w - right, ytop, ybottom }, [...escritos, ...fijos], segments);
     }
+    if (i === 0) rotulosPva = [...escritos, ...fijos];
     if (typeof options.cursorTime === 'number' && Number.isFinite(options.cursorTime)) {
       const x = xfn(options.cursorTime);
       line(ctx, x, ytop, x, ybottom, AYUDA.cursor, 0.8);
@@ -1045,5 +1079,5 @@ export function drawWave(
         ),
       );
   });
-  return { left, right, plotW, win, meseta: mesetaDibujada };
+  return { left, right, plotW, win, meseta: mesetaDibujada, rotulos: rotulosPva };
 }

@@ -309,3 +309,28 @@ test.describe('FDU-12 · el caso de diagnóstico conserva su pregunta', () => {
     ).toBe('r');
   });
 });
+
+test.describe('FDU-11 · los rótulos de la Pva no se pisan', () => {
+  test('tras confirmar un VT nuevo, «Antes · Después», «Inicio», «Ppico» y el resto quedan cada uno en su sitio', async ({ page }) => {
+    await open(page, { speed: 2 });
+    await hidePanel(page);
+    await expect.poll(async () => (await frame(page)).breathCount, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+    await page.locator('[data-setting-quick="vt"]').click();
+    for (let k = 0; k < 6; k++) await page.locator('[data-action="editPlus"]').click();
+    await page.locator('[data-action="confirmEdit"]').click();
+    // Una pasada entera del barrido (12 s simulados) con la referencia a la vista: en ningún cuadro se pisan dos rótulos.
+    const desde = (await frame(page)).simTimeMs;
+    let vistaLeyenda = false;
+    while ((await frame(page)).simTimeMs < desde + 13_000) {
+      // Letra de 10 px: dos líneas base a menos de 12 px, con los extremos en x cruzados, se tocan.
+      const rotulos = await page.evaluate(() => window.__ventila.rotulosPva);
+      if (rotulos.some((r) => r.texto === 'Antes · Después')) vistaLeyenda = true;
+      const pisados = rotulos.flatMap((a, k) =>
+        rotulos.slice(k + 1).flatMap((b) => (a.x0 < b.x1 && a.x1 > b.x0 && Math.abs(a.y - b.y) < 12 ? [`${a.texto} / ${b.texto}`] : [])),
+      );
+      expect(pisados).toEqual([]);
+      await page.waitForTimeout(100);
+    }
+    expect(vistaLeyenda).toBe(true);
+  });
+});

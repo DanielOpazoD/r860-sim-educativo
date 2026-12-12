@@ -9,6 +9,7 @@ import {
   expandBounds,
   getBounds,
   labelBaseline,
+  leyendaBaseline,
   phaseBaseline,
   nearestSample,
   referenceShift,
@@ -443,6 +444,33 @@ describe('CUR-04 · los rótulos de las marcas no se pisan', () => {
   });
   it('si abajo también choca, se queda en su sitio (no salta a ciegas)', () => {
     expect(labelBaseline([inicio, { x0: 100, x1: 160, y: 33 }], 102, 140, 20, 33, 10)).toBe(20);
+  });
+});
+
+// FDU-11 · «Antes · Después» de la curva de referencia ocupaba la esquina de arriba a la izquierda aunque «Inicio» o
+// «Ppico» ya estuvieran allí (tras confirmar un VT nuevo con la respiración al principio del barrido).
+describe('FDU-11 · la leyenda «Antes · Después» busca un sitio libre', () => {
+  const linea = 13,
+    alto = 10;
+  // La leyenda va de x 39 a 100 con línea base 32 (left 34, ytop 21), como en el lienzo de 608 px.
+  const x0 = 39,
+    x1 = 100;
+  const solapa = (a: { x0: number; x1: number; y: number }, b: { x0: number; x1: number; y: number }): boolean =>
+    a.x0 < b.x1 && a.x1 > b.x0 && Math.abs(a.y - b.y) < alto;
+  it('sin nada en la esquina, arriba como siempre', () => {
+    expect(leyendaBaseline([], x0, x1, 32, linea, alto)).toBe(32);
+    expect(leyendaBaseline([{ x0: 300, x1: 330, y: 31 }], x0, x1, 32, linea, alto)).toBe(32);
+  });
+  it('con «Inicio» y «Ppico» en la esquina, baja hasta una línea libre y no pisa ninguno', () => {
+    const inicio = { x0: 40, x1: 62, y: 31 },
+      ppico = { x0: 70, x1: 112, y: 44 };
+    const y = leyendaBaseline([inicio, ppico], x0, x1, 32, linea, alto);
+    expect(y).toBe(58);
+    for (const b of [inicio, ppico]) expect(solapa({ x0, x1, y }, b)).toBe(false);
+  });
+  it('si no hay línea libre, se queda arriba (no salta a ciegas)', () => {
+    const llenas = [0, 1, 2, 3].map((k) => ({ x0: 30, x1: 120, y: 32 + k * linea }));
+    expect(leyendaBaseline(llenas, x0, x1, 32, linea, alto)).toBe(32);
   });
 });
 

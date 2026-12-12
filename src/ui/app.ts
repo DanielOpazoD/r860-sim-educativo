@@ -636,6 +636,10 @@ export function startApp(opts: AppOptions): void {
     get meseta() {
       return plots.mesetaPintada;
     },
+    /** Rótulos escritos sobre la Pva (texto y caja en píxeles del lienzo) en la última curva dibujada. */
+    get rotulosPva() {
+      return plots.rotulosPva;
+    },
     /** Curva Pes/PL del modelo encendida. */
     get pesPl() {
       return plots.pesPl;

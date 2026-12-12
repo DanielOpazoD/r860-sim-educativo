@@ -31,6 +31,7 @@ import {
   WAVE_MARGIN,
   type Bounds,
   type CajaLienzo,
+  type LabelBox,
   type MesetaAnotada,
   type ModeChangeMark,
   type PanelCurva,
@@ -188,6 +189,8 @@ export interface PlotsView {
   setPracticaCurvas(p: PracticaCurvas | null): void;
   /** Meseta anotada en la última curva dibujada (cifras y partes pulsables), o null (para las pruebas). */
   readonly mesetaPintada: { meseta: MesetaAnotada; cajas: CajaLienzo[] } | null;
+  /** Rótulos escritos sobre la Pva en la última curva dibujada, con su caja (para las pruebas: no se pisan). */
+  readonly rotulosPva: LabelBox[];
   setWaveWindow(s: number): void;
   setWaveStyle(style: 'sweep' | 'scroll'): void;
   setWaveScaleMode(mode: 'auto' | 'fixed'): void;
@@ -249,6 +252,7 @@ export function createPlotsView(
     rotulosPintados: string[] = [];
   // La meseta anotada que se dibujó en el último cuadro, con sus partes pulsables en píxeles del lienzo.
   let mesetaPintada: { meseta: MesetaAnotada; cajas: CajaLienzo[] } | null = null;
+  let rotulosPva: LabelBox[] = [];
   const resetLecturas = (): void => {
     lecturas = [];
     flujoFinEsp = null;
@@ -497,6 +501,7 @@ export function createPlotsView(
         meseta,
       });
       if (meseta && trazado.meseta) mesetaPintada = { meseta, cajas: trazado.meseta.cajas };
+      rotulosPva = trazado.rotulos;
     } else if (view === 'basic')
       drawWave($<HTMLCanvasElement>('#basic-wave-canvas'), ondas, end, peep, vtMl, {
         window: waveWindow,
@@ -874,6 +879,9 @@ export function createPlotsView(
     },
     get mesetaPintada() {
       return mesetaPintada;
+    },
+    get rotulosPva() {
+      return rotulosPva;
     },
     get lecturasLeidas() {
       return { lecturas, finesEsp };
