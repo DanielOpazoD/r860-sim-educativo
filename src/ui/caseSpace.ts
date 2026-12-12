@@ -63,6 +63,11 @@ export function createCaseSpace(
     loadScenario: deps.loadScenario,
   });
   let scenarioId = '';
+  /**
+   * Sin caso, el espacio educativo bajo el equipo (Aula) no se muestra hasta que se pide: desde un caso («Aula ↓»), la
+   * paleta, la meseta de la curva o ?view=teaching. Cambiar de escenario lo vuelve a esconder si no hay caso.
+   */
+  let aulaPedida = false;
   let listing = !ctx.scenario.clinical;
   let paneSignature = '';
   const gas = createGasView(ctx);
@@ -107,6 +112,8 @@ export function createCaseSpace(
     theory.render();
     curvas.tick();
     if (scenarioId !== ctx.scenario.id) {
+      // La primera pintura no cuenta como cambio: ?view=teaching pide el Aula antes de ella.
+      if (scenarioId) aulaPedida = false;
       scenarioId = ctx.scenario.id;
       listing = !ctx.scenario.clinical;
       // Un caso abre en su pestaña, y la práctica sigue en ella; sin caso, el panel vuelve a Paciente.
@@ -115,6 +122,7 @@ export function createCaseSpace(
       $<HTMLDetailsElement>('#reflection').open = false;
     }
     const clinical = ctx.scenario.clinical;
+    $('#learn').hidden = !clinical && !aulaPedida;
     const answer = caseAnswer();
     const check = caseCheck();
     const reveal = caseReveal();
@@ -187,6 +195,8 @@ export function createCaseSpace(
   }
 
   function scrollTo(block: LearnBlock): void {
+    aulaPedida = true;
+    $('#learn').hidden = false;
     if (block === 'theory') {
       ctx.lesson.flags.teaching = true;
       learnInView = true;

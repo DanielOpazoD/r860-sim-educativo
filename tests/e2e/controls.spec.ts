@@ -190,7 +190,11 @@ test.describe('Controles exteriores coherentes', () => {
     await expect(page.locator('#wave-aids-toggle')).toHaveAttribute('aria-pressed', 'true');
     await closePersonalization(page);
     await page.locator('#sim-pause').click();
-    await expect(page.locator('#sim-pause')).toContainText('Reanudar · 3×');
+    // El botón dice sólo la acción; la velocidad sigue marcada en Tiempo (FDU-13).
+    await expect(page.locator('#sim-pause')).toHaveText('Reanudar');
+    await openTimeControls(page);
+    await expect(page.locator('#speed-options [aria-checked="true"]')).toHaveText('3×');
+    await closePersonalization(page);
     await expect(page.locator('#wave-ref-button')).toBeHidden();
     await expect(page.locator('#freeze-button')).toBeHidden();
     await expect(page.locator('#view-active-state')).toContainText('Curvas congeladas');

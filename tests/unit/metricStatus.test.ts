@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { benchSim, runUntilBreath, BENCH_SETTINGS } from '../helpers';
 import type { MetricSample } from '../../src/domain/types';
 import type { EngineFrame } from '../../src/engine/simulator';
-import { ALL_METRICS, DATA_TABLE_GROUPS, metricQuality, metricStatus, type MetricSpec } from '../../src/ui/metricsTable';
+import {
+  ALL_METRICS,
+  DATA_TABLE_GROUPS,
+  metricQuality,
+  metricStatus,
+  seguirCambioDeModo,
+  type MetricSpec,
+} from '../../src/ui/metricsTable';
 
 const ppeak = ALL_METRICS.find((m) => m.key === 'ppeak') as MetricSpec;
 const pplat = ALL_METRICS.find((m) => m.key === 'pplat') as MetricSpec;
@@ -49,6 +56,34 @@ describe('metricStatus · calidad compacta y procedencia', () => {
       source: 'Sensor',
       detail: metricQuality(frame, ppeak),
     });
+  });
+
+  it('un valor válido del modo anterior se lee «Antiguo», con el motivo en el detalle', () => {
+    const frame = frameWithBreaths();
+    expect(metricStatus(frame, ppeak, true)).toMatchObject({ tone: 'warn', label: 'Antiguo', source: 'Sensor' });
+    expect(metricStatus(frame, ppeak, true).detail).toContain('valor del modo anterior');
+  });
+
+  it('seguirCambioDeModo: del modo anterior hasta la primera respiración nueva; FiO₂ y el bloqueo nunca', () => {
+    const fio2 = ALL_METRICS.find((m) => m.key === 'fio2') as MetricSpec;
+    const frame = frameWithBreaths();
+    const seguidor = seguirCambioDeModo();
+    seguidor.actualizar(frame);
+    expect(seguidor.delModoAnterior(frame, ppeak)).toBe(false);
+    const cpap = { ...frame, settings: { ...frame.settings, mode: 'CPAP_PS' as const } };
+    seguidor.actualizar(cpap);
+    expect(seguidor.delModoAnterior(cpap, ppeak)).toBe(true);
+    expect(seguidor.delModoAnterior(cpap, fio2)).toBe(false);
+    expect(seguidor.delModoAnterior(cpap, pplat)).toBe(false);
+    // Llega la primera respiración del modo nuevo: ya es del modo vigente.
+    const nueva = { ...cpap, breathCount: cpap.breathCount + 1 };
+    seguidor.actualizar(nueva);
+    expect(seguidor.delModoAnterior(nueva, ppeak)).toBe(false);
+    // Un escenario nuevo que arranca en otro modo, sin respiraciones: el cambio se olvida con la primera.
+    const otro = { ...frame, breathCount: 0 };
+    seguidor.actualizar(otro);
+    seguidor.actualizar({ ...otro, breathCount: 1 });
+    expect(seguidor.delModoAnterior({ ...otro, breathCount: 1 }, ppeak)).toBe(false);
   });
 
   it.each([

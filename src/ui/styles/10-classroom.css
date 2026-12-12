@@ -66,23 +66,23 @@
   z-index: 2;
   background: var(--shell-surface);
 }
-/* Gasometría del modelo: ahora e inicio con su trayectoria, oxigenación y circulación. Rotulada «modelo»: el equipo no la mide. */
+/* Gasometría del modelo en una línea: PaCO₂, pH y SaO₂; tras un cambio, el valor al inicio y la trayectoria. Rotulada
+   «modelo»: el equipo no la mide. P/F y la circulación sólo si el caso las juzga, cada una en su fila. */
 .case-gas-host {
   padding: 6px 16px;
   border-bottom: 1px solid var(--shell-line);
   background: var(--shell-raised);
 }
 .gas-card {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 2px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
   font-variant-numeric: tabular-nums;
 }
 .gas-head {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
+  display: inline-flex;
+  align-items: baseline;
   gap: 6px;
 }
 .gas-title {
@@ -101,10 +101,12 @@
 }
 .gas-trend {
   display: block;
-  flex: 0 1 120px;
+  flex: 1 1 60px;
+  max-width: 120px;
   min-width: 48px;
   margin-left: auto;
   height: 18px;
+  align-self: center;
 }
 .gas-trend-line {
   fill: none;
@@ -134,8 +136,8 @@
   font-size: var(--type-2xs);
   color: var(--shell-muted);
 }
-.gas-hemo {
-  grid-column: 1 / -1;
+.gas-fila {
+  flex-basis: 100%;
   gap: 0 12px;
 }
 .gas-abbr {
@@ -146,11 +148,6 @@
   font-weight: 600;
 }
 .gas-start {
-  font-size: var(--type-2xs);
-  color: var(--shell-muted);
-  white-space: nowrap;
-}
-.gas-rapida {
   font-size: var(--type-2xs);
   color: var(--shell-muted);
   white-space: nowrap;
@@ -330,6 +327,13 @@
 }
 .case-options.compact .case-option {
   padding: 3px 10px;
+}
+/* Acertado, el porqué bajo la respuesta: el texto que el caso ya tenía, sin caja propia. */
+.case-why {
+  margin: 0 0 2px 13px;
+  font-size: var(--type-xs);
+  line-height: 1.4;
+  color: var(--shell-muted);
 }
 /* Las ocho respuestas de la práctica en dos columnas: la pregunta, la lista y el botón caben a la vez en el panel. */
 .case-options.curvas-opciones {
@@ -1021,13 +1025,23 @@
   .app-top .app-context {
     flex-basis: 100%;
     order: 5;
-    flex: 1 1 160px;
+    /* 140 px: a 390 cabe en la fila del logo junto a «Paciente y casos», con «Exploración libre» entero. */
+    flex: 1 1 140px;
     min-height: 44px;
     margin: 0 0 0 -8px;
     padding: 4px 8px;
   }
+  /* «Paciente y casos» en dos líneas: en una no cabe junto al nombre del escenario y la cabecera crecía una fila. */
+  .top-actions #panel-button {
+    padding-inline: 8px;
+  }
   .top-actions #panel-button > span {
     display: inline;
+    width: min-content;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.1;
+    font-size: var(--type-xs);
   }
   .app-top .signal-toolbar {
     order: 6;
@@ -1046,7 +1060,7 @@
     height: 44px;
     padding: 0 12px;
     font-size: var(--type-md);
-    /* «Pausar · 2×» en una línea: sin esto el rótulo se partía en dos dentro de la tecla. */
+    /* «Reanudar» en una línea: sin esto el rótulo se partía en dos dentro de la tecla. */
     white-space: nowrap;
   }
   .app-top .signal-toolbar .wave-options-button,

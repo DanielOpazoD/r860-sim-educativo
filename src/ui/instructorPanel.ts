@@ -25,6 +25,7 @@ import { mecanicaOculta, pesPlAlAbrir } from './caseEvaluation';
 import { loadPrefs, savePrefs } from './prefs';
 import { isMobile } from './labels';
 import { DEFAULT_EXP_BRANCH_R_CMH2O_S_L } from '../engine/controller';
+import { ACELERACION_EQUILIBRIO } from '../engine/gasExchange';
 
 /** Cómo cargar un escenario además de su id: lo que la práctica «Reconocer curvas» cambia de él. */
 export interface CargaEscenario {
@@ -84,7 +85,7 @@ export function createInstructorPanel(
     for (const tb of [$<HTMLButtonElement>('#teacher-toggle'), $<HTMLButtonElement>('#panel-button')]) {
       tb.setAttribute('aria-pressed', String(teacherVisible));
       tb.classList.toggle('active', teacherVisible);
-      tb.setAttribute('aria-label', `${teacherVisible ? 'Ocultar' : 'Mostrar'} el panel lateral`);
+      // El nombre accesible es el rótulo visible («Paciente y casos»); aria-pressed dice si está abierto.
       tb.setAttribute('title', `${teacherVisible ? 'Ocultar' : 'Mostrar'} el panel lateral`);
     }
   }
@@ -176,6 +177,11 @@ export function createInstructorPanel(
     put('#truth-shunt', ox ? `${f(ox.shunt * 100, 0)} % · ${f(ox.lowVqFrac * 100, 0)} %` : '—');
     put('#truth-pao2', ox ? `${f(ox.pAO2, 0)} / ${f(ox.pvo2, 0)} mmHg` : '—');
     const hc = fr.truth.circ;
+    // La gasometría que no cabe en la línea del panel: oxigenación, circulación y el ritmo acelerado del CO₂ (E-128).
+    put('#truth-pafi', ox ? `${f(ox.pao2, 0)} mmHg · ${f(ox.pafi, 0)}` : '—');
+    put('#truth-gasto', hc ? `${f(hc.cardiacOutputLMin, 1)} L/min · ${f(hc.mapMmHg, 0)} mmHg` : '—');
+    put('#truth-do2', hc ? `${f(hc.do2MlMin, 0)} mL/min` : '—');
+    put('#truth-rapida', `PaCO₂ ≈ ${ACELERACION_EQUILIBRIO}× más rápida`);
     put('#truth-retorno', hc ? `${f(hc.pmsfMmHg, 1)} / ${f(hc.praMmHg, 1)} mmHg` : '—');
     put('#truth-transmision', hc ? `${f(hc.transmission * 100, 0)} %` : '—');
     tapar('#truth-pvisc', `${f(fr.truth.pVisc, 2)} cmH₂O`);
@@ -306,6 +312,17 @@ export function createInstructorPanel(
     $('#global-notice').hidden = true;
     $('#session-notice').hidden = true;
   }
+  function toggleTeacher(): void {
+    teacherVisible = !teacherVisible;
+    if (!teacherVisible) flyouts.close();
+    renderToggle();
+    if (!ctx.fixtureId && !isMobile()) savePrefs({ instructorVisible: teacherVisible });
+    if (isMobile()) {
+      if (teacherVisible) $('[data-instructor].active').focus();
+      else $('#panel-button').focus();
+    }
+  }
+
   return {
     get teacherVisible() {
       return teacherVisible;
@@ -386,6 +403,8 @@ export function createInstructorPanel(
             ? `Perfil aplicado: ${profile.label}. FR de A/C ${f(programados.rr, 0)} → ${f(frCede as number, 0)}/min, por debajo de la del paciente, para que él dispare cada respiración.`
             : `Perfil aplicado: ${profile.label}. La programación del ventilador no cambia.`,
         );
+        // En móvil el panel es una hoja que tapa las curvas: se cierra para ver qué hizo el perfil (como «Aula ↓»).
+        if (isMobile() && teacherVisible) toggleTeacher();
       }
     },
     loadScenario,
@@ -397,16 +416,7 @@ export function createInstructorPanel(
       renderToggle();
       if (isMobile()) $('[data-instructor].active').focus();
     },
-    toggleTeacher() {
-      teacherVisible = !teacherVisible;
-      if (!teacherVisible) flyouts.close();
-      renderToggle();
-      if (!ctx.fixtureId && !isMobile()) savePrefs({ instructorVisible: teacherVisible });
-      if (isMobile()) {
-        if (teacherVisible) $('[data-instructor].active').focus();
-        else $('#panel-button').focus();
-      }
-    },
+    toggleTeacher,
     async resetPatient() {
       const scenario = ctx.scenario;
       await setPhys(

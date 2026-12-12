@@ -64,6 +64,9 @@
   color: var(--mon-texto);
   letter-spacing: 0.5px;
 }
+.big-numeric.desactualizada b {
+  color: var(--mon-atenuado);
+}
 .big-numeric em {
   font-style: normal;
   font-size: var(--mon-fs-xs);
@@ -476,6 +479,12 @@
   color: #7198b2;
   margin: 16px 0 0;
   text-align: center;
+}
+/* Rueda, flechas, Enter y Esc no existen en una pantalla táctil: ahí la línea sólo ocupa sitio. */
+@media (pointer: coarse) {
+  .knob-hint {
+    display: none;
+  }
 }
 .primary-button,
 .secondary-button {

@@ -24,7 +24,9 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
       await expect(page.locator('#undo-event')).toBeVisible();
       // La gasometría es del modelo, no una medición del equipo: está en el panel, rotulada, y nunca en el monitor.
       await expect(page.locator('#case-gas .gas-tag')).toHaveText('modelo');
-      await expect(page.locator('#case-gas')).toContainText('inicio');
+      // Una línea al abrir: el valor al inicio llega con el primer cambio (FDU-04).
+      await expect(page.locator('#case-gas')).toContainText('PaCO₂');
+      await expect(page.locator('#case-gas')).not.toContainText('inicio');
       await expect(page.locator('#case-gas')).not.toContainText('Tiende');
       await page.click('[data-instructor="case"]');
       await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(11);
@@ -248,11 +250,11 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     expect(text).toContain('AJUSTES');
   });
 
-  test('«Salir del caso» vuelve al banco pasivo con el panel Paciente abierto', async ({ page }) => {
+  test('«Salir del caso» vuelve a la exploración libre con el panel Paciente abierto', async ({ page }) => {
     await open(page, { scenario: 'CC-02', paused: 1 });
     await showPanel(page, 'patient');
     await page.locator('#case-lock-note [data-action="freeExplore"]').click();
-    await expect(page.locator('#scenario-name')).toHaveText('Banco lineal pasivo');
+    await expect(page.locator('#scenario-name')).toHaveText('Exploración libre');
     await expect(page.locator('#case-lock-note')).toBeHidden();
     await expect(page.locator('[data-instructor="patient"]')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#patient-controls [data-phys-number="resistance"]')).toBeVisible();

@@ -29,7 +29,7 @@ Antes de conducir, todo esto tiene que ser cierto (si no, se para con código 2)
 
 1. **Cambio de modo** (`?scenario=SC-01&speed=2`): captura de `#view-waves` en A/C VC → «Modo actual» → `.mode-option[data-mode="AC_PC"]` → `[data-action="confirmModes"]` → espera a que `settings.mode` sea `AC_PC` y unos segundos más → segunda captura. La marca «Modo A/C PC» se dibuja en el canvas: sólo la captura la muestra.
 2. **Caso y «Cómo se resuelve»** (`?scenario=CC-05&speed=10`): ajusta VT 500 y FR 14 (`#setting-vt` en mL y `#setting-rr`, la solución que declara el caso) → comprueba (`#instructor-case [data-action="checkCase"]`; al aprobar se revela el desarrollo) → lee `#learn-case .case-verdict`, la tabla `.case-solution` y los pasos `.case-steps`.
-3. **PaCO₂ hasta el equilibrio**: sigue en CC-05 hasta que `truth.gas.paco2` quede a 1 mmHg o menos de `truth.gas.paco2Target` (con límite de 10 min simulados). Anota los minutos simulados, `tauMin` y el texto de `#case-gas`, que declara la aceleración.
+3. **PaCO₂ hasta el equilibrio**: sigue en CC-05 hasta que `truth.gas.paco2` quede a 1 mmHg o menos de `truth.gas.paco2Target` (con límite de 10 min simulados). Anota los minutos simulados, `tauMin` y el texto de `#truth-rapida` («Datos del modelo»), que declara la aceleración.
 
 4. **Oxigenación** (`?scenario=CC-04&speed=10`, `truth.oxy`): con PEEP 5 la PaO₂/FiO₂ está bajo 200; PEEP 20 sostenida y luego 11 la sube al menos un 50 %; de vuelta a PEEP 5 se pierde. En CC-03, de FiO₂ 0,5 a 1,0 (`#setting-fio2`, en %) la PaO₂ sube poco: el shunt es refractario.
 

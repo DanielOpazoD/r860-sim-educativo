@@ -72,6 +72,8 @@ describe('CTR-02 · las cifras pequeñas de la columna numérica contrastan sobr
     ['.numeric-label', 6],
     ['.numeric-unit', 6],
     ['.numeric .numeric-value .sin-dato', 6],
+    // La cifra desactualizada se atenúa, pero no por debajo del mínimo AA: se sigue leyendo.
+    ['.numeric.desactualizada .numeric-value', AA],
   ] as const) {
     it(`${selector} ≥ ${minimo}:1`, () => {
       // Texto de 8–9 px: se exige más que el mínimo AA porque el tamaño ya castiga la lectura.

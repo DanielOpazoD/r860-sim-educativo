@@ -192,7 +192,11 @@ test.describe('VIS-10 móvil · bisel y vistas sin desbordamiento', () => {
     await expect(page.locator('.mobile-toolbar')).toHaveCount(0);
     await expect(page.locator('#panel-button')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#instructor')).toBeHidden();
-    // El espacio educativo empieza bajo el equipo: nada se interpone entre la cabecera y el ventilador.
+    // Sin caso, el espacio educativo no se muestra hasta que se pide (FDU-08).
+    await expect(page.locator('#learn')).toBeHidden();
+    // En un caso empieza bajo el equipo: nada se interpone entre la cabecera y el ventilador.
+    await open(page, { scenario: 'CC-01' });
+    await expect(page.locator('#instructor')).toBeHidden();
     const [equipo, aula] = await Promise.all([page.locator('#device-shell').boundingBox(), page.locator('#learn').boundingBox()]);
     expect(aula!.y).toBeGreaterThan(equipo!.y + equipo!.height);
   });

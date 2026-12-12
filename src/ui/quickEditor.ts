@@ -48,14 +48,48 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
   let lastQuickSig = '';
   let knobAngle = 0;
   let typing = false;
+  let rotuloAjustado = '';
+
+  /**
+   * El rótulo del modo cabe en su tecla: «Respaldo A/C PC» se parte en dos líneas y, si aun así no cabe a la letra de
+   * siempre («CPAP/PS» en el teléfono, donde la tecla mide 98 px), la letra baja lo justo. Antes se recortaba por los dos
+   * lados. El alto disponible es el de la fila sin el rótulo (las otras teclas llevan además su unidad): el rótulo no
+   * agranda la fila. Se mide en la propia tecla, así que vale para cualquier anchura y para la fuente de cada plataforma.
+   */
+  function ajustarRotuloModo(): void {
+    const b = document.getElementById('quick-mode');
+    const tecla = b?.parentElement;
+    if (!b || !tecla) return;
+    b.style.fontSize = '';
+    b.classList.remove('dos-lineas');
+    if (!b.clientWidth) return; // tecla sin dibujar: se ajusta al hacerse visible (ResizeObserver)
+    const rotulo = b.textContent ?? '';
+    b.textContent = '';
+    const alto = tecla.getBoundingClientRect().height;
+    const escala = alto / (tecla.offsetHeight || 1); // el monitor va escalado: el rectángulo está en píxeles de pantalla
+    b.textContent = rotulo;
+    const pie = parseFloat(getComputedStyle(tecla).paddingBottom) * escala;
+    const cabe = (): boolean =>
+      b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().bottom <= tecla.getBoundingClientRect().top + alto - pie + 0.5;
+    let fs = parseFloat(getComputedStyle(b).fontSize);
+    for (;;) {
+      b.classList.toggle('dos-lineas', b.offsetHeight > 1.5 * fs * 1.3);
+      if (cabe() || fs <= 12) break;
+      fs -= 1;
+      b.style.fontSize = `${fs}px`;
+    }
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => ajustarRotuloModo()).observe($('#quick-controls'));
 
   function updateQuick(): void {
     const fr = ctx.frame as EngineFrame;
     const QUICK_KEYS = QUICK_KEYS_BY_MODE[fr.settings.mode];
     // La tecla de modo dice «Respaldo A/C PC» mientras el equipo está en su respaldo (URM SW10 8-9).
     const rotuloModo = fr.live.respaldo ? 'Respaldo A/C PC' : MODE_LABEL[fr.settings.mode];
+    // La tecla del modo se rehace con la fila: su rótulo se vuelve a ajustar.
     if (lastQuickSig !== fr.settings.mode) {
       lastQuickSig = fr.settings.mode;
+      rotuloAjustado = '';
       $('#quick-controls').style.setProperty('--nkeys', String(QUICK_KEYS.length));
       $('#quick-controls').innerHTML =
         `<button class="device-key quick-key mode-key" data-action="modes"><small>Modo actual</small><b id="quick-mode">${rotuloModo}</b></button>` +
@@ -66,6 +100,10 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
         `<button class="device-key quick-key standby-key" data-action="standby"><small>EN ESPERA</small>${icon('hand')}</button><button class="device-key quick-key power-key" data-action="powerInfo" aria-label="Estado de alimentación virtual">${icon('plug')}</button>`;
     }
     put('#quick-mode', rotuloModo);
+    if (rotuloAjustado !== rotuloModo) {
+      rotuloAjustado = rotuloModo;
+      ajustarRotuloModo();
+    }
     const st = edit.state;
     for (const k of QUICK_KEYS) {
       const b = $(`[data-setting-quick="${k}"]`);

@@ -234,7 +234,9 @@ try {
     ahora = await cuadro(caso);
   }
   serie.push({ tMin: (ahora.tSimS - tAjuste) / 60, paco2: ahora.paco2 });
-  const salvedad = (await caso.locator('#case-gas').innerText()).replace(/\s+/g, ' ').trim();
+  // La salvedad de la aceleración vive en «Datos del modelo», junto a la explicación del modelo (la línea del panel sólo
+  // lleva PaCO₂, pH y SaO₂). textContent: el panel lateral puede estar cerrado.
+  const salvedad = ((await caso.locator('#truth-rapida').textContent()) ?? '').replace(/\s+/g, ' ').trim();
   await caso.locator('#case-gas').screenshot({ path: join(SALIDA, '5-gasometria-equilibrio.png') });
   const llego = Math.abs(ahora.paco2 - ahora.paco2Equilibrio) <= 1;
   const minutos = (ahora.tSimS - tAjuste) / 60;
@@ -261,7 +263,7 @@ try {
     'frame.simTimeMs',
   );
   anotar('paco2', 'constante de tiempo lenta con la ventilación nueva (min)', ahora.tauMin?.toFixed(2), 'medido', 'frame.truth.gas.tauMin');
-  anotar('paco2', 'el panel declara la aceleración', salvedad, 'medido', '#case-gas', /10/.test(salvedad ?? ''));
+  anotar('paco2', '«Datos del modelo» declara la aceleración', salvedad, 'medido', '#truth-rapida', /10/.test(salvedad ?? ''));
   anotar(
     'paco2',
     'un adulto real tardaría unas 10 veces más',

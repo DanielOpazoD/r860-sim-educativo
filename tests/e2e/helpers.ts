@@ -62,6 +62,8 @@ declare global {
         meseta: { ppico: number; pplat: number; peep: number; rq: number; dp: number; peepRotulo: string };
         cajas: { x0: number; y0: number; x1: number; y1: number }[];
       } | null;
+      /** Rótulos escritos sobre la Pva (texto y caja en píxeles del lienzo) en la última curva dibujada. */
+      rotulosPva: { x0: number; x1: number; y: number; texto?: string }[];
       /** Curva Pes/PL del modelo (esofágica y transpulmonar simuladas) encendida. */
       pesPl: boolean;
       /** Modo examen: activo y cuántas mediciones ya se estimaron. */

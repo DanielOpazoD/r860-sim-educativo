@@ -230,8 +230,8 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await open(page, { speed: 4, instructor: 0 });
     const pplat = page.locator('#numeric-grid [data-metric="pplat"]');
     await expect(pplat.locator('.numeric-value')).toHaveText('—');
-    // Sin pista dentro de la casilla: el guion basta; el motivo queda en su nombre accesible.
-    await expect(pplat.locator('.numeric-age')).toBeEmpty();
+    // Bajo el guion, el rótulo literal de la tecla que da el valor (FDU-03); el motivo completo, en su nombre accesible.
+    await expect(pplat.locator('.numeric-age')).toHaveText('Bloqueo insp');
     await expect(pplat).toHaveAttribute('aria-label', 'Pplat: requiere un bloqueo inspiratorio. Información y medición');
     await page.click('[data-action="inspiratory"]');
     await expect(page.locator('#hold-panel')).toBeVisible();
@@ -853,9 +853,11 @@ test.describe('TIE · controles de tiempo en la barra de curvas', () => {
     await expect(page.locator('#sim-pause')).toContainText('Pausar'); // congelar no detiene la simulación
     await closePersonalization(page);
     await page.click('#sim-pause');
-    await expect(page.locator('#sim-pause')).toContainText('Reanudar · 4×');
+    await expect(page.locator('#sim-pause')).toHaveText('Reanudar');
     await page.click('#sim-pause');
-    await expect(page.locator('#sim-pause')).toContainText('Pausar · 4×');
+    await expect(page.locator('#sim-pause')).toHaveText('Pausar');
+    await openTimeControls(page);
+    await expect(page.locator('#speed-options [aria-checked="true"]')).toHaveText('4×');
   });
   test('la velocidad se actualiza desde el menú y Escape devuelve el foco', async ({ page }) => {
     await open(page);
@@ -1439,7 +1441,7 @@ test.describe('PREF · bienvenida y memoria de preferencias', () => {
       localStorage.setItem('ventila.prefs', JSON.stringify({ v: 1, lastScenario: 'SC-03', welcomed: true }));
     });
     await open(page, { scenario: 'SC-01' }, { firstRun: true });
-    await expect(page.locator('#scenario-name')).toHaveText('Banco lineal pasivo');
+    await expect(page.locator('#scenario-name')).toHaveText('Exploración libre');
   });
 
   test('restablecer preferencias borra las de vista, conserva bienvenida y escenario, y avisa que se aplicará al recargar', async ({
@@ -1530,6 +1532,8 @@ test.describe('PAT · perfiles del paciente', () => {
       'Perfil aplicado: Restrictivo. La programación del ventilador no cambia.',
     );
     expect((await frame(page)).settings).toEqual(programmedSettings);
+    // En el teléfono la hoja se cierra con el aviso del perfil para dejar ver las curvas (FDU-07): se vuelve a abrir.
+    await showPanel(page);
 
     const compliance = page.locator('[data-phys-number="compliance"]');
     await compliance.fill('40');
@@ -1549,6 +1553,8 @@ test.describe('PAT · perfiles del paciente', () => {
     await expect(page.locator('#profile-status')).toHaveText('');
 
     await page.locator('#patient-profiles [data-profile="obstructive"]').click();
+    await expect(page.locator('#toast-stack .toast').last()).toContainText('Perfil aplicado: Obstructivo');
+    await showPanel(page);
     await expect(page.locator('#patient-profiles [data-profile="obstructive"]')).toHaveAttribute('aria-pressed', 'true');
     await page.click('[data-action="resetPatient"]');
     await expect(page.locator('[data-phys-number="compliance"]')).toHaveValue('50');

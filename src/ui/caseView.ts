@@ -57,7 +57,21 @@ function practicaCurvas(curvas: CurvasProgress | undefined): HTMLElement {
   return b;
 }
 
-/** Lista de casos del panel: la práctica «Reconocer curvas» y cada caso con su código, tema, título y estado. */
+/**
+ * Primera fila de la lista: volver a empezar sin caso, con el paciente y el ventilador de la apertura (freeExplore, el
+ * mismo reinicio que «Salir del caso»). Sin `data-case-id`: no es un caso.
+ */
+function exploracionLibre(currentId: string): HTMLElement {
+  const b = element(
+    'button',
+    `case-item${currentId === 'SC-01' ? ' current' : ''}`,
+    element('strong', '', 'Exploración libre · desde cero'),
+  );
+  b.dataset.action = 'freeExplore';
+  return b;
+}
+
+/** Lista de casos del panel: empezar de cero, la práctica «Reconocer curvas» y cada caso con su código, tema, título y estado. */
 export function caseListNodes(
   cases: Scenario[],
   currentId: string,
@@ -69,6 +83,7 @@ export function caseListNodes(
     element(
       'div',
       'case-list',
+      exploracionLibre(currentId),
       practicaCurvas(curvas),
       ...cases.map((sc) => {
         const estado = progressLabel(progress[sc.id]);
@@ -145,11 +160,13 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
   const titulo = element('h2', 'case-title', sc.name);
   titulo.title = sc.name;
   // Tras comprobar, la lista de criterios dice lo mismo que el objetivo, criterio a criterio: el objetivo se pliega en una
-  // línea que se abre a voluntad, y así la lista con sus pistas cabe en el panel.
+  // línea que se abre a voluntad, y así la lista con sus pistas cabe en el panel. En un diagnóstico no: el objetivo es la
+  // pregunta que se está contestando, y plegarlo dejaba las respuestas sin pregunta.
   const objetivo = element('p', '', c.question);
-  const meta = check
-    ? element('div', 'case-goal folded', element('details', 'case-goal-more', element('summary', 'aula-kicker', 'Objetivo'), objetivo))
-    : element('div', 'case-goal', element('span', 'aula-kicker', 'Objetivo'), objetivo);
+  const meta =
+    check && c.kind !== 'diagnostico'
+      ? element('div', 'case-goal folded', element('details', 'case-goal-more', element('summary', 'aula-kicker', 'Objetivo'), objetivo))
+      : element('div', 'case-goal', element('span', 'aula-kicker', 'Objetivo'), objetivo);
   const nodos: HTMLElement[] = [
     element('div', 'case-top', volver, element('span', 'aula-kicker', `${sc.id} · ${c.theme}`)),
     titulo,
@@ -165,12 +182,13 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
       'div',
       // Comprobado, las respuestas se compactan: dejan sitio a la lista de criterios.
       check ? 'case-options compact' : 'case-options',
-      ...visibles.map((o) => {
+      ...visibles.flatMap((o) => {
         const b = element('button', `case-option${answer === o.id ? ' chosen' : ''}${marcar && o.correct ? ' correct' : ''}`, o.text);
         b.dataset.caseOption = o.id;
         b.setAttribute('aria-pressed', String(answer === o.id));
         b.disabled = resuelto;
-        return b;
+        // Acertada, bajo la respuesta del alumno, el porqué que el caso ya tenía (el mismo del desarrollo).
+        return resuelto && o.correct && o.id === answer ? [b, element('p', 'case-why', o.why)] : [b];
       }),
     );
     opciones.setAttribute('role', 'group');

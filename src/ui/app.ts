@@ -362,8 +362,8 @@ export function startApp(opts: AppOptions): void {
       `Sesión ${clock(fr.simTimeMs / 1000)} · ${speed}×${!running ? ' · pausada' : ''}${discontinuities.length ? ` · ${discontinuities.length} discontinuidad(es)` : ''}`,
     );
     $('#live-dot').classList.toggle('paused', !running);
-    $('#sim-pause').innerHTML =
-      icon(running ? 'pause' : 'play') + `<span>${running ? 'Pausar' : 'Reanudar'}${speed !== 1 ? ` · ${speed}×` : ''}</span>`;
+    // Sólo la acción: la velocidad se elige y se lee en «Personalizar vista → Tiempo» (y en el reloj de la sesión).
+    $('#sim-pause').innerHTML = icon(running ? 'pause' : 'play') + `<span>${running ? 'Pausar' : 'Reanudar'}</span>`;
     put('#view-active-state', plots.frozen ? 'Curvas congeladas' : '');
     $('#sim-pause').setAttribute(
       'aria-label',
@@ -635,6 +635,10 @@ export function startApp(opts: AppOptions): void {
     /** Meseta anotada en la última curva dibujada: sus cifras y lo que se puede pulsar (píxeles del lienzo). */
     get meseta() {
       return plots.mesetaPintada;
+    },
+    /** Rótulos escritos sobre la Pva (texto y caja en píxeles del lienzo) en la última curva dibujada. */
+    get rotulosPva() {
+      return plots.rotulosPva;
     },
     /** Curva Pes/PL del modelo encendida. */
     get pesPl() {

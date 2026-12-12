@@ -388,7 +388,7 @@ Tras bajar la frecuencia o el VT, la PaCO₂ del modelo tardaba lo mismo que la 
 
 - **Lo que no se acelera:** el pulmón. Reducirlo también agrandaría la oscilación alveolar de cada respiración y el promedio dejaría de ser el equilibrio. Por eso la aceleración del camino va de 9 a 11 veces según la ventilación, y no 20.
 - **La apnea también va más rápido:** ≈ 34 mmHg/min pasado el primer minuto, frente a 3,8 en un adulto.
-- **Se dice donde se lee:** «≈ 10× más rápido» junto a «modelo» en la cabecera de la gasometría del panel (la frase entera, «Equilibrio ≈ 10 veces más rápido que en un paciente real», como título y para lectores de pantalla), en «Datos del modelo», en Aula · Fundamentos · Ventilación y en el desarrollo del caso de hipercapnia, que sigue enseñando que en la cabecera la gasometría de control se pide a los 20–30 min.
+- **Se dice donde se explica el modelo:** «PaCO₂ ≈ 10× más rápida» en «Datos del modelo», junto a la oxigenación y la circulación (antes iba también en la cabecera de la gasometría del panel, que ahora es una sola línea de cifras), en «Acerca del simulador», en Aula · Fundamentos · Ventilación y en el desarrollo del caso de hipercapnia, que sigue enseñando que en la cabecera la gasometría de control se pide a los 20–30 min.
 - **La calibración frente a lo medido** (Stock, Kobayashi, Gentz, Taskar; E-114) se sigue comprobando sobre el adulto real, con aceleración 1 (GAS-08). GAS-09 comprueba que el «≈ 10×» es verdad con V̇A de 2 a 9 L/min y que el destino es el mismo.
 
 ## La versión del motor sigue a la física (14-10-2026)

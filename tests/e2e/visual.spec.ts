@@ -134,9 +134,10 @@ test.describe('VIS · motor vivo con pausa automática determinista', () => {
     const vteMostrado = Number(await page.locator('#numeric-grid [data-metric="vte"] .numeric-value').textContent());
     expect(Math.abs(vteMostrado - 500)).toBeLessThanOrEqual(15);
     await expect(page.locator('#numeric-grid [data-metric="rr"] .numeric-value')).toHaveText('15');
-    // Sin bloqueo inspiratorio la Pplat no existe: sólo el guion, sin pista dentro de la casilla.
+    // Sin bloqueo inspiratorio la Pplat no existe: el guion y, debajo, el rótulo de la tecla que la da (FDU-03); Cstat y
+    // ΔP, sólo el guion.
     await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-value')).toHaveText('—');
-    await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-age')).toBeEmpty();
+    await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-age')).toHaveText('Bloqueo insp');
     for (const key of ['cstat', 'driving']) await expect(page.locator(`#numeric-grid [data-metric="${key}"] .numeric-age`)).toBeEmpty();
     await expect(page.locator('#numeric-grid [data-metric="pplat"]')).toHaveAttribute(
       'aria-label',
