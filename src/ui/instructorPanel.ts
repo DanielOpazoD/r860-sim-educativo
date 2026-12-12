@@ -85,7 +85,7 @@ export function createInstructorPanel(
     for (const tb of [$<HTMLButtonElement>('#teacher-toggle'), $<HTMLButtonElement>('#panel-button')]) {
       tb.setAttribute('aria-pressed', String(teacherVisible));
       tb.classList.toggle('active', teacherVisible);
-      tb.setAttribute('aria-label', `${teacherVisible ? 'Ocultar' : 'Mostrar'} el panel lateral`);
+      // El nombre accesible es el rótulo visible («Paciente y casos»); aria-pressed dice si está abierto.
       tb.setAttribute('title', `${teacherVisible ? 'Ocultar' : 'Mostrar'} el panel lateral`);
     }
   }

@@ -235,3 +235,30 @@ test.describe('FDU-08 · sin Aula en la exploración libre', () => {
     await expect(page.locator('#learn-theory')).toBeInViewport();
   });
 });
+
+test.describe('FDU-09 · el botón del panel dice qué abre', () => {
+  test('ningún botón dice sólo «Panel»; en el teléfono «Paciente y casos» cabe junto al nombre del escenario', async ({ page }, info) => {
+    const anchos = info.project.name === 'mobile' ? [390, 360] : [info.project.name === 'desktop-1440' ? 1440 : 1280];
+    for (const ancho of anchos) {
+      await page.setViewportSize({ width: ancho, height: 844 });
+      await open(page);
+      const rotulos = await page.locator('button:visible').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).innerText.trim()));
+      expect(rotulos, `${ancho} px`).not.toContain('Panel');
+      const boton = page.locator(info.project.name === 'mobile' ? '#panel-button' : '#teacher-toggle');
+      await expect(boton).toHaveAccessibleName('Paciente y casos');
+      // Abre y cierra el panel: en escritorio arranca abierto, en el teléfono cerrado.
+      const abierto = (await boton.getAttribute('aria-pressed')) === 'true';
+      await boton.click();
+      await expect(boton).toHaveAttribute('aria-pressed', String(!abierto));
+      if (abierto) await expect(page.locator('#instructor')).toBeHidden();
+      else await expect(page.locator('#instructor')).toBeVisible();
+      if (ancho === 390) {
+        // A 390 la cabecera sigue en dos filas: el nombre del escenario, entero, en la fila del logo.
+        await hidePanel(page);
+        const [logo, contexto] = await Promise.all([page.locator('.wordmark').boundingBox(), page.locator('.app-context').boundingBox()]);
+        expect(Math.abs(logo!.y - contexto!.y)).toBeLessThan(12);
+        expect(await page.locator('#scenario-name').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
+      }
+    }
+  });
+});

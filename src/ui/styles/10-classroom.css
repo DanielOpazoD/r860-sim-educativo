@@ -1018,13 +1018,25 @@
   .app-top .app-context {
     flex-basis: 100%;
     order: 5;
-    flex: 1 1 160px;
+    /* 140 px: a 390 cabe en la fila del logo junto a «Paciente y casos», con «Exploración libre» entero. */
+    flex: 1 1 140px;
     min-height: 44px;
     margin: 0 0 0 -8px;
     padding: 4px 8px;
   }
   .top-actions #panel-button > span {
     display: inline;
+  }
+  /* «Paciente y casos» en dos líneas: en una no cabe junto al nombre del escenario y la cabecera crecía una fila. */
+  .top-actions #panel-button {
+    padding-inline: 8px;
+  }
+  .top-actions #panel-button > span {
+    width: min-content;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.1;
+    font-size: var(--type-xs);
   }
   .app-top .signal-toolbar {
     order: 6;
