@@ -68,7 +68,7 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
     expect(retardo).toBeLessThanOrEqual(149);
     expect(Math.abs(retardo - 91)).toBeLessThanOrEqual(20);
   });
-  // Guarda de la cifra de hoy (81,5 ms): el `it` de arriba seguiría verde con una deriva de 30 ms hacia arriba.
+  // Guarda de la cifra de hoy (81,4 ms): el `it` de arriba seguiría verde con una deriva de 30 ms hacia arriba.
   it('VAL-01 · guarda: retardo medio entre 75 y 90 ms', () => {
     expect(retardo).toBeGreaterThanOrEqual(75);
     expect(retardo).toBeLessThan(90);

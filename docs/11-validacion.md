@@ -206,7 +206,7 @@ VAL-01 no las usaba: medía en el banco de Tassaux. BM-RD escribió las hipótes
 | Banco | Retardo | Detección + respuesta (40 ms) + lazo | Referencia |
 | --- | --- | --- | --- |
 | Tassaux (VAL-01 anterior) | 64,4 | 22,4 + 40 + 2,0 | Garnier 75–149 |
-| Thille (SYN-05) | 63,7 (peor 84) | 18,7 + 40 + 5,0 | Engström < 70 (peor < 100) |
+| Thille (SYN-05: 66, con la mayor de tres respiraciones) | 63,7 (peor 84) | 18,7 + 40 + 5,0 | Engström < 70 (peor < 100) |
 | Garnier, subida (1 − cos)/2, disparo 1 · 2 L/min | 81,5 · 97,7 | 40,5 + 40 + 1 · 54,7 + 40 + 3 | Engström 91 |
 | Garnier, subida en cuarto de seno, 1 · 2 L/min | 56,3 · 60 | 7,3 + 40 + 9 · 10,7 + 40 + 9,3 | Engström 91 |
 | Marjanovic (R860), normal, (1 − cos)/2 · cuarto de seno | DI desde la caída de la Pva 56 · 52; ΔP 0,99 · 0,84 cmH₂O | 40 + 40 + 4 · 16 + 40 + 4 | R860: DI ≈ 148, ΔP ≈ 1,9 |
@@ -215,8 +215,9 @@ VAL-01 no las usaba: medía en el banco de Tassaux. BM-RD escribió las hipótes
 - (b) *Condiciones*: confirmada en parte. La diferencia es la **detección**: el esfuerzo de Tassaux sube en cuarto de
   seno, con la pendiente máxima al empezar (P0.1 del 31 % de la amplitud), y cruza el umbral en 22 ms; el de Garnier, si
   sube como (1 − cos)/2 (P0.1 del 10 %), en 40. La respuesta (40 ms) es la misma y el lazo apenas suma. En las
-  condiciones de Garnier el modelo cae en el rango y cerca del Engström con cualquier pulmón, umbral y soporte de los
-  declarados, pero **no con cualquier forma**: con el cuarto de seno, 52–62 ms. Esa forma no está publicada (U-59). A
+  condiciones de Garnier el modelo cae en el rango y cerca del Engström en la media de cada pulmón y umbral declarados
+  (75–85 ms con 1 L/min, 92–103 con 2; en el borde el de C 70 y R 5: 74 con soporte 12), pero **no con cualquier
+  forma**: con el cuarto de seno, 52–62 ms. Esa forma no está publicada (U-59). A
   favor de la pendiente nula (*inferido*): con ella el ΔT del modelo (80,5 ms) cae en el de los trece (63–98) y el del
   Engström no está entre los cinco bajo 75; con el cuarto de seno (47) quedaría bajo el más rápido de los trece.
 - (c) *Motor demasiado rápido para un R860*: no confirmada. En el banco de Garnier el modelo queda a −9,6 ms del
