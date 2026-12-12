@@ -48,7 +48,7 @@ import {
  *   flujo a 2 L/min; pulmones normal (C 70 mL/cmH₂O, R 5), restrictivo (C 30, R 10) y obstructivo (C 120, R 20). DT =
  *   «del comienzo de la caída de la Pva (comienzo del esfuerzo) a la entrega de flujo»; DP = de la subida de la Pva a la
  *   vuelta a presión positiva; DI = DT + DP. Las cifras por equipo sólo están en la figura 3 (ΔP frente a tiempo); leídas
- *   en ella (± 5 ms, a ojo), el R860: normal DT ≈ 93 y DI ≈ 148 ms; restrictivo ≈ 95 y ≈ 119; obstructivo ≈ 259 y
+ *   en ella (± 5 ms, O de figura), el R860: normal DT ≈ 93 y DI ≈ 148 ms; restrictivo ≈ 95 y ≈ 119; obstructivo ≈ 259 y
  *   ≈ 288. Sin diferencias significativas entre equipos (los seis, DI ≈ 145–155 ms en el normal); los autores dicen que
  *   sus retardos «tienden a ser mayores que los observados antes» y lo atribuyen a la mecánica y a BTPS. No publica la
  *   frecuencia del esfuerzo en el soporte ni la forma exacta del «sinusoidal» del ASL (U-59).
@@ -120,8 +120,10 @@ import {
  *   80,5 ms, dentro de 63–98) sólo mira un componente: con el coseno la PD es 1 ms (0 en 9 de 12 condiciones, una muestra
  *   de 4 ms en las otras 3), bajo la de los trece (7–78); con el cuarto de seno la PD (9) cae dentro y el ΔT (47,3)
  *   fuera; con la rampa, los dos fuera (49 y 3,7). **Ninguna de las tres formas reproduce ΔT y PD a la vez**: el −9,6 ms
- *   frente al Engström cuadra la suma, no los componentes. VAL-01 queda **indeterminado** por la forma, con la
- *   subcomparación de componentes fuera. El mismo motor sigue en el banco de Thille: 63,7 de media (< 70) y 84 en el
+ *   frente al Engström cuadra la suma, no los componentes. VAL-01 cuenta como **fuera** por los componentes, y su ID
+ *   queda **indeterminado** por la forma. La PD depende de la forma (1 · 3,7 · 9 ms): con el coseno la Pmus apenas ha
+ *   salido de cero al abrirse la válvula y el flujo de base cubre la demanda (inferido); que el lazo presurice más deprisa
+ *   que los equipos es hipótesis (VAL-02 y el PTP de Thille caen en su rango; docs/11 §4). El mismo motor sigue en el banco de Thille: 63,7 de media (< 70) y 84 en el
  *   peor caso (< 100); allí el ID cuadra con el Engström, pero el ΔT (58,7) es más lento que el suyo (< 50).
  * - (c) **No confirmada con el criterio fijado antes**, que pedía a la vez Garnier y Marjanovic: en el banco de Garnier el
  *   modelo no queda por debajo del Engström más que la dispersión P (cos: 75–103 frente a 91). En el de Marjanovic sí
@@ -147,8 +149,8 @@ import {
  * tras el disparo (DI − DT ≈ 55 ms) también es más lenta que la del modelo (≈ 4 ms) y que la PD media de Garnier (20).
  *
  * Decisión: el motor no cambia (rompería Thille y la caída de la Pva). VAL-01 se mide en las condiciones del suplemento
- * de Garnier (`bancoGarnier` en `banco.ts`, E-143) y queda indeterminado (U-59), con una guarda por forma y la
- * subcomparación de componentes declarada fuera; Marjanovic entra como VAL-15, fuera.
+ * de Garnier (`bancoGarnier` en `banco.ts`, E-143): cuenta como fuera por la subcomparación de componentes y su ID queda
+ * indeterminado (U-59), con una guarda por forma; Marjanovic entra como VAL-15, fuera.
  */
 
 /** Pulmones «normales» candidatos para el banco de Garnier (P): el de Marjanovic en el ASL 5000, SC-01 y el de Thille. */
@@ -286,7 +288,8 @@ describe('BM-RD · retardo inspiratorio del soporte en cada banco, hipótesis po
         pd = mediaDe(t, (m) => m.subida);
       expect(dentroDe(dt, DT_GARNIER) && dentroDe(pd, PD_GARNIER)).toBe(false);
     }
-    // Con la forma que pone el ID dentro, (1 − cos)/2, el ΔT cae dentro y la PD queda bajo el equipo más lento en presurizar.
+    // Con la forma que pone el ID dentro, (1 − cos)/2, el ΔT cae dentro y la PD queda bajo la mínima de los trece (7 ms,
+    // el equipo que presuriza más deprisa).
     expect(
       dentroDe(
         mediaDe(g.cos1, (m) => m.dt),

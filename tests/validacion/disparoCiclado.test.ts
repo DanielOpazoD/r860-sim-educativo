@@ -59,7 +59,8 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
   // C 100 y R 5), si la «presión inspiratoria de 12» es el soporte (12) o la presión absoluta (soporte 7) y el umbral
   // (1 L/min; con 1,3, 1,5 y 2 sube a 86,7, 90 y 97,7 ms: BM-RD): la media de 12 condiciones (3 × 2 × 2).
   //
-  // INDETERMINADO (U-59): el veredicto lo decide la forma de la subida del esfuerzo, que no está publicada. Con (1 − cos)/2
+  // FUERA por los componentes (abajo) y el ID INDETERMINADO (U-59): el veredicto del ID lo decide la forma de la subida
+  // del esfuerzo, que no está publicada. Con (1 − cos)/2
   // el ID cae dentro (81,4 ms); con una rampa (52,7) o un cuarto de seno (56,3), fuera. La primera se eligió con las
   // cifras delante, la fuente del modelo del ASL 5000 sólo dice «semionda sinusoidal» y BM-CO modeló la misma forma del
   // ASL (C32) como medio seno: no hay razón publicada para preferirla. Por eso no hay un `it` que diga «dentro»: sólo
@@ -104,15 +105,18 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
     expect(retardo.seno).toBeLessThan(70);
   });
   // Subcomparación publicada, fuera con las tres formas: el ID de (1 − cos)/2 cuadra la suma, no los componentes. Con
-  // ella la PD (0,9 ms; 0 en 8 de 12 condiciones) queda bajo el equipo que presuriza más deprisa (7 ms); con la rampa y
-  // el cuarto de seno el ΔT (49 y 47) queda bajo el que detecta más deprisa (63 ms).
+  // ella la PD (1 ms con `retardosDisparo`: 0 en 9 de 12 condiciones y una muestra del paso, 4 ms, en las otras 3) queda
+  // bajo el equipo que presuriza más deprisa (7 ms); con la rampa y el cuarto de seno el ΔT (49 y 47,3) queda bajo el que
+  // detecta más deprisa (63 ms). La PD depende de la forma (1 · 3,7 · 9 ms); nada probado la mete en rango sin romper la
+  // calibración (docs/11 §4). Cotas inferiores: el ΔT no baja de la respuesta del disparo (40 ms) y la PD no es negativa;
+  // el resto lo acotan las guardas del ID por forma (ID = ΔT + PD).
   const dentroDe = (x: number, a: number, b: number): boolean => x >= a && x <= b;
-  it('VAL-01 · guarda de los componentes: PD < 3 ms con (1 − cos)/2; ΔT < 55 ms con la rampa y el cuarto de seno', () => {
+  it('VAL-01 · guarda de los componentes: PD 0–3 ms con (1 − cos)/2; ΔT 40–55 ms con la rampa y el cuarto de seno', () => {
     informe('VAL-01 componentes', componentes);
-    expect(componentes.coseno.pd).toBeLessThan(3);
+    expect(dentroDe(componentes.coseno.pd, 0, 3)).toBe(true);
     expect(dentroDe(componentes.coseno.dt, 63, 98)).toBe(true);
-    expect(componentes.rampa.dt).toBeLessThan(55);
-    expect(componentes.seno.dt).toBeLessThan(55);
+    expect(dentroDe(componentes.rampa.dt, 40, 55)).toBe(true);
+    expect(dentroDe(componentes.seno.dt, 40, 55)).toBe(true);
   });
   it.fails('VAL-01 · con alguna forma de la subida, ΔT y PD a la vez dentro de los de los trece equipos (63–98 y 7–78 ms)', () => {
     expect(FORMAS.some((f) => dentroDe(componentes[f].dt, 63, 98) && dentroDe(componentes[f].pd, 7, 78))).toBe(true);
