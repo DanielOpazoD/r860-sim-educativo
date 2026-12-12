@@ -488,6 +488,15 @@
       "blocks": [
         "una comparación cuantitativa del disparo con el R860 medido en un banco"
       ]
+    },
+    {
+      "id": "U-61",
+      "question": "Con qué frecuencia neural, qué amplitud de esfuerzo, qué compliance, qué resistencia inspiratoria y cuántos esfuerzos inefectivos respiraban los trece EPOC de Chiumello 2007 (C27) en cada condición (soporte 5 y 15, ciclaje 5 y 40 %). El resumen no lo da y el texto completo es de pago.",
+      "policy": "P: VAL-08 y VAL-09 usan el paciente de CC-08 (Pmus 7 a 22/min, C 60, Rinsp 15; el tubo 7,5 aparte) en las cuatro condiciones. BM-PS (E-144) y la revisión midieron que el sentido de VAL-09b lo deciden la frecuencia neural (con soporte 15 se corrige entre 18 y 15/min), la amplitud del esfuerzo (sube con 5,25 y 7 cmH₂O; baja con 3,5 y con 8,75 o más), la compliance (÷ 2 baja) y la resistencia inspiratoria (sólo con Rinsp 5, no EPOC); con CC-08 hay 12,4 esfuerzos perdidos por minuto con soporte 15 y 5 % en un patrón 1:1. VAL-09b es indeterminado (docs/11 §2): una guarda por candidata, CC-08 (sube +0,58) y Pmus × 1,25 (baja 0,90, guarda −1,5 a −0,35, con las ocho cifras de VAL-08 y VAL-09 en ±2 DE; tampoco reproduce las condiciones con soporte 5: PaCO₂ 121,2 y 125,0 mmHg, z +3,6 y +3,8). La frecuencia de Thille 2008 (C34, 26,5/min) no lo decide: se midió después de ver las demás, con ella el sentido también cambia con la compliance y la amplitud, y su cohorte es otra. No se cambia el protocolo: ninguna candidata es preferible con lo publicado.",
+      "status": "nueva (2026-12-11)",
+      "blocks": [
+        "un veredicto de VAL-09b (dentro o fuera) que no dependa de la frecuencia, la amplitud del esfuerzo y la mecánica elegidas para CC-08"
+      ]
     }
   ],
   "disabledFeatures": [

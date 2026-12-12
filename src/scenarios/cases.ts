@@ -991,7 +991,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando ≈ 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y alrededor de uno de cada cuatro esfuerzos siguientes no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
+        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando ≈ 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y alrededor de uno de cada tres esfuerzos siguientes no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
       solution: {
         steps: [
           {

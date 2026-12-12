@@ -368,6 +368,8 @@ export interface Asincronia {
   ptpDisparo: number;
   tiMecanico: number;
   vtL: number;
+  /** PaCO₂ arterial del modelo al final del tramo (mmHg): condición de los estudios que la publican (VAL-08, VAL-09). */
+  paco2: number;
 }
 
 /** Interacción paciente-ventilador en CPAP/PS durante `s` segundos tras 60 s de estabilización. */
@@ -376,6 +378,7 @@ export function asincronia(c: Condiciones, s = 60): Asincronia {
   sim.run(60_000);
   const n0 = sim.breaths.length;
   const tr = registrar(sim, s * 1000);
+  const paco2 = sim.gas.paco2;
   sim.run(5000); // que cierren las respiraciones que empezaron dentro del tramo
   const e = c.effort!;
   const tin = tiNeural(e);
@@ -413,6 +416,7 @@ export function asincronia(c: Condiciones, s = 60): Asincronia {
     ptpDisparo: media(r.ptpDisparo),
     tiMecanico: media(dentro.map((x) => x.tInspS)),
     vtL: media(dentro.map((x) => x.vtInsp)),
+    paco2,
   };
 }
 
