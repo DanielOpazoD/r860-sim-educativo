@@ -11,6 +11,7 @@ import {
   registrar,
   simular,
   tiNeural,
+  veredictoDE,
   type Condiciones,
 } from '../validacion/banco';
 
@@ -410,6 +411,30 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
       for (const x of m[ps]) expect(x.debiles).toBe(0);
       expect(Math.abs(m[ps][1].paco2 - m[ps][0].paco2)).toBeLessThan(5);
     }
+  });
+
+  // Regla de condiciones publicadas (docs/11 §2), añadida en la segunda revisión: con soporte 5 la PaCO₂ de CC-08 no es la
+  // de los pacientes (182,5 y 189,5 frente a 53 ± 19), así que la mitad con soporte 5 de VAL-08 y VAL-09a cuenta por su z
+  // sólo si una variante que sí la reproduce da el mismo veredicto. Esa variante es H1 (impulso químico): PaCO₂ 66,9 y
+  // 67,0; retraso 0,206 → 0,130 s (z −0,97 y −1,00: el segundo justo en el límite de ±1 DE; sin redondear, 0,12999999984
+  // s y z −1,000000001, «en el borde» por una milmillonésima; la prueba pide ±2 DE); PEEPi 3,03 → 2,93 (z −0,48 y −0,08).
+  // Las dos bajan, como en los pacientes.
+  it('BM-PS · condición de VAL-08/09a: con soporte 5 e impulso químico la PaCO₂ queda en ±2 DE y las cuatro cifras de soporte 5 siguen en ±2 DE y bajan del 5 al 40 %', () => {
+    const [a, b] = v.h1[5];
+    const z = {
+      paco2: [veredictoDE(a.paco2, 53, 19).z, veredictoDE(b.paco2, 53, 19).z],
+      retraso: [veredictoDE(a.retrasoPes, 0.4, 0.2).z, veredictoDE(b.retrasoPes, 0.29, 0.16).z],
+      peepi: [veredictoDE(a.peepiPmus, 3.9, 1.8).z, veredictoDE(b.peepiPmus, 3.1, 2.1).z],
+    };
+    informe('BM-PS condición PS 5 con impulso químico', {
+      paco2: [a.paco2, b.paco2],
+      retraso: [a.retrasoPes, b.retrasoPes],
+      peepi: [a.peepiPmus, b.peepiPmus],
+      z,
+    });
+    for (const x of [...z.paco2, ...z.retraso, ...z.peepi]) expect(Math.abs(x)).toBeLessThanOrEqual(2);
+    expect(b.retrasoPes).toBeLessThan(a.retrasoPes);
+    expect(b.peepiPmus).toBeLessThan(a.peepiPmus);
   });
 
   it('BM-PS · H2 (sólo sensibilidad): el sentido se corrige entre 18 y 15/min; con 26/min (Thille 2008) sigue al revés', () => {

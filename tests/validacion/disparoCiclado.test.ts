@@ -301,7 +301,8 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
   // a 22/min con el espacio muerto del EPOC) y su PaCO₂ llega a ≈ 183–190 mmHg, a +7 DE de la publicada: esa mitad de
   // VAL-08 y VAL-09a se mide fuera de las condiciones del estudio. Con soporte 15 cuadra (≈ 50). Sin impulso químico la
   // PaCO₂ no realimenta la mecánica; con él (BM-PS, H1) la PaCO₂ con soporte 5 baja a ≈ 67 (z +0,7) y las cuatro cifras
-  // de soporte 5 siguen en ±2 DE, así que el veredicto de esa mitad no cambia (docs/11 §6).
+  // de soporte 5 siguen en ±2 DE con el sentido publicado (prueba en BM-PS), así que por la regla de condiciones publicadas
+  // de docs/11 §2 esa mitad cuenta por su z (docs/11 §6).
   it('VAL-08/09 · condiciones: con soporte 15 la PaCO₂ del modelo queda en ±2 DE de la de los pacientes (53 ± 19 mmHg)', () => {
     for (const x of m[15]) expect(Math.abs(veredictoDE(x.paco2, ...PACO2).z)).toBeLessThanOrEqual(2);
   });
@@ -335,8 +336,9 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
   // 0,6 L por encima, donde el retroceso elástico supera su Pmus (banco BM-PS, E-144; no es el disparo del motor). Con un
   // esfuerzo algo mayor (Pmus × 1,25, 8,75 cmH₂O), con la compliance ÷ 2, con 15/min o con Rinsp 5 BAJA, como en los
   // pacientes. Por eso no hay `it` de dentro ni `it.fails`: una guarda por candidata. La de CC-08 acota la cifra de hoy;
-  // la de Pmus × 1,25 exige además que con ella las ocho cifras de VAL-08 y VAL-09 queden en ±2 DE (|z| máximo 1,59;
-  // el retraso con soporte 15 y 5 % pasa de 1,91 a 1,48 s).
+  // la de Pmus × 1,25 (−1,5 a −0,35) exige además que con ella las ocho cifras de VAL-08 y VAL-09 queden en ±2 DE (|z|
+  // máximo 1,59; el retraso con soporte 15 y 5 % pasa de 1,91 a 1,48 s). Tampoco esta candidata reproduce las condiciones
+  // con soporte 5: su PaCO₂ es 121,2 y 125,0 mmHg (z +3,6 y +3,8).
   const subidaPs15 = m[15][1].peepiDin - m[15][0].peepiDin;
   it('VAL-09 · PEEPi dinámica dentro de ±2 DE en las cuatro condiciones, y baja del 5 al 40 % con soporte 5', () => {
     for (const ps of [5, 15] as const) {
@@ -368,6 +370,7 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
       const s = c[15][1].peepiDin - c[15][0].peepiDin;
       informe('VAL-09 Pmus × 1,25', { subida: s, retrasoPs15: c[15][0].retrasoPes, paco2: [...c[5], ...c[15]].map((x) => x.paco2) });
       expect(s).toBeLessThan(-0.35);
+      expect(s).toBeGreaterThan(-1.5);
       expect(dentroVal0809(c)).toBe(true);
     },
   );
