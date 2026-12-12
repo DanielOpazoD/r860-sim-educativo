@@ -17,6 +17,7 @@
   --mon-texto: #ffffff; /* rótulos y cifras */
   --mon-texto-suave: #e6ecf2; /* texto secundario claro */
   --mon-unidad: #d6dee8; /* unidades y líneas pequeñas */
+  --mon-atenuado: #b4c0ce; /* cifra desactualizada: menos contraste que la vigente, aún ≥ 4,5:1 (CTR-02) */
   --mon-rotulo: #c9d0da; /* rótulos de las teclas de ajuste y mensajes */
   --mon-gris: #c9d3de; /* texto gris de las vistas */
   --mon-grafito-alto: #353b47; /* teclas: parte alta del degradado */
@@ -754,6 +755,11 @@ a {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.numeric.desactualizada .numeric-value {
+  /* Valor que ya no describe lo que pasa (sin respiraciones recientes o del modo anterior): atenuado, como «Antiguo» en la
+     tabla de mediciones. Sigue legible; sólo deja de competir con las cifras vigentes. */
+  color: var(--mon-atenuado);
 }
 .numeric .numeric-value .sin-dato {
   font-size: inherit;

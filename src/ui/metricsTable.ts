@@ -173,8 +173,13 @@ export interface MetricStatus {
   source: string;
   detail: string;
 }
-export function metricStatus(frame: EngineFrame | null, spec: MetricSpec): MetricStatus {
-  const detail = metricQuality(frame, spec);
+/**
+ * Estado compacto de una medición. `delModoAnterior`: el valor sale de respiraciones del modo anterior y ninguna del modo
+ * vigente lo ha renovado todavía (lo decide `seguirCambioDeModo`); se lee como «Antiguo» aunque el motor aún lo dé por
+ * válido, que tarda tres ciclos en hacerlo.
+ */
+export function metricStatus(frame: EngineFrame | null, spec: MetricSpec, delModoAnterior = false): MetricStatus {
+  const detail = metricQuality(frame, spec) + (delModoAnterior ? ' · valor del modo anterior' : '');
   const status = (tone: MetricStatus['tone'], label: string, source = ''): MetricStatus => ({
     tone,
     label,
@@ -203,8 +208,34 @@ export function metricStatus(frame: EngineFrame | null, spec: MetricSpec): Metri
     invalid: { tone: 'warn', label: 'No válido' },
     unavailable: { tone: 'off', label: 'No disponible' },
   };
-  const result = byQuality[sample.quality];
+  const result = delModoAnterior && sample.quality === 'valid' ? byQuality.stale : byQuality[sample.quality];
   return status(result.tone, result.label, SOURCE_SHORT[sample.source] ?? '');
+}
+/**
+ * Sigue los cambios de modo del cuadro para decir qué cifras son todavía del modo anterior. Al confirmar CPAP/PS con un
+ * paciente pasivo no llega ninguna respiración nueva: FR, VMesp y VTesp seguían mostrando los valores de A/C, a plena
+ * luz, hasta que el motor los marcaba antiguos (tres ciclos después de la última respiración, unos 14 s). Una medición
+ * de respiración (con `breathId`) es del modo anterior mientras el número de respiraciones no pase del que había cuando
+ * el modo cambió. Un cuadro con menos respiraciones (escenario nuevo, reinicio) olvida el cambio.
+ */
+export function seguirCambioDeModo(): {
+  actualizar(frame: EngineFrame): void;
+  delModoAnterior(frame: EngineFrame, spec: MetricSpec): boolean;
+} {
+  let modo: string | null = null;
+  let respiracionesAlCambiar: number | null = null;
+  return {
+    actualizar(frame) {
+      if (modo !== null && frame.settings.mode !== modo) respiracionesAlCambiar = frame.breathCount;
+      modo = frame.settings.mode;
+      if (respiracionesAlCambiar !== null && frame.breathCount !== respiracionesAlCambiar) respiracionesAlCambiar = null;
+    },
+    delModoAnterior(frame, spec) {
+      if (respiracionesAlCambiar === null || spec.source !== 'metric') return false;
+      const s = metricSample(frame, spec.key);
+      return !!s && s.value !== null && s.breathId !== null;
+    },
+  };
 }
 /**
  * Límite que está violando una medición en alarma, en sus unidades de pantalla, o null. El equipo lo muestra junto al

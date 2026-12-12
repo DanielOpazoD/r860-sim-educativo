@@ -64,6 +64,9 @@
   color: var(--mon-texto);
   letter-spacing: 0.5px;
 }
+.big-numeric.desactualizada b {
+  color: var(--mon-atenuado);
+}
 .big-numeric em {
   font-style: normal;
   font-size: var(--mon-fs-xs);

@@ -26,6 +26,7 @@ import {
   veredictoEstimacion,
   decimalesMostrados,
   limiteEnAlarma,
+  seguirCambioDeModo,
 } from './metricsTable';
 
 const EVENT_KIND: Record<string, string> = {
@@ -84,6 +85,10 @@ export function createMetricsView(ctx: AppContext): MetricsView {
   // La referencia se fija al abrir la pregunta: si la simulación sigue corriendo, el valor no se mueve mientras
   // el alumno piensa su respuesta (auditoría).
   let examPending: { key: string; actual: number } | null = null;
+  const cambioDeModo = seguirCambioDeModo();
+  /** La cifra ya no describe lo que pasa: el motor la da por antigua, o es del modo anterior. Se atenúa. */
+  const desactualizada = (fr: EngineFrame, spec: MetricSpec): boolean =>
+    metricSample(fr, spec.key)?.quality === 'stale' || cambioDeModo.delModoAnterior(fr, spec);
   const value = (spec: MetricSpec): number | null => metricValue(ctx.frame, spec);
   const quality = (spec: MetricSpec): string => metricQuality(ctx.frame, spec);
   /** El dato existe pero en examen todavía no se estimó: la casilla enseña «?» en su lugar. */
@@ -221,6 +226,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
     },
     updateMetrics() {
       const fr = ctx.frame as EngineFrame;
+      cambioDeModo.actualizar(fr);
       // Fuga de la última respiración en enteros, como la muestra el equipo («Leak % 5»).
       const fuga = fr.metrics.leakPct;
       put(
@@ -262,8 +268,10 @@ export function createMetricsView(ctx: AppContext): MetricsView {
             motivoCorto = 'Mecánica no válida';
             setAttributeIfChanged(el, 'aria-label', `${m.label}: presión observada · ${razon}`);
             el.dataset.motivo = `presión observada · ${razon}`;
-          } else setAttributeIfChanged(el, 'aria-label', `${m.label}. Información y medición`);
+          } else if (desactualizada(fr, m)) setAttributeIfChanged(el, 'aria-label', `${m.label}: valor antiguo. Información y medición`);
+          else setAttributeIfChanged(el, 'aria-label', `${m.label}. Información y medición`);
         }
+        el.classList.toggle('desactualizada', !sinDato && desactualizada(fr, m));
         el.classList.toggle('exam-masked', !sinDato && oculto(m.key));
         el.classList.toggle('alarm-value', metricInAlarm(fr, m.key));
         el.classList.toggle('alarm-high', metricInHighAlarm(fr, m.key));
@@ -293,6 +301,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
       for (const e of $$('#big-metrics [data-metric]')) {
         const spec = METRICS.find((m) => m.key === e.dataset.metric) as MetricSpec;
         put(e.querySelector('b'), oculto(spec.key) && value(spec) !== null ? '?' : f(value(spec), decimalesMostrados(spec, value(spec))));
+        e.classList.toggle('desactualizada', value(spec) !== null && desactualizada(fr, spec));
       }
       if (ctx.view === 'data') {
         // Las filas se crean una vez; cada cuadro sólo reescribe el valor y el estado que cambiaron. Reconstruirlas en
@@ -301,7 +310,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
         for (const [key, fila] of filasTabla) {
           const m = ALL_METRICS.find((candidate) => candidate.key === key) as MetricSpec;
           const est = examEstimates.get(m.key);
-          const status = metricStatus(ctx.frame, m);
+          const status = metricStatus(ctx.frame, m, cambioDeModo.delModoAnterior(fr, m));
           const valor = oculto(m.key) && value(m) !== null ? '?' : f(value(m), decimalesMostrados(m, value(m)));
           if (fila.valor.dataset.texto !== valor) {
             fila.valor.dataset.texto = valor;
