@@ -1031,14 +1031,12 @@
     margin: 0 0 0 -8px;
     padding: 4px 8px;
   }
-  .top-actions #panel-button > span {
-    display: inline;
-  }
   /* «Paciente y casos» en dos líneas: en una no cabe junto al nombre del escenario y la cabecera crecía una fila. */
   .top-actions #panel-button {
     padding-inline: 8px;
   }
   .top-actions #panel-button > span {
+    display: inline;
     width: min-content;
     white-space: normal;
     text-align: center;
