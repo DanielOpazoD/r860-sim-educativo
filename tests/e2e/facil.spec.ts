@@ -64,3 +64,23 @@ test.describe('FDU-02 · el rótulo del modo cabe en su tecla', () => {
     await cabe(page, 'Respaldo A/C PC');
   });
 });
+
+test.describe('FDU-03 · Pplat dice cómo obtenerla', () => {
+  test('al abrir, la casilla Pplat lleva «Bloqueo insp» y Cstat y ΔP no; tras un bloqueo, su valor y «hace N s»', async ({ page }) => {
+    await open(page, { speed: 4, instructor: 0 });
+    const casilla = (k: string) => page.locator(`#numeric-grid [data-metric="${k}"]`);
+    await expect(casilla('pplat')).toContainText('Bloqueo insp');
+    await expect(casilla('pplat').locator('.numeric-value')).toHaveText('—');
+    for (const k of ['cstat', 'driving']) {
+      await expect(casilla(k).locator('.numeric-value')).toHaveText('—');
+      await expect(casilla(k)).not.toContainText('Bloqueo insp');
+    }
+    await page.click('[data-action="inspiratory"]');
+    await page.click('#hold-run');
+    await expect(page.locator('#hold-value')).toHaveText('15', { timeout: 20_000 });
+    await page.click('[data-action="closeHold"]');
+    await expect(casilla('pplat').locator('.numeric-value')).toHaveText('15');
+    await expect(casilla('pplat').locator('.numeric-age')).toHaveText(/^hace \d+ s$/);
+    await expect(casilla('pplat')).not.toContainText('Bloqueo insp');
+  });
+});

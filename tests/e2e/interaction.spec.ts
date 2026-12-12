@@ -230,8 +230,8 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await open(page, { speed: 4, instructor: 0 });
     const pplat = page.locator('#numeric-grid [data-metric="pplat"]');
     await expect(pplat.locator('.numeric-value')).toHaveText('—');
-    // Sin pista dentro de la casilla: el guion basta; el motivo queda en su nombre accesible.
-    await expect(pplat.locator('.numeric-age')).toBeEmpty();
+    // Bajo el guion, el rótulo literal de la tecla que da el valor (FDU-03); el motivo completo, en su nombre accesible.
+    await expect(pplat.locator('.numeric-age')).toHaveText('Bloqueo insp');
     await expect(pplat).toHaveAttribute('aria-label', 'Pplat: requiere un bloqueo inspiratorio. Información y medición');
     await page.click('[data-action="inspiratory"]');
     await expect(page.locator('#hold-panel')).toBeVisible();

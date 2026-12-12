@@ -246,7 +246,9 @@ export function createMetricsView(ctx: AppContext): MetricsView {
         if (sinDato && fr.ventilation !== 'standby') {
           if (m.source === 'hold' && !h) {
             motivoCompleto = 'requiere un bloqueo inspiratorio';
-            // Una sola pista para las tres casillas que dependen del bloqueo: va en la primera (Pplat).
+            // Una sola pista para las tres casillas que dependen del bloqueo: va en la primera (Pplat), con el rótulo
+            // literal de la tecla que la da. Cstat y ΔP siguen con su «—».
+            if (m.key === 'pplat') motivoCorto = 'Bloqueo insp';
           } else if (m.source === 'hold' && h && h.quality !== 'valid') {
             motivoCompleto = razon || 'bloqueo no válido';
             motivoCorto = 'Bloqueo no válido';
