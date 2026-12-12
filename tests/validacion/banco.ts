@@ -24,7 +24,7 @@ export interface Condiciones {
    * Forma del pulso de Pmus que el generador del motor no tiene (normalizada: pico 1), en función del tiempo desde el
    * inicio del esfuerzo y de sus parámetros. Con ella `simular` sustituye, en la instancia y sólo en esta simulación,
    * `pmusAt` por amplitud × forma con el período y la fase de `effort`; el motor no cambia. La usan el banco de
-   * Tassaux (VAL-01…03, `esfuerzoBancoTassaux`) y BM-CO.
+   * Tassaux (VAL-02 y VAL-03, `esfuerzoBancoTassaux`), el de Garnier (VAL-01, `sinusoideAsl`), BM-CO y BM-RD.
    */
   formaEsfuerzo?: (tau: number, e: EffortParams) => number;
 }
@@ -46,6 +46,67 @@ export function esfuerzoBancoTassaux(tau: number, e: EffortParams): number {
   if (tau < ti) return 1;
   const v = Math.exp(-(tau - ti) / Math.max(1e-3, e.relaxTauS ?? DEFAULT_RELAX_TAU_S));
   return v < 1e-3 ? 0 : v;
+}
+
+/** Forma de la subida del esfuerzo «sinusoidal» del ASL 5000, no publicada (U-59). */
+export type FormaSubida = 'coseno' | 'seno' | 'rampa';
+
+/**
+ * Esfuerzo «sinusoidal» del ASL 5000 (Garnier 2015, C24; Marjanovic 2017, C33; E-143): subida, meseta y relajación de
+ * duración fija (s), pico 1. Las duraciones están publicadas como fracción del ciclo (D); la forma de cada tramo, no
+ * (U-59): 'coseno', (1 − cos)/2, con pendiente nula al empezar, y la relajación su simétrica; 'seno', un cuarto de seno
+ * con la pendiente máxima al empezar (la subida de `esfuerzoBancoTassaux` y la del medio seno de BM-CO) y un cuarto de
+ * coseno al bajar; 'rampa', lineal en los dos tramos. La P0.1 de un esfuerzo con subida de 0,5 s es el 10 % de la
+ * amplitud con 'coseno', el 20 % con 'rampa' y el 31 % con 'seno'.
+ */
+export const sinusoideAsl =
+  (subida: number, meseta: number, relajacion: number, forma: FormaSubida = 'coseno') =>
+  (tau: number): number => {
+    if (tau < 0) return 0;
+    if (tau < subida) {
+      const x = tau / subida;
+      return forma === 'coseno' ? (1 - Math.cos(Math.PI * x)) / 2 : forma === 'seno' ? Math.sin((Math.PI * x) / 2) : x;
+    }
+    if (tau < subida + meseta) return 1;
+    const u = (tau - subida - meseta) / relajacion;
+    if (u >= 1) return 0;
+    return forma === 'coseno' ? (1 + Math.cos(Math.PI * u)) / 2 : forma === 'seno' ? Math.cos((Math.PI * u) / 2) : 1 - u;
+  };
+
+/** Pulmón de banco lineal, sin tubo ni tejido viscoelástico (ASL 5000, pulmón de dos compartimentos). */
+export const pulmonBanco = (cMl: number, r: number): PatientParams => ({ crs: cMl / 1000, rInsp: r, rExp: r, r2: 0, p0: 0 });
+
+/**
+ * Banco del disparo de Garnier 2015 (C24, suplemento; VAL-01, E-143), D: ASL 5000, esfuerzo sinusoidal a 12/min con
+ * subida del 10 % del ciclo (0,5 s), meseta del 5 % (0,25 s) y relajación del 5 % (0,25 s); esfuerzos de 10 y 20 cmH₂O;
+ * PEEP 5; disparo en la máxima sensibilidad sin autodisparo (aquí 1 L/min, el mínimo del equipo: el motor con sensores
+ * ideales no se autodispara); presurización en la más rápida sin sobreimpulso (rampa 0); ciclado al 25 %. P: la forma
+ * de la subida (`forma`, U-59), el pulmón «normal» (sin cifras en el artículo) y si la «presión inspiratoria de 12» es
+ * el soporte sobre la PEEP o la presión absoluta (soporte 12 o 7).
+ */
+export function bancoGarnier(
+  patient: PatientParams,
+  amplitude: number,
+  psupport: number,
+  o: { forma?: FormaSubida; flowTriggerLpm?: number } = {},
+): Condiciones {
+  const forma = sinusoideAsl(0.5, 0.25, 0.25, o.forma);
+  return {
+    patient,
+    // `shape` y `tiS` sólo describen el esfuerzo (tiempo inspiratorio del simulador, 1 s); la Pmus la da `formaEsfuerzo`.
+    effort: { enabled: true, amplitude, ratePerMin: 12, tiS: 1, phaseS: 0.5, shape: 'riseRelax' },
+    settings: {
+      mode: 'CPAP_PS',
+      psupport,
+      peep: 5,
+      flowTrigger: (o.flowTriggerLpm ?? 1) / 60,
+      riseMs: 0,
+      expTriggerPct: 0.25,
+      minRate: 'off',
+      pmax: 45,
+    },
+    formaEsfuerzo: (tau) => forma(tau),
+  };
 }
 
 /** Paciente, esfuerzo y programación de un escenario del catálogo (copias: la prueba puede cambiarlas). */
@@ -353,4 +414,133 @@ export function asincronia(c: Condiciones, s = 60): Asincronia {
     tiMecanico: media(dentro.map((x) => x.tInspS)),
     vtL: media(dentro.map((x) => x.vtInsp)),
   };
+}
+
+// --- retardo del disparo por tramos (BM-RD, VAL-01 y VAL-15) ---------------------------------------------------------
+
+/** Lo medido en una respiración disparada, en ms desde el inicio del esfuerzo (salvo donde se dice). */
+interface RespiracionDisparada {
+  /** Cruce del umbral de flujo (primera muestra espiratoria con flujo ≥ umbral). */
+  umbral: number;
+  /** Apertura de la válvula: inicio de la respiración en el reloj del ventilador. */
+  inicio: number;
+  /** Mínimo de la Pva antes de la presurización. */
+  minimo: number;
+  /** Última muestra con la Pva bajo PEEP − 0,05 (la definición de VAL-01, Garnier y Thille). */
+  vuelta: number;
+  /** Comienzo de la caída de la Pva: primera muestra 0,05 bajo la Pva al inicio del esfuerzo (Marjanovic). */
+  caida: number;
+  /** Última muestra 0,05 bajo la Pva al inicio del esfuerzo (fin del DI de Marjanovic). */
+  vueltaRel: number;
+  /** Caída máxima de la Pva respecto a la del inicio del esfuerzo (cmH₂O, positiva): la ΔP de Marjanovic. */
+  dp: number;
+}
+
+export interface Medida {
+  /** Retardo inspiratorio de VAL-01 / Garnier / Thille: inicio del esfuerzo → vuelta de la Pva a la PEEP (ms). */
+  id: number;
+  /** Retardo de disparo: inicio del esfuerzo → apertura de la válvula (ms). */
+  dt: number;
+  detec: number;
+  respuesta: number;
+  subida: number;
+  /** Instante del mínimo de la Pva (ms). */
+  minimo: number;
+  /** DT y DI de Marjanovic, desde el comienzo de la caída de la Pva (ms). */
+  dtM: number;
+  diM: number;
+  /** Comienzo de la caída de la Pva tras el inicio del esfuerzo (ms). */
+  caida: number;
+  dp: number;
+  sinDisparo: number;
+  n: number;
+}
+
+/**
+ * Retardos del disparo de una condición (BM-RD, VAL-01 y VAL-15; E-143): media de las respiraciones disparadas en 30 s,
+ * tras 20 s de estabilización. Mide en la traza, con las definiciones de cada fuente: la de Garnier y Thille (desde el
+ * inicio del esfuerzo, la misma que `disparoYPresurizacion`) y la de Marjanovic (desde el comienzo de la caída de la Pva).
+ */
+export function retardosDisparo(c: Condiciones, ventanaS = 0.6): Medida {
+  const peep = c.settings.peep as number;
+  const umbral = c.settings.flowTrigger ?? 2 / 60;
+  const sim = simular(c);
+  sim.run(20_000);
+  const tr = registrar(sim, 30_000);
+  sim.run(5000); // que cierren (y queden en `breaths`) las respiraciones que empezaron dentro del tramo
+  const dt = sim.clock.dtMs / 1000;
+  const resp = sim.breaths.filter((b) => b.type === 'spontaneous');
+  const out: RespiracionDisparada[] = [];
+  let sinDisparo = 0;
+  for (const t0 of iniciosNeurales(c.effort!, tr.t[0]! + dt, tr.t.at(-1)! - ventanaS)) {
+    const b = resp.find((x) => x.startSimTimeMs / 1000 >= t0 && x.startSimTimeMs / 1000 < t0 + ventanaS);
+    if (!b) {
+      sinDisparo++;
+      continue;
+    }
+    const i0 = indice(tr, t0),
+      i1 = indice(tr, t0 + ventanaS);
+    const p0 = tr.paw[i0 - 1]!;
+    let iu = -1,
+      iMin = i0,
+      vuelta = 0,
+      caida = Number.NaN,
+      vueltaRel = 0;
+    for (let i = i0; i < i1; i++) {
+      const tau = tr.t[i]! - t0;
+      if (iu < 0 && tr.fase[i] === 'exp' && tr.q[i]! >= umbral) iu = i;
+      if (tr.paw[i]! < tr.paw[iMin]!) iMin = i;
+      if (tr.paw[i]! < peep - 0.05) vuelta = tau;
+      if (tr.paw[i]! < p0 - 0.05) {
+        if (Number.isNaN(caida)) caida = tau;
+        vueltaRel = tau;
+      }
+    }
+    out.push({
+      umbral: iu < 0 ? Number.NaN : (tr.t[iu]! - t0) * 1000,
+      inicio: (b.startSimTimeMs / 1000 - t0) * 1000,
+      minimo: (tr.t[iMin]! - t0) * 1000,
+      vuelta: vuelta * 1000,
+      caida: caida * 1000,
+      vueltaRel: vueltaRel * 1000,
+      dp: p0 - tr.paw[iMin]!,
+    });
+  }
+  const m = (f: (r: RespiracionDisparada) => number): number => media(out.map(f));
+  return {
+    id: m((r) => r.vuelta),
+    dt: m((r) => r.inicio),
+    detec: m((r) => r.umbral),
+    respuesta: m((r) => r.inicio - r.umbral),
+    subida: m((r) => r.vuelta - r.inicio),
+    minimo: m((r) => r.minimo),
+    dtM: m((r) => r.inicio - r.caida),
+    diM: m((r) => r.vueltaRel - r.caida),
+    caida: m((r) => r.caida),
+    dp: m((r) => r.dp),
+    sinDisparo,
+    n: out.length,
+  };
+}
+
+/** Media de cada campo de varias medidas (las cuentas se suman). */
+export function promedioRetardos(ms: Medida[]): Medida {
+  const r = {} as Record<keyof Medida, number>;
+  for (const k of Object.keys(ms[0]!) as (keyof Medida)[])
+    r[k] = k === 'sinDisparo' || k === 'n' ? ms.reduce((s, x) => s + x[k], 0) : media(ms.map((x) => x[k]));
+  return r;
+}
+
+/**
+ * Banco del disparo de Marjanovic 2017 (C33, el único con el R860; BM-RD y VAL-15, E-143): PS 10, PEEP 10, disparo 2 L/min, P0.1 = 2 cmH₂O, sinusoidal 10/10/10 % del ciclo.
+ * La frecuencia no está publicada (P: 12/min, la de su volumen control; 0,5 s por tramo); la amplitud sale de la P0.1.
+ */
+export function bancoMarjanovic(patient: PatientParams, subida: FormaSubida = 'coseno'): Medida {
+  const forma = sinusoideAsl(0.5, 0.5, 0.5, subida);
+  return retardosDisparo({
+    patient,
+    effort: { enabled: true, amplitude: 2 / forma(0.1), ratePerMin: 12, tiS: 1, phaseS: 0.5, shape: 'riseRelax' },
+    settings: { mode: 'CPAP_PS', psupport: 10, peep: 10, flowTrigger: 2 / 60, riseMs: 0, expTriggerPct: 0.25, minRate: 'off', pmax: 45 },
+    formaEsfuerzo: (tau) => forma(tau),
+  });
 }

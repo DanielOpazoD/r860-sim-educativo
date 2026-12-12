@@ -1,10 +1,10 @@
 # Validación externa del motor frente a estudios publicados
 
-Registro: E-141 en `src/profiles/adulto-referencia/evidence.json` (fuentes C24–C31) y E-142 (el esfuerzo del banco de
-Tassaux; fuente C32). Pruebas: `tests/validacion/`
-(`disparoCiclado.test.ts`, VAL-01…09; `mecanica.test.ts`, VAL-10…14; instrumentos en `banco.ts`); bancos previos en
-`tests/bench/` (BM-RF, BM-CO). Cifras del modelo
-medidas el 11-12-2026 sobre el motor 0.9.5, sin cambiar la física.
+Registro: E-141 en `src/profiles/adulto-referencia/evidence.json` (fuentes C24–C31), E-142 (el esfuerzo del banco de
+Tassaux; fuente C32) y E-143 (el banco de Garnier para VAL-01 y el de Marjanovic para VAL-15; fuente C33). Pruebas:
+`tests/validacion/` (`disparoCiclado.test.ts`, VAL-01…09 y VAL-15; `mecanica.test.ts`, VAL-10…14; instrumentos en
+`banco.ts`); bancos previos en `tests/bench/` (BM-RF, BM-CO, BM-RD). Cifras del modelo medidas el 11-12-2026 sobre el
+motor 0.9.5, sin cambiar la física.
 
 ## 1. Alcance
 
@@ -24,6 +24,16 @@ modelo consigo mismo. Tres comparaciones no son del todo independientes y lo dic
 a medir, frente a otro banco, magnitudes con que se calibró el lazo de presión (Thille 2009), y VAL-04…07 usan el
 paciente de CC-08, diseñado con Tassaux 2005 como referencia.
 
+**El R860 no está en ninguno de los bancos comparados.** Su predecesor de GE, el Engström, está en el de Thille 2009
+(calibración) y en el de Garnier 2015 (VAL-01): su cifra se compara además del rango de los trece. El único banco leído
+que mide el R860 es Marjanovic 2017 (C33): entra como VAL-15 y queda fuera (§3, §6; U-60).
+
+**Qué cifra sale de dónde.** Salvo donde se dice, las cifras publicadas están en el resumen de PubMed. VAL-01 y VAL-15
+usan además el texto completo y el suplemento de Garnier (ΔT 63–98, PD 7–78, el Engström 91 ms, la «presión inspiratoria
+de 12», los esfuerzos de 10 y 20, las fracciones de la sinusoide) y de Marjanovic (PS 10, PEEP 10, 2 L/min, P0.1 2),
+leídos una vez el 11-12-2026 y no releídos en la revisión: no hay copia en el repositorio. Las cifras del R860 están
+leídas a ojo en la figura 3 de Marjanovic (± 5 ms).
+
 ## 2. Política de tolerancia y marcas
 
 - **Estudios con media ± DE**: z = (modelo − media)/DE. *Dentro* si |z| ≤ 1; *en el borde* si 1 < |z| ≤ 2; *fuera*
@@ -38,6 +48,11 @@ paciente de CC-08, diseñado con Tassaux 2005 como referencia.
   física lo corrige, el `it.fails` se pone en verde-inesperado y la guarda en rojo: las dos obligan a revisar. Cada
   `it.fails` lleva además una prueba de validez del banco («el banco mide…»), para que un fallo de medición no pase por
   el fallo esperado.
+- **Indeterminado**: si el veredicto de una parte lo decide una condición no publicada (el ID de VAL-01: la forma del
+  esfuerzo, U-59), esa parte no tiene `it` de dentro ni `it.fails`: sólo una guarda por cada candidata, y no cuenta como
+  dentro. Puede convivir con otras partes de la misma comparación en un `it` o en un `it.fails`. La comparación se
+  cuenta como siempre: fuera si alguna parte está fuera; dentro si todas están dentro; indeterminada si ninguna está fuera
+  y alguna es indeterminada.
 - **Columna «cifra»**: *O* = la cifra se lee tal cual en el resumen de PubMed y se compara con la misma magnitud, medida
   igual; *P* = hay un paso de interpretación (definición distinta o no escrita, condición no publicada elegida, verdad
   del modelo en lugar de la estimación clínica). Aquí O no es la O de `evidence.json` (observado en las fotografías
@@ -47,7 +62,7 @@ paciente de CC-08, diseñado con Tassaux 2005 como referencia.
 
 | VAL | Qué se mide | Condiciones en el modelo | Fuente | Publicado | Modelo | Error | Veredicto | Cifra | Comentario |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| VAL-01 | Retardo inspiratorio en PSV (inicio del esfuerzo → Pva de vuelta a PEEP) | Banco de Tassaux: SC-01 (C 50, R 10), PS 10–25 × Pmus 5–25 a 15/min, esfuerzo de 1 s (subida en medio seno hasta el pico a 0,5 s, meseta hasta 1 s y relajación exponencial de 0,15 s después: `esfuerzoBancoTassaux`, E-142), PEEP 5, rampa 0, disparo por omisión; media de 20 condiciones | C24 Garnier 2015 (PMID 25735713) | 75–149 ms (13 ventiladores de UCI) | 64,4 ms (56–84) | −10,6 ms bajo el más rápido (−14 %) | **fuera** (`it.fails`; guarda 50–75 ms) | P | Más rápido que cualquiera de los trece. Definición y condiciones de Tassaux, no las de Garnier (el resumen no las da). No independiente: el disparo y el lazo se calibraron con el retardo del banco de Thille 2009 (66 ms frente a < 70). |
+| VAL-01 | Retardo inspiratorio en PSV (ID = ΔT + PD: inicio del esfuerzo → Pva de vuelta a PEEP) | Banco de Garnier (suplemento, D): esfuerzos de 10 y 20 cmH₂O sinusoidales a 12/min, subida 0,5 s, meseta 0,25 s y relajación 0,25 s; PEEP 5; disparo en la máxima sensibilidad (1 L/min); rampa 0; ciclado 25 %. P: la forma de la subida, tres candidatas (U-59); pulmón normal C 70/R 5, C 50/R 10 y C 100/R 5; soporte 12 y 7 (`bancoGarnier`, E-143); media de 12 condiciones | C24 Garnier 2015 (PMID 25735713; rango del resumen; lo demás, del texto completo y del suplemento) | 75–149 ms (13 ventiladores de UCI; media 100 ± 20); ΔT 63–98, PD 7–78; Engström de GE 91 ms | subida (1 − cos)/2: 81,4 ms (ΔT 80,5, PD 1); rampa: 52,7 (49, 3,7); cuarto de seno: 56,3 (47,3, 9) | (1 − cos)/2: dentro, −9,6 ms frente al Engström; rampa y cuarto de seno: fuera | **fuera** por los componentes, con las tres formas (`it.fails`; guarda); el ID, **indeterminado** (U-59: guarda por forma) | P | El veredicto lo decide una forma no publicada; la (1 − cos)/2 se eligió con las cifras delante y BM-CO modeló el mismo esfuerzo del ASL como medio seno. Con ninguna forma caen a la vez el ΔT y la PD en los de los trece: con (1 − cos)/2 la PD (0 en 9 de 12 condiciones) queda bajo el equipo que presuriza más deprisa; el −9,6 ms cuadra la suma, no los componentes. Antes se medía en el banco de Tassaux: 64,4 ms (§6, BM-RD). Umbral 1,3 · 1,5 · 2 L/min: 86,7 · 90 · 97,7 ms. No independiente: el disparo y el lazo se calibraron con el Engström en el banco de Thille 2009 (< 70 ms), que el motor sigue cumpliendo en el ID (63,7) pero no en el ΔT (58,7 frente a < 50). |
 | VAL-02 | Presurización a 300 y 500 ms (% del ideal: ∫(Pva − PEEP)dt / (PS·t)) | Mismo banco | C25 Tassaux 2002 (PMID 12209273) | 35–75 % y 50–85 % (Galileo – Evita 4/Servo 300) | 66,1 % y 79,3 % | dentro del rango | dentro | P | La definición del «ideal» como área es la habitual; el resumen no la escribe. No independiente: es el PTP de 0,3 s con que se ajustó la ganancia del lazo frente a Thille 2009 (1,97 frente a 1,6), dividido por PS·0,3 s. |
 | VAL-03a | Ciclado precoz en el restrictivo | SC-21 (C 25, R 10), misma rejilla, ciclaje 25 %, 30 s por condición | C25 Tassaux 2002 | precoz con cada equipo | precoz en 20/20 (media −0,37 s) | — | dentro | O (cualitativo) | Con el medio seno anterior, −0,40 s y débil (ninguna perturbación lo cambiaba); ahora lo detecta R × 2. Depende de la subida, no publicada: con una rampa hasta 1 s sólo es precoz en 10/20 (BM-CO). |
 | VAL-03b | Ciclado tardío en el obstructivo | SC-16 (C 60, Rinsp 15, Rexp 25, EFL), misma rejilla | C25 Tassaux 2002 | tardío con cada equipo | media +0,09 s; tardío en 20/20 (el menor, +0,04 s) | — | dentro (guarda +0,04 a +0,15 s) | O (cualitativo) | Estaba fuera (−0,08 s, tardío en 3/20) con un esfuerzo en medio seno que ya volvía a 0 al acabar su segundo: la causa era el protocolo, no el motor (§6, BM-CO). El margen es corto y su tamaño depende de la relajación, no publicada. El signo depende de medir desde el inicio de la relajación (el Ti de 1 s del estudio): desde la Pmus al 50 o al 25 % sería precoz (§6). Débil (§4). |
@@ -65,11 +80,14 @@ paciente de CC-08, diseñado con Tassaux 2005 como referencia.
 | VAL-14a | Subida del primer al último quinto del volumen espirado, PEEP 0: τe(rs) y Rrs | CC-03 sin latido, VT 0,55 L, FR 10, I:E 1:3; método de los cinco tramos (τ por regresión V/V̇, Ceff por la presión elástica estática, Rrs = τ/Ceff − tubo − rama espiratoria) | C31 Kondili 2002 (PMID 12030718) | +52 ± 31 % y +46 ± 36 % | +89 % y +74 % | z +1,18 y +0,77 | en el borde / dentro | P | El resumen dice «hacia el final de la espiración», no «del primer tramo al último»; Kondili resta tubo y circuito sólo sin limitación al flujo, aquí siempre; la Ceff es la verdad del modelo. La subida es del último tramo (Rrs 9,7 → 16,8), por la cola viscoelástica. La parte de la Rrs es débil: sin tejido viscoelástico da −23 % (z −1,92) y pasa; lo delata la τe(rs) (−17 %, z −2,21). |
 | VAL-14b | Efecto de PEEP 15: Rrs del final y velocidad del vaciamiento | Igual con PEEP 15 | C31 | la PEEP baja la Rrs del final y vacía más deprisa | subida de la Rrs +74 → +20 %; τe(rs) menor en los cinco tramos | — | dentro | O (cualitativo) | La Rrs del último tramo casi no cambia (16,8 → 16,4): baja la subida porque suben los primeros. |
 | VAL-14c | Vaciamiento «relativamente constante» con PEEP | Igual | C31 | más uniforme con PEEP | subida de la τe(rs) +89 % → +179 % | sentido contrario | **fuera** (`it.fails`; guarda 125–235 %) | O (cualitativo) | |
+| VAL-15 | Retardo de disparo e inspiratorio del R860 desde el comienzo de la caída de la Pva (DT, DI) y caída de la Pva (ΔP) | Banco de Marjanovic (texto completo y suplemento, D): PS 10, PEEP 10, disparo 2 L/min, esfuerzo sinusoidal con P0.1 = 2 cmH₂O, pulmón normal C 70/R 5. P: 12/min, 0,5 s por tramo, subida (1 − cos)/2 o cuarto de seno (`bancoMarjanovic`, E-143) | C33 Marjanovic 2017 (PMID 28624991; figura 3, leída a ojo) | R860: DT ≈ 93, DI ≈ 148 ms, ΔP ≈ 1,9 cmH₂O (los seis equipos: DI ≈ 145–155, ΔP 1,2–2,4; ninguno con DT < 50) | DT 52 · 48, DI 56 · 52 ms; ΔP 0,99 · 0,84 | DI −92 a −96 ms; ΔP −0,9 a −1,1 | **fuera** con las dos formas (`it.fails`, ±20 ms y el rango de ΔP de los seis; guarda DI 45–65, ΔP 0,7–1,1, DT 45–55) | P | El único dato directo del R860. Los autores atribuyen que sus retardos sean mayores que los de bancos anteriores a otra mecánica y a BTPS; la mecánica está reproducida aquí. El DT del modelo queda en el suelo de 50 ms que no bajó ningún equipo, o bajo él. Hipótesis de la diferencia, U-60. No se corrige en el motor (§6). Restrictivo y obstructivo, sólo informados (DI 52 y 140–168 frente a ≈ 119 y ≈ 288). |
 
-Resumen: de 14 comparaciones, 10 quedan dentro o en el borde en todo lo que comparan (VAL-02, 03, 04, 05, 06, 07, 08,
-10, 11 y 12) y 4 tienen al menos una parte fuera (VAL-01, 09b, 13 y 14c). En la primera versión eran 8 y 6: VAL-10
-salía fuera porque la compliance del paciente no reproducía la meseta del estudio, y VAL-03b porque el esfuerzo del
-banco no reproducía el de Tassaux (§6).
+Resumen: de 15 comparaciones, 10 quedan dentro o en el borde en todo lo que comparan (VAL-02, 03, 04, 05, 06, 07, 08,
+10, 11 y 12) y 5 tienen al menos una parte fuera (VAL-01, 09b, 13, 14c y 15). En VAL-01 la parte fuera son los
+componentes (ΔT y PD a la vez, con cualquiera de las tres formas); el ID es indeterminado (U-59). En la
+primera versión eran 14 comparaciones, 8 dentro y 6 fuera: VAL-10 salía fuera porque la compliance del paciente no
+reproducía la meseta del estudio y VAL-03b porque el esfuerzo del banco no reproducía el de Tassaux; VAL-01 se medía en
+el banco de Tassaux y no en el de Garnier (§6).
 
 ## 4. Sensibilidad: cada comparación, al revés
 
@@ -77,20 +95,22 @@ banco no reproducía el de Tassaux (§6).
 (`perturbar` en `banco.ts`). Las dos últimas filas cambian el motor (`TRIGGER_DELAY_S` en `src/engine/trigger.ts`, 0,04
 s hoy) en una copia de trabajo que se deshizo después: no hay modo para eso, porque el banco no toca `src/`. Una
 comparación que no cambia de veredicto con la condición cambiada no la está midiendo. Cuenta como detectado una prueba
-que se pone roja: un `it` de dentro, una guarda o un `it.fails` que se pone en verde. Las filas de VAL-01…03 se
-volvieron a medir con el esfuerzo corregido del banco de Tassaux (E-142), también con `TRIGGER_DELAY_S`; las demás
-comparaciones no usan ese banco y no cambian.
+que se pone roja: un `it` de dentro, una guarda o un `it.fails` que se pone en verde. Las filas de VAL-02 y VAL-03 se
+volvieron a medir con el esfuerzo corregido del banco de Tassaux (E-142), y las de VAL-01 (tres formas) y VAL-15 con
+los bancos de Garnier y Marjanovic (E-143), también con `TRIGGER_DELAY_S`; las demás comparaciones no usan esos bancos
+y no cambian. En VAL-01 y VAL-15 las cifras van por forma: (1 − cos)/2 · rampa · cuarto de seno, o (1 − cos)/2 ·
+cuarto de seno.
 
 | Perturbación | Qué cambia | Detectan | Cifras |
 | --- | --- | --- | --- |
-| `R2` | resistencias del paciente × 2 | VAL-01, 03 (validez, restrictivo y obstructivo), 08, 09a y guarda, 13 (validez y guarda) | VAL-01 111 ms (entra en el rango); VAL-03 restrictivo precoz sólo en 6/20 y esfuerzos débiles sin disparo en el obstructivo; con PS 5 y 5 % casi ningún esfuerzo dispara (22,8 sin disparo/min); VAL-13 a 1,6 L/s la presión toca Pmáx. VAL-10 no: 1,80 y 4,75 siguen dentro |
-| `C05` | compliance del paciente ÷ 2 (sigmoide y segunda unidad incluidas) | VAL-03 obstructivo (media −0,005 s, tardío en 11/20), 04, 06, 07, 09b y guarda, 10 (condiciones y PEEPi), 14b, 14 (validez y guarda) | VAL-07 0,32 (z −2,55); VAL-09 con PS 15 baja (se arregla el sentido); VAL-10 meseta 38,7 y PEEPi z −2,36 |
+| `R2` | resistencias del paciente × 2 | VAL-01 (guardas de (1 − cos)/2, rampa y componentes), VAL-15 guarda, 03 (validez, restrictivo y obstructivo), 08, 09a y guarda, 13 (validez y guarda) | VAL-01 108,7 · 65,3 · 60 ms; VAL-15 DI 76 · 60 ms, ΔP 1,35 · 0,75 (sigue fuera); VAL-03 restrictivo precoz sólo en 6/20 y esfuerzos débiles sin disparo en el obstructivo; con PS 5 y 5 % casi ningún esfuerzo dispara (22,8 sin disparo/min); VAL-13 a 1,6 L/s la presión toca Pmáx. VAL-10 no: 1,80 y 4,75 siguen dentro |
+| `C05` | compliance del paciente ÷ 2 (sigmoide y segunda unidad incluidas) | VAL-01 y VAL-15 no (77,3 ms; DI 56 · 52); VAL-03 obstructivo (media −0,005 s, tardío en 11/20), 04, 06, 07, 09b y guarda, 10 (condiciones y PEEPi), 14b, 14 (validez y guarda) | VAL-07 0,32 (z −2,55); VAL-09 con PS 15 baja (se arregla el sentido); VAL-10 meseta 38,7 y PEEPi z −2,36 |
 | `VISC0` | sin tejido viscoelástico | VAL-08, 10, 12, 13 guarda, 14a, 14c guarda | VAL-10 0,31 (z −2,47); VAL-12 ΔRrs = 0 (sólo la mitad sana sale de ±2 DE); VAL-14a τe(rs) −17 % |
-| `PMUS2` | esfuerzo × 2 | VAL-01 y guarda, 09a, 09b y guarda | VAL-01 127 ms; VAL-03 obstructivo sigue tardío (+0,06 s, 20/20) |
-| `PMUS05` | esfuerzo ÷ 2 | VAL-01 y guarda, 03 (validez y obstructivo: los esfuerzos de 2,5 no disparan en el obstructivo), 06, 08, 09b y guarda | VAL-01 79,6 ms; VAL-06 1,93 (z −2,08) |
-| `RAMPA` | presurización en 300 ms | VAL-01 y guarda, 02, 08, 09b y guarda | VAL-02 31 % y 55 %; VAL-01 88 ms; VAL-03 obstructivo más tardío (+0,15 s) |
-| `TRIGGER_DELAY_S` 0 | sin retardo de disparo | VAL-01 guarda, 02 | VAL-01 22,6 ms (antes de las guardas seguía «fallo esperado»); VAL-02 81 % a 300 ms; VAL-03 obstructivo +0,09 s |
-| `TRIGGER_DELAY_S` 0,2 | retardo de disparo de 200 ms | VAL-01 guarda, 02, 08, 09b y guarda | VAL-01 232 ms; VAL-02 −7 % a 300 ms; VAL-03 obstructivo +0,13 s; VAL-08 PS 15 con 5 % z +3,75 |
+| `PMUS2` | esfuerzo × 2 | VAL-01 (las cuatro guardas), VAL-15 guarda, 09a, 09b y guarda | VAL-01 182 · 167 · 172 ms (con 40 cmH₂O la demanda supera el tope de la válvula); VAL-15 DI 576 · 52, ΔP 14,4 · 1,65; VAL-03 obstructivo sigue tardío (+0,06 s, 20/20) |
+| `PMUS05` | esfuerzo ÷ 2 | VAL-01 (guardas de (1 − cos)/2 y componentes), VAL-15 guarda, 03 (validez y obstructivo: los esfuerzos de 2,5 no disparan en el obstructivo), 06, 08, 09b y guarda | VAL-01 95,8 · 56,7 · 54,3 ms; VAL-15 ΔP 0,63 · 0,40; VAL-06 1,93 (z −2,08) |
+| `RAMPA` | presurización en 300 ms | VAL-01 (las cuatro guardas, y el `it.fails` de componentes pasa), VAL-15 guarda, 02, 08, 09b y guarda | VAL-02 31,5 % y 54,8 % (fuera); VAL-01 117 · 91 · 104 ms, y con (1 − cos)/2 ΔT 80,3 y PD 36,7, los dos en los de los trece; VAL-15 DI 108 · 84; VAL-03 obstructivo más tardío (+0,15 s) |
+| `TRIGGER_DELAY_S` 0 | sin retardo de disparo | VAL-01 (validez y las cuatro guardas), VAL-15 guarda, 02 | VAL-01 24,7 · 8 · 6,7 ms (en el banco de Tassaux, 22,6); VAL-15 DI 12 · 8; VAL-02 81 % a 300 ms; VAL-03 obstructivo +0,09 s |
+| `TRIGGER_DELAY_S` 0,2 | retardo de disparo de 200 ms | VAL-01 (las cuatro guardas), VAL-15 guarda, 02, 08, 09b y guarda | VAL-01 285 · 230 · 260 ms (en el banco de Tassaux, 232); VAL-15 DI 396 · 224, ΔP 9,4 · 3,7 (sigue fuera); VAL-02 −7 % a 300 ms; VAL-03 obstructivo +0,13 s; VAL-08 PS 15 con 5 % z +3,75 |
 
 **Comparaciones débiles** (su verde dice poco):
 
@@ -106,6 +126,21 @@ comparaciones no usan ese banco y no cambian.
 - **Media comparación débil**: la mitad SDRA de VAL-12 y la parte de la Rrs de VAL-14a no salen de ±2 DE sin tejido
   viscoelástico (z −1,62 y −1,92); las delatan la otra mitad y la τe(rs).
 - VAL-12 no cambia con R × 2, como debe: ΔRrs es del tejido, no de la vía aérea.
+- **El ID de VAL-01 es indeterminado**: su veredicto lo decide la forma de la subida del esfuerzo del ASL 5000 (U-59): 81,4 ms
+  con (1 − cos)/2 (dentro), 52,7 con una rampa y 56,3 con un cuarto de seno (fuera). Una guarda por forma. Depende
+  además del umbral de disparo, que Garnier no da («máxima sensibilidad sin autodisparo»; en Thille, 1,3 ± 0,8 L/min
+  con PEEP): con (1 − cos)/2, 81,4, 86,7, 90,0 y 97,7 ms con 1, 1,3, 1,5 y 2 L/min, todos en el rango. Ni VAL-01 ni
+  VAL-15 ven la compliance (C ÷ 2: 77,3 ms; DI 56 · 52), como cabe esperar de un retardo que fijan el esfuerzo, la
+  resistencia y el umbral.
+- **La PD de VAL-01 no se mete en rango sin romper la calibración** (*medido*; las cifras de la ganancia del lazo son
+  de la revisión, en una copia del motor). Con la presurización en 300 ms (`RAMPA`, que cambia `riseMs`, no la ganancia
+  del lazo) los componentes caen dentro (ΔT 80,3, PD 36,7), pero VAL-02 sale del rango (31,5 y 54,8 % frente a 35–75 y
+  50–85). Con la ganancia del lazo en 1,75 o 1,5 (hoy 4), la PD con (1 − cos)/2 sube a 6,7 u 8,7 ms y VAL-02 aguanta,
+  pero el banco de Thille sube a 80,8 ms (peor 124) u 84,5 (peor 132), fuera del Engström (< 70; peor < 100) con que se
+  calibró la ganancia. La PD depende de la forma (1 · 3,7 · 9 ms con coseno, rampa y cuarto de seno): con el coseno,
+  cuando se abre la válvula la Pmus apenas ha salido de cero y el flujo de base cubre la demanda (*inferido*). Que el
+  lazo presurice más deprisa que los trece equipos es una *hipótesis*: en las métricas de área está dentro de su rango
+  (VAL-02, 66,1 % a 300 ms; PTP de 0,3 s en el banco de Thille, 1,97 cmH₂O·s frente a 0,1–2,6).
 
 ## 5. Fuentes leídas y descartadas, y circularidad parcial
 
@@ -114,7 +149,7 @@ comparaciones no usan ese banco y no cambian.
 | Thille 2009 (C04), Thille 2008 | Calibraron el lazo de presión y el disparo (`docs/03` §3.1) y el caso CC-06: serían el modelo comparado consigo mismo. |
 | Pinède 2021 (C07) | Calibró la válvula espiratoria. |
 | Telias 2020, Armaganidis, Ranieri | Usados en el diseño del esfuerzo o la mecánica. |
-| Garnier 2015, «% de la curva ideal» 57–86 % | La definición de la métrica no está en el resumen. |
+| Garnier 2015, «% de la curva ideal» 57–86 % | La define el texto completo (área neta de la Pva sobre la de una presión cuadrada), pero su ventana y el objetivo de cada nivel de soporte no se pueden reproducir sin más; queda fuera. |
 | Eissa 1991, Lourens 2000, Alberti 1995, Murata 2010, Kondili 2004 (EPOC) | El resumen no da cifras comparables. |
 | Aerts 1999 | Cifras en grados de un índice gráfico, sin equivalente en el motor. |
 | Brunner 1995 | Perros y simulador mecánico. |
@@ -133,16 +168,16 @@ Entran, pero **no son del todo independientes**:
   se viera.
 - **VAL-12, mitad sana**: el tejido sano del motor salió de D'Angelo 1989, otra cohorte de anestesiados.
 
-Los textos completos de Garnier (BJA), Thille 2008 (Springer) y Lourens no se pudieron leer: todas las cifras salen de
-los resúmenes de PubMed (efetch, 11-12-2026).
+Los textos completos de Thille 2008 (Springer) y Lourens no se pudieron leer; el de Garnier (BJA) y su suplemento sí, el
+11-12-2026 (E-143), y de ahí salen las condiciones de VAL-01, el ΔT, la PD y la cifra del Engström; el de Marjanovic
+2017 y su suplemento también (VAL-15). Se leyeron una vez y no se releyeron en la revisión (§1). El de Thille 2009 no se
+releyó (PMC pidió CAPTCHA y HAL cerró el acceso automático): sus cifras son las de la nota de C04. El resto sale de los
+resúmenes de PubMed (efetch, 11-12-2026).
 
 ## 6. Lo que queda fuera y por qué (hipótesis), y lo corregido
 
 Hipótesis, no comprobadas salvo donde se dice:
 
-- **VAL-01, disparo más rápido que trece equipos reales** (*inferido*): el lazo de presión y el disparo se calibraron
-  con el mejor equipo de Thille 2009 (< 70 ms; media de los trece, 94). Un retardo de válvula o de filtrado de 15–40 ms
-  más lo pondría en el rango; con la mitad de esfuerzo (2,5–12,5 cmH₂O) o con rampa de 300 ms ya entra (§4).
 - **VAL-09b, la PEEPi sube con soporte 15** (*medido* en el modelo): con ciclaje al 5 % la mitad de los esfuerzos no
   dispara, la frecuencia de máquina cae y los que disparan llegan tras una espiración larga, con menos PEEPi. Los
   pacientes de Chiumello no tenían, de media, tantos esfuerzos perdidos (el resumen no lo dice).
@@ -154,6 +189,12 @@ Hipótesis, no comprobadas salvo donde se dice:
   que ve el alumno un 0–3 % y no mejora VAL-03b ni VAL-09b. Se probó en el motor y no se incorporó: sumaba un
   parámetro y la distinción «K1 frente a R a 0,5 L/s» sin fidelidad visible, y el pase de VAL-13 sin tubo habría sido
   circular (el K2 sale de la ventana que deja el propio mínimo).
+- **VAL-15, el R860 de Marjanovic tarda el triple y deja caer la Pva el doble** (U-60, *hipótesis*): los equipos
+  reales cierran casi del todo el circuito hasta el disparo (la Pva cae 1,2–2,4 cmH₂O con una P0.1 de 2, casi toda la
+  Pmus) y presurizan más despacio (DI − DT ≈ 55 ms); el regulador de PEEP del modelo deja pasar el flujo de base (U-43)
+  y su lazo presuriza en ≈ 4 ms. Los autores lo atribuyen a otra mecánica y a BTPS; la mecánica está reproducida aquí.
+  No se corrige en el motor: el retardo fijo mueve el DI y la caída a la vez (con 200 ms, DI 224–396 y caída 3,7–9,4:
+  sigue fuera) y romper el banco de Thille no es admisible (abajo).
 - **VAL-14c, la PEEP no uniforma el vaciamiento** (*medido*): la subida del final es la cola viscoelástica, que la PEEP
   no cambia, y la sigmoide hace caer la compliance efectiva de los primeros tramos con PEEP 15. Kondili la atribuye al
   cierre de vía aérea, que el motor no modela.
@@ -188,6 +229,57 @@ estudio, que coincide con el mínimo de la Pes de VAL-08) +0,092 s y 20/20; desd
 con la τ 0,45 ya es tardío (+0,012 s) y el pulmón normal (SC-01) queda en el límite (−0,005 s); la parte restrictiva
 depende de la subida (con una rampa hasta 1 s, precoz sólo en 10/20).
 
+**VAL-01, protocolo corregido: ID indeterminado y componentes fuera** (*medido* en el banco BM-RD,
+`tests/bench/retardoDisparo.test.ts`, E-143). La explicación anterior (*inferida*: un disparo más rápido que los trece
+equipos, porque el lazo se calibró con el mejor de Thille) no era la causa del 64,4 ms. Thille 2009 y Garnier 2015 no se
+contradicen: miden lo mismo (del inicio del esfuerzo a la vuelta de la Pva a la basal; Garnier lo escribe como ΔT + PD)
+y el mismo equipo de GE, el Engström, predecesor del R860, da < 70 ms en uno y 91 en otro. Lo que cambia es el banco. El
+texto completo y el suplemento de Garnier dan sus condiciones, y VAL-01 no las usaba: medía en el banco de Tassaux.
+BM-RD escribió las hipótesis antes de medir y descompuso el retardo (ms; PD = de la apertura de la válvula a la vuelta
+de la Pva):
+
+| Banco | ID | ΔT | PD | Detección + respuesta (40 ms) + PD | Referencia |
+| --- | --- | --- | --- | --- | --- |
+| Tassaux (VAL-01 anterior) | 64,4 | 62,4 | 2,0 | 22,4 + 40 + 2,0 | Garnier 75–149 |
+| Thille (SYN-05: 66, con la mayor de tres respiraciones) | 63,7 (peor 84) | 58,7 | 5,0 | 18,7 + 40 + 5,0 | Engström: DT < 50, ID < 70 (peor < 100) |
+| Garnier, subida (1 − cos)/2, disparo 1 · 2 L/min | 81,5 · 97,7 | 80,5 · 94,7 | 1 · 3 | 40,5 + 40 + 1 · 54,7 + 40 + 3 | 13 equipos: ID 75–149, ΔT 63–98, PD 7–78; Engström 91 |
+| Garnier, rampa, 1 · 2 L/min | 52,7 · 60,7 | 49 · 55,3 | 3,7 · 5,3 | 9 + 40 + 3,7 · 15,3 + 40 + 5,3 | ídem |
+| Garnier, cuarto de seno, 1 · 2 L/min | 56,3 · 60 | 47,3 · 50,7 | 9 · 9,3 | 7,3 + 40 + 9 · 10,7 + 40 + 9,3 | ídem |
+| Marjanovic (R860), normal, (1 − cos)/2 · cuarto de seno | DI desde la caída de la Pva 56 · 52; ΔP 0,99 · 0,84 cmH₂O | DT 52 · 48 | 4 · 4 | 40 + 40 + 4 · 16 + 40 + 4 | R860: DT ≈ 93, DI ≈ 148, ΔP ≈ 1,9 (VAL-15) |
+
+- (a) *Definiciones*: descartada. El instrumento de VAL-01 da en el banco de Garnier lo mismo que el suyo.
+- (b) *Condiciones*: parcial, y no basta para dar VAL-01 por dentro. La diferencia con el banco de Tassaux es la
+  **detección**: su esfuerzo sube en cuarto de seno, con la pendiente máxima al empezar (P0.1 del 31 % de la amplitud), y
+  cruza el umbral en 22 ms. La respuesta (40 ms) es la misma y el lazo apenas suma. En las condiciones de Garnier el ID
+  cae en el rango sólo con la subida (1 − cos)/2 (P0.1 del 10 %); con una rampa (20 %) o un cuarto de seno, fuera. El
+  criterio fijado antes de medir pedía todas las elecciones P. La forma no está publicada (U-59), la (1 − cos)/2 se
+  eligió con las cifras delante, la fuente del modelo del ASL 5000 sólo dice «semionda sinusoidal» (más cerca de un seno)
+  y BM-CO modeló el mismo esfuerzo del ASL (C32) como sin(πτ/Ti): no hay razón publicada para preferirla. El argumento
+  del ΔT a favor de la pendiente nula (80,5 ms, en los 63–98 de los trece) mira un solo componente: con ella la PD (1 ms;
+  0 en 9 de 12 condiciones y una muestra de 4 ms en las otras 3) queda bajo los trece (7–78). **Ninguna de las tres formas reproduce ΔT y PD a la vez**, y el
+  −9,6 ms frente al Engström cuadra la suma, no los componentes. La PD depende de la forma (1 · 3,7 · 9 ms): con el coseno, cuando se
+  abre la válvula la Pmus apenas ha salido de cero y el flujo de base cubre la demanda (*inferido*). Que además el lazo
+  presurice más deprisa que los equipos es una *hipótesis*: en las métricas de área (VAL-02, 66,1 %; PTP de Thille,
+  1,97 en 0,1–2,6) está dentro de su rango. Nada de lo probado mete la PD en rango sin romper la calibración (§4,
+  *medido*; las cifras de la ganancia, de la revisión): con la presurización en 300 ms VAL-02 cae a 31,5 y 54,8 %; con la
+  ganancia del lazo en 1,75 o 1,5 Thille sube a 80,8 u 84,5 ms (peor 124 o 132).
+- (c) *Motor demasiado rápido para un R860*: no confirmada con el criterio fijado antes, que pedía Garnier y Marjanovic a
+  la vez. En el banco de Garnier el modelo queda a −9,6 ms del Engström con (1 − cos)/2. El único dato directo del R860
+  (Marjanovic 2017, C33, leído en su figura 3) queda muy por encima del modelo (DI ≈ 148 frente a 52–56 ms; caída de la
+  Pva ≈ 1,9 frente a 0,8–1,0 cmH₂O; DT 48–52 en el suelo de 50 ms que ningún equipo bajó): entra como **VAL-15, fuera**.
+  Una versión anterior de este texto decía que los autores lo atribuían al banco; atribuyen que sus retardos sean mayores
+  que los de estudios anteriores a otra mecánica y a las condiciones BTPS, y la mecánica está reproducida aquí. No hay
+  cambio admisible del motor: con `TRIGGER_DELAY_S` de 75 ms (copia de trabajo, deshecha) el banco de Thille sube a
+  102,7 ms (peor 116) y con 105 ms a 128; se perdería el Engström de la calibración, y la caída de la Pva del banco de
+  Marjanovic pasaría a 2,3 y 3,7 cmH₂O, más honda que la del R860.
+
+Se cambió el protocolo de VAL-01, no el motor (0.9.5). VAL-01 cuenta como **fuera** por los componentes, y su ID queda
+**indeterminado** (U-59): una guarda por forma
+(75–90 ms con (1 − cos)/2, 45–60 con la rampa, 50–70 con el cuarto de seno) y la subcomparación de componentes en un
+`it.fails` con su guarda. Lo que sí está medido: el 64,4 ms anterior era del banco, no del motor; en las condiciones
+publicadas de Garnier el modelo da entre 52,7 y 97,7 ms según la forma y el umbral, y la cifra la decide una condición que
+no se conoce.
+
 **Corregido tras la revisión** (*medido*): la primera versión daba VAL-10 por fuera (PEEPi 0,54 y 1,68; z −1,90 y
 −2,02) y lo atribuía a una τ espiratoria corta sin heterogeneidad. No se sostenía: el resumen da meseta 23 ± 4 y PEEP
 total 13 ± 3, es decir una presión motriz de ≈ 10 y una Crs de ≈ 42, y CC-03 sin ajustar daba en ese protocolo meseta
@@ -196,7 +288,7 @@ volumen atrapado 43 y 121 mL, dentro de ±2 DE. El «fuera» venía de una condi
 
 ## 7. Cómo se reproduce
 
-- `npx vitest run tests/validacion`: 24 pruebas en verde y 4 fallos esperados (`it.fails`); entra también en
+- `npx vitest run tests/validacion`: 29 pruebas en verde y 5 fallos esperados (`it.fails`); entra también en
   `npm run check`.
 - `VAL_INFORME=1 npx vitest run tests/validacion`: imprime las cifras del modelo de la tabla de §3.
 - `VAL_SENSIBILIDAD=R2|C05|VISC0|PMUS2|PMUS05|RAMPA`: la tabla de §4. Las filas de `TRIGGER_DELAY_S` exigen editar
