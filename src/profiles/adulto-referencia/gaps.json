@@ -469,6 +469,24 @@
         "una comparación cuantitativa del retraso del ciclado con C25",
         "VAL-03 restrictivo con un esfuerzo en rampa"
       ]
+    },
+    {
+      "id": "U-59",
+      "question": "Qué forma tiene el esfuerzo «sinusoidal» del ASL 5000 dentro de su subida (pendiente nula al empezar, (1 − cos)/2, o máxima, cuarto de seno) en los bancos de Garnier 2015 (C24) y Marjanovic 2017 (C33), y qué mecánica tenía el pulmón normal de Garnier. Los artículos dan las duraciones de subida, meseta y relajación y la amplitud (o la P0.1), no la forma.",
+      "policy": "P: VAL-01 usa la subida (1 − cos)/2 y tres pulmones normales candidatos (C 70/R 5, C 50/R 10, C 100/R 5), y una guarda deja escrito que con el cuarto de seno el retardo saldría 52–62 ms, fuera del rango (BM-RD, E-143). El veredicto de VAL-01 es débil hasta que se conozca la forma.",
+      "status": "nueva (2026-12-11)",
+      "blocks": [
+        "un veredicto de VAL-01 que no dependa de la forma del esfuerzo"
+      ]
+    },
+    {
+      "id": "U-60",
+      "question": "Por qué en el banco de Marjanovic 2017 (C33) los seis ventiladores, el R860 entre ellos, dejan caer la Pva 1,2–2,4 cmH₂O antes de presurizar con un esfuerzo de P0.1 = 2 cmH₂O (casi toda la Pmus, como con la vía cerrada) y tardan ≈ 145–155 ms en volver a la basal, cuando en los bancos de Thille 2009 y Garnier 2015 el mismo tipo de equipos (y el Engström de GE) tarda < 70 y ≈ 91–100 ms.",
+      "policy": "P: no se cambia el motor. El regulador de PEEP del modelo (U-43) deja caer la Pva 0,8–1,0 cmH₂O en ese banco y el retardo queda en 52–56 ms desde la caída de la Pva; subir el retardo de disparo para acercarlo rompería el banco de Thille (E-143). Se mantiene como discrepancia declarada con el único dato directo del R860.",
+      "status": "nueva (2026-12-11)",
+      "blocks": [
+        "una comparación cuantitativa del disparo con el R860 medido en un banco"
+      ]
     }
   ],
   "disabledFeatures": [

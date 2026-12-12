@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { EffortParams, VcSettings } from '../../src/domain/types';
-import { asincronia, disparoYPresurizacion, escenario, esfuerzoBancoTassaux, informe, media, veredictoDE, type Condiciones } from './banco';
+import {
+  asincronia,
+  bancoGarnier,
+  disparoYPresurizacion,
+  escenario,
+  esfuerzoBancoTassaux,
+  informe,
+  media,
+  pulmonBanco,
+  veredictoDE,
+  type Condiciones,
+} from './banco';
 
 // VAL-01…VAL-09 · disparo, presurización y ciclado del soporte de presión frente a estudios publicados (docs/11).
 // Cada cifra publicada está en el resumen de PubMed del estudio (fuentes C24–C27 de evidence.json); las condiciones
 // que el resumen no da (mecánica del pulmón de banco, nivel de soporte de los pacientes) son una elección declarada.
 
-// --- banco de pulmón activo (Tassaux 2002, Garnier 2015) --------------------------------------------------------------
+// --- bancos de pulmón activo (Garnier 2015, Tassaux 2002) --------------------------------------------------------------
 
 /**
  * Protocolo de Tassaux 2002 (C25): soporte 10, 15, 20 y 25 cmH₂O, esfuerzos de 5 a 25 cmH₂O con 1 s de inspiración, en
@@ -32,33 +43,50 @@ function bancoActivo(patientId: string, ps: number, amplitude: number, extra: Pa
 const rejilla = <T>(f: (ps: number, a: number) => T): T[] => SOPORTES.flatMap((ps) => ESFUERZOS.map((a) => f(ps, a)));
 
 describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
-  const medidas = rejilla((ps, a) => disparoYPresurizacion(bancoActivo('SC-01', ps, a)));
-  const retardo = media(medidas.map((m) => m.retardoMs));
-  const ptp300 = media(medidas.map((m) => m.ptp300));
-  const ptp500 = media(medidas.map((m) => m.ptp500));
-
-  // Garnier 2015 (C24): retardo inspiratorio en PSV invasiva entre 75 y 149 ms en 13 ventiladores de UCI recientes
-  // (ASL 5000). La definición (inicio del esfuerzo → Pva de vuelta a PEEP) y las condiciones son las del banco de
-  // Tassaux, no las suyas, que el resumen no da: P. El modelo es más rápido que el más rápido de los trece. No es una
-  // magnitud independiente: el lazo de presión y el disparo se calibraron con el retardo del banco de Thille 2009 (C04).
-  it('VAL-01 · el banco mide el retardo en las 20 condiciones (validez de la comparación de abajo)', () => {
-    for (const m of medidas) expect(m.retardoMs).toBeGreaterThan(0);
+  // Garnier 2015 (C24, texto completo y suplemento; E-143): retardo inspiratorio en PSV invasiva, ID = ΔT + PD, del
+  // inicio del esfuerzo a la vuelta de la Pva a la basal (la definición de `disparoYPresurizacion`), entre 75 y 149 ms
+  // en 13 ventiladores de UCI (media 100 ± 20); el Engström de GE, el predecesor del R860, 91 ms. Se compara en las
+  // condiciones del suplemento (`bancoGarnier`): antes se medía en el banco de Tassaux, cuyo esfuerzo sube en cuarto de
+  // seno y cruza el umbral en 22 ms en vez de ≈ 40 (banco BM-RD). P: la forma de la subida ((1 − cos)/2, U-59), el
+  // pulmón «normal» (el de Marjanovic 2017 en el mismo simulador, C 70 y R 5; SC-01, C 50 y R 10; el de Thille, C 100 y
+  // R 5) y si la «presión inspiratoria de 12» es el soporte (12) o la presión absoluta (soporte 7): la media de las 12
+  // condiciones (3 pulmones × 2 soportes × 2 esfuerzos). Tolerancia: el rango de los trece y, frente al Engström, la DE
+  // entre los trece (20 ms). No es independiente del todo: el disparo y el lazo se calibraron con Thille 2009 (C04).
+  const PULMONES_GARNIER = [pulmonBanco(70, 5), pulmonBanco(50, 10), pulmonBanco(100, 5)];
+  const garnier = (coseno: boolean): number[] =>
+    PULMONES_GARNIER.flatMap((p) =>
+      [12, 7].flatMap((ps) => [10, 20].map((a) => disparoYPresurizacion(bancoGarnier(p, a, ps, { coseno })).retardoMs)),
+    );
+  const idGarnier = garnier(true);
+  const retardo = media(idGarnier);
+  it('VAL-01 · el banco mide el retardo en las 12 condiciones (validez de la comparación de abajo)', () => {
+    for (const x of idGarnier) expect(x).toBeGreaterThan(0);
   });
-  // Guarda de la cifra de hoy (64,4 ms): el `it.fails` de abajo sólo dice «fuera del rango», y seguiría fallando con
-  // 20 o con 230 ms; ésta delata la deriva en los dos sentidos.
-  it('VAL-01 · guarda: retardo medio entre 50 y 75 ms', () => {
-    expect(retardo).toBeGreaterThanOrEqual(50);
-    expect(retardo).toBeLessThan(75);
-  });
-  it.fails('VAL-01 · retardo inspiratorio en soporte dentro del rango de 13 ventiladores de UCI (75–149 ms)', () => {
-    informe('VAL-01', {
-      retardoMs: retardo,
-      min: Math.min(...medidas.map((m) => m.retardoMs)),
-      max: Math.max(...medidas.map((m) => m.retardoMs)),
-    });
+  it('VAL-01 · retardo inspiratorio en soporte dentro del rango de 13 ventiladores de UCI (75–149 ms) y a ±20 ms del Engström de GE (91)', () => {
+    informe('VAL-01', { retardoMs: retardo, min: Math.min(...idGarnier), max: Math.max(...idGarnier) });
     expect(retardo).toBeGreaterThanOrEqual(75);
     expect(retardo).toBeLessThanOrEqual(149);
+    expect(Math.abs(retardo - 91)).toBeLessThanOrEqual(20);
   });
+  // Guarda de la cifra de hoy (81,5 ms): el `it` de arriba seguiría verde con una deriva de 30 ms hacia arriba.
+  it('VAL-01 · guarda: retardo medio entre 75 y 90 ms', () => {
+    expect(retardo).toBeGreaterThanOrEqual(75);
+    expect(retardo).toBeLessThan(90);
+  });
+  // Débil: el veredicto depende de la forma de la subida, que no está publicada (U-59). Con un cuarto de seno, la de
+  // Tassaux, la P0.1 triplica la de (1 − cos)/2 y el retardo cae bajo el rango; esta guarda lo deja escrito.
+  it('VAL-01 · dependencia de la forma (U-59): con la subida en cuarto de seno el retardo sale 50–70 ms, bajo el rango', () => {
+    const sen = media(garnier(false));
+    informe('VAL-01 cuarto de seno', { retardoMs: sen });
+    expect(sen).toBeGreaterThanOrEqual(50);
+    expect(sen).toBeLessThan(70);
+  });
+
+  const medidas = rejilla((ps, a) => disparoYPresurizacion(bancoActivo('SC-01', ps, a)));
+  const ptp300 = media(medidas.map((m) => m.ptp300));
+  const ptp500 = media(medidas.map((m) => m.ptp500));
+  // El retardo del banco de Tassaux, que VAL-01 usaba hasta E-143 (64,4 ms): sólo se informa.
+  informe('VAL-01 banco de Tassaux', { retardoMs: media(medidas.map((m) => m.retardoMs)) });
 
   // Tassaux 2002 (C25): a los 300 ms la presurización llega al 75 % del ideal con el Evita 4 y el Servo 300, al 35 % con
   // el Galileo; a los 500 ms, al 85 % y al 50 %. Tolerancia: el rango de los tres equipos de UCI. Tampoco independiente

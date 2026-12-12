@@ -24,7 +24,7 @@ export interface Condiciones {
    * Forma del pulso de Pmus que el generador del motor no tiene (normalizada: pico 1), en función del tiempo desde el
    * inicio del esfuerzo y de sus parámetros. Con ella `simular` sustituye, en la instancia y sólo en esta simulación,
    * `pmusAt` por amplitud × forma con el período y la fase de `effort`; el motor no cambia. La usan el banco de
-   * Tassaux (VAL-01…03, `esfuerzoBancoTassaux`) y BM-CO.
+   * Tassaux (VAL-02 y VAL-03, `esfuerzoBancoTassaux`), el de Garnier (VAL-01, `sinusoideAsl`), BM-CO y BM-RD.
    */
   formaEsfuerzo?: (tau: number, e: EffortParams) => number;
 }
@@ -46,6 +46,60 @@ export function esfuerzoBancoTassaux(tau: number, e: EffortParams): number {
   if (tau < ti) return 1;
   const v = Math.exp(-(tau - ti) / Math.max(1e-3, e.relaxTauS ?? DEFAULT_RELAX_TAU_S));
   return v < 1e-3 ? 0 : v;
+}
+
+/**
+ * Esfuerzo «sinusoidal» del ASL 5000 (Garnier 2015, C24; Marjanovic 2017, C33; E-143): subida, meseta y relajación de
+ * duración fija (s), pico 1. Las duraciones están publicadas como fracción del ciclo (D); la forma de cada tramo, no
+ * (U-59): con `coseno` la subida es (1 − cos)/2, con pendiente nula al empezar, y la relajación su simétrica; sin él, un
+ * cuarto de seno con la pendiente máxima al empezar (la subida de `esfuerzoBancoTassaux`) y un cuarto de coseno al bajar.
+ * La P0.1 de un esfuerzo con subida de 0,5 s es el 10 % de la amplitud con la primera forma y el 31 % con la segunda.
+ */
+export const sinusoideAsl =
+  (subida: number, meseta: number, relajacion: number, coseno = true) =>
+  (tau: number): number => {
+    if (tau < 0) return 0;
+    if (tau < subida) return coseno ? (1 - Math.cos((Math.PI * tau) / subida)) / 2 : Math.sin((Math.PI * tau) / (2 * subida));
+    if (tau < subida + meseta) return 1;
+    const u = (tau - subida - meseta) / relajacion;
+    if (u >= 1) return 0;
+    return coseno ? (1 + Math.cos(Math.PI * u)) / 2 : Math.cos((Math.PI * u) / 2);
+  };
+
+/** Pulmón de banco lineal, sin tubo ni tejido viscoelástico (ASL 5000, pulmón de dos compartimentos). */
+export const pulmonBanco = (cMl: number, r: number): PatientParams => ({ crs: cMl / 1000, rInsp: r, rExp: r, r2: 0, p0: 0 });
+
+/**
+ * Banco del disparo de Garnier 2015 (C24, suplemento; VAL-01, E-143), D: ASL 5000, esfuerzo sinusoidal a 12/min con
+ * subida del 10 % del ciclo (0,5 s), meseta del 5 % (0,25 s) y relajación del 5 % (0,25 s); esfuerzos de 10 y 20 cmH₂O;
+ * PEEP 5; disparo en la máxima sensibilidad sin autodisparo (aquí 1 L/min, el mínimo del equipo: el motor con sensores
+ * ideales no se autodispara); presurización en la más rápida sin sobreimpulso (rampa 0); ciclado al 25 %. P: la forma
+ * de la subida (`coseno`, U-59), el pulmón «normal» (sin cifras en el artículo) y si la «presión inspiratoria de 12» es
+ * el soporte sobre la PEEP o la presión absoluta (soporte 12 o 7).
+ */
+export function bancoGarnier(
+  patient: PatientParams,
+  amplitude: number,
+  psupport: number,
+  o: { coseno?: boolean; flowTriggerLpm?: number } = {},
+): Condiciones {
+  const forma = sinusoideAsl(0.5, 0.25, 0.25, o.coseno ?? true);
+  return {
+    patient,
+    // `shape` y `tiS` sólo describen el esfuerzo (tiempo inspiratorio del simulador, 1 s); la Pmus la da `formaEsfuerzo`.
+    effort: { enabled: true, amplitude, ratePerMin: 12, tiS: 1, phaseS: 0.5, shape: 'riseRelax' },
+    settings: {
+      mode: 'CPAP_PS',
+      psupport,
+      peep: 5,
+      flowTrigger: (o.flowTriggerLpm ?? 1) / 60,
+      riseMs: 0,
+      expTriggerPct: 0.25,
+      minRate: 'off',
+      pmax: 45,
+    },
+    formaEsfuerzo: (tau) => forma(tau),
+  };
 }
 
 /** Paciente, esfuerzo y programación de un escenario del catálogo (copias: la prueba puede cambiarlas). */
