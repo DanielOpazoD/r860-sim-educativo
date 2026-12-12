@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CLINICAL_CASES } from '../../src/scenarios/cases';
-import { frame, hidePanel, open, openModelData, showPanel } from './helpers';
+import { frame, hidePanel, open, openFundamentos, openModelData, showPanel } from './helpers';
 
 // FDU · facilidad de uso. Cada prueba es la comprobación de «terminado» de un arreglo de la auditoría con Playwright:
 // la app tiene que entenderse sola, sin manual, y la pantalla del ventilador sigue pareciéndose a un R860.
@@ -200,5 +200,38 @@ test.describe('FDU-10 · sin atajos de teclado en una pantalla táctil', () => {
     expect(tactil).toBe(info.project.name === 'mobile');
     if (tactil) await expect(page.locator('.knob-hint')).toBeHidden();
     else await expect(page.locator('.knob-hint')).toBeVisible();
+  });
+});
+
+test.describe('FDU-08 · sin Aula en la exploración libre', () => {
+  /** Algún texto «Aula» a la vista (en la ventana y sin ocultar). */
+  const aulaVisible = (page: Page): Promise<boolean> =>
+    page.evaluate(() => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!/\bAula\b/.test(n.textContent ?? '')) continue;
+        const el = n.parentElement!;
+        const r = el.getBoundingClientRect();
+        if (el.checkVisibility() && r.width > 0 && r.bottom > 0 && r.top < innerHeight) return true;
+      }
+      return false;
+    });
+  test('a 1440×900, en exploración libre no se ve «Aula» ni desplazándose; desde CC-01 sí, y la paleta la abre', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop-1440', 'a 1440×900');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await expect(page.locator('#learn')).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await aulaVisible(page)).toBe(false);
+    // Desde un caso, «Aula ↓» está en el panel y el espacio educativo bajo el equipo.
+    await open(page, { scenario: 'CC-01' });
+    await showPanel(page, 'case');
+    await expect(page.locator('#instructor-case [data-action="classroom"]')).toBeVisible();
+    expect(await aulaVisible(page)).toBe(true);
+    await expect(page.locator('#learn')).toBeVisible();
+    // Y la búsqueda lo abre también sin caso.
+    await open(page);
+    await openFundamentos(page);
+    await expect(page.locator('#learn-theory')).toBeInViewport();
   });
 });
