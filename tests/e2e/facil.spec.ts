@@ -37,3 +37,30 @@ test.describe('FDU-01 · cifras del modo anterior', () => {
       expect(await luminancia(page, `#numeric-grid [data-metric="${key}"] .numeric-value`), key).toBeLessThan(fio2);
   });
 });
+
+test.describe('FDU-02 · el rótulo del modo cabe en su tecla', () => {
+  /** El rótulo no se recorta ni de lado ni por abajo: su caja queda dentro de la tecla. */
+  async function cabe(page: Page, texto: string): Promise<void> {
+    await expect(page.locator('#quick-mode')).toHaveText(texto);
+    await expect
+      .poll(() =>
+        page.locator('#quick-mode').evaluate((b) => {
+          const t = b.parentElement!.getBoundingClientRect(),
+            r = b.getBoundingClientRect();
+          return b.scrollWidth <= b.clientWidth && r.left >= t.left - 0.5 && r.right <= t.right + 0.5 && r.bottom <= t.bottom + 0.5;
+        }),
+      )
+      .toBe(true);
+  }
+  test('«A/C VC», «CPAP/PS» y «Respaldo A/C PC» a 1440 y a 390 px', async ({ page }, info) => {
+    test.skip(info.project.name === 'desktop-1280', 'a 1440 y en el teléfono');
+    if (info.project.name === 'mobile') await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await cabe(page, 'A/C VC');
+    await open(page, { scenario: 'SC-19', speed: 4 });
+    await cabe(page, 'CPAP/PS');
+    await page.evaluate(() => window.__ventila.fault('apnea'));
+    await expect.poll(async () => (await frame(page)).live.respaldo, { timeout: 30_000 }).not.toBeNull();
+    await cabe(page, 'Respaldo A/C PC');
+  });
+});
