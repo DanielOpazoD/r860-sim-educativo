@@ -133,7 +133,11 @@ export const PALETTE_COMMANDS: readonly PaletteEntry[] = [
   { id: 'exportDebrief', label: 'Resumen de práctica TXT', keywords: 'resumen práctica informe debriefing' },
   { id: 'classroom', label: 'Aula: fundamentos y reflexión', keywords: 'teoría fundamentos reflexión educación' },
   { id: 'teacher', label: 'Mostrar u ocultar el panel lateral', keywords: 'explorar casos paciente eventos instructor' },
-  { id: 'freeExplore', label: 'Explorar libremente (sin caso)', keywords: 'banco pasivo salir caso libre' },
+  {
+    id: 'freeExplore',
+    label: 'Exploración libre · desde cero',
+    keywords: 'empezar nuevo reiniciar todo explorar banco pasivo salir caso libre',
+  },
   { id: 'undoEvent', label: 'Deshacer último perfil', keywords: 'revertir perfil paciente mecánica' },
   { id: 'sound', label: 'Audio de alarmas', keywords: 'sonido silenciar mute' },
   { id: 'resetPatient', label: 'Restablecer mecánica', keywords: 'reiniciar paciente valores' },

@@ -57,7 +57,21 @@ function practicaCurvas(curvas: CurvasProgress | undefined): HTMLElement {
   return b;
 }
 
-/** Lista de casos del panel: la práctica «Reconocer curvas» y cada caso con su código, tema, título y estado. */
+/**
+ * Primera fila de la lista: volver a empezar sin caso, con el paciente y el ventilador de la apertura (freeExplore, el
+ * mismo reinicio que «Salir del caso»). Sin `data-case-id`: no es un caso.
+ */
+function exploracionLibre(currentId: string): HTMLElement {
+  const b = element(
+    'button',
+    `case-item${currentId === 'SC-01' ? ' current' : ''}`,
+    element('strong', '', 'Exploración libre · desde cero'),
+  );
+  b.dataset.action = 'freeExplore';
+  return b;
+}
+
+/** Lista de casos del panel: empezar de cero, la práctica «Reconocer curvas» y cada caso con su código, tema, título y estado. */
 export function caseListNodes(
   cases: Scenario[],
   currentId: string,
@@ -69,6 +83,7 @@ export function caseListNodes(
     element(
       'div',
       'case-list',
+      exploracionLibre(currentId),
       practicaCurvas(curvas),
       ...cases.map((sc) => {
         const estado = progressLabel(progress[sc.id]);

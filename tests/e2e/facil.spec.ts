@@ -130,3 +130,39 @@ test.describe('FDU-05 · nombres que se entienden', () => {
     expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/banco/i);
   });
 });
+
+/** Compliance del sistema respiratorio del paciente (L/cmH₂O) que usa el motor. */
+const crs = (page: Page): Promise<number> =>
+  page.evaluate(() => (window.__ventila.frame as unknown as { truth: { patient: { crs: number } } }).truth.patient.crs);
+
+test.describe('FDU-06 · empezar de nuevo a la vista', () => {
+  test('la primera fila de la lista de la cabecera devuelve VT 500, A/C VC y C 50; la paleta la encuentra con «empezar»', async ({
+    page,
+  }) => {
+    await open(page, { speed: 2 });
+    await showPanel(page, 'patient');
+    await page.locator('#patient-profiles [data-profile="stiff"]').click();
+    await expect.poll(() => crs(page)).toBe(0.025);
+    await hidePanel(page);
+    await page.locator('[data-setting-quick="vt"]').click();
+    await page.locator('[data-action="editPlus"]').click();
+    await page.locator('[data-action="confirmEdit"]').click();
+    await expect.poll(async () => (await frame(page)).settings.vt).not.toBe(0.5);
+    await confirmarModo(page, 'CPAP_PS');
+    await expect.poll(async () => (await frame(page)).settings.mode).toBe('CPAP_PS');
+    // La cabecera abre la lista de casos; la primera fila es empezar de cero.
+    await page.locator('.app-context').click();
+    const primera = page.locator('#instructor-case .case-list > button').first();
+    await expect(primera).toHaveText('Exploración libre · desde cero');
+    await primera.click();
+    await expect.poll(async () => (await frame(page)).settings.vt).toBe(0.5);
+    const f = await frame(page);
+    expect(f.settings.mode).toBe('AC_VC');
+    expect(await crs(page)).toBe(0.05);
+    await expect(page.locator('#quick-mode')).toHaveText('A/C VC');
+    // La paleta la encuentra con «empezar».
+    await page.keyboard.press('Control+k');
+    await page.locator('#palette-input').fill('empezar');
+    await expect(page.getByRole('option', { name: 'Exploración libre · desde cero' })).toBeVisible();
+  });
+});
