@@ -105,12 +105,12 @@ import {
  *
  * | Hipótesis | Variante | PS 5: 5 → 40 % | PS 15: 5 → 40 % (subida) | Perdidos PS 15 | Retraso PS 15, 5 % | Veredicto |
  * | --- | --- | --- | --- | --- | --- | --- |
- * | — | base (VAL-09) | 2,17 → 2,01 | 3,09 → 3,67 (+0,58) | 12,4 | 1,91 | el «fuera» |
+ * | — | base (VAL-09) | 2,17 → 2,01 | 3,09 → 3,67 (+0,58) | 12,4 | 1,91 | el sentido contrario |
  * | H1 | impulso químico, 240 s | 3,03 → 2,93 | 1,53 → 3,62 (+2,08) | 15,5 (Pmus 2,6) | 3,07 | descartada: empeora |
  * | H2 | 26 · 18 · 15 · 12/min con PS 15 | = base | +1,22 · −0,01 · −2,10 · −1,99 | 17,6 · 8,3 · 4,1 · 0 | 2,44 · 1,92 · 1,89 · 1,86 | se corrige entre 18 y 15; no adoptable |
  * | H3 | caída de la Pes (b) | 2,18 → 2,01 | 3,13 → 3,74 (+0,61) | 12,4 | 1,91 | descartada (< 0,14 de diferencia) |
  * | H4 | PEEP 0 y PEEP 6 | idénticas a PEEP 5 (6 decimales) | ídem | ídem | ídem | descartada; se queda PEEP 5 |
- * | H6 | espiración activa 1 · 2 · 4 | 2,04 → 1,91 · 1,92 → 1,82 · 1,73 → 1,65 | −1,23 · −1,61 · −1,76 | 12,4 · 12,4 · 10,3 | 2,46 · 2,60 · 2,08 | descartada: aleja VAL-08 |
+ * | H6 | espiración activa 1 · 2 · 4 | 2,04 → 1,91 · 1,92 → 1,82 · 1,73 → 1,65 | −1,23 · −1,61 · −1,76 | 12,4 · 12,4 · 10,3 | 2,46 · 2,60 · 2,08 | no confirmada: aleja VAL-08 |
  * | H7 | Rinsp 10 · 5 | 2,39 → 2,27 · 2,70 → 2,62 | −0,11 · −0,40 | 9,3 · 6,2 | 1,26 · 0,89 | se corrige con 5; no adoptable |
  *
  * - H1 · **descartada**, como se predijo, y peor: con soporte 15 la PaCO₂ cae a ≈ 57 y la Pmus a 2,6 con el 5 % (5,5
@@ -126,34 +126,52 @@ import {
  *   desplazan (pulmón lineal, sin limitación al flujo ni sigmoide). Se queda PEEP 5.
  * - H5 · mecanismo **confirmado en (ii)**, predicción (i) **fallida**: con soporte 15 y 5 % el patrón es 1:1 estricto
  *   (ningún disparado sigue a otro disparado; los 10 del tramo siguen a un perdido, con PEEPi 3,09 frente a 3,67 con el
- *   40 %). De los 12 perdidos, 1 empieza en la inspiración mecánica, 4 en el refractario y 7 en plena espiración (0,3–1,8
- *   s tras el ciclado): (i) pedía ≥ 90 % en los dos primeros, y el criterio de parada («más del 10 % en espiración: el
- *   sospechoso es el disparo») se cumplió tal como se escribió. El diagnóstico, añadido tras medir, lo descarta: en los
- *   11 que empiezan en espiración el flujo no pasa de +0,9 L/min (umbral 2) y en 10 el retroceso elástico sobre la Pva
- *   supera la Pmus todo el tramo (en el otro, por 0,19): tras una inspiración de 0,63 L, Pst − Pva ≈ 8–12 cmH₂O frente a
- *   una Pmus de 6–8. El criterio suponía la PEEPi media de los disparados (≈ 3) y no la del comienzo de la espiración.
- *   Es el esfuerzo inefectivo fisiológico, no un fallo del motor: no se para.
+ *   40 %). De los 12 perdidos, 1 empieza en la inspiración mecánica, 4 en el refractario y 7 en plena espiración (0,28–
+ *   1,80 s tras el ciclado): (i) pedía ≥ 90 % en los dos primeros, y el criterio de parada («más del 10 % en espiración:
+ *   el sospechoso es el disparo») se cumplió tal como se escribió. **Desviación del protocolo**: no se paró. El
+ *   diagnóstico, añadido tras medir, descarta el disparo: en los 11 que empiezan en espiración el flujo no pasa de +0,9
+ *   L/min (umbral 2) y en 10 el retroceso elástico sobre la Pva supera la Pmus todo el tramo; en el otro el neto llega a
+ *   −0,19 cmH₂O (retroceso 6,30 frente a Pmus 6,44, 1,80 s tras el ciclado). Al empezar el esfuerzo Pst − Pva es 6,3–11,9
+ *   cmH₂O en 10 de los 11 (en el que empieza 0,02 s tras el ciclado, 2,0, con la Pva aún bajando; 10,1 en su pico de
+ *   Pmus), frente a una Pmus máxima de 6,4–7,7. El criterio suponía la PEEPi media de los disparados (≈ 3) y no la del
+ *   comienzo de la espiración. Es el esfuerzo inefectivo fisiológico, no un fallo del motor. Parar no habría cambiado la
+ *   decisión: el motor no se toca en ningún caso.
  * - H6 · **no confirmada**: el sentido se corrige con 1, 2 y 4 cmH₂O, pero no por la vía predicha: no se pierden menos
  *   esfuerzos (12,4, 12,4, 10,3/min) y la inspiración no se acorta; sube la PEEPi del 5 % (4,7–4,9), y el retraso de
  *   VAL-08 se aleja de 0,93 (2,08–2,60). No se adopta.
  * - H7 · se corrige con Rinsp 5 (−0,40, y el retraso de VAL-08 cae a 0,89 s), no con 10 (−0,11), como se predijo. No
- *   adoptable: la mecánica de los pacientes no está publicada y sería ajustar CC-08 a VAL-08.
+ *   adoptable: la mecánica de los pacientes no está publicada y sería ajustar CC-08 a VAL-08. Aclaración (el bloque de
+ *   hipótesis no se toca): «Rinsp 15 con el tubo» es ambiguo; Rinsp 15 es la vía aérea del paciente, y el tubo 7,5 va
+ *   aparte (`INTUBADA_M`, su término de Rohrer), igual en todas las variantes. H7 sólo corrige el sentido con una
+ *   resistencia de vía aérea que no es de EPOC (Rinsp 5); con 10, no (−0,11).
  *
  * Causa medida: con soporte 15 y 5 % la inspiración mecánica de CC-08 (2,24 s) casi llena el período neural (2,73 s); el
  * esfuerzo siguiente cae al final de esa inspiración o al empezar la espiración, con el pulmón aún 0,6 L por encima, y no
  * dispara; el siguiente dispara tras una espiración de ≈ 3 s, con menos PEEPi. El 5 % mide, pues, PEEPi tras espiraciones
  * largas, y el 40 % (1:1 sin perdidos) tras las normales. El sentido lo deciden dos condiciones del paciente que el
- * resumen no publica: la frecuencia neural (cambia entre 18 y 15/min) y la τ inspiratoria (entre Rinsp 10 y 5). El
- * modelo con su mecánica inspira el doble que los pacientes con 5 % (VAL-08: 1,91 frente a 0,93 s).
+ * resumen no publica: la frecuencia neural (cambia entre 18 y 15/min) y la τ inspiratoria (entre Rinsp 10 y 5), y, según
+ * la revisión (abajo), también la amplitud del esfuerzo y la compliance. El modelo con su mecánica inspira el doble que
+ * los pacientes con 5 % (VAL-08: 1,91 frente a 0,93 s).
+ *
+ * Revisión (medida tras la revisión adversarial, que la reprodujo; no estaba entre las hipótesis): con 22/min y soporte
+ * 15, la subida es +1,23 con Pmus × 0,75, −0,90 con × 1,25, −2,48 con × 1,5, −1,09 con × 2, −0,40 con × 0,5 y −0,59 con
+ * la compliance ÷ 2. Con Pmus × 1,25 (8,75 cmH₂O) las ocho cifras de VAL-08 y VAL-09 quedan en ±2 DE (|z| máximo 1,59)
+ * con el sentido publicado, y el retraso con soporte 15 y 5 % pasa de 1,91 s (z +1,96) a 1,48 (z +1,11). Con 26/min el
+ * sentido también se corrige con C ÷ 2 (−1,22), Pmus × 1,5 (−1,63) y × 2 (−1,12): la medida a 26/min se añadió después
+ * de ver las demás, su cohorte (Thille 2008: destete difícil con más del 10 % de esfuerzos inefectivos) no es la de
+ * Chiumello, y no decide el veredicto.
  *
  * Observación (medida, sin hipótesis previa): sin impulso químico, con soporte 5 la PaCO₂ del modelo llega a 183–189
  * mmHg (VT 223–226 mL a 22/min con el espacio muerto del EPOC); los pacientes tenían 53 ± 19 y el ciclaje no cambió el
  * intercambio de gases. No realimenta la mecánica sin `chemo`, pero dice que la condición «soporte 5» del modelo no es
  * un paciente que respira así de forma sostenida.
  *
- * Decisión: ninguna hipótesis adoptable lo arregla. El protocolo de VAL-09 no cambia y VAL-09b sigue **fuera**, con esta
- * causa (docs/11 §6, E-144). Tampoco pasa a indeterminado: la única frecuencia neural publicada leída para esta clase de
- * pacientes (26,5/min) cae del lado del «fuera».
+ * Decisión: ninguna hipótesis adoptable lo arregla y el protocolo de VAL-09 no cambia (CC-08, PEEP 5). La regla escrita
+ * antes de medir decía «si ninguna lo arregla, VAL-09b sigue fuera»; la primera versión de este banco la aplicó así y
+ * argumentaba con la frecuencia de Thille. La revisión lo corrigió con la regla de docs/11 §2 (la de VAL-01): el sentido
+ * lo deciden condiciones no publicadas del paciente (frecuencia neural, amplitud del esfuerzo, compliance y τ
+ * inspiratoria), así que VAL-09b es **indeterminado** (U-61), con una guarda por candidata en VAL-09: la de CC-08 (+0,2
+ * a +1,0) y la de Pmus × 1,25 (baja < −0,35, con las ocho cifras de VAL-08 y VAL-09 en ±2 DE). E-144, docs/11 §6.
  */
 
 /** Cambios sobre el paciente, el esfuerzo y la programación de CC-08 que mide cada hipótesis. */
@@ -163,6 +181,9 @@ interface Variante {
   ratePerMin?: number;
   expAmplitude?: number;
   rInsp?: number;
+  /** Revisión: factor de la amplitud del esfuerzo y de la compliance (sigmoide y segunda unidad no las tiene CC-08). */
+  factorPmus?: number;
+  factorC?: number;
 }
 
 /** `epoc()` de VAL-08/09 (CC-08 con soporte y ciclaje) con los cambios de la variante. */
@@ -172,7 +193,9 @@ function epoc(ps: number, ets: number, v: Variante = {}): Condiciones {
   if (v.chemo) effort.chemo = {};
   if (v.ratePerMin) effort.ratePerMin = v.ratePerMin;
   if (v.expAmplitude) effort.expAmplitude = v.expAmplitude;
+  if (v.factorPmus) effort.amplitude *= v.factorPmus;
   const patient = { ...e.patient, ...(v.rInsp ? { rInsp: v.rInsp } : {}) };
+  if (v.factorC) patient.crs *= v.factorC;
   return {
     patient,
     effort,
@@ -196,6 +219,9 @@ interface Esfuerzo {
    * el tramo, el retroceso elástico sobre la Pva supera la Pmus y el flujo no puede pasar a inspiratorio. */
   qMax: number;
   netoMin: number;
+  /** Pst − Pva al empezar el esfuerzo (cmH₂O) y tiempo desde el último ciclado (s; 0 si empieza en la inspiración). */
+  retroceso0: number;
+  tCiclado: number;
 }
 interface Medida {
   esfuerzos: Esfuerzo[];
@@ -241,17 +267,32 @@ function medir(c: Condiciones, estabS = 60, tramoS = 60): Medida {
       netoMin = Math.min(netoMin, tr.pst[i]! - tr.paw[i]! - tr.pmus[i]!);
     }
     if (pmusMax < ESFUERZO_MIN) {
-      out.push({ t0, disparado: false, pmusMax, peepiPmus: NaN, peepiPes: NaN, lugar: 'esp', previoDisparado: previo, qMax, netoMin });
+      out.push({
+        t0,
+        disparado: false,
+        pmusMax,
+        peepiPmus: NaN,
+        peepiPes: NaN,
+        lugar: 'esp',
+        previoDisparado: previo,
+        qMax,
+        netoMin,
+        retroceso0: NaN,
+        tCiclado: NaN,
+      });
       continue;
     }
     // Lugar del inicio: fase del ventilador y, en espiración, tiempo desde el ciclado.
-    let lugar: Lugar = 'esp';
+    let lugar: Lugar = 'esp',
+      tCiclado = 0;
     if (tr.fase[i0] !== 'exp') lugar = 'insp';
     else {
       let k = i0;
       while (k > 0 && tr.fase[k - 1] === 'exp') k--;
-      if (k > 0 && t0 - tr.t[k]! < TRIGGER_REFRACTORY_S) lugar = 'refractario';
+      tCiclado = t0 - tr.t[k]!;
+      if (k > 0 && tCiclado < TRIGGER_REFRACTORY_S) lugar = 'refractario';
     }
+    const retroceso0 = tr.pst[i0]! - tr.paw[i0]!;
     const b = resp.find((x) => x.startSimTimeMs / 1000 >= t0 && x.startSimTimeMs / 1000 < t0 + tin);
     let peepiPmus = NaN,
       peepiPes = NaN;
@@ -265,7 +306,7 @@ function medir(c: Condiciones, estabS = 60, tramoS = 60): Medida {
       for (let i = i0; i < indice(tr, t0 + tin + 0.3); i++) if (tr.pes[i]! < tr.pes[iMin]!) iMin = i;
       retrasos.push(tc - tr.t[iMin]!);
     }
-    out.push({ t0, disparado: !!b, pmusMax, peepiPmus, peepiPes, lugar, previoDisparado: previo, qMax, netoMin });
+    out.push({ t0, disparado: !!b, pmusMax, peepiPmus, peepiPes, lugar, previoDisparado: previo, qMax, netoMin, retroceso0, tCiclado });
     previo = !!b;
   }
   const disp = out.filter((x) => x.disparado);
@@ -412,14 +453,20 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
       trasDisparado: trasDisparado.length,
       qMaxLmin: Math.max(...enEspiracion.map((x) => x.qMax * 60)),
       netoMin: Math.min(...enEspiracion.map((x) => x.netoMin)),
+      retroceso0: enEspiracion.map((x) => x.retroceso0),
+      tCiclado: enEspiracion.map((x) => x.tCiclado),
+      lugar: enEspiracion.map((x) => x.lugar),
+      pmusMax: enEspiracion.map((x) => x.pmusMax),
     });
     // (i) falla como se escribió: 7 de 12 empiezan en plena espiración (0,3–1,8 s tras el ciclado), no ≥ 90 % en la
     // inspiración o el refractario.
     expect(cuenta('esp') / perdidos.length).toBeGreaterThan(0.1);
-    // Diagnóstico (añadido tras medir), en los 11 que empiezan en espiración: el flujo no llega al umbral de disparo (2
-    // L/min; máximo +0,9) y en 10 el retroceso elástico sobre la Pva supera la Pmus todo el tramo (en el otro, por −0,19
-    // cmH₂O). Tras una inspiración de 0,6 L, Pst − Pva ≈ 8–12 cmH₂O frente a una Pmus de 6–8: el esfuerzo inefectivo de
-    // libro, no un fallo del disparo del motor.
+    // Desviación del protocolo: el criterio de parada escrito antes se cumplió y no se paró. Diagnóstico (añadido tras
+    // medir), en los 11 que empiezan en espiración: el flujo no llega al umbral de disparo (2 L/min; máximo +0,9) y en 10
+    // el retroceso elástico sobre la Pva supera la Pmus todo el tramo (en el otro el neto llega a −0,19 cmH₂O: retroceso
+    // 6,30 frente a una Pmus de 6,44, 1,80 s tras el ciclado). Al empezar el esfuerzo, Pst − Pva es 6,3–11,9 cmH₂O en 10
+    // de ellos (2,0 en el que empieza 0,02 s tras el ciclado, con la Pva aún bajando; llega a 10,1 en su pico de Pmus); los
+    // 7 de plena espiración empiezan 0,28–1,80 s tras el ciclado. El esfuerzo inefectivo de libro, no un fallo del disparo.
     const umbral = escenario('CC-08').settings.flowTrigger as number;
     expect(enEspiracion).toHaveLength(11);
     for (const x of enEspiracion) expect(x.qMax).toBeLessThan(umbral);
@@ -429,7 +476,7 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
     expect(media(trasPerdido)).toBeLessThan(base[15][1].peepiPmus - 0.35);
   });
 
-  it('BM-PS · H6 descartada: la espiración activa corrige el sentido con 1, 2 y 4 cmH₂O, pero aleja el retraso de VAL-08', () => {
+  it('BM-PS · H6 no confirmada: la espiración activa corrige el sentido con 1, 2 y 4 cmH₂O, pero aleja el retraso de VAL-08', () => {
     for (const [a, m] of Object.entries(v.h6)) informe(`BM-PS H6 ${a}`, { ...resumen(m), s5: subida(m, 5), s15: subida(m, 15) });
     for (const m of Object.values(v.h6)) {
       expect(subida(m, 15)).toBeLessThan(BAJA);
@@ -446,13 +493,48 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
     expect(Math.abs(v.h7[5][15][0].retrasoPes - RETRASO_PS15_5)).toBeLessThan(0.1);
   });
 
-  it('BM-PS · CC-08: con su soporte (12) subir el ciclaje del 5 al 25–50 % baja la PEEPi; con soporte 15, la sube', () => {
-    const peepi = (ps: number, ets: number): number => asincronia(epoc(ps, ets)).peepiDin;
-    const ps12 = [0.05, 0.25, 0.5].map((e) => peepi(12, e)),
-      ps15 = [0.05, 0.25, 0.4, 0.5].map((e) => peepi(15, e));
-    informe('BM-PS CC-08', { ps12, ps15 });
-    expect(ps12[1]!).toBeLessThan(ps12[0]!);
-    expect(ps12[2]!).toBeLessThan(ps12[1]!);
+  it('BM-PS · CC-08: con su soporte (12) la PEEPi no es monótona (sube del 5 al 10–15 %, baja con 25 y 50 %); con soporte 15, del 5 % a 25–50 % sube', () => {
+    const a = (ps: number, ets: number) => asincronia(epoc(ps, ets));
+    const ps12 = [0.05, 0.1, 0.15, 0.25, 0.5].map((e) => a(12, e)),
+      ps15 = [0.05, 0.25, 0.4, 0.5].map((e) => a(15, e).peepiDin);
+    const p12 = ps12.map((x) => x.peepiDin);
+    informe('BM-PS CC-08', { ps12: p12, perdidos12: ps12.map((x) => x.sinDisparoMin), ps15 });
+    expect(p12[1]!).toBeGreaterThan(p12[0]!);
+    expect(p12[2]!).toBeGreaterThan(p12[0]!);
+    expect(p12[3]!).toBeLessThan(p12[0]!);
+    expect(p12[4]!).toBeLessThan(p12[3]!);
     for (const x of ps15.slice(1)) expect(x).toBeGreaterThan(ps15[0]!);
+    // El desarrollo de CC-08 dice «alrededor de uno de cada tres» esfuerzos sin disparo con el 5 %: 8,3 de 22/min (38 %).
+    expect(ps12[0]!.sinDisparoMin / 22).toBeGreaterThan(0.28);
+    expect(ps12[0]!.sinDisparoMin / 22).toBeLessThan(0.42);
+  });
+
+  // Revisión (añadida tras medir; no estaba entre las hipótesis): el sentido también lo deciden la amplitud del esfuerzo
+  // y la compliance del paciente, que el resumen tampoco publica. Por eso VAL-09b es indeterminado (U-61), no «fuera».
+  it('BM-PS · revisión: con 22/min la PEEPi sube con Pmus × 0,75 y baja con Pmus × 1,25, 1,5, 2 y 0,5 y con C ÷ 2; con 26/min baja con C ÷ 2 y Pmus × 1,5 y × 2', () => {
+    const detalle: Record<string, { perdidos: number; retraso: number }> = {};
+    const s15 = (v15: Variante): number => {
+      const x = [medir(epoc(15, 0.05, v15)), medir(epoc(15, 0.4, v15))];
+      detalle[JSON.stringify(v15)] = { perdidos: x[0]!.perdidosMin, retraso: x[0]!.retrasoPes };
+      return x[1]!.peepiPmus - x[0]!.peepiPmus;
+    };
+    const r22 = {
+      p075: s15({ factorPmus: 0.75 }),
+      p125: s15({ factorPmus: 1.25 }),
+      p15: s15({ factorPmus: 1.5 }),
+      p2: s15({ factorPmus: 2 }),
+      p05: s15({ factorPmus: 0.5 }),
+      c05: s15({ factorC: 0.5 }),
+    };
+    const r26 = {
+      c05: s15({ ratePerMin: 26, factorC: 0.5 }),
+      p15: s15({ ratePerMin: 26, factorPmus: 1.5 }),
+      p2: s15({ ratePerMin: 26, factorPmus: 2 }),
+    };
+    informe('BM-PS revisión 22/min', r22);
+    informe('BM-PS revisión 26/min', r26);
+    informe('BM-PS revisión, PS 15 y 5 %', detalle);
+    expect(r22.p075).toBeGreaterThan(0.35);
+    for (const x of [r22.p125, r22.p15, r22.p2, r22.p05, r22.c05, r26.c05, r26.p15, r26.p2]) expect(x).toBeLessThan(BAJA);
   });
 });
