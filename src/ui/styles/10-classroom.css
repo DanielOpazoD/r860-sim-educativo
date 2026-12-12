@@ -328,6 +328,13 @@
 .case-options.compact .case-option {
   padding: 3px 10px;
 }
+/* Acertado, el porqué bajo la respuesta: el texto que el caso ya tenía, sin caja propia. */
+.case-why {
+  margin: 0 0 2px 13px;
+  font-size: var(--type-xs);
+  line-height: 1.4;
+  color: var(--shell-muted);
+}
 /* Las ocho respuestas de la práctica en dos columnas: la pregunta, la lista y el botón caben a la vez en el panel. */
 .case-options.curvas-opciones {
   grid-template-columns: 1fr 1fr;

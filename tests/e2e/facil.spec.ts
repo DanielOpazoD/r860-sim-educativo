@@ -272,3 +272,40 @@ test.describe('FDU-13 · pausar dice sólo pausar', () => {
     await expect(page.locator('#sim-pause')).toHaveText('Reanudar');
   });
 });
+
+test.describe('FDU-12 · el caso de diagnóstico conserva su pregunta', () => {
+  test('CC-01: tras «Comprobar» la pregunta sigue a la vista; acertado, el porqué bajo la respuesta', async ({ page }) => {
+    await open(page, { scenario: 'CC-01', speed: 4 });
+    await showPanel(page, 'case');
+    const pregunta = CLINICAL_CASES.find((s) => s.id === 'CC-01')!.clinical!;
+    const objetivo = page.locator('#instructor-case .case-goal p');
+    await expect(objetivo).toHaveText(pregunta.question);
+    const comprobar = page.locator('#instructor-case [data-action="checkCase"]');
+    await page.click('[data-case-option="r"]');
+    await comprobar.click();
+    await expect(page.locator('#instructor-case .case-verdict')).toHaveText('Aún falta');
+    await expect(objetivo).toBeVisible();
+    await expect(page.locator('#instructor-case details.case-goal-more')).toHaveCount(0);
+    // Medir y volver a comprobar: resuelto, con el porqué de la respuesta elegida.
+    await hidePanel(page);
+    await page.click('[data-action="inspiratory"]');
+    await page.click('#hold-run');
+    await expect
+      .poll(() => page.evaluate(() => window.__ventila.frame?.procedure.last.inspHold?.quality ?? null), { timeout: 20_000 })
+      .toBe('valid');
+    await page.click('[data-action="closeHold"]');
+    await showPanel(page, 'case');
+    await expect(comprobar).toHaveText('Comprobar');
+    await comprobar.click();
+    await expect(page.locator('#instructor-case .case-verdict')).toHaveText('Caso resuelto');
+    await expect(objetivo).toBeVisible();
+    const elegida = pregunta.options!.find((o) => o.id === 'r')!;
+    await expect(page.locator('#instructor-case .case-why')).toHaveText(elegida.why);
+    // Justo bajo la respuesta elegida.
+    expect(
+      await page
+        .locator('#instructor-case .case-why')
+        .evaluate((p) => (p.previousElementSibling as HTMLElement | null)?.dataset.caseOption ?? null),
+    ).toBe('r');
+  });
+});
