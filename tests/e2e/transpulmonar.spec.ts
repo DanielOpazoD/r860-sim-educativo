@@ -84,6 +84,6 @@ test('PLU-E2E-03 · CC-09 abre con la curva Pes/PL encendida, sin guardarla, y l
   // Otro escenario vuelve a la curva elegida (apagada): el caso no la guardó.
   await showPanel(page, 'patient');
   await page.locator('#case-lock-note [data-action="freeExplore"]').click();
-  await expect(page.locator('#scenario-name')).toHaveText('Banco lineal pasivo');
+  await expect(page.locator('#scenario-name')).toHaveText('Exploración libre');
   expect(await page.evaluate(() => window.__ventila.pesPl)).toBe(false);
 });

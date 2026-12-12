@@ -134,7 +134,8 @@ const idealSensors: SensorParams = { fio2TauS: 6, fio2Bias: 0 };
 export const SCENARIOS: Scenario[] = [
   {
     id: 'SC-01',
-    name: 'Banco lineal pasivo',
+    // El nombre que ve el alumno en la cabecera al abrir: es la exploración libre, no un banco de pruebas.
+    name: 'Exploración libre',
     synthetic: true,
     category: 'Fundamentos',
     level: 1,

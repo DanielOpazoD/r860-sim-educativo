@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CLINICAL_CASES } from '../../src/scenarios/cases';
 import { frame, hidePanel, open, openModelData, showPanel } from './helpers';
 
 // FDU · facilidad de uso. Cada prueba es la comprobación de «terminado» de un arreglo de la auditoría con Playwright:
@@ -111,5 +112,21 @@ test.describe('FDU-04 · gasometría corta', () => {
     await open(page, { scenario: 'CC-10', speed: 2 });
     await showPanel(page);
     await expect(gas.locator('abbr', { hasText: 'P/F' })).toBeVisible();
+  });
+});
+
+test.describe('FDU-05 · nombres que se entienden', () => {
+  test('al abrir, ningún texto visible dice «Banco»; la bienvenida cuenta los casos que hay', async ({ page }) => {
+    await open(page, {}, { firstRun: true });
+    const bienvenida = page.locator('#welcome-free');
+    await expect(bienvenida).toBeVisible();
+    await expect(bienvenida).toContainText('Paciente sedado');
+    expect(CLINICAL_CASES).toHaveLength(11);
+    await expect(page.locator('#welcome-guided')).toContainText('11 casos');
+    expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/banco/i);
+    await bienvenida.click();
+    await expect(bienvenida).toBeHidden();
+    await expect(page.locator('#scenario-name')).toHaveText('Exploración libre');
+    expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/banco/i);
   });
 });

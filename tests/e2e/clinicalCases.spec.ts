@@ -250,11 +250,11 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     expect(text).toContain('AJUSTES');
   });
 
-  test('«Salir del caso» vuelve al banco pasivo con el panel Paciente abierto', async ({ page }) => {
+  test('«Salir del caso» vuelve a la exploración libre con el panel Paciente abierto', async ({ page }) => {
     await open(page, { scenario: 'CC-02', paused: 1 });
     await showPanel(page, 'patient');
     await page.locator('#case-lock-note [data-action="freeExplore"]').click();
-    await expect(page.locator('#scenario-name')).toHaveText('Banco lineal pasivo');
+    await expect(page.locator('#scenario-name')).toHaveText('Exploración libre');
     await expect(page.locator('#case-lock-note')).toBeHidden();
     await expect(page.locator('[data-instructor="patient"]')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#patient-controls [data-phys-number="resistance"]')).toBeVisible();

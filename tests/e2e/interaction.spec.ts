@@ -1439,7 +1439,7 @@ test.describe('PREF · bienvenida y memoria de preferencias', () => {
       localStorage.setItem('ventila.prefs', JSON.stringify({ v: 1, lastScenario: 'SC-03', welcomed: true }));
     });
     await open(page, { scenario: 'SC-01' }, { firstRun: true });
-    await expect(page.locator('#scenario-name')).toHaveText('Banco lineal pasivo');
+    await expect(page.locator('#scenario-name')).toHaveText('Exploración libre');
   });
 
   test('restablecer preferencias borra las de vista, conserva bienvenida y escenario, y avisa que se aplicará al recargar', async ({

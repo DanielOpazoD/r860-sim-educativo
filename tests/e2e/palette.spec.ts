@@ -51,7 +51,7 @@ test.describe('Paleta de comandos', () => {
     await expect(page.getByText('Sin resultados')).toBeVisible();
     await input.press('Enter');
     await expect(page.locator('#command-palette')).toBeVisible();
-    await expect(page.locator('#scenario-name')).toHaveText('Banco lineal pasivo');
+    await expect(page.locator('#scenario-name')).toHaveText('Exploración libre');
   });
 
   test('permite cargar un caso clínico por su identificador y lo presenta en el panel', async ({ page }) => {

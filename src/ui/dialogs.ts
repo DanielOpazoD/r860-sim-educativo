@@ -24,7 +24,7 @@ export const menuHTML = (): string =>
   ).join('')}</div>`;
 
 export const welcomeHTML = (): string =>
-  `<p class="welcome-intro">Un ventilador virtual para aprender mecánica respiratoria sin riesgo.</p><div class="scenario-grid welcome-choices"><button class="scenario-card welcome-choice" id="welcome-free" data-action="welcome-free"><h3>Explorar libremente</h3><p>Banco pasivo con todos los mandos a tu alcance.</p></button><button class="scenario-card welcome-choice" id="welcome-guided" data-action="welcome-guided"><h3>Casos clínicos</h3><p>Ocho casos con viñeta, para resolver en el ventilador.</p></button></div><p class="welcome-footnote">Simulador educativo: no es un equipo clínico ni usa datos de pacientes.</p>`;
+  `<p class="welcome-intro">Un ventilador virtual para aprender mecánica respiratoria sin riesgo.</p><div class="scenario-grid welcome-choices"><button class="scenario-card welcome-choice" id="welcome-free" data-action="welcome-free"><h3>Explorar libremente</h3><p>Paciente sedado con todos los mandos a tu alcance.</p></button><button class="scenario-card welcome-choice" id="welcome-guided" data-action="welcome-guided"><h3>Casos clínicos</h3><p>${CLINICAL_CASES.length} casos con viñeta, para resolver en el ventilador.</p></button></div><p class="welcome-footnote">Simulador educativo: no es un equipo clínico ni usa datos de pacientes.</p>`;
 
 export const toolsHTML = (): string =>
   `<div class="tools-grid">${[
