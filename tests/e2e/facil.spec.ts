@@ -262,3 +262,13 @@ test.describe('FDU-09 · el botón del panel dice qué abre', () => {
     }
   });
 });
+
+test.describe('FDU-13 · pausar dice sólo pausar', () => {
+  test('a 2× el botón dice «Pausar» y luego «Reanudar», sin la velocidad', async ({ page }) => {
+    await open(page, { speed: 2 });
+    await expect.poll(() => page.evaluate(() => window.__ventila.speed)).toBe(2);
+    await expect(page.locator('#sim-pause')).toHaveText('Pausar');
+    await page.locator('#sim-pause').click();
+    await expect(page.locator('#sim-pause')).toHaveText('Reanudar');
+  });
+});

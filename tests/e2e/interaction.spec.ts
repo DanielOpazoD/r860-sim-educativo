@@ -853,9 +853,11 @@ test.describe('TIE · controles de tiempo en la barra de curvas', () => {
     await expect(page.locator('#sim-pause')).toContainText('Pausar'); // congelar no detiene la simulación
     await closePersonalization(page);
     await page.click('#sim-pause');
-    await expect(page.locator('#sim-pause')).toContainText('Reanudar · 4×');
+    await expect(page.locator('#sim-pause')).toHaveText('Reanudar');
     await page.click('#sim-pause');
-    await expect(page.locator('#sim-pause')).toContainText('Pausar · 4×');
+    await expect(page.locator('#sim-pause')).toHaveText('Pausar');
+    await openTimeControls(page);
+    await expect(page.locator('#speed-options [aria-checked="true"]')).toHaveText('4×');
   });
   test('la velocidad se actualiza desde el menú y Escape devuelve el foco', async ({ page }) => {
     await open(page);

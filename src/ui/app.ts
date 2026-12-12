@@ -362,8 +362,8 @@ export function startApp(opts: AppOptions): void {
       `Sesión ${clock(fr.simTimeMs / 1000)} · ${speed}×${!running ? ' · pausada' : ''}${discontinuities.length ? ` · ${discontinuities.length} discontinuidad(es)` : ''}`,
     );
     $('#live-dot').classList.toggle('paused', !running);
-    $('#sim-pause').innerHTML =
-      icon(running ? 'pause' : 'play') + `<span>${running ? 'Pausar' : 'Reanudar'}${speed !== 1 ? ` · ${speed}×` : ''}</span>`;
+    // Sólo la acción: la velocidad se elige y se lee en «Personalizar vista → Tiempo» (y en el reloj de la sesión).
+    $('#sim-pause').innerHTML = icon(running ? 'pause' : 'play') + `<span>${running ? 'Pausar' : 'Reanudar'}</span>`;
     put('#view-active-state', plots.frozen ? 'Curvas congeladas' : '');
     $('#sim-pause').setAttribute(
       'aria-label',
