@@ -166,3 +166,39 @@ test.describe('FDU-06 · empezar de nuevo a la vista', () => {
     await expect(page.getByRole('option', { name: 'Exploración libre · desde cero' })).toBeVisible();
   });
 });
+
+test.describe('FDU-07 · el perfil no tapa las curvas en el teléfono', () => {
+  test('a 390×844, tras tocar «Obstructivo» la hoja se cierra y las curvas se ven', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'la hoja sólo existe en el teléfono');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await showPanel(page, 'patient');
+    await expect(page.locator('#instructor')).toBeInViewport();
+    await page.locator('#patient-profiles [data-profile="obstructive"]').click();
+    await expect(page.locator('#toast-stack .toast').last()).toContainText('Perfil aplicado: Obstructivo');
+    await expect(page.locator('#panel-button')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#instructor')).not.toBeInViewport();
+    const curvas = page.locator('#waves-canvas');
+    await expect(curvas).toBeInViewport();
+    // Lo que hay en el centro de las curvas son las curvas, no la hoja.
+    expect(
+      await curvas.evaluate((c) => {
+        const r = c.getBoundingClientRect();
+        return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === c;
+      }),
+    ).toBe(true);
+  });
+});
+
+test.describe('FDU-10 · sin atajos de teclado en una pantalla táctil', () => {
+  test('el editor no muestra «Rueda / ↑ ↓…» con puntero táctil; con ratón, sí', async ({ page }, info) => {
+    test.skip(info.project.name === 'desktop-1280', 'táctil (teléfono) y ratón (1440)');
+    await open(page);
+    await page.locator('[data-setting-quick="vt"]').click();
+    await expect(page.locator('#quick-editor')).toBeVisible();
+    const tactil = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+    expect(tactil).toBe(info.project.name === 'mobile');
+    if (tactil) await expect(page.locator('.knob-hint')).toBeHidden();
+    else await expect(page.locator('.knob-hint')).toBeVisible();
+  });
+});

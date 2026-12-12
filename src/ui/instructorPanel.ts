@@ -312,6 +312,17 @@ export function createInstructorPanel(
     $('#global-notice').hidden = true;
     $('#session-notice').hidden = true;
   }
+  function toggleTeacher(): void {
+    teacherVisible = !teacherVisible;
+    if (!teacherVisible) flyouts.close();
+    renderToggle();
+    if (!ctx.fixtureId && !isMobile()) savePrefs({ instructorVisible: teacherVisible });
+    if (isMobile()) {
+      if (teacherVisible) $('[data-instructor].active').focus();
+      else $('#panel-button').focus();
+    }
+  }
+
   return {
     get teacherVisible() {
       return teacherVisible;
@@ -392,6 +403,8 @@ export function createInstructorPanel(
             ? `Perfil aplicado: ${profile.label}. FR de A/C ${f(programados.rr, 0)} → ${f(frCede as number, 0)}/min, por debajo de la del paciente, para que él dispare cada respiración.`
             : `Perfil aplicado: ${profile.label}. La programación del ventilador no cambia.`,
         );
+        // En móvil el panel es una hoja que tapa las curvas: se cierra para ver qué hizo el perfil (como «Aula ↓»).
+        if (isMobile() && teacherVisible) toggleTeacher();
       }
     },
     loadScenario,
@@ -403,16 +416,7 @@ export function createInstructorPanel(
       renderToggle();
       if (isMobile()) $('[data-instructor].active').focus();
     },
-    toggleTeacher() {
-      teacherVisible = !teacherVisible;
-      if (!teacherVisible) flyouts.close();
-      renderToggle();
-      if (!ctx.fixtureId && !isMobile()) savePrefs({ instructorVisible: teacherVisible });
-      if (isMobile()) {
-        if (teacherVisible) $('[data-instructor].active').focus();
-        else $('#panel-button').focus();
-      }
-    },
+    toggleTeacher,
     async resetPatient() {
       const scenario = ctx.scenario;
       await setPhys(

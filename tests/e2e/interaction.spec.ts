@@ -1530,6 +1530,8 @@ test.describe('PAT · perfiles del paciente', () => {
       'Perfil aplicado: Restrictivo. La programación del ventilador no cambia.',
     );
     expect((await frame(page)).settings).toEqual(programmedSettings);
+    // En el teléfono la hoja se cierra con el aviso del perfil para dejar ver las curvas (FDU-07): se vuelve a abrir.
+    await showPanel(page);
 
     const compliance = page.locator('[data-phys-number="compliance"]');
     await compliance.fill('40');
@@ -1549,6 +1551,8 @@ test.describe('PAT · perfiles del paciente', () => {
     await expect(page.locator('#profile-status')).toHaveText('');
 
     await page.locator('#patient-profiles [data-profile="obstructive"]').click();
+    await expect(page.locator('#toast-stack .toast').last()).toContainText('Perfil aplicado: Obstructivo');
+    await showPanel(page);
     await expect(page.locator('#patient-profiles [data-profile="obstructive"]')).toHaveAttribute('aria-pressed', 'true');
     await page.click('[data-action="resetPatient"]');
     await expect(page.locator('[data-phys-number="compliance"]')).toHaveValue('50');
