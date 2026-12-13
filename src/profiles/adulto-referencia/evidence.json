@@ -355,6 +355,12 @@
       "title": "Thille AW, Cabello B, Galia F, Lyazidi A, Brochard L. Reduction of patient-ventilator asynchrony by reducing tidal volume during pressure-support ventilation. Intensive Care Med 2008;34(8):1477–86 (PMID 18437356; doi:10.1007/s00134-008-1121-9)",
       "kind": "literatura clínica",
       "note": "NO es documentación del fabricante. Resumen leído en PubMed (E-utilities, efetch, 11-12-2026); el texto completo no se leyó. Doce intubados con más del 10 % de esfuerzos inefectivos en presión de soporte: bajar el soporte de 20 (RIC 19,5–20) a 13 (12–14) bajó el VT de 10,2 (7,2–11,5) a 5,9 (4,9–6,7) mL/kg de peso predicho y los esfuerzos inefectivos del 45 % (36–52) al 0 % (0–7), sin cambio de la frecuencia del paciente (26,5, 23,1–31,9, frente a 29,4, 24,6–34,5 /min), del esfuerzo ni de la PaCO₂. Acortar la insuflación redujo los esfuerzos inefectivos y el esfuerzo; la PEEP no cambió la asincronía. Ya servía de referencia del caso CC-06 (REF.thille2008) y del banco BM-IQ; aquí entra en el registro como dato del protocolo de BM-PS (E-144: frecuencia y esfuerzo que no bajan con más soporte en pacientes con esfuerzos inefectivos), no como comparación de validación (calibró CC-06; docs/11 §5)."
+    },
+    {
+      "id": "C35",
+      "title": "Rialp G, Raurich JM, Llompart-Pou JA, Ayestarán I. Role of respiratory drive in hyperoxia-induced hypercapnia in ready-to-wean subjects with COPD. Respir Care 2015;60(3):328–34 (PMID 25492961; doi:10.4187/respcare.03270)",
+      "kind": "literatura clínica",
+      "note": "NO es documentación del fabricante. Resumen leído en Europe PMC (13-12-2026); el texto completo no se leyó. Catorce EPOC intubados, listos para el destete, en normoxia: PaCO₂ 55 ± 9 mmHg, pH 7,41 ± 0,05, VE 9,9 ± 2,9 L/min y P0.1 2,85 ± 1,40 cmH₂O; con reinhalación de CO₂, ΔP0.1/ΔPaCO₂ 0,22 (RIC 0,12–0,49) cmH₂O/mmHg y ΔVE/ΔPaCO₂ 0,37 (0,12–0,54) L/min/mmHg. La hiperoxia subió la PaCO₂ sin cambiar el impulso. Aquí da la pendiente del impulso químico que BM-IE probó para el EPOC despierto (E-145), no una comparación de validación."
     }
   ],
   "claims": [
@@ -2025,6 +2031,17 @@
       "tests": [
         "tests/bench/peepiSoporte.test.ts (BM-PS)",
         "tests/validacion/disparoCiclado.test.ts (VAL-08, VAL-09)"
+      ]
+    },
+    {
+      "id": "E-145",
+      "claim": "El esfuerzo de los EPOC de los casos (CC-06, CC-08) no responde a la PaCO₂, y no se le añade el impulso químico de E-140: medido en el banco BM-IE (tests/bench/impulsoEpoc.test.ts), con las hipótesis y el criterio de parada fijados en un commit antes de medir. La pendiente probada es la de C35: 0,22 cmH₂O/mmHg sobre una P0.1 de 2,85 da ≈ 7,7 % por mmHg, una brecha de 13 mmHg (el RIC da 5,8 a 24). Cifras medidas en el motor (0.9.5, `chemo` con brecha 13 y lo demás por omisión; 300 s y el minuto siguiente). Lo arregla con poco soporte: CC-08 con soporte 5 y ciclaje 5 % pasa de una PaCO₂ de 179,0 a 70,2 mmHg (z +0,91 frente a 53 ± 19 de C27), con el factor del impulso hasta 2,04. Pero rompe CC-08: con su programación (soporte 12, 5 %) la PaCO₂ sin impulso es 70,2, sobre su habitual (60), así que el impulso sube la Pmus (× 1,12–1,39), disparan los 22 esfuerzos, el Ti mecánico baja de 1,60 a 1,02 s (0,22 s sobre el neural, bajo el 0,3 del caso) y el pH de equilibrio es 7,40: el caso se resuelve solo. Bajar el soporte a 8 también aprobaría (22 disparos, Ti 0,79 s, pH 7,33 frente a 7,20 sin impulso). Y sin piso de vigilia, con soporte 20 CC-06 baja el factor a 0,44 y dispara 10 de 26 esfuerzos frente a 16. Con un prototipo de piso (el impulso no baja de la amplitud programada bajo la habitual, la respuesta de vigilia de Skatrud y Dempsey) CC-06 no cambiaba y con soporte 5 la PaCO₂ quedaba en 71–72, pero CC-08 seguía resolviéndose solo; recalibrar su amplitud a 3,8–4,5 cmH₂O en la habitual conservaba los esfuerzos perdidos con soporte 12 y dejaba con soporte 15 una Pmus de 3,8 y 7 de 22 disparos con el 5 %, lo que cambia VAL-08 y VAL-09. El prototipo se descartó y no está en el repositorio; esas cifras no se reproducen aquí. Decisión del usuario (13-12-2026): se registra la limitación (U-62) y se avisa en el alcance de CC-08; el motor y los casos no cambian.",
+      "status": "P (cifras medidas en el motor con BM-IE; la pendiente sale del resumen de C35 dividiendo una mediana entre una media, y el piso de vigilia y la brecha son propuestas del simulador)",
+      "source": "C35, C27",
+      "locator": "C35: resumen en Europe PMC (13-12-2026); C27: resumen de PubMed (E-144); petición del usuario 12-12-2026 (dar a los EPOC un impulso por CO₂) y su decisión del 13-12-2026 (registrarlo y seguir)",
+      "implemented": "tests/bench/impulsoEpoc.test.ts; src/scenarios/cases.ts (alcance de CC-08)",
+      "tests": [
+        "tests/bench/impulsoEpoc.test.ts (BM-IE)"
       ]
     }
   ]

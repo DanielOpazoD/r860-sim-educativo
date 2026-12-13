@@ -272,7 +272,8 @@ describe('BM-CO · ciclado del obstructivo en el banco de Tassaux, hipótesis po
     // Con la rampa (un ventilador en volumen control moviendo el banco) el restrictivo sólo es precoz en la mitad: la
     // parte restrictiva de VAL-03 depende de la subida, que no está publicada.
     expect(out.rampa.precoces).toBeLessThan(15);
-  });
+    // Tres formas × 20 condiciones × 30 s: ≈ 35 s en la CI con cobertura, cerca de los 60 s por omisión.
+  }, 240_000);
 
   it('BM-CO · H2: con el esfuerzo sostenido el retraso crece con la τ, y con la τ del restrictivo es precoz', () => {
     const serie: Record<string, Rejilla> = {};
@@ -286,7 +287,8 @@ describe('BM-CO · ciclado del obstructivo en el banco de Tassaux, hipótesis po
     const normal = rejilla({ forma: esfuerzoBancoTassaux, patient: escenario('SC-01').patient });
     informe('BM-CO H2 normal', normal);
     expect(Math.abs(normal.media)).toBeLessThan(0.05);
-  });
+    // Seis rejillas × 20 condiciones × 30 s: en la CI con cobertura tardó 40–53 s en main y 73 s en el PR #205.
+  }, 240_000);
 
   it('BM-CO · H3: medido al pico del medio seno sería tardío, pero el estudio da 1 s de tiempo inspiratorio', () => {
     const pico = rejilla({ forma: medioSeno, fin: 0.5 });

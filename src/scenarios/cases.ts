@@ -1015,7 +1015,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Ti mecánico mucho mayor que el neural.',
     caution:
-      'Esfuerzo sintético periódico. Sin limitación al flujo espiratorio, aunque una EPOC real suele tenerla: con ella este esfuerzo sintético ya no reproduce la asincronía que enseña el caso.',
+      'Esfuerzo sintético periódico. Sin limitación al flujo espiratorio, aunque una EPOC real suele tenerla: con ella este esfuerzo sintético ya no reproduce la asincronía que enseña el caso. El esfuerzo no responde a la PaCO₂: con poco soporte la PaCO₂ sube mucho más que en una paciente real, que haría más fuerza (con soporte 5, ≈ 180 mmHg frente a 53 ± 19 en EPOC).',
   },
   {
     id: 'CC-09',
