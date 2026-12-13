@@ -31,7 +31,95 @@
  * Criterio de parada: si HA falla (la PaCO₂ pasa de 60 con la programación del caso y el impulso cambia su mecánica),
  * se para y se revisa el punto de ajuste antes de seguir. Si HB queda fuera de ±2 DE con la brecha 13, no se cambia la
  * brecha para entrar: se documenta.
+ *
+ * RESULTADO (medido después de fijar lo de arriba): HA falla y se aplicó el criterio de parada. No se adopta.
+ * - Con un prototipo del piso (`minFactor`; descartado, no está en el repositorio), CC-08 con su
+ *   programación (soporte 12, 5 %) tiene la PaCO₂ en 65–71, sobre la habitual (60): su estado de partida ya es una
+ *   hipercapnia aguda, y el impulso sube la Pmus a ≈ 9 y disparan todos los esfuerzos. Recalibrar la amplitud (3,8 a
+ *   4,5 cmH₂O a la habitual) conserva los perdidos con soporte 12 (11 de 22 disparados con 3,8) pero deja con soporte
+ *   15 una Pmus de 3,8 y 7 de 22 disparados con el 5 %: cambia VAL-08 y VAL-09. HC y HB se cumplían (CC-06 idéntico;
+ *   soporte 5: 71–72 mmHg). HD se confirmó: con soporte 8 disparan todos con pH ≈ 7,28.
+ * - Las pruebas de abajo lo reproducen con el motor de hoy (`chemo` de E-140 con brecha 13, sin piso: sobre la
+ *   habitual es lo mismo). Decisión del usuario (13-12-2026): se registra (E-145, U-62) y no se toca el caso.
  */
-import { describe } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { gasParams } from '../../src/engine/gasExchange';
+import { escenario, simular, tiNeural, type Condiciones } from '../validacion/banco';
 
-describe.todo('BM-IE · impulso químico del EPOC despierto');
+/** CC-06 o CC-08 con otro soporte (y ciclaje), con o sin impulso químico de brecha 13 (Rialp 2015). */
+function caso(id: 'CC-06' | 'CC-08', ps: number, ets: number | null, impulso: boolean): Condiciones {
+  const e = escenario(id);
+  const effort = { ...e.effort, ...(impulso ? { chemo: { gapMmHg: 13 } } : {}) };
+  return { patient: e.patient, effort, settings: { ...e.settings, psupport: ps, ...(ets !== null ? { expTriggerPct: ets } : {}) } };
+}
+
+/** 300 s para equilibrar y el minuto siguiente: PaCO₂, pH de equilibrio, factor del impulso, disparos y Ti medio. */
+function medir(c: Condiciones) {
+  const sim = simular(c);
+  let fMin = Number.POSITIVE_INFINITY,
+    fMax = 0;
+  for (let t = 1; t <= 300; t++) {
+    sim.run(1000);
+    if (t > 30) {
+      fMin = Math.min(fMin, sim.effort.chemoFactor);
+      fMax = Math.max(fMax, sim.effort.chemoFactor);
+    }
+  }
+  const n0 = sim.breaths.length;
+  sim.run(60_000);
+  const resp = sim.breaths.slice(n0);
+  const st = sim.gas.state(sim.simTimeMs / 1000, gasParams(c.patient.gas));
+  return {
+    paco2: sim.gas.paco2,
+    ph: st.phTarget ?? Number.NaN,
+    fMin,
+    fMax,
+    disparos: resp.filter((b) => b.type === 'spontaneous').length,
+    todas: resp.length,
+    ti: resp.reduce((a, b) => a + b.tInspS, 0) / resp.length,
+  };
+}
+
+const TI_CC08 = tiNeural(escenario('CC-08').effort);
+
+describe('BM-IE · impulso químico del EPOC despierto (E-145, U-62)', () => {
+  it('soporte 5: sin impulso la PaCO₂ pasa de 170; con brecha 13 queda en ±1 DE de Chiumello (53 ± 19)', () => {
+    const sin = medir(caso('CC-08', 5, 0.05, false));
+    const con = medir(caso('CC-08', 5, 0.05, true));
+    expect(sin.paco2).toBeGreaterThan(170); // 179,0
+    expect(con.paco2).toBeGreaterThan(62); // 70,2
+    expect(con.paco2).toBeLessThan(72);
+    expect(con.fMax).toBeLessThan(3); // 2,04: bajo el tope
+  }, 60_000);
+
+  it('HA falla: con impulso, CC-08 con su programación ya cumple los criterios del caso sin tocar el ciclaje', () => {
+    const sin = medir(caso('CC-08', 12, 0.05, false));
+    const con = medir(caso('CC-08', 12, 0.05, true));
+    // Sin impulso: 15 de 22 disparados, Ti 1,60 s (0,80 de más) y PaCO₂ 70,2, sobre la habitual (60).
+    expect(sin.disparos).toBeLessThanOrEqual(16);
+    expect(sin.ti - TI_CC08).toBeGreaterThan(0.6);
+    expect(sin.paco2).toBeGreaterThan(65);
+    // Con impulso: Pmus × 1,12–1,39, disparan los 22, Ti 1,02 s (0,22 de más, bajo el 0,3 del caso), pH 7,40.
+    expect(con.fMin).toBeGreaterThan(1.05);
+    expect(con.disparos).toBe(22);
+    expect(con.ti - TI_CC08).toBeLessThan(0.3);
+    expect(con.ph).toBeGreaterThanOrEqual(7.25);
+  }, 60_000);
+
+  it('HD: con impulso, bajar el soporte a 8 también aprobaría (disparan todos con pH ≥ 7,25); sin él, el pH lo frena', () => {
+    const sin = medir(caso('CC-08', 8, 0.05, false));
+    const con = medir(caso('CC-08', 8, 0.05, true));
+    expect(sin.ph).toBeLessThan(7.25); // 7,20, PaCO₂ 102
+    expect(con.disparos).toBe(22);
+    expect(con.ti - TI_CC08).toBeLessThan(0.3); // 0,79 s
+    expect(con.ph).toBeGreaterThanOrEqual(7.25); // 7,33, PaCO₂ 65,5
+  }, 60_000);
+
+  it('sin piso de vigilia: con soporte 20, CC-06 baja la Pmus y pierde más esfuerzos que el calibrado con Thille', () => {
+    const sin = medir(caso('CC-06', 20, null, false));
+    const con = medir(caso('CC-06', 20, null, true));
+    expect(sin.disparos).toBe(16); // de 26
+    expect(con.fMin).toBeLessThan(0.6); // 0,44 con la PaCO₂ en ≈ 39–52
+    expect(con.disparos).toBeLessThanOrEqual(12); // 10
+  }, 60_000);
+});

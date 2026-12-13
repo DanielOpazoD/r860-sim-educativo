@@ -497,6 +497,16 @@
       "blocks": [
         "un veredicto de VAL-09b (dentro o fuera) que no dependa de la frecuencia, la amplitud del esfuerzo y la mecánica elegidas para CC-08"
       ]
+    },
+    {
+      "id": "U-62",
+      "question": "Cómo darle al EPOC despierto de CC-08 un esfuerzo que responda a la PaCO₂ sin que el caso se resuelva solo: con qué amplitud en su PaCO₂ habitual, qué piso de vigilia y qué criterio frena que bajar el soporte apruebe el caso.",
+      "policy": "P: el esfuerzo de CC-06 y CC-08 es fijo (E-145). Con poco soporte la PaCO₂ sube mucho más que en un paciente (CC-08 con soporte 5: ≈ 180 mmHg frente a 53 ± 19 en C27); el criterio de pH de CC-08 lo frena y su alcance lo avisa. Con el impulso de E-140 y la pendiente de C35 (brecha 13), CC-08 se resuelve solo con su programación, bajar el soporte a 8 aprueba, y CC-06 con soporte 20 pierde más esfuerzos. Un arreglo pide rehacer CC-08: amplitud a la PaCO₂ habitual, piso de vigilia en el motor, un criterio de esfuerzo (por ejemplo la P0.1 del equipo) y volver a medir VAL-08 y VAL-09.",
+      "status": "nueva (2026-12-13)",
+      "blocks": [
+        "que el esfuerzo del EPOC suba con la hipercapnia, como en un paciente",
+        "usar CC-08 con soporte bajo como condición de validación sin impulso químico"
+      ]
     }
   ],
   "disabledFeatures": [
