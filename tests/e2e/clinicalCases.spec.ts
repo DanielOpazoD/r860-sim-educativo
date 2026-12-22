@@ -21,7 +21,8 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
       await expect(page.locator('[data-instructor="patient"]')).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('#patient-profiles [data-profile]').first()).toBeVisible();
       await expect(page.locator('#fault-grid')).toHaveCount(0);
-      await expect(page.locator('#undo-event')).toBeVisible();
+      // «Deshacer perfil» aparece cuando hay algo que deshacer («aplica, deshace y restablece» en interaction.spec.ts lo pulsa).
+      await expect(page.locator('#undo-event')).toBeHidden();
       // La gasometría es del modelo, no una medición del equipo: está en el panel, rotulada, y nunca en el monitor.
       await expect(page.locator('#case-gas .gas-tag')).toHaveText('modelo');
       // Una línea al abrir: el valor al inicio llega con el primer cambio (FDU-04).

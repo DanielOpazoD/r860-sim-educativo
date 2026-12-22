@@ -90,6 +90,9 @@ export async function open(
   const q = new URLSearchParams({
     t0: T0,
     seed: '1',
+    // La pantalla completa del equipo: las pruebas usan sus vistas y teclas. «Curvas grandes», la de por omisión en la app,
+    // se prueba en curvasGrandes.spec.ts (que la pide) y sin este parámetro en su prueba de arranque.
+    pantalla: 'equipo',
     ...(options.appDefaults ? {} : { speed: '1' }),
     ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
   });

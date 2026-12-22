@@ -1,4 +1,13 @@
 /* ---- Una sola pantalla: el panel lateral izquierdo lleva el caso y el paciente; bajo el equipo, el espacio educativo. ---- */
+/* Tableta: no caben dos columnas (el monitor se quedaba en 280 px). El equipo arriba, a todo lo ancho, y el panel debajo. */
+@media (min-width: 701px) and (max-width: 1020px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage {
+    order: -1;
+  }
+}
 @media (min-width: 1021px) {
   .workspace {
     grid-template-columns: 380px minmax(0, 1fr);

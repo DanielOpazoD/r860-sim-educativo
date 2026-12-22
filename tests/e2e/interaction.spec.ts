@@ -838,9 +838,10 @@ test.describe('DESC · desconexión del circuito', () => {
 });
 
 test.describe('TIE · controles de tiempo en la barra de curvas', () => {
-  test('Pausar, velocidad y Congelar viven en .signal-toolbar y no se confunden', async ({ page }) => {
+  test('Pausar, velocidad y Congelar viven en .signal-toolbar y no se confunden', async ({ page }, info) => {
     await open(page, { speed: 4 });
-    await expect(page.locator('.signal-toolbar button:visible')).toHaveCount(3);
+    // En escritorio, además, «Curvas grandes / Equipo completo».
+    await expect(page.locator('.signal-toolbar button:visible')).toHaveCount(info.project.name === 'mobile' ? 3 : 4);
     await expect(page.locator('#sim-pause')).toBeVisible();
     await expect(page.locator('#wave-options-button')).toBeVisible();
     await openTimeControls(page);
@@ -890,9 +891,9 @@ test.describe('TIE · controles de tiempo en la barra de curvas', () => {
     await chooseRadio(page, 'wave-scale', 'auto');
     await expect.poll(() => page.evaluate(() => window.__ventila.waveScale)).toBe('auto');
   });
-  test('los controles de tiempo caben sin desbordar el ancho del viewport', async ({ page }) => {
+  test('los controles de tiempo caben sin desbordar el ancho del viewport', async ({ page }, info) => {
     await open(page);
-    await expect(page.locator('.signal-toolbar button:visible')).toHaveCount(3);
+    await expect(page.locator('.signal-toolbar button:visible')).toHaveCount(info.project.name === 'mobile' ? 3 : 4);
     const d = await page.locator('.signal-toolbar').evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
     expect(d.scroll).toBeLessThanOrEqual(d.client + 1);
   });
@@ -1546,7 +1547,7 @@ test.describe('PAT · perfiles del paciente', () => {
     await expect(page.locator('.profile-chip[aria-pressed="true"]')).toHaveCount(0);
     await expect(page.locator('#profile-status')).toHaveText('Personalizado');
 
-    // Deshacer revierte el último perfil aplicado: vuelve el de partida, aunque luego se tocara un control a mano.
+    // Deshacer sólo se ve cuando hay algo que deshacer; revierte el último perfil aplicado: vuelve el de partida, aunque luego se tocara un control a mano.
     await page.click('#undo-event');
     await expect(page.locator('[data-phys-number="compliance"]')).toHaveValue('50');
     await expect(healthy).toHaveAttribute('aria-pressed', 'true');

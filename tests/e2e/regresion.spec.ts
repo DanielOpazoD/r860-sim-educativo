@@ -28,6 +28,8 @@ interface Estado {
   /** Es del exterior: se captura con su cromo (la barra y las herramientas). */
   exterior?: boolean;
   movil?: boolean;
+  /** En «Curvas grandes» (la vista por omisión de la app) y no en la pantalla completa del equipo. */
+  curvas?: boolean;
 }
 const paleta = (texto: string) => async (page: Page) => {
   await page.locator('.palette-trigger').click();
@@ -69,6 +71,10 @@ const ESTADOS: Estado[] = [
   { id: 'espera', escenario: 'SC-13', ms: 16_000, pasos: ['.standby-key', '[data-action="confirmStandby"]'], movil: true },
   { id: 'modos', escenario: 'SC-13', ms: 16_000, pasos: ['[data-action="modes"]'], objetivo: '#app-dialog', movil: true },
   { id: 'limites', escenario: 'SC-13', ms: 16_000, pasos: ['.alarm-setup'], objetivo: '#app-dialog', movil: true },
+  // Curvas grandes: en reposo, con una alarma (la banda no empuja las curvas) y con la ventana de bloqueo al lado.
+  { id: 'curvas-grandes', escenario: 'SC-13', ms: 16_000, curvas: true },
+  { id: 'curvas-grandes-alarma', escenario: 'SC-09', ms: 20_000, curvas: true },
+  { id: 'curvas-grandes-bloqueo', escenario: 'SC-01', ms: 16_000, primero: BLOQUEO_A_LOS_8_S, antes: sinAvisos, curvas: true },
   // El exterior.
   { id: 'panel', escenario: 'SC-13', ms: 8_000, panel: true, objetivo: 'pagina', exterior: true, movil: true },
   {
@@ -112,6 +118,7 @@ async function llevar(page: Page, e: Estado): Promise<void> {
     scenario: e.escenario,
     speed: 4,
     instructor: e.panel ? 1 : 0,
+    pantalla: e.curvas ? 'curvas' : 'equipo',
     autopause: e.primero ? `${e.primero.pausaMs},${e.ms}` : e.ms,
   });
   if (e.primero) {

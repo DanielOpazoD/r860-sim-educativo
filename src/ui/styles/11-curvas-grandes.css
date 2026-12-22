@@ -1,0 +1,179 @@
+/*
+ * Curvas grandes: la misma pantalla con otra disposición (src/ui/views.ts decide cuándo). Las curvas llenan la ventana; a su
+ * lado quedan seis cifras, arriba la banda de alarmas y los bloqueos, y abajo los ajustes del modo. Lo que se retira —marco,
+ * barra de presión, vistas y teclas de uso raro— sigue a un clic, en «Equipo completo».
+ * El tamaño lógico del monitor lo pone views.ts (medidaCurvasGrandes); aquí sólo se reparte.
+ */
+.solo-curvas {
+  display: none;
+}
+.curvas-grandes {
+  /* La cabecera (52), los márgenes del espacio de trabajo y la barra de herramientas con su aire. */
+  --curvas-chrome: 122px;
+  max-width: none;
+}
+.curvas-grandes :is(.device-shell, .signal-toolbar) {
+  max-width: none;
+}
+.curvas-grandes .device-shell {
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+}
+.curvas-grandes :is(.bezel-top, .bezel-bottom, .pressure-column, .monitor-nav) {
+  display: none;
+}
+.curvas-grandes .screen-window {
+  aspect-ratio: auto;
+  height: clamp(420px, calc(100dvh - var(--curvas-chrome)), 78vw);
+  border-radius: 10px;
+}
+.curvas-grandes .monitor {
+  /* 56 px: la altura de la banda con una alarma, para que las curvas no salten cuando llega. */
+  grid-template-rows: 56px minmax(0, 1fr) 74px;
+  gap: 5px;
+}
+
+/* Arriba: menú, alarmas y las maniobras. */
+.curvas-grandes .monitor-top {
+  grid-template-columns: 76px minmax(0, 1fr) 76px 76px 76px;
+}
+.curvas-grandes .monitor-top > :is([data-action='patient'], [data-action='oxygen'], [data-action='manual']) {
+  display: none;
+}
+.curvas-grandes .solo-curvas {
+  display: flex;
+}
+.curvas-grandes .top-key {
+  padding: 4px;
+}
+.curvas-grandes .top-key .icon {
+  width: 20px;
+  height: 20px;
+}
+.curvas-grandes .alarm-band .alarm-silence {
+  width: 48px;
+}
+.curvas-grandes :is(.alarm-silence, .alarm-setup) .icon {
+  width: 22px;
+  height: 22px;
+}
+.curvas-grandes .alarm-silence small:empty {
+  display: none;
+}
+.curvas-grandes .alarm-message {
+  justify-content: center;
+  gap: 1px;
+  padding: 2px 11px;
+}
+.curvas-grandes .alarm-message .alarm-msg {
+  font-size: var(--mon-fs-lg);
+}
+.curvas-grandes .alarm-band .alarm-setup {
+  width: 104px;
+  padding: 4px;
+  gap: 2px;
+  justify-content: center;
+}
+
+/* En medio: las curvas y seis cifras en una columna. */
+.curvas-grandes .view-waves {
+  gap: 12px;
+}
+.curvas-grandes .view-waves canvas {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+}
+.curvas-grandes .numeric-column {
+  flex: 0 0 122px;
+}
+.curvas-grandes .numeric-grid,
+.curvas-grandes .numeric-grid.six {
+  --columnas: 1;
+  grid-template-columns: repeat(var(--columnas), minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.curvas-grandes .numeric-grid [data-core='false'][data-curvas='true'] {
+  display: grid;
+}
+/* Una cifra que no está entre las seis aparece mientras alarma: el mensaje de la banda tiene su valor al lado. */
+.curvas-grandes .numeric-grid [data-curvas='false']:not(.alarm-value) {
+  display: none;
+}
+.curvas-grandes .numeric-grid [data-curvas='false'].alarm-value {
+  display: grid;
+}
+.curvas-grandes .numeric-grid .numeric {
+  align-content: center;
+  order: 3;
+}
+.curvas-grandes .numeric-grid [data-metric='ppeak'] {
+  order: 0;
+}
+.curvas-grandes .numeric-grid :is([data-metric='pplat'], [data-metric='driving']) {
+  order: 1;
+}
+.curvas-grandes .numeric-grid .numeric-value {
+  font-size: var(--mon-fs-4xl);
+}
+.curvas-grandes .numeric-grid .numeric-label {
+  font-size: var(--mon-fs-md);
+}
+.curvas-grandes .numeric-grid .numeric-unit {
+  font-size: var(--mon-fs-xs);
+}
+.curvas-grandes .numeric-leak {
+  display: none;
+}
+.curvas-grandes .numeric-grid .numeric-leak.con-fuga {
+  display: block;
+  order: 4;
+  align-self: center;
+  padding-left: 3px;
+  font-size: var(--mon-fs-md);
+  text-align: left;
+}
+
+/* Medir no tapa la curva: con la ventana de bloqueo abierta la columna se ensancha y las cifras bajan. */
+.curvas-grandes .monitor-body:has(> #hold-panel:not([hidden])) .numeric-column {
+  flex-basis: 358px;
+  padding-top: 152px;
+}
+.curvas-grandes .monitor-body:has(> #hold-panel:not([hidden])) .numeric-grid {
+  --columnas: 2;
+}
+.curvas-grandes .hold-panel {
+  top: 4px;
+}
+/* «Curvas congeladas» va en la línea del título, a la derecha de «Pva»: encima tapaba el eje y los rótulos. */
+.curvas-grandes .frozen-ribbon {
+  left: 150px;
+  top: 1px;
+  padding: 2px 9px;
+}
+.curvas-grandes .standby-overlay {
+  inset: 4px 0 0;
+}
+
+/* Abajo: los ajustes del modo. */
+.curvas-grandes .quick-controls {
+  grid-template-columns: 138px repeat(var(--nkeys, 6), minmax(0, 1fr)) 88px;
+}
+.curvas-grandes .power-key {
+  display: none;
+}
+.curvas-grandes .quick-editor {
+  left: auto;
+  right: 8px;
+  bottom: 86px;
+  max-height: calc(100% - 100px);
+}
+@media (max-width: 700px) {
+  #screen-toggle {
+    display: none;
+  }
+}

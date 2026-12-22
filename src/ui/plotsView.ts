@@ -10,6 +10,7 @@ import {
   appendSamples,
   canvasLogicalHeight,
   canvasLogicalWidth,
+  setCanvasLogicalSize,
   cursorTimeAt,
   cyclePoints,
   drawGauge,
@@ -42,6 +43,7 @@ import {
 } from '../render/plots';
 import { diagnosticoPendiente } from './caseEvaluation';
 import type { AppContext } from './context';
+import { LIENZO_EQUIPO } from './views';
 import { $, element, icon, put } from './dom';
 import {
   FLUJO_FIN_ESP_LPM,
@@ -198,6 +200,8 @@ export interface PlotsView {
   /** Curva Pes/PL del modelo (presión esofágica y transpulmonar simuladas): un cuarto panel, apagado por omisión. */
   readonly pesPl: boolean;
   setPesPl(on: boolean): void;
+  /** Dibuja las curvas al tamaño de la pantalla del equipo mientras `usar` las lee (la captura PNG) y las devuelve al suyo. */
+  conLienzoDelEquipo(usar: () => void): void;
   /** Deslizador de historia (0–1000) con las curvas congeladas. */
   slideHistory(value: number): void;
   /** Deslizadores A/B (0–1000) sobre la ventana congelada. */
@@ -938,6 +942,13 @@ export function createPlotsView(
         fixedBounds.basic = scales.basic?.bounds ?? null;
       }
       dirty = true;
+    },
+    conLienzoDelEquipo(usar) {
+      const lienzo = $<HTMLCanvasElement>('#waves-canvas');
+      const [w, h] = [canvasLogicalWidth(lienzo), canvasLogicalHeight(lienzo)];
+      if (ctx.view === 'waves' && setCanvasLogicalSize(lienzo, LIENZO_EQUIPO.w, LIENZO_EQUIPO.h)) renderPlots();
+      usar();
+      if (setCanvasLogicalSize(lienzo, w, h)) renderPlots();
     },
     slideHistory(value) {
       const start = Math.min(freezeEnd, frozenPoints[0]?.[0] ?? freezeEnd);

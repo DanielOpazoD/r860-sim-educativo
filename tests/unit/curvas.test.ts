@@ -10,6 +10,7 @@ import {
   getBounds,
   labelBaseline,
   leyendaBaseline,
+  cajaVelo,
   phaseBaseline,
   nearestSample,
   referenceShift,
@@ -516,6 +517,36 @@ describe('CUR-05 · los rótulos de fase no tachan la traza', () => {
     expect(phaseBaseline(traceSpan(plana(80), 50, 90), 104, 10, 0, 120)).toBe(104);
     expect(phaseBaseline([8, 9], 10, 10, 0, 120)).toBe(21);
     expect(phaseBaseline([5, 115], 104, 10, 0, 120)).toBe(104);
+  });
+  it('el velo de un rótulo nunca tapa la traza: no se pinta si pasa por su caja', () => {
+    const recta = (y: number): { x: number; y: number }[][] => [
+      [
+        { x: 0, y },
+        { x: 200, y },
+      ],
+    ];
+    // «PEEP» se apoya 2 px por encima de su línea, por donde va la traza al final de la espiración.
+    const peep = cajaVelo(recta(102), 150, 190, 100, 0);
+    expect(peep).not.toBeNull();
+    expect(peep!.y + peep!.h).toBeLessThanOrEqual(101);
+    // La traza cruza el rótulo, o roza su caja: sin velo.
+    expect(cajaVelo(recta(95), 150, 190, 100)).toBeNull();
+    expect(cajaVelo(recta(103), 150, 190, 100)).toBeNull();
+    // Lejos, o en otro tramo de la pantalla: con velo.
+    expect(cajaVelo(recta(60), 150, 190, 100)).toEqual({ x: 148, y: 91, w: 44, h: 12 });
+    expect(
+      cajaVelo(
+        [
+          [
+            { x: 0, y: 95 },
+            { x: 100, y: 95 },
+          ],
+        ],
+        150,
+        190,
+        100,
+      ),
+    ).not.toBeNull();
   });
 });
 

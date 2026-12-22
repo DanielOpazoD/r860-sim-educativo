@@ -9,6 +9,7 @@ import type { Command } from '../domain/commands';
 import type { ProfileSpec } from '../domain/profile';
 import type { EngineFrame } from '../engine/simulator';
 import type { Scenario } from '../scenarios';
+import type { Pantalla } from './prefs';
 
 export type ViewId = 'waves' | 'basic' | 'loops' | 'data' | 'trends' | 'log' | 'teaching';
 export type FixtureId = 'P1' | 'P3';
@@ -63,6 +64,9 @@ export interface AppContext {
   readonly lesson: LessonTracker;
   readonly view: ViewId;
   switchView(v: string): void;
+  /** Las curvas grandes están a la vista (si no, la pantalla completa del equipo). */
+  readonly curvasGrandes: boolean;
+  setPantalla(p: Pantalla): void;
   readonly frozen: boolean;
   toggleFreeze(): void;
   /** Densidad de la columna numérica: 6 casillas grandes (como el equipo) u 13 completas. Se guarda en las preferencias de vista. */
