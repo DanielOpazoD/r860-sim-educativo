@@ -274,6 +274,12 @@ borde» por una milmillonésima), así que con esa variante VAL-08 con soporte 5
 en las dos; en el recuento las dos cosas cuentan igual. Se deja la nota de validez en sus filas: esa mitad, con el
 esfuerzo fijo de CC-08, no está en las condiciones del estudio.
 
+**Por qué CC-08 sigue sin impulso químico** (*medido* en el banco BM-IE, `tests/bench/impulsoEpoc.test.ts`, E-145).
+Con la pendiente de los EPOC intubados de Rialp 2015 (C35: brecha 13 mmHg), el soporte 5 quedaría en 70,2 mmHg (z
++0,91), pero CC-08 con su programación ya está sobre su PaCO₂ habitual (70,2 frente a 60): el impulso sube la Pmus,
+disparan los 22 esfuerzos, el Ti mecánico queda 0,22 s sobre el neural y el caso se resuelve solo; bajar el soporte a 8
+también aprobaría (pH 7,33). Se registra como U-62 y el alcance de CC-08 lo avisa.
+
 CC-08 con su soporte (12): la PEEPi no es monótona con el ciclaje. Del 5 al 10 % sube (4,19 → 4,50; los esfuerzos
 perdidos bajan de 8,3 a 3,1/min), con el 15 % sigue en 4,45 y baja con el 25 y el 50 % (3,54 y 2,95). Lo que enseña su
 desarrollo («subir el criterio de ciclado reduce el retraso y la PEEP intrínseca»; aquí, con 25–50 %) se cumple para los
