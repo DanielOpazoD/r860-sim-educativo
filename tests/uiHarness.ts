@@ -76,6 +76,8 @@ export function uiHarness(): { ctx: { -readonly [K in keyof AppContext]: AppCont
     switchView: vi.fn((view) => {
       ctx.view = view as AppContext['view'];
     }),
+    curvasGrandes: false,
+    setPantalla: vi.fn(),
     frozen: false,
     toggleFreeze: vi.fn(() => {
       ctx.frozen = !ctx.frozen;

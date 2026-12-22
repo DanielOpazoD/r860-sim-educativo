@@ -100,11 +100,11 @@ test.describe('Controles exteriores coherentes', () => {
     await expect.poll(estado).toEqual(esperado);
   });
 
-  test('la barra muestra exactamente Pausar, Personalizar vista y las ayudas sobre las curvas; Sesión sólo en Más opciones', async ({
+  test('la barra muestra exactamente Pausar, Curvas grandes (en escritorio), Personalizar vista y las ayudas; Sesión sólo en Más opciones', async ({
     page,
-  }) => {
+  }, info) => {
     await open(page);
-    await expect(page.locator('.signal-toolbar button:visible')).toHaveCount(3);
+    await expect(page.locator('.signal-toolbar button:visible')).toHaveCount(info.project.name === 'mobile' ? 3 : 4);
     await expect(page.locator('#sim-pause')).toBeVisible();
     await expect(page.locator('#wave-options-button')).toBeVisible();
     await expect(page.locator('#wave-aids-toggle')).toBeVisible();

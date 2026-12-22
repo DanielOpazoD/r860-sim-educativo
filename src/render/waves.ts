@@ -93,6 +93,23 @@ export function traceSpan(segments: { x: number; y: number }[][], x0: number, x1
 }
 
 /**
+ * Caja del velo de un rótulo pequeño, o null si la traza pasa por ella: un texto claro sobre el relleno de la curva no se
+ * lee, pero la curva manda y nada la tapa. `pie`: cuánto baja de la línea base (0 si el rótulo se apoya en una línea).
+ */
+export function cajaVelo(
+  segments: { x: number; y: number }[][],
+  x0: number,
+  x1: number,
+  y: number,
+  pie = 3,
+): { x: number; y: number; w: number; h: number } | null {
+  const caja = { x: x0 - 2, y: y - MON_FS['2xs'] + 1, w: x1 - x0 + 4, h: MON_FS['2xs'] - 1 + pie };
+  const span = traceSpan(segments, caja.x, caja.x + caja.w);
+  // Media anchura del trazo (1,8 px) de margen.
+  return span && span[0] < caja.y + caja.h + 1 && span[1] > caja.y - 1 ? null : caja;
+}
+
+/**
  * Línea base de un rótulo de fase («Inicio», «Ciclado», «Fin esp.») que no tache la traza. Si la traza cruza su banda —en
  * SC-09 la PEEP queda justo a la altura de «Ciclado»—, el rótulo sube por encima de ella, sobre el fondo; si no cabe, baja
  * por debajo; si tampoco, se queda donde estaba.
@@ -852,7 +869,7 @@ export function drawWave(
       ctx.setLineDash([4, 4]);
       if (peep > 0) {
         line(ctx, left, yf(peep), w - right, yf(peep), AYUDA.peepLinea, 0.9);
-        text(ctx, 'PEEP', w - right - 2, yf(peep) - 2, '2xs', PLOT_TEXT_COLORS.lineaPeep, 'right');
+        ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
         fijos.push({ x0: w - right - 2 - ctx.measureText('PEEP').width, x1: w - right - 2, y: yf(peep) - 2, texto: 'PEEP' });
       }
       if (typeof options.pmax === 'number' && Number.isFinite(options.pmax) && options.pmax > sp.min && options.pmax < sp.max) {
@@ -939,8 +956,30 @@ export function drawWave(
         seg.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
         ctx.stroke();
       }
+    const velar = (x0: number, x1: number, y: number, pie?: number): void => {
+      const c = cajaVelo(segments, x0, x1, y, pie);
+      if (!c) return;
+      ctx.fillStyle = alfa(MON_CSS.pantalla, 'b3');
+      ctx.fillRect(c.x, c.y, c.w, c.h);
+    };
+    // «PEEP» se escribe sobre el relleno, no debajo: en amarillo sobre amarillo no se leía.
+    const rotuloPeep = fijos.find((f) => f.texto === 'PEEP');
+    if (i === 0 && rotuloPeep) {
+      // Si la espiración llega un poco por encima de la PEEP, la traza cruzaría el rótulo: pasa al otro lado de su línea.
+      const debajo = rotuloPeep.y + MON_FS['2xs'] + 3;
+      if (
+        !cajaVelo(segments, rotuloPeep.x0, rotuloPeep.x1, rotuloPeep.y, 0) &&
+        debajo < ybottom - 2 &&
+        cajaVelo(segments, rotuloPeep.x0, rotuloPeep.x1, debajo, 1)
+      )
+        rotuloPeep.y = debajo;
+      velar(rotuloPeep.x0, rotuloPeep.x1, rotuloPeep.y, 0);
+      text(ctx, 'PEEP', rotuloPeep.x0, rotuloPeep.y, '2xs', PLOT_TEXT_COLORS.lineaPeep);
+    }
     const escritos: LabelBox[] = [];
     const rotular = (s: string, x: number, y: number, color: string): void => {
+      ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
+      velar(x, x + ctx.measureText(s).width, y);
       text(ctx, s, x, y, '2xs', color);
       escritos.push({ x0: x, x1: x + ctx.measureText(s).width, y, texto: s });
     };
@@ -954,7 +993,7 @@ export function drawWave(
         line(ctx, x, ytop, x, ybottom, marker.kind === 'cycle' ? AYUDA.ciclado : AYUDA.marca, 0.8);
         ctx.restore();
         if (i === 0) {
-          const labelY = marker.kind === 'start' ? ytop + 10 : marker.kind === 'cycle' ? ybottom - 16 : ybottom - 5;
+          const labelY = marker.kind === 'start' ? ytop + 10 : marker.kind === 'cycle' ? ybottom - 18 : Math.min(ybottom - 5, yf(0) - 5);
           ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
           const span = traceSpan(segments, x + 3, x + 3 + ctx.measureText(marker.label).width);
           rotular(marker.label, x + 3, phaseBaseline(span, labelY, MON_FS['2xs'], ytop, ybottom), PLOT_TEXT_COLORS.anotacion);

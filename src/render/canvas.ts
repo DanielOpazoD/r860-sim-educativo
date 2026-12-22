@@ -28,6 +28,19 @@ export function context(canvas: HTMLCanvasElement) {
   return o;
 }
 
+/**
+ * Cambia el tamaño lógico de un lienzo (en «Curvas grandes» las curvas llenan el sitio que haya, en vez de los 608 × 491 de
+ * la pantalla del equipo). Devuelve si cambió: el lienzo queda en blanco y quien llama tiene que redibujar.
+ */
+export function setCanvasLogicalSize(canvas: HTMLCanvasElement, w: number, h: number): boolean {
+  if (w < 1 || h < 1 || (canvasLogicalWidth(canvas) === w && canvasLogicalHeight(canvas) === h)) return false;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  setups.set(canvas, { w, h, dpr, ctx: setups.get(canvas)?.ctx ?? (canvas.getContext('2d', { alpha: true }) as CanvasRenderingContext2D) });
+  return true;
+}
+
 export function line(
   ctx: CanvasRenderingContext2D,
   x1: number,

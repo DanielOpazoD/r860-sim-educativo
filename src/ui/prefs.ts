@@ -4,6 +4,9 @@ export const LEGACY_PREFS_KEY = 'r860.prefs';
 /** Claves sueltas donde se guardaba la densidad de casillas antes de entrar en Prefs: se migran una vez. */
 export const LEGACY_DENSITY_KEYS = ['ventila.tileDensity', 'r860.tileDensity'] as const;
 
+export type Pantalla = 'curvas' | 'equipo';
+export const esPantalla = (v: unknown): v is Pantalla => v === 'curvas' || v === 'equipo';
+
 export type Prefs = {
   v: 1;
   lastScenario?: string;
@@ -13,6 +16,8 @@ export type Prefs = {
   waveScale?: 'auto' | 'fixed';
   /** Velocidad del tiempo simulado elegida en Tiempo. */
   speed?: number;
+  /** Cómo se ve «Curvas y datos»: curvas grandes (por omisión) o la pantalla completa del equipo. */
+  pantalla?: Pantalla;
   /** Casillas numéricas: 13 o 6 grandes. */
   tileDensity?: 6 | 13;
   variableDescriptions?: boolean;
@@ -48,6 +53,7 @@ function normalize(value: unknown): Prefs {
       ? { waveScale: source.waveScale as Prefs['waveScale'] }
       : {}),
     ...(typeof source.speed === 'number' && (SPEEDS as readonly number[]).includes(source.speed) ? { speed: source.speed } : {}),
+    ...(esPantalla(source.pantalla) ? { pantalla: source.pantalla } : {}),
     ...(source.tileDensity === 6 || source.tileDensity === 13 ? { tileDensity: source.tileDensity } : {}),
     ...(typeof source.instructorVisible === 'boolean' ? { instructorVisible: source.instructorVisible } : {}),
     ...(typeof source.variableDescriptions === 'boolean' ? { variableDescriptions: source.variableDescriptions } : {}),

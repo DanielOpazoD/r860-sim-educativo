@@ -6,7 +6,7 @@
  *
  * Fachada: cada parte vive en su módulo y aquí se reexporta, para que quien dibuja importe de un solo sitio.
  */
-export { canvasLogicalHeight, canvasLogicalWidth } from './canvas';
+export { canvasLogicalHeight, canvasLogicalWidth, setCanvasLogicalSize } from './canvas';
 export * from './signal';
 export * from './waves';
 export * from './loops';

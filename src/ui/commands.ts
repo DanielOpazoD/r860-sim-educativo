@@ -29,6 +29,7 @@ export const COMMAND_IDS = [
   'teacher',
   'pause',
   'freeze',
+  'pantalla',
   'sound',
   'fullscreen',
   // alarmas
@@ -111,6 +112,11 @@ export const PALETTE_COMMANDS: readonly PaletteEntry[] = [
     id: 'waveAids',
     label: 'Ayudas sobre las curvas',
     keywords: 'referencia antes después previo marcas inicio ciclado ppico peep pmáx anotaciones',
+  },
+  {
+    id: 'pantalla',
+    label: 'Curvas grandes o equipo completo',
+    keywords: 'pantalla vista ampliar agrandar ondas monitor ventilador simple minimalista',
   },
   { id: 'snapshot', label: 'Captura del monitor', keywords: 'foto png imagen captura pantalla' },
   { id: 'alarms', label: 'Alarmas activas', keywords: 'alarmas alertas límites' },

@@ -1,7 +1,17 @@
 import { reopenProblems } from '../history/session';
 import type { AppContext } from './context';
 import { $, put } from './dom';
-import { csvBlob, downloadBlob, paintSnapshot, sessionBlob, SIGNAL_HEADER, signalRows, TRENDS_HEADER, trendsRows } from './exports';
+import {
+  csvBlob,
+  downloadBlob,
+  paintSnapshot,
+  sessionBlob,
+  SIGNAL_HEADER,
+  signalRows,
+  type SnapshotInput,
+  TRENDS_HEADER,
+  trendsRows,
+} from './exports';
 import { stamp, unitText } from './format';
 import type { HoldPanel } from './holdPanel';
 import { displaySetting, MODE_LABEL, QUICK_KEYS_BY_MODE, QUICK_LABEL } from './labels';
@@ -63,7 +73,8 @@ export function createSessionExports(ctx: AppContext, deps: { plots: PlotsView; 
       ),
     ];
     const view = ctx.view;
-    const c = paintSnapshot(document.createElement('canvas'), {
+    const c = document.createElement('canvas');
+    const entrada: SnapshotInput = {
       frame: fr,
       view,
       waveCanvas: $<HTMLCanvasElement>(view === 'basic' ? '#basic-wave-canvas' : '#waves-canvas'),
@@ -71,7 +82,9 @@ export function createSessionExports(ctx: AppContext, deps: { plots: PlotsView; 
       holdVisible: hold.isOpen,
       scenarioName: ctx.scenario.name,
       quickItems,
-    });
+    };
+    // La captura es siempre la pantalla del equipo, también desde las curvas grandes.
+    plots.conLienzoDelEquipo(() => paintSnapshot(c, entrada));
     c.toBlob((blob) => {
       if (!blob) {
         ctx.toast('No se pudo crear la imagen.', true);

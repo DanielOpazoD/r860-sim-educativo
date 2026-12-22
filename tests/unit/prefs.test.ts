@@ -85,6 +85,13 @@ describe('preferencias de interfaz', () => {
     expect(loadPrefs().tileDensity).toBe(13);
   });
 
+  it('recuerda la pantalla elegida y descarta un valor que no existe', () => {
+    vi.stubGlobal('localStorage', storage({ [PREFS_KEY]: JSON.stringify({ v: 1, pantalla: 'cine' }) }));
+    expect(loadPrefs().pantalla).toBeUndefined();
+    savePrefs({ pantalla: 'equipo' });
+    expect(loadPrefs().pantalla).toBe('equipo');
+  });
+
   it('restablecer borra las preferencias de vista y conserva bienvenida y último escenario', () => {
     const local = storage({
       [PREFS_KEY]: JSON.stringify({ v: 1, welcomed: true, lastScenario: 'SC-03', waveWindow: '6', speed: 4, tileDensity: 6 }),

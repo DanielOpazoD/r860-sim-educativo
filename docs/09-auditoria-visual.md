@@ -73,6 +73,22 @@ El manual describe la espera así: «the Standby quick key and the patient statu
 
 Los textos oscuros sobre el tostado cumplen 4,5:1.
 
+## Curvas grandes (22-12-2026)
+
+La réplica del equipo reparte la pantalla como el equipo: curvas, trece cifras, barra de presión, vistas, teclas y marco. En un portátil eso deja poco para lo que se viene a mirar. Medido en la app con el motor 0.9.5, en la pestaña Paciente:
+
+| | Equipo completo | Curvas grandes |
+| --- | --- | --- |
+| Curvas a 1366 × 768 (% de la ventana) | 13,8 % | 36,5 % |
+| Con el panel oculto | sin cambio | 52,4 % |
+| Curvas a 800 × 1000 (tableta) | 2 % antes, 15,6 % ahora | 39,5 % |
+| Controles a la vista a 1366 × 768 | 81 antes | 49 (30 con el panel oculto) |
+
+- **Criterio.** La vista de curvas no imita una pantalla del equipo (P: presentación docente). Usa sus mismos colores, letras, bandas y teclas, y no dice nada que el equipo no mida. La réplica no cambia y sigue siendo la que se compara con el manual y las fotografías.
+- **La curva manda sobre el texto.** Los rótulos pequeños llevan un fondo del color de la pantalla cuando caen sobre el relleno, y nunca donde pasa la traza (`cajaVelo`). «PEEP» se escribía debajo del relleno y no se leía; ahora va encima, y baja al otro lado de su línea si la traza lo cruza.
+- **Medir no tapa.** Con la ventana de bloqueo abierta la columna de cifras se ensancha y las curvas se estrechan (26 % de la ventana), en vez de quedar debajo.
+- **Entre 701 y 1020 px** el monitor se quedaba en 280 px de ancho, porque una regla posterior deshacía el apilado. Ahora va a todo lo ancho, con el panel debajo.
+
 ## Pendiente con las fotografías originales
 
 - Comprobar con P1–P3 los colores de las curvas y del relleno que tenía configurados ese equipo (el manual deja elegirlos) y la tipografía.

@@ -1262,6 +1262,17 @@
 :is(#instructor-patient, .flyout) .phys-range-labels {
   display: none;
 }
+/* Con ratón, − y + aparecen al acercarse a su control (o al llegar con el teclado): el valor y el deslizador ya bastan para
+   leerlo. Con el dedo se ven siempre. */
+@media (hover: hover) and (pointer: fine) and (min-width: 701px) {
+  :is(#instructor-patient, .flyout) .phys-field:not(:hover, :focus-within) .phys-value > .step-button {
+    opacity: 0;
+  }
+}
+/* Sin nada que deshacer, el botón no ocupa la vista. */
+#undo-event:disabled {
+  visibility: hidden;
+}
 @media (max-width: 700px), (pointer: coarse) {
   .profile-chip {
     min-height: 44px;

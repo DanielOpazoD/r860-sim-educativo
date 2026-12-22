@@ -13,6 +13,7 @@ import {
   ALL_METRICS,
   BIG_METRICS,
   CORE_METRICS,
+  CURVAS_METRICS,
   DATA_TABLE_GROUPS,
   METRIC_HELP,
   METRICS,
@@ -78,6 +79,8 @@ function celdaValor(texto: string, unidad: string): (Node | string)[] {
   return [texto, ...(unidad ? [element('small', '', unidad)] : [])];
 }
 
+const RESPIRACIONES_CON_FUGA = 4;
+
 export function createMetricsView(ctx: AppContext): MetricsView {
   let logSignature = '';
   /** Estimaciones del alumno en modo examen: la medición tapada se revela sólo tras escribir una cifra. */
@@ -86,6 +89,9 @@ export function createMetricsView(ctx: AppContext): MetricsView {
   // el alumno piensa su respuesta (auditoría).
   let examPending: { key: string; actual: number } | null = null;
   const cambioDeModo = seguirCambioDeModo();
+  /** Fuga (%) de las últimas respiraciones, para distinguir una fuga de una respiración a medias. */
+  let fugas: number[] = [];
+  let fugaVista = -1;
   /** La cifra ya no describe lo que pasa: el motor la da por antigua, o es del modo anterior. Se atenúa. */
   const desactualizada = (fr: EngineFrame, spec: MetricSpec): boolean =>
     metricSample(fr, spec.key)?.quality === 'stale' || cambioDeModo.delModoAnterior(fr, spec);
@@ -215,7 +221,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
       // «Fuga % N» encabeza el grupo de volumen y frecuencia, como en la foto P1 y en las pantallas del manual (E-025).
       $('#numeric-grid').innerHTML = METRICS.map(
         (m, i) =>
-          `<button class="numeric" data-metric="${m.key}" data-core="${CORE_METRICS.includes(m.key)}" tabindex="${i === 0 ? 0 : -1}" aria-label="${m.label}. Información y medición" aria-describedby="numeric-tip"><span class="numeric-label">${m.label}</span><strong class="numeric-value"><span>—</span></strong><span class="numeric-unit">${m.unit}</span><span class="numeric-age"></span></button>` +
+          `<button class="numeric" data-metric="${m.key}" data-core="${CORE_METRICS.includes(m.key)}" data-curvas="${CURVAS_METRICS.includes(m.key)}" tabindex="${i === 0 ? 0 : -1}" aria-label="${m.label}. Información y medición" aria-describedby="numeric-tip"><span class="numeric-label">${m.label}</span><strong class="numeric-value"><span>—</span></strong><span class="numeric-unit">${m.unit}</span><span class="numeric-age"></span></button>` +
           (m.key === 'pmean' ? '<div class="numeric-leak" id="numeric-leak">Fuga % <b>—</b></div>' : ''),
       ).join('');
       $('#big-metrics').innerHTML = BIG_METRICS.map(
@@ -233,6 +239,14 @@ export function createMetricsView(ctx: AppContext): MetricsView {
         document.querySelector('#numeric-leak b'),
         fuga?.value === null || fuga?.value === undefined || fuga.quality === 'unavailable' ? '—' : String(Math.round(fuga.value * 100)),
       );
+      // En curvas grandes la línea sólo se ve si hay fuga. Una respiración a medias (un esfuerzo que se apila) también da
+      // VTi − VTe > 0: se pide que las cuatro últimas la tengan.
+      if (fr.breathCount !== fugaVista) {
+        if (fr.breathCount < fugaVista) fugas = []; // otro escenario: empieza de cero
+        fugaVista = fr.breathCount;
+        fugas = [...fugas, Math.round((fuga?.value ?? 0) * 100)].slice(-RESPIRACIONES_CON_FUGA);
+      }
+      $('#numeric-leak').classList.toggle('con-fuga', fugas.length === RESPIRACIONES_CON_FUGA && fugas.every((x) => x > 0));
       for (const m of METRICS) {
         const el = $(`#numeric-grid [data-metric="${m.key}"]`);
         const valor = el.querySelector('.numeric-value > span') as HTMLElement;

@@ -36,7 +36,7 @@ import { createPlotsView } from './plotsView';
 import { createQuickEditor } from './quickEditor';
 import { createViews, VIEWS } from './views';
 import { welcomeHTML } from './dialogs';
-import { loadPrefs, savePrefs } from './prefs';
+import { esPantalla, loadPrefs, savePrefs } from './prefs';
 import { pesPlAlAbrir } from './caseEvaluation';
 import { PATIENT_PROFILES, profileHint } from './patientProfiles';
 import { setSegmentedValue } from './segmented';
@@ -173,10 +173,12 @@ export function startApp(opts: AppOptions): void {
     },
     setScenario(sc) {
       scenario = sc;
-      fixtureId = null;
+      ctx.clearFixture();
     },
     clearFixture() {
+      const salia = fixtureId !== null;
       fixtureId = null;
+      if (salia) views.aplicarPantalla(); // la fotografía se ve siempre en la pantalla completa del equipo
     },
     setSpeed(s) {
       speed = s;
@@ -201,6 +203,10 @@ export function startApp(opts: AppOptions): void {
       if (v === 'teaching') cases.scrollTo('theory');
       else views.switchView(v);
     },
+    get curvasGrandes() {
+      return views.curvasGrandes;
+    },
+    setPantalla: (p) => views.setPantalla(p),
     get frozen() {
       return plots.frozen;
     },
@@ -255,7 +261,9 @@ export function startApp(opts: AppOptions): void {
     }
   });
   const lesson = createLessonTracker(ctx);
-  const views = createViews(ctx);
+  // La dirección manda sobre lo guardado (un enlace del docente); si no la entiende, se dice al arrancar el motor.
+  const pantallaParam = params.get('pantalla');
+  const views = createViews(ctx, esPantalla(pantallaParam) ? pantallaParam : (prefs?.pantalla ?? 'curvas'));
   const quick = createQuickEditor(ctx);
   const hold = createHoldPanel(ctx, { quick });
   const modes = createModeDialog(ctx, { cancelQuick: () => quick.cancelQuick() });
@@ -502,6 +510,7 @@ export function startApp(opts: AppOptions): void {
     ponerVelocidad(speed);
     // `autopause=8000` o, para una captura que pide algo con el reloj parado y lo mira después, `autopause=8000,16000`.
     const autopause = autopausas();
+    if (pantallaParam !== null && !esPantalla(pantallaParam)) parametrosMalos.push(`pantalla=${pantallaParam}`);
     if (parametrosMalos.length)
       engineBanner(
         `Parámetros de la dirección ignorados por no ser válidos: ${parametrosMalos.join(' · ')}. Se usan los valores por omisión.`,
@@ -605,6 +614,10 @@ export function startApp(opts: AppOptions): void {
     },
     get view() {
       return views.view;
+    },
+    /** Las curvas grandes están a la vista (si no, la pantalla completa del equipo). */
+    get curvasGrandes() {
+      return views.curvasGrandes;
     },
     get mode() {
       return client.mode;

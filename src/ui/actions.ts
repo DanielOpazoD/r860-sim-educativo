@@ -132,6 +132,12 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
       $('#global-notice').hidden = true;
     },
     freeze: () => ctx.toggleFreeze(),
+    // Desde otra vista del equipo, «Curvas grandes» también vuelve a las curvas.
+    pantalla: () => {
+      const grandes = !ctx.curvasGrandes;
+      ctx.setPantalla(grandes ? 'curvas' : 'equipo');
+      if (grandes && ctx.view !== 'waves') ctx.switchView('waves');
+    },
     sound: () => alarms.toggleAudio(),
     fullscreen: async () => {
       try {
