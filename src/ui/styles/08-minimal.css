@@ -38,7 +38,6 @@
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.02);
   --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 24px 64px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
-  --shell-radius: var(--radius-lg);
   --shell-focus: 0 0 0 2px var(--shell-surface), 0 0 0 3.5px var(--shell-accent);
   --shell-shadow: var(--shadow-md);
   --device-chrome: 196px;
@@ -149,8 +148,6 @@
   }
   .device-shell {
     max-width: var(--device-max);
-  }
-  .device-shell {
     color: var(--text);
     background: linear-gradient(160deg, #3a4047, #23282d);
     border: 1px solid #454c53;
@@ -334,14 +331,12 @@
   gap: 6px;
 }
 /* Tres mecánicas en la primera fila y dos esfuerzos en la segunda, sin hueco al final. */
-.profile-chip {
-  grid-column: span 2;
-}
 .profile-chip:nth-child(n + 4) {
   grid-column: span 3;
 }
 .profile-chip {
   display: flex;
+  grid-column: span 2;
   min-width: 0;
   min-height: 32px;
   flex-direction: column;

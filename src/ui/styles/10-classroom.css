@@ -1014,10 +1014,8 @@
     background: var(--shell-bg);
   }
   .top-actions .button {
-    min-height: 44px;
-  }
-  .top-actions .button {
     min-width: 44px;
+    min-height: 44px;
   }
   .app-top .app-context {
     flex-basis: 100%;

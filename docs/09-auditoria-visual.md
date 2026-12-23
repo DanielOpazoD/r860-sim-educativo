@@ -108,6 +108,7 @@ Había dos barras: la de arriba y otra bajo el equipo. Ahora hay una, y su sitio
 - **La cifra manda.** En Curvas grandes el nombre y la unidad comparten línea y el número crece; igual en las teclas de los ajustes.
 - **Lista de casos sin cajas**: los once a la vista a 900 px de alto.
 - **Los rótulos de la curva**: la lectura en vivo busca una línea libre y su punto baja con ella; las fases (inicio, ciclado, fin) ceden el sitio a lo que se lee; «Fin esp.» va dentro de la espiración que termina, y ninguno se escribe a medias sobre el hueco del barrido.
+- **Datos grandes**: el eje de tiempo salía cortado, porque el lienzo medía 491 y su hueco 488. Ahora mide lo que el hueco.
 
 ## Pendiente con las fotografías originales
 

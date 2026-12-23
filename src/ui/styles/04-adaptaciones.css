@@ -659,8 +659,9 @@
   gap: 8px;
 }
 .monitor .view-basic > canvas {
+  /* 488: el hueco que deja la pantalla. Con 491 se cortaba el eje de tiempo. */
   width: 330px;
-  height: 491px;
+  height: 488px;
   flex: 0 0 330px;
 }
 .monitor .big-metrics {

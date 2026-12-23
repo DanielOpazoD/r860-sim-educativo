@@ -919,8 +919,9 @@ export function drawWave(
       }
       if (typeof options.pmax === 'number' && Number.isFinite(options.pmax) && options.pmax > sp.min && options.pmax < sp.max) {
         line(ctx, left, yf(options.pmax), w - right, yf(options.pmax), AYUDA.pmaxLinea, 0.9);
-        text(ctx, 'Pmáx', w - right - 2, yf(options.pmax) - 2, '2xs', PLOT_TEXT_COLORS.marcaPpico, 'right');
-        fijos.push({ x0: w - right - 2 - ctx.measureText('Pmáx').width, x1: w - right - 2, y: yf(options.pmax) - 2, texto: 'Pmáx' });
+        // 3 px sobre la línea: con 2, a la escala de «Curvas grandes», el rótulo la tocaba.
+        text(ctx, 'Pmáx', w - right - 2, yf(options.pmax) - 3, '2xs', PLOT_TEXT_COLORS.marcaPpico, 'right');
+        fijos.push({ x0: w - right - 2 - ctx.measureText('Pmáx').width, x1: w - right - 2, y: yf(options.pmax) - 3, texto: 'Pmáx' });
       }
       ctx.restore();
       // Cada disparo detectado por el sensor queda marcado en el borde inferior; no distingue esfuerzo de autodisparo por fuga.

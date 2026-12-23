@@ -14,8 +14,6 @@
 }
 .curvas-grandes .device-shell {
   max-width: none;
-}
-.curvas-grandes .device-shell {
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -145,10 +143,12 @@
 .curvas-grandes .numeric-grid .numeric-label {
   grid-column: 1;
   align-self: baseline;
+  font-size: var(--mon-fs-md);
 }
 .curvas-grandes .numeric-grid .numeric-unit {
   grid-area: 1 / 2;
   align-self: baseline;
+  font-size: var(--mon-fs-xs);
 }
 .curvas-grandes .numeric-grid .numeric-age {
   grid-column: 1 / -1;
@@ -163,12 +163,6 @@
 .curvas-grandes .numeric-grid .numeric-value {
   font-size: var(--mon-fs-5xl);
   line-height: 1;
-}
-.curvas-grandes .numeric-grid .numeric-label {
-  font-size: var(--mon-fs-md);
-}
-.curvas-grandes .numeric-grid .numeric-unit {
-  font-size: var(--mon-fs-xs);
 }
 /* «antes 15» se lee con la curva «Antes»: mismo nombre, mismo color, y del tamaño del rótulo. */
 .curvas-grandes .numeric-grid .con-antes .numeric-age {

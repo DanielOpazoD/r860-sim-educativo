@@ -81,8 +81,10 @@
 
 /* Personalizar vista: una hoja pequeña bajo su botón, con cada opción en una línea y las curvas a la vista. */
 #wave-options {
+  /* actions.ts la iguala al borde derecho del botón al abrir. */
+  --vista-derecha: 20px;
   position: fixed;
-  inset: 58px var(--vista-derecha, 20px) auto auto;
+  inset: 58px var(--vista-derecha) auto auto;
   width: min(380px, calc(100vw - 24px));
   max-width: none;
   max-height: calc(100dvh - 74px);

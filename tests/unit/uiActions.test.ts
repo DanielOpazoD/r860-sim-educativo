@@ -79,10 +79,11 @@ it('despacha acciones delegadas, preferencias y atajos sin activarlos al escribi
 
     $('#wave-options-button').click();
     expect($<HTMLDialogElement>('#wave-options').open).toBe(true);
-    const tabs = [...document.querySelectorAll<HTMLButtonElement>('#wave-options [role="tab"]')];
-    tabs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
-    expect(tabs.at(-1)!.getAttribute('aria-selected')).toBe('true');
+    expect($('#wave-options-button').getAttribute('aria-expanded')).toBe('true');
+    // Una hoja sin pestañas: todas las opciones a la vista desde que se abre.
+    expect(document.querySelectorAll('#wave-options [role="tab"]')).toHaveLength(0);
     $('#view-options-close').click();
+    expect($<HTMLDialogElement>('#wave-options').open).toBe(false);
     const descripciones = $<HTMLInputElement>('#variable-descriptions');
     descripciones.checked = false;
     descripciones.dispatchEvent(new Event('change', { bubbles: true }));
