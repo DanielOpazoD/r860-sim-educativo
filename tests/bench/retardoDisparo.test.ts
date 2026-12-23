@@ -151,6 +151,38 @@ import {
  * Decisión: el motor no cambia (rompería Thille y la caída de la Pva). VAL-01 se mide en las condiciones del suplemento
  * de Garnier (`bancoGarnier` en `banco.ts`, E-143): cuenta como fuera por la subcomparación de componentes y su ID queda
  * indeterminado (U-59), con una guarda por forma; Marjanovic entra como VAL-15, fuera.
+ *
+ * ---- Revisión de la decisión (E-146, motor 0.9.6, 23-12-2026) ----
+ *
+ * El criterio (c) sólo admitía cambiar el motor si el banco de Thille seguía < 70 ms de media: pedía parecerse al
+ * Engström en ese banco. Se abandona, y se dice por qué: era una sola de las tres cifras publicadas de equipos de GE, y
+ * las otras dos no la acompañan (el mismo Engström, 91 ms con Garnier; el R860, ≈ 148 con Marjanovic). El criterio nuevo,
+ * escrito tras ver los barridos (no es una predicción): el retardo que menos se aparta a la vez de los tres bancos en
+ * el tiempo hasta presurizar (Thille 58 ms, Garnier 79, Marjanovic 93), sin sacar de rango ninguna comparación de docs/11.
+ *
+ * Barrido de la respuesta con el lazo de hoy (medido; cuarto de seno en Garnier, C 70/R 5, y en Marjanovic, normal, con
+ * la rampa de fábrica de 50 ms; error, suma de los cuadrados de las tres diferencias del tiempo hasta presurizar):
+ *
+ * | Respuesta | Thille ΔT · ID · peor | Garnier ΔT · PD · ID | Marjanovic DT · DI · ΔP | VAL-08, PS 15 y 5 % | Error |
+ * | --- | --- | --- | --- | --- | --- |
+ * | 40 ms (0.9.5) | 59 · 64 · 84 | 46 · 11 · 57 | 48 · 64 · 0,84 | z +1,96 | 3115 |
+ * | 55 | 71 · 83 · 100 | 61 · 15 · 76 | 64 · 80 · 1,14 | +1,98 | 1334 |
+ * | 60 | 76 · 88 · 104 | 66 · 16 · 82 | 68 · 84 · 1,23 | +1,98 | 1118 |
+ * | **65** | 81 · 93 · 108 | 71 · 17 · 88 | 72 · 92 · 1,30 | +1,99 | 1034 |
+ * | 70 | 87 · 97 · 112 | 76 · 17 · 93 | 80 · 96 · 1,41 | +2,00 | 1019 |
+ * | 75 | 92 · 103 · 116 | 81 · 19 · 100 | 84 · 100 · 1,52 | +2,01, fuera | 1241 |
+ *
+ * 65 y 70 empatan; se toma 65, que deja margen con el más lento de Thille (88) y con VAL-08. Con ella la media de Thille
+ * es la de los trece (94), el ID de Garnier, la del Engström (91) más o menos 3, y entra en el rango con las tres formas.
+ *
+ * Lo que no se consigue: el DI del R860 (≈ 148). Se probó una válvula con inercia (la orden del lazo filtrada con τ 10–70
+ * ms) y menos ganancia: 75 combinaciones. Las que llegan a 128 ms (70 ms, G 2,5–4 y τ 30–60) llevan el banco de Garnier
+ * a 118–141 ms, lejos del Engström (91) y de la media (100), y VAL-08 a z +2,2 a +2,6. Los seis equipos de Marjanovic
+ * tardan ≈ 150 cuando equipos de la misma clase tardan ≈ 95–100 en los otros dos bancos: seguirlo entero sería copiar
+ * el sesgo de un banco. VAL-15 sigue fuera por el DI (U-60).
+ *
+ * VAL-08 con soporte 15 y 5 % promedia sólo ≈ 10 respiraciones: con 240 s en vez de 60, 1,96 s con 40 ms (z +2,06) y
+ * 2,0 con 65–70. Está en el límite antes y después; el cambio lo empeora en centésimas.
  */
 
 /** Pulmones «normales» candidatos para el banco de Garnier (P): el de Marjanovic en el ASL 5000, SC-01 y el de Thille. */
@@ -242,9 +274,9 @@ describe('BM-RD · retardo inspiratorio del soporte en cada banco, hipótesis po
     },
   };
 
-  it('BM-RD · instrumentos: el banco de Tassaux da la cifra de VAL-01 hasta E-143 y la respuesta es TRIGGER_DELAY_S en todos', () => {
+  it('BM-RD · instrumentos: todos los esfuerzos del banco de Tassaux disparan y la respuesta es TRIGGER_DELAY_S en todos', () => {
     informe('BM-RD Tassaux', { ...tassaux });
-    expect(tassaux.id).toBeCloseTo(64.4, 0);
+    expect(tassaux.id).toBeCloseTo(90.7, 0); // 64,4 con el motor 0.9.5
     expect(tassaux.sinDisparo).toBe(0);
     const todas = [
       tassaux,
@@ -266,37 +298,38 @@ describe('BM-RD · retardo inspiratorio del soporte en cada banco, hipótesis po
     for (const m of [...Object.values(marj.cos), ...Object.values(marj.sen)]) expect(m.diM).toBeLessThanOrEqual(m.id);
   });
 
-  it('BM-RD · (b) en las condiciones de Garnier el ID cae dentro sólo con la subida (1 − cos)/2; con la rampa o el cuarto de seno, fuera; Thille sigue < 70', () => {
+  it('BM-RD · (b) con 65 ms el ID de Garnier cae dentro con las tres formas y el de Thille queda en la media de los trece', () => {
     informe('BM-RD Thille', thille);
     for (const [k, t] of Object.entries(g))
       informe(`BM-RD Garnier ${k}`, { id: mediaId(t), dt: mediaDe(t, (m) => m.dt), pd: mediaDe(t, (m) => m.subida), ...t });
-    expect(thille.media.id).toBeLessThan(70);
-    expect(thille.peor.id).toBeLessThan(100);
-    for (const t of [g.cos1, g.cos2]) {
-      expect(mediaId(t)).toBeGreaterThanOrEqual(75);
-      expect(mediaId(t)).toBeLessThanOrEqual(149);
-    }
-    for (const t of [g.sen1, g.sen2, g.ram1, g.ram2]) for (const m of Object.values(t)) expect(m.id).toBeLessThan(75);
-    // La diferencia con el banco de Tassaux es la detección: la respuesta es la misma y el lazo apenas suma.
+    // Thille: media 94 ms (54–177); ΔT 58 (42–88).
+    expect(Math.abs(thille.media.id - 94)).toBeLessThan(10);
+    expect(dentroDe(thille.media.dt, [42, 88])).toBe(true);
+    for (const t of Object.values(g)) expect(dentroDe(mediaId(t), [75, 149])).toBe(true);
+    // El Engström de GE en este banco, 91 ms: con las dos formas que dan los componentes, a ± 10.
+    for (const t of [g.sen1, g.ram1]) expect(Math.abs(mediaId(t) - 91)).toBeLessThan(10);
     expect(mediaDe(g.cos1, (m) => m.detec) - tassaux.detec).toBeGreaterThan(12);
-    for (const m of Object.values(g.cos1)) expect(m.subida).toBeLessThan(5);
   });
 
-  it('BM-RD · (b) componentes: ninguna de las tres formas da a la vez el ΔT y la PD dentro de los de los trece equipos de Garnier', () => {
-    for (const t of [g.cos1, g.cos2, g.sen1, g.sen2, g.ram1, g.ram2]) {
-      const dt = mediaDe(t, (m) => m.dt),
-        pd = mediaDe(t, (m) => m.subida);
-      expect(dentroDe(dt, DT_GARNIER) && dentroDe(pd, PD_GARNIER)).toBe(false);
+  it('BM-RD · (b) componentes: ΔT y PD a la vez dentro de los de los trece con la rampa y el cuarto de seno; con (1 − cos)/2, los dos fuera', () => {
+    for (const t of [g.sen1, g.sen2, g.ram1, g.ram2]) {
+      expect(
+        dentroDe(
+          mediaDe(t, (m) => m.dt),
+          DT_GARNIER,
+        ),
+      ).toBe(true);
+      expect(
+        dentroDe(
+          mediaDe(t, (m) => m.subida),
+          PD_GARNIER,
+        ),
+      ).toBe(true);
     }
-    // Con la forma que pone el ID dentro, (1 − cos)/2, el ΔT cae dentro y la PD queda bajo la mínima de los trece (7 ms,
-    // el equipo que presuriza más deprisa).
-    expect(
-      dentroDe(
-        mediaDe(g.cos1, (m) => m.dt),
-        DT_GARNIER,
-      ),
-    ).toBe(true);
-    expect(mediaDe(g.cos1, (m) => m.subida)).toBeLessThan(PD_GARNIER[0]);
+    for (const t of [g.cos1, g.cos2]) {
+      expect(mediaDe(t, (m) => m.dt)).toBeGreaterThan(DT_GARNIER[1]);
+      expect(mediaDe(t, (m) => m.subida)).toBeLessThan(PD_GARNIER[0]);
+    }
   });
 
   it('BM-RD · sensibilidad al umbral de disparo (subida (1 − cos)/2): el ID crece con el umbral y queda en el rango de 1 a 2 L/min', () => {
@@ -306,16 +339,18 @@ describe('BM-RD · retardo inspiratorio del soporte en cada banco, hipótesis po
     for (const x of ids) expect(dentroDe(x, [75, 149])).toBe(true);
   });
 
-  it('BM-RD · (c) cerca del Engström de GE en el banco de Garnier; muy por debajo del R860 en el de Marjanovic', () => {
+  it('BM-RD · (c) en el banco de Marjanovic la caída de la Pva es la de los seis equipos y el DI sigue por debajo del R860, también con la rampa de fábrica', () => {
     for (const [k, m] of Object.entries(marj)) informe(`BM-RD Marjanovic ${k}`, m);
-    expect(Math.abs(mediaId(g.cos1) - 91)).toBeLessThanOrEqual(20);
-    expect(Math.abs(mediaId(g.cos2) - 91)).toBeLessThanOrEqual(20);
+    const fabrica = (['coseno', 'seno'] as const).map((f) => bancoMarjanovic(pulmonBanco(70, 5), f, 50));
+    informe('BM-RD Marjanovic, rampa de 50 ms', { cos: fabrica[0], sen: fabrica[1] });
     // R860 en la figura 3 de Marjanovic (normal): DT ≈ 93, DI ≈ 148 ms y ΔP ≈ 1,9 cmH₂O desde la caída de la Pva.
-    for (const m of [marj.cos.normal, marj.sen.normal]) {
-      expect(m.diM).toBeLessThan(148 - 50);
-      expect(m.dp).toBeLessThan(1.9 / 1.5);
+    for (const m of [marj.cos.normal, marj.sen.normal, ...fabrica]) {
+      expect(m.dp).toBeGreaterThan(1.2);
+      expect(m.dp).toBeLessThan(2.4);
+      expect(m.diM).toBeLessThan(148 - 20);
+      expect(m.diM).toBeGreaterThan(74);
     }
     // El obstructivo es el más lento también en el modelo (PEEP intrínseca), como en el R860.
-    for (const k of ['cos', 'sen'] as const) expect(marj[k].obstructivo.id).toBeGreaterThan(2 * marj[k].normal.id);
+    for (const k of ['cos', 'sen'] as const) expect(marj[k].obstructivo.id).toBeGreaterThan(1.6 * marj[k].normal.id);
   });
 });

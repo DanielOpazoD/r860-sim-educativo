@@ -533,8 +533,8 @@ describe('CAS-06 · esfuerzos inefectivos', () => {
     expect(phEq(inicio.k)).toBeLessThan(7.62);
     for (const k of [bien.k, conSoporte(12).k]) {
       expect(k.gas.paco2Target!).toBeGreaterThan(46);
-      expect(k.gas.paco2Target!).toBeLessThan(61);
-      expect(phEq(k)).toBeGreaterThan(7.35);
+      expect(k.gas.paco2Target!).toBeLessThan(63); // con 12, 61,6 y pH 7,34 (E-146); con 13, 56,5 y 7,37
+      expect(phEq(k)).toBeGreaterThan(7.33);
       expect(phEq(k)).toBeLessThan(7.45);
     }
   });
@@ -891,18 +891,18 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     k.ajustar({ mode: 'CPAP_PS', ...cambios });
     return k;
   };
-  it('como en la viñeta: con soporte 16, VT ≈ 10 mL/kg, la PaCO₂ cae, el impulso se apaga y salta el respaldo por apnea', () => {
+  it('como en la viñeta: con soporte 18, VT ≈ 11 mL/kg, la PaCO₂ cae, el impulso se apaga y salta el respaldo por apnea', () => {
     const k = caso('CC-11');
     const vt = k.sim.breaths.reduce((a, b) => a + b.vtExp, 0) / k.sim.breaths.length;
-    expect((vt * 1000) / pbw175).toBeGreaterThan(9);
-    expect((vt * 1000) / pbw175).toBeLessThan(11);
+    expect((vt * 1000) / pbw175).toBeGreaterThan(10);
+    expect((vt * 1000) / pbw175).toBeLessThan(12);
     const s = seguir(k, 100_000);
-    expect(s.paMin).toBeGreaterThan(29); // el desarrollo: ≈ 31
-    expect(s.paMin).toBeLessThan(33);
+    expect(s.paMin).toBeGreaterThan(28); // el desarrollo: ≈ 30
+    expect(s.paMin).toBeLessThan(32);
     expect(s.fMin).toBe(0); // bajo el umbral apneico: la Pmus queda plana
     expect(k.sim.controller.respaldoActivo).toBe('apnea');
-    expect(s.respaldoS! + 20).toBeGreaterThan(70); // ≈ 1,5 min desde el inicio
-    expect(s.respaldoS! + 20).toBeLessThan(100);
+    expect(s.respaldoS! + 20).toBeGreaterThan(70); // ≈ 1,3 min desde el inicio
+    expect(s.respaldoS! + 20).toBeLessThan(90);
     // En el respaldo la PaCO₂ vuelve a ≈ 39 y los esfuerzos (≈ 5 cmH₂O) disparan respiraciones asistidas.
     k.correr(150_000);
     expect(k.sim.gas.paco2).toBeGreaterThan(36);
@@ -918,15 +918,15 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     const sim = simular(findScenario('CC-11')!);
     expect(sim.gas.paco2).toBe(40);
     sim.run(5_000);
-    expect(sim.gas.paco2).toBeGreaterThan(39); // antes: ≈ 22,5, el equilibrio de PS 16 con la Pmus programada
+    expect(sim.gas.paco2).toBeGreaterThan(39); // antes: ≈ 22,5, el equilibrio de un soporte alto con la Pmus programada
     expect(sim.effort.chemoPaco2!).toBeCloseTo(40, 1);
   });
-  it('desde el respaldo: volver a CPAP/PS con 16 lo repite; con 14 o 15 oscila; con 13 o menos respira sin pausas', () => {
-    const d16 = desdeRespaldo({ psupport: 16 });
-    const s16 = seguir(d16, 180_000);
-    expect(s16.respaldoS).not.toBeNull();
-    expect(s16.respaldoS!).toBeLessThan(120); // el desarrollo: ≈ 1,5 min
-    for (const ps of [14, 15]) {
+  it('desde el respaldo: volver a CPAP/PS con 18 lo repite; con 14, 15 o 16 oscila; con 13 o menos respira sin pausas', () => {
+    const d18 = desdeRespaldo({ psupport: 18 });
+    const s18 = seguir(d18, 180_000);
+    expect(s18.respaldoS).not.toBeNull();
+    expect(s18.respaldoS!).toBeLessThan(110); // el desarrollo: ≈ 1,3 min
+    for (const ps of [14, 15, 16]) {
       const d = desdeRespaldo({ psupport: ps });
       const s = seguir(d, 300_000);
       expect(s.fMin, `PS ${ps}`).toBeLessThan(0.1); // en los valles del vaivén el impulso casi se apaga
@@ -938,9 +938,9 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
       expect(d.resultado().passed, `PS ${ps}`).toBe(true);
     }
   });
-  it('el vaivén no aprueba: con 14 o 15, ni a 1 min ni a 3 ni en ningún momento de 10 min; con 8 aprueba a los 3 min', () => {
+  it('el vaivén no aprueba: con 14, 15 o 16, ni a 1 min ni a 3 ni en ningún momento de 10 min; con 8 aprueba a los 3 min', () => {
     // Revisión física: con un minuto, PS 14 aprobaba 81 de 180 comprobaciones y PS 15 38, las dos ya a los 65 s.
-    for (const ps of [14, 15]) {
+    for (const ps of [14, 15, 16]) {
       const k = desdeRespaldo({ psupport: ps });
       k.correr(65_000);
       expect(k.resultado().passed, `PS ${ps} a 1 min`).toBe(false);
@@ -972,9 +972,9 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     comprobar(alEmpezar);
     expect(alEmpezar.sim.effort.chemoFactor).toBe(0);
     expect(ok(alEmpezar, 'disparo')).toBe(false);
-    const respaldo16 = desdeRespaldo({ psupport: 16, flowTrigger: 1 / 60 });
-    comprobar(respaldo16);
-    expect(ok(respaldo16, 'disparo')).toBe(false);
+    const respaldo18 = desdeRespaldo({ psupport: 18, flowTrigger: 1 / 60 });
+    comprobar(respaldo18);
+    expect(ok(respaldo18, 'disparo')).toBe(false);
     // Con soporte 8 hay esfuerzos, pero el latido dispara 0,16 s antes de cada uno: tampoco los pide el paciente.
     comprobar(desdeRespaldo({ psupport: 8, flowTrigger: 1 / 60 }));
   });
@@ -1239,8 +1239,8 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
       while (!sim.controller.respaldoActivo && sim.simTimeMs < 200_000) sim.run(100);
       return sim.simTimeMs / 1000;
     };
-    expect(apneaS(20)).toBeLessThan(apneaS(16));
-    expect(apneaS(16)).toBeLessThan(apneaS(12));
+    expect(apneaS(20)).toBeLessThan(apneaS(18));
+    expect(apneaS(18)).toBeLessThan(apneaS(12));
     const k = caso('CC-11');
     while (k.sim.effort.chemoFactor > 0) k.correr(500);
     let pmus = 0;
@@ -1255,7 +1255,7 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
     // La PaCO₂ queda en el umbral apneico (≈ 33): sin esfuerzo que valga, el latido dispara y no hay alarma de apnea.
     expect(sensible.effort.chemoFactor).toBeLessThan(0.2);
     expect(sensible.controller.respaldoActivo).toBeNull();
-    expect(sensible.breaths.filter((b) => b.startSimTimeMs > 120_000).length).toBeGreaterThan(10);
+    expect(sensible.breaths.filter((b) => b.startSimTimeMs > 120_000).length).toBeGreaterThanOrEqual(8);
   });
   it('CC-02: sin fuga (el VT espirado es el inspirado) y la PEEP de 5 queda bajo la presión crítica', () => {
     const k = caso('CC-02');

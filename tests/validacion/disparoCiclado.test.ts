@@ -57,14 +57,13 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
   // suplemento (`bancoGarnier`): antes se medía en el banco de Tassaux, cuyo esfuerzo sube en cuarto de seno (banco
   // BM-RD). P: el pulmón «normal» (C 70 y R 5, el de Marjanovic en el mismo simulador; SC-01, C 50 y R 10; el de Thille,
   // C 100 y R 5), si la «presión inspiratoria de 12» es el soporte (12) o la presión absoluta (soporte 7) y el umbral
-  // (1 L/min; con 1,3, 1,5 y 2 sube a 86,7, 90 y 97,7 ms: BM-RD): la media de 12 condiciones (3 × 2 × 2).
+  // (1 L/min; con 1,3, 1,5 y 2 sube a 115,5, 118,7 y 126,2 ms: BM-RD): la media de 12 condiciones (3 × 2 × 2).
   //
-  // FUERA por los componentes (abajo) y el ID INDETERMINADO (U-59): el veredicto del ID lo decide la forma de la subida
-  // del esfuerzo, que no está publicada. Con (1 − cos)/2
-  // el ID cae dentro (81,4 ms); con una rampa (52,7) o un cuarto de seno (56,3), fuera. La primera se eligió con las
-  // cifras delante, la fuente del modelo del ASL 5000 sólo dice «semionda sinusoidal» y BM-CO modeló la misma forma del
-  // ASL (C32) como medio seno: no hay razón publicada para preferirla. Por eso no hay un `it` que diga «dentro»: sólo
-  // guardas de la cifra de cada forma, y la subcomparación de los componentes, que queda fuera con las tres.
+  // Con la respuesta del disparo de 65 ms (E-146) el ID cae DENTRO con las tres formas de la subida del esfuerzo, que no
+  // está publicada (U-59): 110 ms con (1 − cos)/2, 81,9 con una rampa y 86 con un cuarto de seno. Los componentes, dentro
+  // con la rampa y el cuarto de seno y fuera con (1 − cos)/2: los decide la forma, así que esa parte es INDETERMINADA
+  // (docs/11 §2) y la comparación también. Con 40 ms (motor 0.9.5) el ID sólo entraba con (1 − cos)/2 (81,4; 52,7 y 56,3
+  // con las otras) y ninguna forma daba los dos componentes: contaba como fuera (E-143).
   const PULMONES_GARNIER = [pulmonBanco(70, 5), pulmonBanco(50, 10), pulmonBanco(100, 5)];
   const FORMAS: FormaSubida[] = ['coseno', 'rampa', 'seno'];
   const condicionesGarnier = (forma: FormaSubida): Condiciones[] =>
@@ -88,38 +87,34 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
   it('VAL-01 · el banco mide el retardo en las 12 condiciones con cada forma de la subida (validez de las comparaciones de abajo)', () => {
     for (const f of FORMAS) for (const x of idGarnier[f]) expect(x, f).toBeGreaterThan(0);
   });
-  // Guardas por forma (U-59). (1 − cos)/2, pendiente nula al empezar (P0.1 del 10 % de la amplitud): 81,4 ms, dentro del
-  // rango y a −9,6 ms del Engström; ΔT 80,5, PD 0,9.
-  it('VAL-01 · guarda, subida (1 − cos)/2: retardo medio entre 75 y 90 ms', () => {
-    expect(retardo.coseno).toBeGreaterThanOrEqual(75);
-    expect(retardo.coseno).toBeLessThan(90);
+  it('VAL-01 · retardo inspiratorio medio dentro del rango de los trece equipos (75–149 ms) con las tres formas de la subida', () => {
+    for (const f of FORMAS) {
+      expect(retardo[f], f).toBeGreaterThanOrEqual(75);
+      expect(retardo[f], f).toBeLessThanOrEqual(149);
+    }
   });
-  // Rampa lineal (P0.1 del 20 %): 52,7 ms, fuera; ΔT 49, PD 3,7.
-  it('VAL-01 · guarda, subida en rampa: retardo medio entre 45 y 60 ms', () => {
-    expect(retardo.rampa).toBeGreaterThanOrEqual(45);
-    expect(retardo.rampa).toBeLessThan(60);
+  // Guardas por forma (U-59): 110, 81,9 y 86 ms. El Engström de GE, 91 en este banco.
+  it('VAL-01 · guarda por forma: (1 − cos)/2 100–120 ms, rampa 76–90, cuarto de seno 78–95', () => {
+    for (const [f, a, b] of [
+      ['coseno', 100, 120],
+      ['rampa', 76, 90],
+      ['seno', 78, 95],
+    ] as const) {
+      expect(retardo[f], f).toBeGreaterThanOrEqual(a);
+      expect(retardo[f], f).toBeLessThan(b);
+    }
   });
-  // Cuarto de seno, la subida de Tassaux y del medio seno de BM-CO (P0.1 del 31 %): 56,3 ms, fuera; ΔT 47,3, PD 9.
-  it('VAL-01 · guarda, subida en cuarto de seno: retardo medio entre 50 y 70 ms', () => {
-    expect(retardo.seno).toBeGreaterThanOrEqual(50);
-    expect(retardo.seno).toBeLessThan(70);
-  });
-  // Subcomparación publicada, fuera con las tres formas: el ID de (1 − cos)/2 cuadra la suma, no los componentes. Con
-  // ella la PD (1 ms con `retardosDisparo`: 0 en 9 de 12 condiciones y una muestra del paso, 4 ms, en las otras 3) queda
-  // bajo el equipo que presuriza más deprisa (7 ms); con la rampa y el cuarto de seno el ΔT (49 y 47,3) queda bajo el que
-  // detecta más deprisa (63 ms). La PD depende de la forma (1 · 3,7 · 9 ms); nada probado la mete en rango sin romper la
-  // calibración (docs/11 §4). Cotas inferiores: el ΔT no baja de la respuesta del disparo (40 ms) y la PD no es negativa;
-  // el resto lo acotan las guardas del ID por forma (ID = ΔT + PD).
+  // Los componentes publicados (ΔT 63–98 y PD 7–78 ms), una guarda por forma: rampa 74 y 7,8, cuarto de seno 72,3 y 13,7,
+  // los dos dentro; (1 − cos)/2, 105,3 y 4,7, los dos fuera. El veredicto lo decide la forma: indeterminado (U-59).
   const dentroDe = (x: number, a: number, b: number): boolean => x >= a && x <= b;
-  it('VAL-01 · guarda de los componentes: PD 0–3 ms con (1 − cos)/2; ΔT 40–55 ms con la rampa y el cuarto de seno', () => {
+  it('VAL-01 · guarda de los componentes: con la rampa y el cuarto de seno, ΔT y PD dentro de los de los trece; con (1 − cos)/2, los dos fuera', () => {
     informe('VAL-01 componentes', componentes);
-    expect(dentroDe(componentes.coseno.pd, 0, 3)).toBe(true);
-    expect(dentroDe(componentes.coseno.dt, 63, 98)).toBe(true);
-    expect(dentroDe(componentes.rampa.dt, 40, 55)).toBe(true);
-    expect(dentroDe(componentes.seno.dt, 40, 55)).toBe(true);
-  });
-  it.fails('VAL-01 · con alguna forma de la subida, ΔT y PD a la vez dentro de los de los trece equipos (63–98 y 7–78 ms)', () => {
-    expect(FORMAS.some((f) => dentroDe(componentes[f].dt, 63, 98) && dentroDe(componentes[f].pd, 7, 78))).toBe(true);
+    for (const f of ['rampa', 'seno'] as const) {
+      expect(dentroDe(componentes[f].dt, 63, 98), f).toBe(true);
+      expect(dentroDe(componentes[f].pd, 7, 78), f).toBe(true);
+    }
+    expect(dentroDe(componentes.coseno.dt, 98.1, 112)).toBe(true);
+    expect(dentroDe(componentes.coseno.pd, 2, 6.9)).toBe(true);
   });
 
   // Marjanovic 2017 (C33; E-143): el único banco leído con el GE R860. ASL 5000; PS 10, PEEP 10, disparo por flujo a 2
@@ -128,9 +123,11 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
   // (`retardosDisparo`: dtM, diM, dp). Las cifras por equipo sólo están en la figura 3, leídas a ojo (± 5 ms): el R860 en
   // el pulmón normal (C 70, R 5), DT ≈ 93, DI ≈ 148 ms y caída de la Pva ≈ 1,9 cmH₂O; los seis equipos, DI ≈ 145–155 y
   // caída 1,2–2,4. Tolerancia: ±20 ms del R860 (la de VAL-01 frente al Engström) y el rango de caída de los seis. P: la
-  // frecuencia (12/min) y la forma (U-59); se exige con alguna de las dos formas. Los autores atribuyen que sus retardos
+  // frecuencia (12/min), la forma (U-59) y la rampa (0; con la de fábrica del R860, 50 ms, el DI sube a 104 y 92 y sigue
+  // fuera, BM-RD). Los autores atribuyen que sus retardos
   // sean mayores que los de bancos anteriores a «different respiratory mechanics and BTPS conditions»; la mecánica está
-  // reproducida aquí. Por qué el modelo cae menos y presuriza antes es U-60 (hipótesis, sin comprobar).
+  // reproducida aquí. Con la respuesta de 65 ms (E-146) la caída entra en la de los seis (1,84 y 1,30; con 40 ms, 0,99 y
+  // 0,84) y el DI sube de 56 y 52 a 88 y 80, aún fuera: por qué el R860 presuriza más despacio es U-60.
   const marjanovic = { coseno: bancoMarjanovic(pulmonBanco(70, 5), 'coseno'), seno: bancoMarjanovic(pulmonBanco(70, 5), 'seno') };
   it('VAL-15 · el banco de Marjanovic dispara todos los esfuerzos con las dos formas (validez de la comparación)', () => {
     informe('VAL-15', marjanovic);
@@ -139,26 +136,24 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
       expect(m.n).toBeGreaterThan(0);
     }
   });
-  // Guarda de la cifra de hoy: DI 56 y 52 ms, caída 0,99 y 0,84 cmH₂O, DT 52 y 48 ms (en el suelo que da la Discusión:
-  // ningún equipo disparó en menos de 50 ms).
-  it('VAL-15 · guarda: en el pulmón normal, DI 45–65 ms, caída de la Pva 0,7–1,1 cmH₂O y DT 45–55 ms con las dos formas', () => {
+  it('VAL-15 · la Pva cae antes de presurizar como en los seis equipos (1,2–2,4 cmH₂O), con las dos formas', () => {
+    for (const m of Object.values(marjanovic)) expect(dentroDe(m.dp, 1.2, 2.4)).toBe(true);
+  });
+  // Guarda de la cifra de hoy: DI 88 y 80 ms, DT 77 y 73 (≈ 93 el R860; ningún equipo disparó en menos de 50).
+  it('VAL-15 · guarda: en el pulmón normal, DI 74–96 ms y DT 66–84 ms con las dos formas', () => {
     for (const m of Object.values(marjanovic)) {
-      expect(dentroDe(m.diM, 45, 65)).toBe(true);
-      expect(dentroDe(m.dp, 0.7, 1.1)).toBe(true);
-      expect(dentroDe(m.dtM, 45, 55)).toBe(true);
+      expect(dentroDe(m.diM, 74, 96)).toBe(true);
+      expect(dentroDe(m.dtM, 66, 84)).toBe(true);
     }
   });
-  it.fails(
-    'VAL-15 · retardo inspiratorio del R860 en el pulmón normal (DI ≈ 148 ± 20 ms) con una caída de la Pva como la de los seis equipos (1,2–2,4 cmH₂O)',
-    () => {
-      expect(Object.values(marjanovic).some((m) => Math.abs(m.diM - 148) <= 20 && dentroDe(m.dp, 1.2, 2.4))).toBe(true);
-    },
-  );
+  it.fails('VAL-15 · retardo inspiratorio del R860 en el pulmón normal (DI ≈ 148 ± 20 ms), con alguna de las dos formas', () => {
+    expect(Object.values(marjanovic).some((m) => Math.abs(m.diM - 148) <= 20)).toBe(true);
+  });
 
   const medidas = rejilla((ps, a) => disparoYPresurizacion(bancoActivo('SC-01', ps, a)));
   const ptp300 = media(medidas.map((m) => m.ptp300));
   const ptp500 = media(medidas.map((m) => m.ptp500));
-  // El retardo del banco de Tassaux, que VAL-01 usaba hasta E-143 (64,4 ms): sólo se informa.
+  // El retardo del banco de Tassaux, que VAL-01 usaba hasta E-143 (64,4 ms con el motor 0.9.5; 90,7 hoy): sólo se informa.
   informe('VAL-01 banco de Tassaux', { retardoMs: media(medidas.map((m) => m.retardoMs)) });
 
   // Tassaux 2002 (C25): a los 300 ms la presurización llega al 75 % del ideal con el Evita 4 y el Servo 300, al 35 % con

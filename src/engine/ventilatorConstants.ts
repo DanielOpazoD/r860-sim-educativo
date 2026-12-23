@@ -46,8 +46,8 @@ export const ACTUATOR_MAX_FLOW_LPS = 160 / 60;
  * razón de G·(objetivo − Pva) mientras no alcanza la demanda, en vez de saltar al instante. Así la presión tarda en
  * volver sobre la PEEP tras el disparo más cuanto más tira el paciente y menos cuanto mayor es el soporte, como en
  * Thille (Intensive Care Med 2009, banco de 13 equipos): el retardo inspiratorio crece con el esfuerzo y cae con el
- * soporte, y con el Engström quedó bajo 70 ms en promedio y bajo 100 ms en el peor caso (soporte 5, esfuerzo muy
- * fuerte). El valor es P calibrado sobre esos D con el mismo banco (prueba SYN-05): media 66 ms, peor caso 84 ms.
+ * soporte. El valor es P calibrado con ese banco (prueba SYN-05); con la respuesta del disparo de hoy (E-146), retardo
+ * medio 93 ms (94 los trece equipos) y producto presión-tiempo de 0,3 s 1,68 cmH2O·s (1,6).
  */
 export const PRESSURE_LOOP_GAIN = 4;
 /**

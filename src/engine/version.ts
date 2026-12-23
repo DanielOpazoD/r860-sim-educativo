@@ -13,10 +13,25 @@
 // 0.9.5: impulso químico opcional (`effort.chemo`, E-140): la amplitud de cada esfuerzo sigue a la PaCO₂ con un umbral
 // apneico, retardo circulatorio y constante del quimiorreceptor. Apagado por omisión, y sin `chemo` el esfuerzo es el
 // de antes, aritmética incluida: los 34 escenarios anteriores conservan su huella exacta. Lo usa el caso CC-11.
-export const ENGINE_VERSION = '0.9.5';
+// 0.9.6: respuesta del disparo de 65 ms (antes 40; E-146), calibrada con los tres bancos publicados. Cambia toda
+// respiración disparada por el paciente; las mandatorias por tiempo son las de antes.
+export const ENGINE_VERSION = '0.9.6';
 /**
  * Versiones cuyas sesiones se aceptan con aviso: se reproducen con la física de hoy, que puede diferir de la que las
  * grabó; los ajustes que faltan toman el valor por omisión.
  */
-export const ACCEPTED_ENGINE_VERSIONS = ['0.2.0', '0.3.0', '0.4.0', '0.7.0', '0.8.0', '0.9.0', '0.9.1', '0.9.2', '0.9.3', '0.9.4', '0.9.5'];
+export const ACCEPTED_ENGINE_VERSIONS = [
+  '0.2.0',
+  '0.3.0',
+  '0.4.0',
+  '0.7.0',
+  '0.8.0',
+  '0.9.0',
+  '0.9.1',
+  '0.9.2',
+  '0.9.3',
+  '0.9.4',
+  '0.9.5',
+  '0.9.6',
+];
 export const SESSION_SCHEMA_VERSION = '1.0.0';

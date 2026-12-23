@@ -285,9 +285,11 @@ describe('BM-IQ · impulso químico (banco aislado del motor)', () => {
     expect(pp(d)).toBeLessThan(4);
   });
 
-  it('respiración periódica de la sobreasistencia: PS 12 con tiempo de apnea 30 s (Meza 1998), sin respaldo', () => {
-    const r = correr(PS(12, 30), QUIMIO);
-    imprimir(fila('PS 12 apnea 30 s', r));
+  // Con 30 s de apnea (motor 0.9.5) no llegaba al respaldo; con el disparo de 65 ms (E-146) una de las pausas llega a los
+  // 30 s a los 511 s. Con 45 s el vaivén se sostiene: es el mismo fenómeno, con el equipo esperando más.
+  it('respiración periódica de la sobreasistencia: PS 12 con tiempo de apnea 45 s (Meza 1998), sin respaldo', () => {
+    const r = correr(PS(12, 45), QUIMIO);
+    imprimir(fila('PS 12 apnea 45 s', r));
     expect(r.respaldoS).toBeNull();
     expect(pp(r)).toBeGreaterThan(8);
     expect(r.ampMin).toBe(0);

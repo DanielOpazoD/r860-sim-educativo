@@ -167,6 +167,12 @@ import {
  * intercambio de gases. No realimenta la mecánica sin `chemo`, pero dice que la condición «soporte 5» del modelo no es
  * un paciente que respira así de forma sostenida.
  *
+ * Con el motor 0.9.6 (respuesta del disparo de 65 ms, E-146; medido): soporte 5, 2,16 → 1,98; soporte 15, 3,10 → 3,65
+ * (+0,55) con el retraso en 1,93 s y los mismos 12,4 perdidos/min. H1 sigue descartada (+2,27); H2 cruza el cero entre 18
+ * (+0,72) y 15/min (−2,32); H6 sigue corrigiendo (−1,00, −1,99, −1,90) y alejando el retraso; **H7 ya no corrige el
+ * sentido con Rinsp 5** (+0,04; antes −0,40), así que la τ inspiratoria deja de ser una de las condiciones que lo deciden.
+ * Con Pmus × 1,25, −1,08. El veredicto (indeterminado) no cambia.
+ *
  * Decisión: ninguna hipótesis adoptable lo arregla y el protocolo de VAL-09 no cambia (CC-08, PEEP 5). La regla escrita
  * antes de medir decía «si ninguna lo arregla, VAL-09b sigue fuera»; la primera versión de este banco la aplicó así y
  * argumentaba con la frecuencia de Thille. La revisión lo corrigió con la regla de docs/11 §2 (la de VAL-01): el sentido
@@ -391,7 +397,7 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
         expect(m.retrasoPes).toBeCloseTo(a.retrasoPes, 9);
         expect(m.perdidosMin).toBeCloseTo(a.sinDisparoMin, 9);
       }
-    expect(subida(base, 15)).toBeCloseTo(0.584, 2);
+    expect(subida(base, 15)).toBeCloseTo(0.552, 2); // 0,584 con el motor 0.9.5
   });
 
   it('BM-PS · H1 descartada: con impulso químico la PEEPi sube aún más con soporte 15 y el 40 % no baja VT ni Pmus con soporte 5', () => {
@@ -511,10 +517,12 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
     }
   });
 
-  it('BM-PS · H7 (sólo sensibilidad): con Rinsp 5 el sentido se corrige y el retraso cae a 0,89 s; con Rinsp 10, no', () => {
+  // Con el motor 0.9.5 Rinsp 5 corregía el sentido (−0,40); con el disparo de 65 ms (E-146) ya no (+0,04). El retraso, igual.
+  it('BM-PS · H7 (sólo sensibilidad): con Rinsp 5 el retraso cae a 0,89 s, pero el sentido no se corrige; con Rinsp 10, tampoco', () => {
     for (const [r, m] of Object.entries(v.h7)) informe(`BM-PS H7 Rinsp ${r}`, { ...resumen(m), s5: subida(m, 5), s15: subida(m, 15) });
     expect(subida(v.h7[10], 15)).toBeGreaterThan(BAJA);
-    expect(subida(v.h7[5], 15)).toBeLessThan(BAJA);
+    expect(subida(v.h7[5], 15)).toBeGreaterThan(BAJA);
+    expect(subida(v.h7[5], 15)).toBeLessThan(subida(base, 15) - 0.35);
     expect(Math.abs(v.h7[5][15][0].retrasoPes - RETRASO_PS15_5)).toBeLessThan(0.1);
   });
 

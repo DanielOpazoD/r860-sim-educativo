@@ -2,14 +2,16 @@
 export const TRIGGER_REFRACTORY_S = 0.25;
 /**
  * Retardo de respuesta del disparo (s): del cruce del umbral a la apertura de la válvula inspiratoria, el mismo para
- * flujo y presión. Thille (Intensive Care Med 2009, banco de 13 ventiladores de UCI) midió del inicio del esfuerzo al
- * comienzo de la presurización 58 ms de media (42–88), menos de 50 ms con el Engström de GE, y más con esfuerzos
- * débiles (69 frente a 52 ms). Ese tiempo es el que tarda el esfuerzo en cruzar el umbral más este retardo: con 40 ms el
- * modelo da ≈ 44 ms con esfuerzo fuerte y ≈ 52 con débil (disparo por flujo de 1 L/min). Con 80 ms daba 84–92, en el
- * extremo lento del banco. El disparo por presión es más lento sin necesitar otro retardo: el esfuerzo tiene que hundir
- * la Pva hasta el umbral antes de que haya nada que detectar.
+ * flujo y presión. Calibrado con los tres bancos publicados que miden equipos reales (E-146): 65 ms es lo que menos se
+ * aparta a la vez de Thille 2009 (trece ventiladores: del esfuerzo a la presurización, 58 ms de media, 42–88), Garnier
+ * 2015 (otros trece: 79, 63–98) y Marjanovic 2017, el único con el R860 (≈ 93 desde que cae la Pva). Hasta que se abre la
+ * válvula el paciente sólo dispone del flujo de base y la Pva cae casi tan deprisa como sube su esfuerzo: el retardo fija
+ * también esa caída (1,3 cmH2O en el banco de Marjanovic; los seis equipos, 1,2–2,4). Antes eran 40 ms, para imitar al
+ * Engström de GE en el banco de Thille (< 50 ms); ese mismo equipo tarda más en el de Garnier (91 ms en total) y la Pva
+ * caía menos que en ningún equipo medido. El disparo por presión es más lento sin necesitar otro retardo: el esfuerzo
+ * tiene que hundir la Pva hasta el umbral antes de que haya nada que detectar.
  */
-export const TRIGGER_DELAY_S = 0.04;
+export const TRIGGER_DELAY_S = 0.065;
 /**
  * Caída de la Pva espiratoria por cada L/s de demanda del paciente que el regulador de PEEP aún no ha compensado
  * (cmH2O·s/L), P (U-43). El regulador real tiene ancho de banda finito: ante una demanda REPENTINA la Pva hunde

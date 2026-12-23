@@ -48,8 +48,11 @@ export interface ContextoLectura {
 export const ESFUERZO_MIN_CMH2O = 0.5;
 /** Un esfuerzo es efectivo si el equipo detecta un disparo dentro de este plazo desde que empieza. */
 export const PLAZO_DISPARO_S = 1.0;
-/** Espiración más corta que esto entre dos respiraciones disparadas: la segunda llegó antes de espirar la primera. */
-export const TEXP_APILADA_S = 0.8;
+/**
+ * Espiración más corta que esto entre dos respiraciones disparadas: la segunda llegó antes de espirar la primera. Incluye
+ * la respuesta del equipo al disparo (65 ms, E-146): con 40 bastaban 0,8 s.
+ */
+export const TEXP_APILADA_S = 0.85;
 /** Sin Pmus por encima de esto alrededor del disparo, nadie lo pidió: fuga u oscilación cardíaca. */
 export const SIN_ESFUERZO_CMH2O = 0.2;
 // Umbrales de las cuatro asincronías leídas sobre la Pmus (P, E-134): medidos en SC-19, SC-20, SC-24, CC-08 y los
