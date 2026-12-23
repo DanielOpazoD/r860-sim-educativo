@@ -59,11 +59,19 @@ export interface HoldPanel {
   placeHoldPanel(): void;
 }
 
+/** Duración que ofrece el panel (s) y la que propone si la meseta no llega a asentarse: en la EPOC de CC-02, 4 a 6 (E-149).
+ * No se propone más: con una fuga la presión tampoco se asienta, y a los 12 s el pulmón ya vacío daba una meseta falsa. */
+const BLOQUEO_S = 3;
+const BLOQUEO_LARGO_S = 6;
+
 export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): HoldPanel {
   const holdRule = (kind: HoldKind): SettingRule => ctx.profile.holdRules[kind];
   let holdType: HoldKind = 'inspHold';
   let lastHoldToastId: string | null = null;
   let holdOpenedAtMs = 0;
+  /** Escenario del que es la duración elegida, y el último en que la de siempre no bastó. */
+  let duracionDe: string | null = null;
+  let largoEn: string | null = null;
   /** Solicitud en vuelo: ▶ es idempotente mientras se espera la respuesta del motor. */
   let holdRequestInFlight = false;
 
@@ -86,19 +94,14 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     holdOpenedAtMs = fr?.simTimeMs ?? 0;
     lastHoldToastId = fr?.procedure.last[holdType]?.procedureId ?? null;
     const sel = $<HTMLSelectElement>('#hold-duration');
-    const cur = sel.value;
-    sel.replaceChildren(...gridValues(holdRule(holdType)).map((v) => new Option(`${v} s`, String(v), false, v === (Number(cur) || 3))));
+    // La duración elegida se conserva mientras dure el escenario: otro paciente empieza otra vez por la de siempre.
+    const cur = duracionDe === ctx.scenario.id ? Number(sel.value) : 0;
+    duracionDe = ctx.scenario.id;
+    sel.replaceChildren(...gridValues(holdRule(holdType)).map((v) => new Option(`${v} s`, String(v), false, v === (cur || BLOQUEO_S))));
     $('#hold-panel').hidden = false;
     placeHoldPanel();
     updateHold();
     ctx.dialog.close();
-  }
-  /** Tras una meseta que no se asentó, el doble de tiempo: así basta con volver a pulsar ▶ (en la EPOC 3 s no alcanzan). */
-  function proponerMasTiempo(hechoS: number): void {
-    const sel = $<HTMLSelectElement>('#hold-duration');
-    const opciones = [...sel.options];
-    const o = opciones.find((x) => Number(x.value) >= 2 * hechoS) ?? opciones.at(-1);
-    if (o) sel.value = o.value;
   }
   function closeHoldPanel(): void {
     $('#hold-panel').hidden = true;
@@ -194,7 +197,10 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     }
     if (h && h.procedureId !== lastHoldToastId && (h.completedAtMs ?? 0) > holdOpenedAtMs) {
       lastHoldToastId = h.procedureId;
-      if (h.reason === 'mesetaInestable') proponerMasTiempo(h.requestedDurationS ?? 0);
+      if (h.reason === 'mesetaInestable' && (h.requestedDurationS ?? 0) < BLOQUEO_LARGO_S) {
+        largoEn = ctx.scenario.id;
+        $<HTMLSelectElement>('#hold-duration').value = String(BLOQUEO_LARGO_S);
+      }
       // La práctica sólo guarda mecánica pasiva: una meseta estable con músculo activo la muestra el equipo, pero no
       // entra en la curva de titulación ni en los objetivos (verdad del modelo, `passiveMechanicsValid`).
       if (
@@ -259,13 +265,13 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
       updateHold();
     }
   }
-  /** El bloqueo inspiratorio por el camino de siempre: el panel abierto, su duración (3 s como mínimo) y la solicitud de ▶. */
+  /** El bloqueo inspiratorio por el camino de siempre: el panel abierto y la misma solicitud que ▶; 3 s, o 6 si aquí no bastaron. */
   async function measureNow(): Promise<void> {
     openHold('inspHold');
     // Con otro bloqueo en curso el panel muestra ése: no se pide uno nuevo.
     if (holdType !== 'inspHold') return;
     const sel = $<HTMLSelectElement>('#hold-duration');
-    if (Number(sel.value) < 3) sel.value = '3';
+    sel.value = String(largoEn === ctx.scenario.id ? BLOQUEO_LARGO_S : BLOQUEO_S);
     await runHold();
   }
   async function cancelHold(): Promise<void> {

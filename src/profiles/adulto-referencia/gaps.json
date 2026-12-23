@@ -518,7 +518,7 @@
     {
       "id": "U-64",
       "question": "Cómo medir la P0.1 en una EPOC con el tejido de C38 cuando la vía se ocluye con la presión aún sin equilibrar.",
-      "policy": "P: se declara inválida. En CC-08 salen inválidas 24 de 80 con el 5 % y 20 de 80 con el 25 % (antes de E-149, ninguna; medido): en ellas la base ocluida sube a 1,15–1,94 cmH₂O/s, y en las válidas, a 0,15–0,26. No es el umbral (0,5): son dos grupos separados. El equipo dice por qué y repetir suele bastar. Ocluir más tarde en la espiración, o esperar a que la base se asiente, tocaría la maniobra (E-136).",
+      "policy": "P: se declara inválida. En CC-08 salen inválidas 24, 20, 53 y 67 de 80 con el ciclaje al 5, 25, 40 y 50 % (antes de E-149, ninguna con 5 y 25; medido): en ellas la base ocluida sube a 1,1–1,9 cmH₂O/s, y en las válidas, a 0,13–0,26. No es el umbral (0,5): son dos grupos separados. El equipo dice por qué; repetir suele bastar con 5 o 25 %, no con 40 o 50. Ocluir más tarde en la espiración, o esperar a que la base se asiente, tocaría la maniobra (E-136).",
       "status": "nueva (2026-12-23)",
       "blocks": ["que la P0.1 de CC-08 salga válida a la primera"]
     }
