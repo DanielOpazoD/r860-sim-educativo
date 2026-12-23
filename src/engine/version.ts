@@ -22,7 +22,8 @@
 // 0.9.9: la EPOC de CC-02 y CC-08 toma la mecánica que se midió en EPOC ventilados (E-149): tejido viscoelástico, compliance,
 // resistencia y presión crítica. El motor no cambia; cambian sus pacientes, y con ellos lo que reproduce una sesión suya.
 // 0.9.10: piso de vigilia opcional del impulso químico (`chemo.minFactor`, por omisión 0: como antes), y la EPOC de CC-08 hace
-// más fuerza cuando su PaCO₂ pasa de la habitual (E-150). Los demás escenarios conservan su huella exacta.
+// más fuerza cuando su PaCO₂ pasa de la habitual (E-150). Todos los escenarios conservan su huella exacta: con el soporte de
+// partida CC-08 está por debajo de la habitual.
 export const ENGINE_VERSION = '0.9.10';
 /**
  * Versiones cuyas sesiones se aceptan con aviso: se reproducen con la física de hoy, que puede diferir de la que las

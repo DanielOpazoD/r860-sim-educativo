@@ -223,7 +223,8 @@ describe('VAL · ciclado en la EPOC (Tassaux 2005)', () => {
   // Tassaux 2005 (C26): diez EPOC intubados en soporte, ciclaje al 10 y al 70 % del pico (media ± DE). El soporte de
   // los pacientes no está en el resumen: se usa el del caso, 18 cmH₂O (P). Con 12 a 20, las seis cifras de VAL-04…06
   // siguen en ±2 DE; el PTP de VAL-07, no: lo decide el soporte (guarda abajo).
-  const e10 = asincronia(epoc(18, 0.1), 240);
+  // Con el 10 % se pierden esfuerzos en un patrón largo: 480 s, porque con 240 la cifra depende de cuándo se empieza a medir.
+  const e10 = asincronia(epoc(18, 0.1), 480);
   const e70 = asincronia(epoc(18, 0.7));
 
   it('VAL-04 · retraso del ciclado: 1,26 ± 0,72 s con el 10 % y 0,25 ± 0,18 s con el 70 %', () => {

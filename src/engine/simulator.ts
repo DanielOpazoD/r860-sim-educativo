@@ -29,7 +29,7 @@ import { AlarmEngine, type AlarmBar } from './alarms';
 import { SimClock } from './clock';
 import { VcController } from './controller';
 import type { ControllerEvent } from './controllerTypes';
-import { EffortGenerator } from './effort';
+import { DEFAULT_CHEMO, EffortGenerator } from './effort';
 import { GasExchange, gasParams, type GasState } from './gasExchange';
 import { Oxygenation, oxygenContent, type OxygenState } from './oxygenation';
 import { Circulation, circulationParams, type CirculationState } from './circulation';
@@ -268,7 +268,12 @@ export class Simulator {
     );
     // Un primer equilibrio sin avanzar el tiempo: el cuadro de t = 0 ya lleva oxigenación, como lleva gasometría.
     const gp0 = gasParams(this.patient.params.gas);
-    this.gas = new GasExchange(init.effort.chemo ? gp0.paco2Basal : 'equilibrium');
+    // Sin impulso químico, la gasometría parte de su equilibrio. Con él, de la PaCO₂ habitual, que es donde el receptor
+    // empieza; si además hay piso de vigilia (1), bajo la habitual el esfuerzo no cambia y puede partir de su equilibrio.
+    const piso = init.effort.chemo?.minFactor ?? DEFAULT_CHEMO.minFactor;
+    this.gas = !init.effort.chemo
+      ? new GasExchange()
+      : new GasExchange(piso >= 1 ? 'equilibrium' : gp0.paco2Basal, undefined, gp0.paco2Basal);
     this.circulation.step(0, circulationParams(this.patient.params.circulation), this.patient.params.crs, this.presionMedia, true);
     this.oxygenation.step(
       0,

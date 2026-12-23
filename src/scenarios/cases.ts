@@ -955,7 +955,7 @@ export const CLINICAL_CASES: Scenario[] = [
       vignette:
         'Mujer de 69 años con EPOC, en presión de soporte 18 cmH₂O y FiO₂ 0,3. Está incómoda, pide que le quiten el aire y el ventilador cuenta menos respiraciones que las que ella intenta.',
       question:
-        'Responde qué la incomoda y corrígelo: en el último minuto la inspiración del ventilador no dura más de 0,3 s que la suya, disparan todos sus esfuerzos y el pH queda ≥ 7,35, en la gasometría de ahora y en el equilibrio.',
+        'Responde qué la incomoda y corrígelo: en el último minuto la inspiración del ventilador no dura más de 0,3 s que la suya, disparan todos sus esfuerzos y el pH es ≥ 7,35, también el de equilibrio.',
       kind: 'mixto',
       options: [
         {
@@ -1000,15 +1000,14 @@ export const CLINICAL_CASES: Scenario[] = [
           hint: 'Hay esfuerzos que no disparan, o falta un minuto.',
         },
         // Bajar el soporte también acorta la inspiración en un obstructivo, a costa de ventilar: la PaCO₂ sube y la paciente lo
-        // compensa en parte con más fuerza. El pH de equilibrio solo no lo ve (sale de tres respiraciones y oscila con el
-        // esfuerzo: con el 5 % y soporte 14 o 15 aprobaba 4 de cada 10 segundos); el de la sangre sí, porque la paciente sólo
-        // hace más fuerza con la PaCO₂ sobre 60, que es un pH bajo 7,34. Medido segundo a segundo en E-150.
+        // compensa en parte con más fuerza. En régimen estable sólo hace más fuerza con la PaCO₂ sobre 60, que con su
+        // bicarbonato es un pH bajo 7,35. Mientras cambia no: por eso el pH se pide durante todo el minuto en que se juzga la
+        // sincronía. Medido segundo a segundo, con uno y con dos ajustes, en E-150.
         {
           id: 'ph',
-          text: 'pH ≥ 7,35 en la gasometría de ahora y en el equilibrio',
-          test: 'phAhoraYEqRange',
-          params: { min: 7.35, max: 7.6 },
-          hint: 'pH fuera de rango: ciclar no debe costar ventilación.',
+          text: 'Durante el último minuto el pH de la gasometría es ≥ 7,35, y el de equilibrio también',
+          test: 'sinAcidemia',
+          hint: 'Falta un minuto tras el ajuste, o ventila de menos: hay acidemia, ahora o en el equilibrio.',
         },
         {
           id: 'ets',
@@ -1043,7 +1042,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Ti mecánico mucho mayor que el neural.',
     caution:
-      'Esfuerzo sintético periódico de frecuencia fija. Su fuerza aumenta cuando la PaCO₂ pasa de la habitual (60 mmHg), con la pendiente media de otros EPOC en destete (Rialp), pero no disminuye cuando baja de ella: es una simplificación de la respiración despierta.',
+      'Esfuerzo sintético periódico de frecuencia fija. Su fuerza aumenta cuando la PaCO₂ pasa de la habitual (60 mmHg), con una pendiente tomada de otros EPOC en destete (Rialp), pero no disminuye cuando baja de ella: es una simplificación de la respiración despierta.',
   },
   {
     id: 'CC-09',

@@ -49,17 +49,20 @@
  * HD), escritas diez días antes, son las que cuentan como fijadas de antemano.
  * - HA se cumple: con su programación y con su solución el factor es 1 y la mecánica es la de sin impulso.
  * - HB se cumple: con soporte 5, 75 mmHg (296 sin impulso), z +1,2, dentro de la predicción (65–80) y bajo el tope.
- * - HC se cumple en lo calibrado con Thille (soporte 20, 14 y 13 idénticos), pero CC-06 no lo adopta: con soporte 6 a 10
+ * - HC se cumple en lo calibrado con Thille (soporte 20, 14 y 13 idénticos), pero CC-06 no lo adopta: con soporte 6 y 8
  *   el esfuerzo se pasa de largo y el VT medio aprueba durante ≈ 40 s sin que ese soporte baste (U-62).
  * - HD se confirma: con el 5 % y soporte 14 o 15 el criterio de antes (pH de equilibrio) aprobaba 4 de cada 10 segundos.
- *   El freno no es una cifra de esfuerzo, como se propuso, sino pedir también el pH de la sangre: la paciente sólo hace más
- *   fuerza con la PaCO₂ sobre 60, y ahí el pH ya está bajo 7,34. Quien compensa, no aprueba.
+ *   El freno no es una cifra de esfuerzo, como se propuso, sino el pH de la sangre durante todo el último minuto: en régimen
+ *   estable la paciente sólo hace más fuerza con la PaCO₂ sobre 60, que es un pH bajo 7,35. La primera versión pedía el pH
+ *   del instante, y la revisión la tumbó: tras bajar el soporte y volver a subirlo la sangre se normaliza antes que el
+ *   esfuerzo, y el caso aprobaba sin tocar el ciclaje, hasta con el soporte del inicio.
  * - Sensibilidad a la pendiente: con brecha 8 (la de Tardif 1993, C40) y 20 la lección es la misma.
  */
 import { describe, expect, it } from 'vitest';
 import { gasParams } from '../../src/engine/gasExchange';
 import { findScenario } from '../../src/scenarios';
 import { evaluateCase, type CaseContext } from '../../src/ui/caseEvaluation';
+import { updateLessonFlags } from '../../src/ui/lesson';
 import { cc08AntesE149, escenario, simular, tiNeural, type Condiciones } from '../validacion/banco';
 
 /** CC-06 o CC-08 con otro soporte (y ciclaje), con o sin impulso químico de brecha 13 (Rialp 2015). */
@@ -150,21 +153,38 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
   const sinImpulso = (ps: number, ets: number): Condiciones => ({ ...con(ps, ets), effort: { ...hoy.effort, chemo: undefined } });
   /**
    * Segundos en que aprueba, de 60 a 480 tras el ajuste, con el criterio de hoy y con sólo el pH de equilibrio (el de
-   * antes); `ph` es el mínimo del caso, o 0 si no tiene.
+   * antes). `previo` es un soporte que se deja 90 s antes de ese ajuste; `inicioS`, lo que se espera antes de tocar nada.
    */
-  function aprueba(id: 'CC-06' | 'CC-08', c: Condiciones, cambio: Record<string, number>): { hoy: number; antes: number } {
-    const caso = findScenario(id)!.clinical!;
+  function aprueba(
+    id: 'CC-06' | 'CC-08',
+    c: Condiciones,
+    cambio: Record<string, number>,
+    previo?: number,
+    inicioS = 30,
+  ): { hoy: number; antes: number } {
+    const clinico = findScenario(id)!.clinical!;
     const sim = simular(c);
-    sim.run(30_000);
+    const flags: Record<string, unknown> = {};
+    const segundos = (n: number): void => {
+      for (let k = 0; k < n; k++) {
+        sim.run(1000);
+        updateLessonFlags(sim.frame(), flags);
+      }
+    };
+    segundos(inicioS);
+    if (previo !== undefined) {
+      sim.command({ type: 'confirmSettings', changes: { psupport: previo } });
+      segundos(90);
+    }
     sim.command({ type: 'confirmSettings', changes: cambio });
     const t0 = sim.simTimeMs;
     const r = { hoy: 0, antes: 0 };
-    sim.run(59_000);
+    segundos(59);
     for (let k = 60; k <= 480; k++) {
-      sim.run(1000);
+      segundos(1);
       const frame = sim.frame();
-      const ctx: CaseContext = { frame, scenarioId: id, lessonStartMs: 0, patientChangeMs: -1, settingsChangeMs: t0, flags: {} };
-      const e = evaluateCase(caso, ctx, caso.options!.find((o) => o.correct)!.id);
+      const ctx: CaseContext = { frame, scenarioId: id, lessonStartMs: 0, patientChangeMs: -1, settingsChangeMs: t0, flags };
+      const e = evaluateCase(clinico, ctx, clinico.options!.find((o) => o.correct)!.id);
       if (e.passed) r.hoy++;
       if (e.criteria.every((x) => x.ok || x.id === 'ph') && (frame.truth.gas!.phTarget ?? 0) >= 7.35) r.antes++;
     }
@@ -178,11 +198,11 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
       const a = medir(con(18, ets)),
         b = medir(sinImpulso(18, ets));
       expect(a.fMin).toBe(1);
-      expect(a.fMax).toBeLessThan(1.05); // al empezar la PaCO₂ parte de 60 y su vaivén la pasa un instante
+      expect(a.fMax).toBe(1);
       expect(a.paco2).toBeLessThan(60);
-      expect(Math.abs(a.disparos - b.disparos)).toBeLessThanOrEqual(1);
-      expect(Math.abs(a.ti - b.ti)).toBeLessThan(0.1);
-      expect(Math.abs(a.paco2 - b.paco2)).toBeLessThan(1.5);
+      expect(a.disparos).toBe(b.disparos);
+      expect(a.ti).toBeCloseTo(b.ti, 6);
+      expect(a.paco2).toBeCloseTo(b.paco2, 6);
     }
   }, 60_000);
 
@@ -195,15 +215,28 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
   }, 60_000);
 
   for (const gap of [8, 13, 20])
-    it(`HD · brecha ${gap}: bajar el soporte con el 5 % no resuelve el caso (≤ 10 % del tiempo), y subir el ciclaje sí, siempre`, () => {
+    it(`HD · brecha ${gap}: con el 5 %, ni bajar el soporte ni bajarlo y volver a subirlo resuelve el caso (≤ 5 % del tiempo)`, () => {
       for (const ps of [12, 14, 15, 16]) {
-        const r = aprueba('CC-08', { ...con(18, 0.05, gap) }, { psupport: ps });
-        expect(r.hoy, `soporte ${ps}`).toBeLessThanOrEqual(42);
-        // Con el criterio de antes, soporte 14 y 15 aprobaban 174 y 181 de 421 segundos.
+        const r = aprueba('CC-08', con(18, 0.05, gap), { psupport: ps });
+        expect(r.hoy, `soporte ${ps}`).toBeLessThanOrEqual(21);
+        // Con el criterio de antes, soporte 14 y 15 aprobaban 164 y 155 de 421 segundos.
         if (gap === 13 && (ps === 14 || ps === 15)) expect(r.antes, `soporte ${ps}`).toBeGreaterThan(120);
       }
+      for (const ps of [14, 15, 16, 18])
+        expect(aprueba('CC-08', con(18, 0.05, gap), { psupport: ps }, 5).hoy, `5 y luego ${ps}`).toBeLessThanOrEqual(21);
       expect(aprueba('CC-08', con(18, 0.05, gap), { expTriggerPct: 0.25 }).hoy).toBe(421);
-    }, 120_000);
+      // Tras un rato con poco soporte, la solución aprueba en cuanto la sangre lleva un minuto bien.
+      expect(aprueba('CC-08', con(18, 0.05, gap), { psupport: 18, expTriggerPct: 0.25 }, 5).hoy).toBeGreaterThan(350);
+    }, 180_000);
+
+  it('HD · el instante en que se ajusta no abre el atajo: soporte 14 y 15 con el 5 %, desde ocho momentos (≤ 5 % del tiempo)', () => {
+    for (const ps of [14, 15])
+      for (let inicioS = 20; inicioS < 60; inicioS += 5)
+        expect(
+          aprueba('CC-08', con(18, 0.05), { psupport: ps }, undefined, inicioS).hoy,
+          `soporte ${ps} a los ${inicioS} s`,
+        ).toBeLessThanOrEqual(21);
+  }, 120_000);
 
   it('HC · CC-06: idéntico con soporte 20 y 14, pero con 8 el esfuerzo se pasa de largo y aprobaría un rato', () => {
     const e = escenario('CC-06');
@@ -219,7 +252,7 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
       expect(Math.abs(a.disparos - b.disparos)).toBeLessThanOrEqual(1);
     }
     expect(aprueba('CC-06', c(false), { psupport: 8 }).hoy).toBe(0);
-    expect(aprueba('CC-06', c(true), { psupport: 8 }).hoy).toBeGreaterThan(10); // 41
+    expect(aprueba('CC-06', c(true), { psupport: 8 }).hoy).toBeGreaterThan(10); // 39
     expect(aprueba('CC-06', c(true), { psupport: 14 }).hoy).toBe(421);
   }, 120_000);
 });

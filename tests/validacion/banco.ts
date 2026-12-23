@@ -425,12 +425,13 @@ export interface Asincronia {
 }
 
 /**
- * Interacción paciente-ventilador en CPAP/PS durante `s` segundos tras 60 s de estabilización; con impulso químico, 300 s: la
- * paciente tarda minutos en llegar a la PaCO₂ y al esfuerzo que sostiene con ese soporte (E-150).
+ * Interacción paciente-ventilador en CPAP/PS durante `s` segundos tras `estabilizaS` de estabilización: 60, y con impulso
+ * químico 300, porque la paciente tarda minutos en llegar a la PaCO₂ y al esfuerzo que sostiene con ese soporte (E-150). Al
+ * comparar con y sin impulso, los dos brazos llevan la misma.
  */
-export function asincronia(c: Condiciones, s = 60): Asincronia {
+export function asincronia(c: Condiciones, s = 60, estabilizaS = c.effort?.chemo ? 300 : 60): Asincronia {
   const sim = simular(c);
-  sim.run(c.effort?.chemo ? 300_000 : 60_000);
+  sim.run(estabilizaS * 1000);
   const n0 = sim.breaths.length;
   const tr = registrar(sim, s * 1000);
   const paco2 = sim.gas.paco2;

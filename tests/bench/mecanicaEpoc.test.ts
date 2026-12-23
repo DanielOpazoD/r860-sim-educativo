@@ -68,6 +68,8 @@ interface Variante {
   esfuerzo?: Partial<EffortParams>;
   segundos?: number;
 }
+/** Con y sin impulso, los mismos segundos de estabilización: los que necesita el impulso. */
+const ESTABILIZA_S = 300;
 function chiumello(v: Variante): { peor: number; bajaRetraso: boolean; subida5: number; subida15: number; paco2: number[] } {
   const e = escenario('CC-08');
   const medir = (ps: number, ets: number, s: number) => {
@@ -76,7 +78,7 @@ function chiumello(v: Variante): { peor: number; bajaRetraso: boolean; subida5: 
       effort: { ...e.effort, ...v.esfuerzo },
       settings: { ...e.settings, psupport: ps, expTriggerPct: ets },
     };
-    return asincronia(c, s);
+    return asincronia(c, s, ESTABILIZA_S);
   };
   const s = v.segundos ?? 180;
   const m = { 5: [medir(5, 0.05, s), medir(5, 0.4, s)], 15: [medir(15, 0.05, 480), medir(15, 0.4, s)] } as const;
@@ -144,7 +146,7 @@ describe('BM-EP · VAL-08 y VAL-09 ya no dependen de lo que el estudio no public
       expect(Math.abs(mecanicaMalliotakis(p).dr - 7.7)).toBeLessThan(0.1);
       const effort = impulso ? e.effort : { ...e.effort, chemo: undefined };
       const c = { patient: p, effort, settings: { ...e.settings, psupport: 15, expTriggerPct: 0.05 } };
-      return veredictoDE(asincronia(c, 480).retrasoPes, 0.93, 0.5).z;
+      return veredictoDE(asincronia(c, 480, ESTABILIZA_S).retrasoPes, 0.93, 0.5).z;
     };
     const zs = { 0.6: z(0.6, 18.8), 0.8: z(0.8, 16.9), 1.5: z(1.5, 15.3), 2: z(2, 15.6) };
     informe('BM-EP τ₂', zs);

@@ -6,7 +6,7 @@
  */
 import type { ProcedureResult, VcSettings } from '../domain/types';
 import type { CaseCriterion, ClinicalCase } from '../scenarios';
-import { LESSON_TESTS, type LessonContext } from './lesson';
+import { ACIDEMIA_PH, LESSON_TESTS, phLeido, type LessonContext } from './lesson';
 import { ESFUERZO_MIN_CMH2O } from './lecturaEnVivo';
 
 export type CaseContext = LessonContext;
@@ -115,12 +115,16 @@ export const CASE_TESTS: Record<string, CaseTest> = {
     return ph !== null && ph >= p.min! && ph <= p.max!;
   },
   /**
-   * El pH de la gasometría y el de equilibrio, los dos en [p.min, p.max] (CC-08). El de equilibrio dice adónde lleva el
-   * ajuste, pero sale de tres respiraciones; el de la sangre es lento y delata a quien compensa con más esfuerzo.
+   * El último minuto entero, posterior al último ajuste, sin acidemia en la gasometría, y el pH de equilibrio tampoco la
+   * anuncia (CC-08). El de equilibrio dice adónde lleva el ajuste, pero sale de tres respiraciones y oscila; el de la sangre
+   * es lento. Un instante no basta: al volver a subir el soporte la sangre se normaliza antes que el esfuerzo de la
+   * paciente, y durante ese rato su fuerza de más acorta la inspiración como si el ciclado estuviera corregido.
    */
-  phAhoraYEqRange: (c, p) => {
-    const ahora = c.frame.truth.gas?.ph ?? null;
-    return ahora !== null && ahora >= p.min! && ahora <= p.max! && CASE_TESTS.phEqRange!(c, p);
+  sinAcidemia: (c) => {
+    const desde = c.frame.simTimeMs - SYNC_WINDOW_S * 1000;
+    const eq = phEquilibrio(c);
+    if (desde < Math.max(c.lessonStartMs, c.settingsChangeMs) || eq === null) return false;
+    return ((c.flags.acidemiaMs as number | undefined) ?? Number.NEGATIVE_INFINITY) < desde && phLeido(eq) >= ACIDEMIA_PH;
   },
   /** PaCO₂ de equilibrio con la ventilación actual en [p.min, p.max]. */
   paco2EqRange: (c, p) => {
