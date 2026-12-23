@@ -267,7 +267,7 @@ No cuenta como comparación de §3: dos constantes se ajustaron a k1, y k2 compa
 12, ΔPocc 21,6, soporte 5) es P. Efecto en §3: VAL-09b pasa a bajar con el paciente de CC-08 (0,17 → 0,45; 0,7 en los
 pacientes); VAL-08 con soporte 15 y 5 % se aleja (z +2,43 → +2,95) y VAL-05 pierde sus esfuerzos inefectivos con el 10 %
 (4,1 → 0/min; 9 ± 5 en los pacientes, z −1,80). **En conjunto las 16 cifras de VAL-04 a VAL-09 quedan algo peor**: z
-cuadrático medio 1,02 con el músculo isométrico y 1,15 con éste. No es la amplitud elegida: con 7 · 7,2 · 7,35 · 7,5 · 7,7 ·
+cuadrático medio 1,0 con el músculo isométrico y 1,15 con éste. No es la amplitud elegida: con 7 · 7,2 · 7,35 · 7,5 · 7,7 ·
 7,9 cmH₂O da 1,21 · 1,20 · 1,18 · 1,16 · 1,15 · 1,12. El paciente de CC-08 estaba ajustado con el músculo de antes; no se
 reajustó su mecánica a estas cifras porque los estudios no la publican (U-61). El recuento no cambia. Las amplitudes de los casos se reexpresaron como
 ocluidas para conservar lo calibrado con Thille 2008 en CC-06 (con soporte 20 no dispara el 43 %; 45 % en el estudio).

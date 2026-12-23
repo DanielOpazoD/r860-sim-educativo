@@ -230,7 +230,10 @@ export class VcController {
   startVentilation(): void {
     // Al salir de espera el ventilador presuriza el circuito a PEEP antes de la primera respiración (P: instantáneo).
     // Si no, el pulmón quedaría a presión ambiente mientras la interfaz declara PEEP, y la primera Cstat saldría falsa.
-    if (this.phase === 'standby') this.patient.equilibrateTo(this.peepTarget);
+    if (this.phase === 'standby') {
+      this.patient.equilibrateTo(this.peepTarget);
+      this.effort.volumenImpuesto(this.patient.vTotal);
+    }
     this.paw = this.peepTarget;
     this.lastExpPaw = this.peepTarget;
     if (this.phase !== 'standby') return;

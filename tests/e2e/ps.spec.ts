@@ -13,7 +13,7 @@ const respiraciones = (f: FrameLike): { type?: string; cause?: string }[] =>
 // CPAP/PS en la interfaz: se elige en el menú de modos, tiene sus teclas y su bloque de respaldo, y el paciente manda.
 test.describe('CPAP/PS', () => {
   test('cambiar a CPAP/PS desde el menú de modos: bloque de respaldo, teclas rápidas y respiraciones espontáneas', async ({ page }) => {
-    // SC-18 tiene un esfuerzo fuerte (Pmus 12 a 12/min): al pasar a CPAP/PS el paciente dispara y el soporte lo lleva.
+    // SC-18 tiene un esfuerzo fuerte (Pmus 14 a 12/min): al pasar a CPAP/PS el paciente dispara y el soporte lo lleva.
     await open(page, { scenario: 'SC-18', speed: 4 });
     await page.locator('[data-action="modes"]').first().click();
     await page.click('.mode-option[data-mode="CPAP_PS"]');

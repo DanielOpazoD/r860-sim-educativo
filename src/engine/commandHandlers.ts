@@ -181,6 +181,7 @@ export const COMMAND_HANDLERS: Handlers = {
   setLungVolume: (ctx, cmd, actor) => {
     if (!Number.isFinite(cmd.vAbsL) || cmd.vAbsL < -1 || cmd.vAbsL > 5) return reject('Volumen fuera de rango de ensayo');
     ctx.patient.setAbsoluteVolume(cmd.vAbsL);
+    ctx.effort.volumenImpuesto(ctx.patient.vTotal);
     ctx.logEvent('scenario', actor, { vAbsL: cmd.vAbsL });
     return ok;
   },

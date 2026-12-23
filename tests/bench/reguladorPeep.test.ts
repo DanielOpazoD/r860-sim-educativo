@@ -42,7 +42,7 @@ describe('BM-RP · regulador de PEEP: caída transitoria bajo demanda, recuperac
 
   it('la caída máxima crece con la amplitud del esfuerzo y baja con más flujo de base', () => {
     // La caída sólo existe cuando el esfuerzo supera la PEEP intrínseca y tira gas (qLibre > 0): con rExp 15 y este
-    // alineamiento, Pmus 4 no llega (caída 0), 8 da ≈ 0,74 y 12 ≈ 3,9; a base 4 L/min la misma amplitud da ≈ 1,6.
+    // alineamiento, Pmus 4 no llega (caída 0), 8 da ≈ 0,47 y 12 ≈ 3,5; a base 4 L/min la misma amplitud da ≈ 1,4.
     const caida = (amplitude: number, biasFlow: number): number =>
       5 -
       pawMinExp(

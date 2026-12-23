@@ -15,10 +15,11 @@ export const DEFAULT_RELAX_TAU_S = 0.15;
 export const DEFAULT_CHEMO = { gapMmHg: 6, delayS: 6, tauS: 20, maxFactor: 3 };
 
 /**
- * Fuerza del músculo mientras se acorta (E-148). `hill`: asíntota de presión de la hipérbola de Hill, 0,25 de la isométrica,
- * y `tauS`: tiempo de respuesta mecánica, los dos de Younes y Riddle 1981 (D). `flujoLps`: asíntota de flujo, y
- * `porLitro`: lo que pierde por litro inspirado (longitud-tensión), P: con ellos el paciente de Bertoni 2019 hace con
- * flujo 0,73 de la presión que hace ocluido (0,74 en el estudio; IC 95 % 0,69–0,78).
+ * Fuerza del músculo mientras se acorta (E-148), todo P. `hill`: asíntota de presión de la hipérbola de Hill, 0,25 de la
+ * isométrica, y `tauS`, 60 ms: los valores que supone el modelo de Younes y Riddle 1981, no medidas suyas; sus 60 ms van
+ * de la activación a la presión y aquí retrasan el flujo. `flujoLps`: asíntota de flujo, y `porLitro`: lo que pierde por
+ * litro inspirado (longitud-tensión), ajustados: con ellos el paciente de Bertoni 2019 hace con flujo 0,73 de la presión
+ * que hace ocluido (0,74 en el estudio; IC 95 % 0,69–0,78).
  */
 export const MUSCULO = { hill: 0.25, flujoLps: 4, porLitro: 0.25, tauS: 0.06 };
 /** Pmus (cmH₂O) por debajo de la cual el músculo se da por relajado: ahí empieza a contar el volumen del siguiente. */
@@ -161,11 +162,9 @@ export class EffortGenerator {
    * El pulso espiratorio no cambia. Con `isometrico` (un pulmón de banco, que impone la presión) no actúa.
    */
   muscleStep(dtS: number, tS: number, volumenL: number): void {
-    if (this.params.isometrico || !this.params.enabled || !(dtS > 0)) {
-      this.fuerza = 1;
-      this.volumenPrevio = null;
-      return;
-    }
+    // Un subpaso de duración 0 (la Pva toca Plimit justo al empezar) no mueve el pulmón: el músculo sigue como estaba.
+    if (!(dtS > 0)) return;
+    if (this.params.isometrico || !this.params.enabled) return this.volumenImpuesto(volumenL);
     const flujo = this.volumenPrevio === null ? 0 : (volumenL - this.volumenPrevio) / dtS;
     this.volumenPrevio = volumenL;
     this.flujoL += (flujo - this.flujoL) * (1 - Math.exp(-dtS / MUSCULO.tauS));
@@ -177,6 +176,13 @@ export class EffortGenerator {
       v = Math.max(0, volumenL - this.volumenInicio);
     const porFlujo = (MUSCULO.flujoLps - MUSCULO.hill * q) / (MUSCULO.flujoLps + q);
     this.fuerza = Math.max(0, porFlujo) * Math.max(0, 1 - MUSCULO.porLitro * v);
+  }
+  /** El volumen cambió sin que entrara aire (salida de espera, volumen fijado por un ensayo): eso no acorta el músculo. */
+  volumenImpuesto(volumenL: number): void {
+    this.fuerza = 1;
+    this.flujoL = 0;
+    this.volumenPrevio = volumenL;
+    this.volumenInicio = volumenL;
   }
   /** Pmus que mueve el pulmón ahora: la isométrica por lo que el músculo conserva al acortarse. */
   pmusAt(tS: number): number {

@@ -103,6 +103,44 @@ describe('BM-MU · fuerza-velocidad y longitud-tensión del músculo inspiratori
     }
   });
 
+  it('BM-MU · un subpaso de duración 0 y un volumen impuesto no son flujo: ni devuelven ni quitan fuerza de golpe', () => {
+    const g = new EffortGenerator(esfuerzo(10, { tiS: 4, ratePerMin: 6, phaseS: 0 }), 1);
+    let t = 0;
+    for (; t < 1; t += 0.004) g.muscleStep(0.004, t, 0.5 * t);
+    const antes = g.pmusAt(t);
+    expect(antes).toBeLessThan(0.85 * g.pmusOcluidaAt(t));
+    g.muscleStep(0, t, 0.5 * t);
+    expect(g.pmusAt(t)).toBe(antes);
+    // Un ensayo fija el pulmón 0,5 L más arriba: contado como flujo, serían 125 L/s y el músculo se quedaría sin fuerza.
+    g.volumenImpuesto(1);
+    g.muscleStep(0.004, t, 1);
+    expect(g.pmusAt(t)).toBeCloseTo(g.pmusOcluidaAt(t), 6);
+  });
+
+  it('BM-MU · en VC, al tocar Plimit con esfuerzo, el flujo no da un pico de una muestra', () => {
+    for (const plimit of [15, 18]) {
+      const sim = simular({
+        patient: pulmon(50, 10),
+        effort: esfuerzo(8, { ratePerMin: 18 }),
+        settings: { mode: 'AC_VC', vt: 0.6, rr: 15, ie: 0.5, peep: 5, plimit, pmax: 50, assistControl: true, flowTrigger: 2 / 60 },
+      });
+      // Pico aislado: la primera muestra limitada por encima de la última a flujo fijo y de la siguiente.
+      const ultimas: { fase: string; q: number }[] = [];
+      let pico = 0,
+        entradas = 0;
+      while (sim.simTimeMs < 60_000) {
+        sim.step();
+        ultimas.push({ fase: sim.controller.phase, q: sim.controller.q * 60 });
+        const [a, b, c] = ultimas.slice(-3);
+        if (a?.fase !== 'inspFlow' || b?.fase !== 'inspLimited' || !c) continue;
+        entradas++;
+        pico = Math.max(pico, b.q - Math.max(a.q, c.q));
+      }
+      expect(entradas).toBeGreaterThan(5);
+      expect(pico, `Plimit ${plimit}`).toBeLessThan(0.1); // L/min; con el fallo, 0,7 y 1,5
+    }
+  });
+
   it('BM-MU · la espiración activa (Pmus negativa) no cambia con el flujo', () => {
     const g = new EffortGenerator(esfuerzo(8, { expAmplitude: 3 }), 1);
     let minimo = 0;

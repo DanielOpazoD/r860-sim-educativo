@@ -444,7 +444,7 @@
     {
       "id": "U-56",
       "question": "La Pmus del modelo no pierde fuerza con el flujo: falta la relación fuerza-velocidad del músculo (y la de longitud-tensión), así que el diafragma hace la misma presión con la vía ocluida que mientras entra gas.",
-      "policy": "Cerrada: la Pmus depende del flujo y del volumen inspirado (hipérbola de Hill y longitud-tensión), calibrada con los factores de Bertoni 2019 (C20). Con la vía ocluida es la de antes, así que la P0.1 y la ΔPocc no cambian. Siguen sin publicarse una Pmus ni una presión transpulmonar estimadas desde la ΔPocc: sería una función nueva. Queda U cuánto varía el factor entre pacientes y con la hiperinsuflación (el músculo parte del volumen de cada esfuerzo, no del de relajación).",
+      "policy": "Cerrada: la Pmus depende del flujo y del volumen inspirado (hipérbola de Hill y longitud-tensión), calibrada con los factores de Bertoni 2019 (C20). Con la vía ocluida es la de antes, así que la P0.1 y la ΔPocc no cambian (con un circuito compresible, hasta un 2 % menos). Siguen sin publicarse una Pmus ni una presión transpulmonar estimadas desde la ΔPocc: sería una función nueva. Queda U cuánto varía el factor entre pacientes y con la hiperinsuflación (el músculo parte del volumen de cada esfuerzo, no del de relajación), y con dos esfuerzos solapados el volumen vuelve a contar desde el segundo: en el catálogo es un salto de 0,12 cmH₂O como mucho.",
       "status": "cerrada (2026-12-23, E-148)",
       "blocks": []
     },

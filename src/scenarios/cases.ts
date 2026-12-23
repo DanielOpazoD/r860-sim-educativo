@@ -936,7 +936,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'precoz',
           text: 'Ciclado precoz: corta su inspiración',
           correct: false,
-          why: 'Al revés: su esfuerzo ya terminó cuando el equipo cicla. La inspiración mecánica dura ≈ 1 s más que la suya, no menos.',
+          why: 'Al revés: su esfuerzo ya terminó cuando el equipo cicla. La inspiración mecánica dura ≈ 0,9 s más que la suya, no menos.',
         },
         {
           id: 'hambre',
@@ -948,7 +948,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'tardio',
           text: 'Ciclado tardío: insufla cuando ya espira',
           correct: true,
-          why: 'Con un criterio de ciclado del 5 % el flujo de un pulmón obstructivo tarda en caer: la insuflación sigue ≈ 1 s después de su esfuerzo, y ella espira contra la máquina.',
+          why: 'Con un criterio de ciclado del 5 % el flujo de un pulmón obstructivo tarda en caer: la insuflación sigue más de 1 s después de su esfuerzo, y ella espira contra la máquina.',
         },
         {
           id: 'umbral',
@@ -991,7 +991,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando más de 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y alrededor de uno de cada tres esfuerzos siguientes no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
+        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando más de 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y entre uno de cada cuatro y uno de cada tres esfuerzos no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
       solution: {
         steps: [
           {
@@ -1015,7 +1015,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Ti mecánico mucho mayor que el neural.',
     caution:
-      'Esfuerzo sintético periódico. Sin limitación al flujo espiratorio, aunque una EPOC real suele tenerla: con ella este esfuerzo sintético ya no reproduce la asincronía que enseña el caso. El esfuerzo no responde a la PaCO₂: con poco soporte la PaCO₂ sube mucho más que en una paciente real, que haría más fuerza (con soporte 5, ≈ 180 mmHg frente a 53 ± 19 en EPOC).',
+      'Esfuerzo sintético periódico. Sin limitación al flujo espiratorio, aunque una EPOC real suele tenerla: con ella este esfuerzo sintético ya no reproduce la asincronía que enseña el caso. El esfuerzo no responde a la PaCO₂: con poco soporte la PaCO₂ sube mucho más que en una paciente real, que haría más fuerza (con soporte 5, ≈ 190–200 mmHg frente a 53 ± 19 en EPOC).',
   },
   {
     id: 'CC-09',
