@@ -1651,7 +1651,7 @@ test.describe('MES · meseta anotada y mediciones a un clic', () => {
     const pplat = page.locator('#numeric-grid [data-metric="pplat"]');
     await expect(pplat.locator('.numeric-value')).toHaveText('—');
     await pplat.click(); // 1
-    await page.getByRole('button', { name: 'Medir ahora (bloqueo 3 s)' }).click(); // 2
+    await page.getByRole('button', { name: 'Medir ahora' }).click(); // 2
     await expect(page.locator('#hold-panel')).toBeVisible();
     await expect(page.locator('#hold-duration')).toHaveValue('3');
     await expect(pplat.locator('.numeric-value')).toHaveText(/^\d+$/, { timeout: 20_000 });
@@ -1661,6 +1661,18 @@ test.describe('MES · meseta anotada y mediciones a un clic', () => {
     await pplat.click();
     await expect(page.locator('#app-dialog')).toBeVisible();
     await expect(page.locator('[data-action="measureNow"]')).toHaveCount(0);
+  });
+
+  test('MES-E5b · si la meseta no se asienta, el panel propone el doble de tiempo y al repetir mide (EPOC de CC-02)', async ({ page }) => {
+    await open(page, { scenario: 'CC-02', speed: 4, instructor: 0 });
+    const pplat = page.locator('#numeric-grid [data-metric="pplat"] .numeric-value');
+    await page.locator('#numeric-grid [data-metric="pplat"]').click();
+    await page.getByRole('button', { name: 'Medir ahora' }).click();
+    await expect(page.locator('#hold-status')).toContainText('No válida: la presión aún no se asienta', { timeout: 20_000 });
+    await expect(page.locator('#hold-duration')).toHaveValue('6');
+    await expect(pplat).toHaveText('—');
+    await page.click('#hold-run');
+    await expect(pplat).toHaveText(/^\d+$/, { timeout: 20_000 });
   });
 
   test('MES-E6 · la definición de una casilla aparece al pasar el puntero y no tapa ninguna cifra', async ({ page }) => {

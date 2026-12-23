@@ -152,6 +152,31 @@ describe('BM-EP · VAL-08 y VAL-09 ya no dependen de lo que el estudio no public
   });
 });
 
+describe('BM-EP · qué parte del cambio adelanta el ciclado (soporte 15)', () => {
+  const nueva = escenario('CC-08').patient;
+  const { patient, effort, settings } = cc08AntesE149();
+  const medir = (cambio: Partial<PatientParams>, ciclaje: number) =>
+    asincronia({ patient: { ...patient, ...cambio }, effort, settings: { ...settings, psupport: 15, expTriggerPct: ciclaje } }, 480);
+  it('compliance y Rinsp, o el tejido, lo acortan por igual; la presión crítica, nada', () => {
+    const r = {
+      antes: medir({}, 0.05).retrasoPes,
+      complianceYRinsp: medir({ crs: nueva.crs, rInsp: nueva.rInsp }, 0.05).retrasoPes,
+      tejido: medir({ eVisc: nueva.eVisc }, 0.05).retrasoPes,
+      presionCritica: medir({ efl: nueva.efl }, 0.05).retrasoPes,
+    };
+    informe('BM-EP partes', r);
+    expect(Math.abs(r.antes - 2.4)).toBeLessThan(0.1);
+    expect(Math.abs(r.complianceYRinsp - 1.6)).toBeLessThan(0.1);
+    expect(Math.abs(r.tejido - 1.71)).toBeLessThan(0.1);
+    expect(Math.abs(r.presionCritica - r.antes)).toBeLessThan(0.02);
+  });
+  it('que la PEEPi baje del 5 al 40 % lo decide el tejido: sin él, sube', () => {
+    const cambio = (p: Partial<PatientParams>): number => medir(p, 0.4).peepiDin - medir(p, 0.05).peepiDin;
+    expect(cambio({ crs: nueva.crs, rInsp: nueva.rInsp })).toBeGreaterThan(0);
+    expect(cambio({ eVisc: nueva.eVisc })).toBeLessThan(-1);
+  });
+});
+
 describe('BM-EP · la lección de CC-08', () => {
   it('con soporte 18 y 5 % cerca de la mitad de los esfuerzos no dispara; desde el 15 % disparan todos y la PEEPi sigue bajando', () => {
     const e = escenario('CC-08');

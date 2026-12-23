@@ -211,8 +211,8 @@ Hipótesis, no comprobadas salvo donde se dice:
 
 **La EPOC tiene la mecánica que se midió en EPOC** (E-149, motor 0.9.9; *medido* en el banco BM-EP,
 `tests/bench/mecanicaEpoc.test.ts`). Con soporte 15 y ciclaje al 5 % la paciente de CC-08 ciclaba 2,40 s tarde; los
-pacientes de Chiumello, 0,93 ± 0,50. No era el disparo, ni el criterio de ciclado, ni el esfuerzo: la paciente era una vía
-aérea estrecha con el tejido de un pulmón sano. Malliotakis 2008 (C38, texto completo, D) midió diez EPOC agudizados,
+pacientes de Chiumello, 0,93 ± 0,50. No era el disparo, ni el criterio de ciclado, ni el esfuerzo, sino la mecánica pasiva: la
+paciente era una vía aérea estrecha con el tejido de un pulmón sano, algo más distensible y resistente que los medidos. Malliotakis 2008 (C38, texto completo, D) midió diez EPOC agudizados,
 ventilados y pasivos. Con su mismo protocolo (VT 0,525 L y 15/min, lo más cercano que admite el equipo; tubo 8,0; sin PEEP):
 
 | | Ppico | P1 | P2 | PEEPi | Rint | ΔR | Rrs | Cst |
@@ -224,6 +224,11 @@ ventilados y pasivos. Con su mismo protocolo (VT 0,525 L y 15/min, lo más cerca
 
 - **Qué se ajustó**: compliance 54, Rinsp 14, E₂ 15,7 y presión crítica 6, sólo a esa tabla: es una **calibración**. τ₂ no
   está publicada: la del tejido sano, 1,1 s (P). La resistencia espiratoria de cada caso no cambia (P); VAL-16 la compara.
+- **Qué parte hace cada cambio** (soporte 15 y 5 %, 480 s): sólo compliance y Rinsp, 1,60 s (z +1,34); sólo el tejido, 1,71 s
+  (+1,57); sólo la presión crítica, 2,40 (nada); todo, 1,15 (+0,43). El retraso lo acortan los dos primeros por igual; el
+  sentido de VAL-09b, sólo el tejido (sin él la PEEPi sube del 5 al 40 %, de 3,15 a 3,34).
+- **Lo que el modelo simplifica**: Malliotakis atribuye la ΔR al tejido y a las constantes de tiempo desiguales; aquí la da
+  entera el tejido (P).
 - **Qué se había visto antes de fijarlos**: un barrido del tejido y de la resistencia ya mostraba que un tejido más pesado
   acercaba VAL-08. No eligió los valores, pero sí la idea: que VAL-08 entre pesa menos que una predicción a ciegas. VAL-13
   sí se predijo antes de medirlo (≈ 1,06 L/s; salió 0,8–1,0).
@@ -233,7 +238,7 @@ ventilados y pasivos. Con su mismo protocolo (VT 0,525 L y 15/min, lo más cerca
   y el sentido publicado (|z| máximo 1,89). De τ₂ sí depende: de 0,8 a 2 s entra (z +1,47 a −0,22); con 0,6, no (+2,67).
 - **Qué empeora**: con soporte 5 y el esfuerzo fijo la PaCO₂ del modelo pasa de ≈ 190–200 a 303–342 mmHg (U-62); las otras
   tres cifras de VAL-08 se alejan de la media sin salir de ±2 DE, y VAL-07 con soporte 12 sale.
-- **Descartado**: Rexp 40 también en CC-08. Se acerca más a Kondili 2011 (22,2 frente a 15,9), pero con soporte 15 la
+- **Descartado**: Rexp 40 también en CC-08. Se acerca más a Kondili 2011 (22,3 frente a 16,1), pero con soporte 15 la
   PaCO₂ sube a 86–95 mmHg.
 - **CC-06 conserva la mecánica de antes** (tejido sano, presión crítica 9; U-63): está calibrado con otro estudio (Thille
   2008), y en un barrido de 768 combinaciones con el tejido medido ninguna plausible daba a la vez sus esfuerzos perdidos y

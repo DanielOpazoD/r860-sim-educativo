@@ -276,8 +276,8 @@ const EPOC_GAS = { alveolarDeadspaceFrac: 0.3, hco3: 32, paco2Basal: 60 };
  * Mecánica de una EPOC exacerbada, intubada y pasiva (CC-02, CC-08), ajustada a la que midió Malliotakis (Crit Care 2008)
  * en diez pacientes con tubo 8,0, VT 0,52 L a 0,72 L/s y sin PEEP: compliance 54 mL/cmH₂O, Rint 17,6 y ΔR 7,7
  * cmH₂O·s/L (Rint incluye el tubo), y PEEPi 7,1 cmH₂O, que fija la presión crítica. La ΔR es la presión que cede después
- * de cerrar: la da el tejido viscoelástico, que en la EPOC pesa unas cinco veces más que en el pulmón sano. τ₂ no está
- * publicada: la del tejido sano (P). CC-06 no la usa: está calibrado con otro estudio (Thille), y con ella su VT queda corto (E-149).
+ * de cerrar, dividida por el flujo. Malliotakis la atribuye al tejido viscoelástico y a las zonas de vaciamiento desigual;
+ * aquí la da entera el tejido, unas cinco veces el sano (P). τ₂ no está publicada: la del tejido sano (P). CC-06 no la usa: está calibrado con otro estudio (Thille), y con ella su VT queda corto (E-149).
  */
 const EPOC_MEDIDA = { crs: 0.054, rInsp: 14, eVisc: 15.7, tauViscS: 1.1, efl: { pcrit: 6, rusFraction: 0.5 } };
 /**
@@ -446,14 +446,14 @@ export const CLINICAL_CASES: Scenario[] = [
       vignette:
         'Mujer de 71 años con EPOC grave, intubada por una exacerbación. Antes de intubarla: pH 7,26, PaCO₂ 78 mmHg, HCO₃⁻ 34 mEq/L. Está sedada, sin esfuerzo propio, en volumen control: VT 500 mL, FR 20, I:E 1:2.',
       question:
-        'Responde qué muestran las curvas y corrígelo: PEEP total ≤ 10 cmH₂O, medida con un bloqueo espiratorio tras tu último ajuste, y pH de equilibrio entre 7,30 y 7,50.',
+        'Responde qué muestran las curvas y corrígelo: PEEP total ≤ 10 cmH₂O, medida con un bloqueo espiratorio tras tu último ajuste, y pH de equilibrio entre 7,30 y 7,45.',
       kind: 'mixto',
       options: [
         {
           id: 'peep',
           text: 'La PEEP programada frena la salida del aire',
           correct: false,
-          why: 'Una PEEP de 5, por debajo de la presión crítica de su limitación al flujo (≈ 6), no frena el vaciamiento (Ranieri): lo que falta es tiempo para espirar.',
+          why: 'Quitarla no lo corrige: la PEEP total baja a ≈ 10, pero la intrínseca sube de ≈ 8 a ≈ 10. Sigue faltando tiempo para espirar.',
         },
         {
           id: 'tiempo',
@@ -480,7 +480,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'mide',
           text: 'Mediste la PEEP total con un bloqueo espiratorio después de tu último ajuste',
           test: 'expHold',
-          hint: 'Falta un bloqueo espiratorio con meseta estable tras tu último ajuste.',
+          hint: 'Falta un bloqueo espiratorio válido tras el ajuste.',
         },
         {
           id: 'peeptot',
@@ -489,16 +489,17 @@ export const CLINICAL_CASES: Scenario[] = [
           params: { max: 10 },
           hint: 'La PEEP total sigue alta o sin medir tras el ajuste.',
         },
+        // 7,45 y no 7,50: con 7,50 se aprobaba quitando sólo la PEEP (PEEP total 9,93; pH 7,494), sin ventilar menos.
         {
           id: 'ph',
-          text: 'El pH de equilibrio con tu ventilación queda entre 7,30 y 7,50',
+          text: 'El pH de equilibrio con tu ventilación queda entre 7,30 y 7,45',
           test: 'phEqRange',
-          params: { min: 7.3, max: 7.5 },
+          params: { min: 7.3, max: 7.45 },
           hint: 'pH fuera de rango: revisa cuánto ventilas.',
         },
       ],
       reveal:
-        'La constante de tiempo espiratoria de esta paciente es (Rexp + rama espiratoria del ventilador)·C = (40 + 3) × 0,054 ≈ 2,3 s. Con FR 20 e I:E 1:2 el tiempo espiratorio es de 2 s, menos de una constante de tiempo: cada inspiración empieza antes de que el pulmón vuelva a su volumen de reposo y queda una PEEP total de ≈ 13 cmH₂O (PEEP intrínseca ≈ 8). El tiempo espiratorio crece sobre todo bajando la frecuencia —y con ella el volumen minuto—; alargar sólo el I:E ayuda poco. Con FR 12 e I:E 1:4 la PEEP total baja a ≈ 8. Quitarle la PEEP externa apenas la bajaría más (≈ 7): la paciente tiene limitación al flujo espiratorio, como casi todos los EPOC ventilados por una insuficiencia de origen pulmonar (Armaganidis), y por debajo de una presión crítica (≈ 6 cmH₂O) el pulmón deja de vaciarse. Por eso una PEEP externa menor que esa presión casi no aumenta el atrapamiento (Ranieri); por encima, se suma: con 7, la PEEP total sube a ≈ 10. En una paciente pasiva tampoco la reduce: lo que desinfla es menos ventilación y más tiempo espiratorio. Para medirla, el bloqueo espiratorio necesita unos 6 s: en la EPOC los tejidos siguen redistribuyendo presión después de cerrar la válvula (Malliotakis) y la meseta late con el corazón, así que una oclusión corta no llega a una meseta estable. Además, ventilar de más a una paciente con retención crónica de CO₂ (HCO₃⁻ 32 a su PaCO₂ habitual de ≈ 60) baja su PaCO₂ por debajo de lo habitual para ella: con la programación inicial la PaCO₂ de equilibrio sería ≈ 37 y el pH ≈ 7,49, en el límite alto aunque los tampones restan ≈ 5 mEq/L de bicarbonato en la hipocapnia aguda. Su riñón no compensa en minutos.',
+        'Con FR 20 e I:E 1:2 el tiempo espiratorio es de 2 s, menos de una constante de tiempo: (Rexp + rama espiratoria del ventilador)·C = (40 + 3) × 0,054 ≈ 2,3 s. Es un cálculo; el monitor no da una τ porque este pulmón no se vacía como un solo compartimento. Cada inspiración empieza antes de que el pulmón vuelva a su volumen de reposo y queda una PEEP total de ≈ 13 cmH₂O (PEEP intrínseca ≈ 8). Lo que desinfla es ventilar menos y dar más tiempo para espirar, sobre todo bajando la frecuencia; alargar sólo el I:E ayuda poco. Con FR 12 e I:E 1:4 la PEEP total baja a ≈ 8. Quitar sólo la PEEP externa no lo corrige: la total baja a ≈ 10, pero la intrínseca sube a ≈ 10 y la paciente sigue hiperventilada. Con la frecuencia ya corregida, quitarla casi no cambia nada (≈ 7 en vez de ≈ 8): la paciente tiene limitación al flujo espiratorio, como casi todos los EPOC ventilados por una insuficiencia de origen pulmonar (Armaganidis), y por debajo de una presión crítica (≈ 6 cmH₂O) el pulmón deja de vaciarse. Cuando el pulmón ya se vació hasta cerca de ese punto, una PEEP externa menor casi no aumenta el atrapamiento (Ranieri); si es mayor, o si el pulmón sigue muy atrapado, se suma entera. Para medir la PEEP total el bloqueo espiratorio necesita unos 6 s, y el inspiratorio, 4: en la EPOC la presión se sigue repartiendo entre los tejidos y las zonas que se vacían a distinto ritmo después de cerrar la válvula (Malliotakis), así que una oclusión corta no llega a una meseta estable. Además, ventilar de más a una paciente con retención crónica de CO₂ (HCO₃⁻ 32 a su PaCO₂ habitual de ≈ 60) baja su PaCO₂ por debajo de lo habitual para ella: con la programación inicial la PaCO₂ de equilibrio sería ≈ 37 y el pH ≈ 7,49, una alcalosis aunque los tampones resten ≈ 5 mEq/L de bicarbonato en la hipocapnia aguda. Su riñón no compensa en minutos.',
       solution: {
         steps: [
           { kind: 'ajuste', changes: { rr: 12, ie: 1 / 4 }, waitS: 60, note: 'más tiempo para espirar en cada ciclo' },
@@ -985,9 +986,10 @@ export const CLINICAL_CASES: Scenario[] = [
           params: { fraction: 0.95 },
           hint: 'Hay esfuerzos que no disparan, o falta un minuto.',
         },
-        // Bajar el soporte también acorta la inspiración en un obstructivo, a costa de ventilar: con 12 a 14 disparan todos y no
-        // sobra tiempo, pero el pH de equilibrio queda en 7,27–7,31. Con el ciclaje al 15–50 % no baja de 7,38 en tres
-        // minutos (sale de tres respiraciones y oscila ±0,03 con la variabilidad del esfuerzo).
+        // Bajar el soporte también acorta la inspiración en un obstructivo, a costa de ventilar. Con el ciclaje al 5 % y el pH
+        // en 7,25 o más se aprobaba con soporte 12 a 14; con 7,35 no aprueba ninguno de 12 a 16, salvo 14 y 15 en 9 y 5 de 600
+        // segundos (el pH sale de tres respiraciones y oscila con la variabilidad del esfuerzo). Con el ciclaje al 15–50 % no
+        // baja de 7,38.
         {
           id: 'ph',
           text: 'pH de equilibrio ≥ 7,35',

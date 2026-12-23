@@ -53,7 +53,7 @@ export interface HoldPanel {
   closeHoldPanel(): void;
   updateHold(): void;
   runHold(): Promise<void>;
-  /** «Medir ahora (bloqueo 3 s)» desde la ficha de Pplat, Cstat o ΔP: abre el panel e inicia el bloqueo inspiratorio. */
+  /** «Medir ahora» desde la ficha de Pplat, Cstat o ΔP: abre el panel e inicia el bloqueo inspiratorio. */
   measureNow(): Promise<void>;
   cancelHold(): Promise<void>;
   placeHoldPanel(): void;
@@ -92,6 +92,13 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     placeHoldPanel();
     updateHold();
     ctx.dialog.close();
+  }
+  /** Tras una meseta que no se asentó, el doble de tiempo: así basta con volver a pulsar ▶ (en la EPOC 3 s no alcanzan). */
+  function proponerMasTiempo(hechoS: number): void {
+    const sel = $<HTMLSelectElement>('#hold-duration');
+    const opciones = [...sel.options];
+    const o = opciones.find((x) => Number(x.value) >= 2 * hechoS) ?? opciones.at(-1);
+    if (o) sel.value = o.value;
   }
   function closeHoldPanel(): void {
     $('#hold-panel').hidden = true;
@@ -187,6 +194,7 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     }
     if (h && h.procedureId !== lastHoldToastId && (h.completedAtMs ?? 0) > holdOpenedAtMs) {
       lastHoldToastId = h.procedureId;
+      if (h.reason === 'mesetaInestable') proponerMasTiempo(h.requestedDurationS ?? 0);
       // La práctica sólo guarda mecánica pasiva: una meseta estable con músculo activo la muestra el equipo, pero no
       // entra en la curva de titulación ni en los objetivos (verdad del modelo, `passiveMechanicsValid`).
       if (
@@ -251,13 +259,13 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
       updateHold();
     }
   }
-  /** El bloqueo inspiratorio de 3 s por el camino de siempre: el panel abierto y la misma solicitud que ▶. */
+  /** El bloqueo inspiratorio por el camino de siempre: el panel abierto, su duración (3 s como mínimo) y la solicitud de ▶. */
   async function measureNow(): Promise<void> {
     openHold('inspHold');
     // Con otro bloqueo en curso el panel muestra ése: no se pide uno nuevo.
     if (holdType !== 'inspHold') return;
     const sel = $<HTMLSelectElement>('#hold-duration');
-    if ([...sel.options].some((o) => o.value === '3')) sel.value = '3';
+    if (Number(sel.value) < 3) sel.value = '3';
     await runHold();
   }
   async function cancelHold(): Promise<void> {

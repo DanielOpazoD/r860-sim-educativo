@@ -350,6 +350,26 @@ describe('CAS-02 · EPOC: atrapamiento', () => {
     // El espacio muerto de la vía aérea se paga: con VT 400 la acidosis de equilibrio sale del rango.
     expect(vtBajo.resultado().criteria.find((c) => c.id === 'ph')!.ok).toBe(false);
   });
+  it('sin ventilar menos no se resuelve: quitar la PEEP baja la total a ≈ 10, pero la intrínseca sube y el pH sigue en 7,49', () => {
+    const tras = (cambios: Record<string, unknown>) => {
+      const k = caso('CC-02');
+      k.ajustar(cambios);
+      k.correr(60_000);
+      k.bloqueo('expHold');
+      return { k, tot: k.sim.procedures.last.expHold!.values.peepTot!.value!, peepi: k.sim.frame().truth.peepiEndExp };
+    };
+    const con5 = tras({ fio2: 0.22 }),
+      sin = tras({ peep: 'off' });
+    expect(Math.abs(con5.tot - 13.2)).toBeLessThan(0.3);
+    expect(Math.abs(sin.tot - 9.9)).toBeLessThan(0.3);
+    expect(sin.peepi - con5.peepi).toBeGreaterThan(1);
+    // Con pH ≤ 7,50 aprobaba (9,93 y 7,494): el atajo que encontró la revisión de E-149.
+    for (const cambios of [{ peep: 'off' }, { peep: 3 }, { peep: 'off', ie: 1 / 4 }, { peep: 3, ie: 1 / 6 }]) {
+      const r = tras(cambios).k.resultado();
+      expect(r.criteria.find((c) => c.id === 'ph')!.ok, JSON.stringify(cambios)).toBe(false);
+      expect(r.passed, JSON.stringify(cambios)).toBe(false);
+    }
+  });
 });
 
 describe('CAS-02b · EPOC con limitación al flujo: la PEEP externa hasta la presión crítica no infla', () => {
@@ -361,13 +381,13 @@ describe('CAS-02b · EPOC con limitación al flujo: la PEEP externa hasta la pre
     k.bloqueo('expHold');
     return k.sim.procedures.last.expHold!.values.peepTot!.value!;
   };
-  it('bajo la presión crítica (6) la PEEP externa casi no infla (Ranieri 1993): 7,2 sin ella y 8,1 con 5; por encima se suma', () => {
+  it('bajo la presión crítica (6) la PEEP externa casi no infla (Ranieri 1993): con la frecuencia corregida, 7,3 sin ella y 8,0 con 5; por encima se suma', () => {
     const p0 = peepTot('off'),
       p5 = peepTot(5),
       p7 = peepTot(7),
       p11 = peepTot(11);
-    expect(Math.abs(p0 - 7.2)).toBeLessThan(0.3);
-    expect(Math.abs(p5 - 8.1)).toBeLessThan(0.3);
+    expect(Math.abs(p0 - 7.3)).toBeLessThan(0.3);
+    expect(Math.abs(p5 - 8)).toBeLessThan(0.3);
     expect(p5 - p0).toBeLessThan(0.25 * 5); // cinco de PEEP externa añaden menos de la cuarta parte
     expect(p11 - p7).toBeGreaterThan(0.95 * 4); // y cuatro más, casi enteros
   });
@@ -1096,8 +1116,8 @@ describe('CAS-AUD · los casos de sincronía no se resuelven con atajos', () => 
     expect(c08.r.passed).toBe(false);
   });
   it('CC-08: bajar el soporte hasta la acidosis o ciclar antes que la paciente no resuelve el caso', () => {
-    // 6, y también 12 y 14: disparan todos y no sobra inspiración, pero con pH de equilibrio ≈ 7,27–7,31.
-    for (const psupport of [6, 12, 14]) {
+    // 6, y también 12 a 14: disparan todos y no sobra inspiración, pero con pH de equilibrio ≈ 7,27–7,31.
+    for (const psupport of [6, 12, 13, 14]) {
       const poco = tras('CC-08', { psupport });
       expect(poco.ok('ph'), `soporte ${psupport}`).toBe(false);
       expect(poco.r.passed, `soporte ${psupport}`).toBe(false);
