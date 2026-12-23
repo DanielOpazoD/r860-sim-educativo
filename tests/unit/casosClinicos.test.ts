@@ -1675,7 +1675,7 @@ describe('CAS-PIS · cada pista es cierta en el estado en que se muestra', () =>
           rangos++;
           expect(cr.hint, `${sc.id}/${cr.id}`).not.toMatch(direccion);
         }
-    // pH de CC-02 y CC-03; PaCO₂ de CC-05; PEEP final de CC-04. El pH de CC-08 sólo falla por abajo, y su pista lo dice.
+    // pH de CC-02 y CC-03; PaCO₂ de CC-05; PEEP final de CC-04. El de CC-08 sólo pide un mínimo, y su pista lo dice.
     expect(rangos).toBe(4);
   });
 

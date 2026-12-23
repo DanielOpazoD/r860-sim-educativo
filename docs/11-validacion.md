@@ -415,8 +415,9 @@ esfuerzo son la media del octavo minuto tras el ajuste, y se cuentan los segundo
   PaCO₂ sobre 60, que es un pH bajo 7,35. Mientras cambia, no: tras bajar el soporte y volver a subirlo la sangre se normaliza
   antes que el esfuerzo. Pedir el pH de la sangre sólo en el instante aprobaba así hasta con el soporte del inicio; por eso se
   pide el minuto entero en que se juzga la sincronía (hallazgo de la revisión).
-- **Lo que queda**: con soporte 14 o 15 y el 5 % aún aprueba algún segundo suelto (hasta 12 de 421), y dos correcciones al límite
-  aprueban a ratos, porque la dejan en 60 mmHg y pH 7,35: soporte 14 con el 25 % (257 de 421 s) y 15 con el 50 % (129).
+- **Lo que queda**: con soporte 14 o 15 y el 5 % aún aprueba algún segundo suelto (hasta 33 de 421 en la búsqueda de la revisión, con
+  13 y luego 15). Con soporte 15 y rampa 0 aprueba 120 de 421 s (con esfuerzo fijo, 172): el flujo cae antes y es sincronía de
+  verdad, no compensación. Y dos correcciones al límite aprueban a ratos, porque la dejan en 60 mmHg y pH 7,35: soporte 14 con el 25 % (257 de 421 s) y 15 con el 50 % (129).
 - **Sensibilidad a la pendiente**: con brecha 8 (C40: 0,27 kPa/kPa, 0,37 cmH₂O/mmHg) el soporte 15 con el 5 % aprueba 14 de 421 s,
   y con 20, ninguno; la solución, siempre. Con soporte 5 la PaCO₂ es 70, 75 y 81 mmHg con brecha 8, 13 y 20.
 - **Qué mejora**: las condiciones de VAL-08 y VAL-09a; VAL-08 con soporte 15 y 5 %, 1,14 → 0,94 s (0,93 ± 0,50); y deja de

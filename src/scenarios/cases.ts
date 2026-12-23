@@ -955,7 +955,7 @@ export const CLINICAL_CASES: Scenario[] = [
       vignette:
         'Mujer de 69 años con EPOC, en presión de soporte 18 cmH₂O y FiO₂ 0,3. Está incómoda, pide que le quiten el aire y el ventilador cuenta menos respiraciones que las que ella intenta.',
       question:
-        'Responde qué la incomoda y corrígelo: en el último minuto la inspiración del ventilador no dura más de 0,3 s que la suya, disparan todos sus esfuerzos y el pH es ≥ 7,35, también el de equilibrio.',
+        'Responde qué la incomoda y corrígelo: en el último minuto la inspiración del ventilador no dura más de 0,3 s que la suya, disparan todos sus esfuerzos y el pH no baja de 7,35; el de equilibrio, tampoco.',
       kind: 'mixto',
       options: [
         {
@@ -1005,9 +1005,9 @@ export const CLINICAL_CASES: Scenario[] = [
         // sincronía. Medido segundo a segundo, con uno y con dos ajustes, en E-150.
         {
           id: 'ph',
-          text: 'Durante el último minuto el pH de la gasometría es ≥ 7,35, y el de equilibrio también',
+          text: 'pH ≥ 7,35 todo el último minuto, y en el equilibrio',
           test: 'sinAcidemia',
-          hint: 'Falta un minuto tras el ajuste, o ventila de menos: hay acidemia, ahora o en el equilibrio.',
+          hint: 'Acidemia reciente o en camino, o falta un minuto.',
         },
         {
           id: 'ets',
