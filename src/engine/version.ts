@@ -21,7 +21,9 @@
 // del esfuerzo pasa a ser la de la vía ocluida. Cambia toda respiración con esfuerzo; las pasivas son las de antes.
 // 0.9.9: la EPOC de CC-02 y CC-08 toma la mecánica que se midió en EPOC ventilados (E-149): tejido viscoelástico, compliance,
 // resistencia y presión crítica. El motor no cambia; cambian sus pacientes, y con ellos lo que reproduce una sesión suya.
-export const ENGINE_VERSION = '0.9.9';
+// 0.9.10: piso de vigilia opcional del impulso químico (`chemo.minFactor`, por omisión 0: como antes), y la EPOC de CC-08 hace
+// más fuerza cuando su PaCO₂ pasa de la habitual (E-150). Los demás escenarios conservan su huella exacta.
+export const ENGINE_VERSION = '0.9.10';
 /**
  * Versiones cuyas sesiones se aceptan con aviso: se reproducen con la física de hoy, que puede diferir de la que las
  * grabó; los ajustes que faltan toman el valor por omisión.
@@ -42,5 +44,6 @@ export const ACCEPTED_ENGINE_VERSIONS = [
   '0.9.7',
   '0.9.8',
   '0.9.9',
+  '0.9.10',
 ];
 export const SESSION_SCHEMA_VERSION = '1.0.0';

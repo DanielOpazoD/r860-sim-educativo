@@ -117,7 +117,8 @@ export function escenario(id: string): Required<Omit<Condiciones, 'formaEsfuerzo
 }
 
 /**
- * La EPOC de CC-08 antes de E-149: C 60, Rinsp 15, tejido sano, sin limitación al flujo y soporte 12. Los bancos previos
+ * La EPOC de CC-08 antes de E-149: C 60, Rinsp 15, tejido sano, sin limitación al flujo, con el esfuerzo fijo (sin el
+ * impulso de E-150) y soporte 12. Los bancos previos
  * BM-PS, BM-IE y BM-RF se midieron con ella: la conservan para que sus conclusiones sigan siendo comprobables. La de hoy
  * la miden VAL-04…09 y VAL-13 y el banco BM-EP.
  */
@@ -125,6 +126,7 @@ export function cc08AntesE149(): ReturnType<typeof escenario> {
   const e = escenario('CC-08');
   e.patient = { ...e.patient, crs: 0.06, rInsp: 15, rExp: 25, eVisc: 3, tauViscS: 1.1 };
   delete e.patient.efl;
+  delete e.effort.chemo;
   e.settings = { ...e.settings, psupport: 12 };
   return e;
 }
@@ -422,10 +424,13 @@ export interface Asincronia {
   paco2: number;
 }
 
-/** Interacción paciente-ventilador en CPAP/PS durante `s` segundos tras 60 s de estabilización. */
+/**
+ * Interacción paciente-ventilador en CPAP/PS durante `s` segundos tras 60 s de estabilización; con impulso químico, 300 s: la
+ * paciente tarda minutos en llegar a la PaCO₂ y al esfuerzo que sostiene con ese soporte (E-150).
+ */
 export function asincronia(c: Condiciones, s = 60): Asincronia {
   const sim = simular(c);
-  sim.run(60_000);
+  sim.run(c.effort?.chemo ? 300_000 : 60_000);
   const n0 = sim.breaths.length;
   const tr = registrar(sim, s * 1000);
   const paco2 = sim.gas.paco2;

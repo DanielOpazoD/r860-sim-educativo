@@ -114,6 +114,14 @@ export const CASE_TESTS: Record<string, CaseTest> = {
     const ph = phEquilibrio(c);
     return ph !== null && ph >= p.min! && ph <= p.max!;
   },
+  /**
+   * El pH de la gasometría y el de equilibrio, los dos en [p.min, p.max] (CC-08). El de equilibrio dice adónde lleva el
+   * ajuste, pero sale de tres respiraciones; el de la sangre es lento y delata a quien compensa con más esfuerzo.
+   */
+  phAhoraYEqRange: (c, p) => {
+    const ahora = c.frame.truth.gas?.ph ?? null;
+    return ahora !== null && ahora >= p.min! && ahora <= p.max! && CASE_TESTS.phEqRange!(c, p);
+  },
   /** PaCO₂ de equilibrio con la ventilación actual en [p.min, p.max]. */
   paco2EqRange: (c, p) => {
     const v = c.frame.truth.gas?.paco2Target ?? null;

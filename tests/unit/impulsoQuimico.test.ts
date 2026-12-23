@@ -106,8 +106,8 @@ describe('IQ-01 · el quimiorreceptor del generador', () => {
 });
 
 describe('IQ-04 · lo que una mutación dejaba pasar (revisión física)', () => {
-  it('los valores por omisión son los del banco: brecha 6, retardo 6 s, τ 20 s y tope 3', () => {
-    expect(DEFAULT_CHEMO).toEqual({ gapMmHg: 6, delayS: 6, tauS: 20, maxFactor: 3 });
+  it('los valores por omisión son los del banco: brecha 6, retardo 6 s, τ 20 s, tope 3 y sin piso', () => {
+    expect(DEFAULT_CHEMO).toEqual({ gapMmHg: 6, delayS: 6, tauS: 20, maxFactor: 3, minFactor: 0 });
     const g = new EffortGenerator(esfuerzo({}));
     for (let t = 0; t < 400; t += DT) g.chemoStep(DT, 70, 40);
     expect(g.chemoFactor).toBeCloseTo(3, 6);
@@ -203,6 +203,23 @@ describe('IQ-04 · lo que una mutación dejaba pasar (revisión física)', () =>
   });
 });
 
+describe('IQ-05 · piso de vigilia (`minFactor`, E-150)', () => {
+  const factor = (chemo: EffortParams['chemo'], paco2: number): number => {
+    const g = new EffortGenerator(esfuerzo(chemo));
+    for (let t = 0; t < 400; t += DT) g.chemoStep(DT, paco2, 40);
+    return g.chemoFactor;
+  };
+  it('con piso 1 la hipocapnia no baja el esfuerzo, y sobre la habitual sube con la misma pendiente', () => {
+    for (const paco2 of [20, 34, 38, 40]) expect(factor({ minFactor: 1 }, paco2), `PaCO₂ ${paco2}`).toBeCloseTo(1, 3);
+    for (const paco2 of [42, 46]) expect(factor({ minFactor: 1 }, paco2)).toBeCloseTo(factor({}, paco2), 6);
+    expect(factor({ minFactor: 1, gapMmHg: 13 }, 53)).toBeCloseTo(2, 3);
+  });
+  it('un piso intermedio deja esfuerzo bajo el umbral apneico, y no cambia lo que hay entre ambos', () => {
+    expect(factor({ minFactor: 0.4 }, 25)).toBeCloseTo(0.4, 6);
+    expect(factor({ minFactor: 0.4 }, 38)).toBeCloseTo(factor({}, 38), 6);
+  });
+});
+
 describe('IQ-02 · validación', () => {
   it('acepta los valores por omisión y rechaza los que salen de su rango', () => {
     expect(validateEffort(esfuerzo({}))).toEqual([]);
@@ -211,6 +228,8 @@ describe('IQ-02 · validación', () => {
     expect(validateEffort(esfuerzo({ delayS: 31 })).join()).toMatch(/retardo/);
     expect(validateEffort(esfuerzo({ tauS: 0 })).join()).toMatch(/constante/);
     expect(validateEffort(esfuerzo({ maxFactor: 0.5 })).join()).toMatch(/factor/);
+    expect(validateEffort(esfuerzo({ minFactor: 1 }))).toEqual([]);
+    for (const minFactor of [-0.1, 1.1, Number.NaN]) expect(validateEffort(esfuerzo({ minFactor })).join()).toMatch(/piso/);
     expect(validateEffort({ ...esfuerzo(), chemo: 3 as never }).join()).toMatch(/objeto/);
   });
 });

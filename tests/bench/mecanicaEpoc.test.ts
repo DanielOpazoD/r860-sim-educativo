@@ -78,7 +78,7 @@ function chiumello(v: Variante): { peor: number; bajaRetraso: boolean; subida5: 
     };
     return asincronia(c, s);
   };
-  const s = v.segundos ?? 60;
+  const s = v.segundos ?? 180;
   const m = { 5: [medir(5, 0.05, s), medir(5, 0.4, s)], 15: [medir(15, 0.05, 480), medir(15, 0.4, s)] } as const;
   const zs = ([5, 15] as const).flatMap((ps) =>
     ([0, 1] as const).flatMap((j) => [
@@ -124,31 +124,32 @@ describe('BM-EP · VAL-08 y VAL-09 ya no dependen de lo que el estudio no public
       expect(x.peor).toBeLessThanOrEqual(2);
       expect(x.bajaRetraso).toBe(true);
       expect(x.subida5).toBeLessThan(0);
-      // Con el esfuerzo × 0,8 casi no cambia (−0,13); en las demás baja más de la mitad de lo publicado (0,7).
-      expect(x.subida15).toBeLessThan(nombre === 'Pmus × 0,8' ? 0 : -0.35);
+      // Con 12/min casi no cambia (−0,12); en las demás baja más de la mitad de lo publicado (0,7).
+      expect(x.subida15).toBeLessThan(nombre === '12/min' ? 0 : -0.35);
     });
-  it('con impulso químico la PaCO₂ de las cuatro condiciones queda en ±2 DE (53 ± 19) y el veredicto es el mismo', () => {
-    const x = chiumello({ esfuerzo: { chemo: {} }, segundos: 240 });
-    informe('BM-EP impulso', x);
-    for (const p of x.paco2) expect(Math.abs(veredictoDE(p, 53, 19).z)).toBeLessThanOrEqual(2);
+  it('sin el impulso de E-150 (esfuerzo fijo) la PaCO₂ con soporte 5 pasa de 270 mmHg, y el veredicto es el mismo', () => {
+    const x = chiumello({ esfuerzo: { chemo: undefined }, segundos: 60 });
+    informe('BM-EP sin impulso', x);
+    for (const p of x.paco2.slice(0, 2)) expect(p).toBeGreaterThan(270); // 303 y 342
     expect(x.peor).toBeLessThanOrEqual(2);
     expect(x.bajaRetraso).toBe(true);
     expect(x.subida5).toBeLessThan(0);
     expect(x.subida15).toBeLessThan(-0.35);
   });
   // τ₂ es lo único del tejido que el estudio no da (P, 1,1 s). E2 recalculada para la misma ΔR.
-  it('τ₂ de 0,8 a 2 s con la misma ΔR: el retraso con soporte 15 y 5 % sigue en ±2 DE; con 0,6 s, no', () => {
-    const z = (tauViscS: number, eVisc: number): number => {
+  it('τ₂ de 0,6 a 2 s con la misma ΔR: el retraso con soporte 15 y 5 % sigue en ±2 DE; sin impulso, con 0,6 s no entraba', () => {
+    const z = (tauViscS: number, eVisc: number, impulso = true): number => {
       const e = escenario('CC-08');
       const p = { ...e.patient, tauViscS, eVisc };
       expect(Math.abs(mecanicaMalliotakis(p).dr - 7.7)).toBeLessThan(0.1);
-      const c = { patient: p, effort: e.effort, settings: { ...e.settings, psupport: 15, expTriggerPct: 0.05 } };
+      const effort = impulso ? e.effort : { ...e.effort, chemo: undefined };
+      const c = { patient: p, effort, settings: { ...e.settings, psupport: 15, expTriggerPct: 0.05 } };
       return veredictoDE(asincronia(c, 480).retrasoPes, 0.93, 0.5).z;
     };
     const zs = { 0.6: z(0.6, 18.8), 0.8: z(0.8, 16.9), 1.5: z(1.5, 15.3), 2: z(2, 15.6) };
     informe('BM-EP τ₂', zs);
-    for (const t of [0.8, 1.5, 2] as const) expect(Math.abs(zs[t]), `τ₂ ${t}`).toBeLessThanOrEqual(2);
-    expect(zs[0.6]).toBeGreaterThan(2);
+    for (const [t, x] of Object.entries(zs)) expect(Math.abs(x), `τ₂ ${t}`).toBeLessThanOrEqual(0.5);
+    expect(z(0.6, 18.8, false)).toBeGreaterThan(2);
   });
 });
 

@@ -620,6 +620,23 @@ describe('CAS-08 · ciclado tardío', () => {
     bien.correr(65_000);
     expect(bien.resultado().passed).toBe(true);
   });
+  it('el pH se juzga en la sangre y en el equilibrio: tras un soporte 5 largo, corregir no aprueba hasta que la PaCO₂ baja', () => {
+    const k = caso('CC-08');
+    k.ajustar({ psupport: 5 });
+    k.correr(240_000);
+    const g = () => k.sim.frame().truth.gas!;
+    expect(g().paco2!).toBeGreaterThan(68); // 75; con el esfuerzo fijo pasaba de 250
+    expect(g().paco2!).toBeLessThan(90);
+    k.ajustar({ psupport: 18, expTriggerPct: 0.25 });
+    const ph = () => k.resultado().criteria.find((c) => c.id === 'ph')!.ok;
+    k.correr(20_000);
+    expect(g().phTarget!).toBeGreaterThan(7.35);
+    expect(g().ph!).toBeLessThan(7.35);
+    expect(ph()).toBe(false);
+    k.correr(120_000);
+    expect(g().ph!).toBeGreaterThan(7.35);
+    expect(k.resultado().passed).toBe(true);
+  });
 });
 
 describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
@@ -1116,7 +1133,7 @@ describe('CAS-AUD · los casos de sincronía no se resuelven con atajos', () => 
     expect(c08.r.passed).toBe(false);
   });
   it('CC-08: bajar el soporte hasta la acidosis o ciclar antes que la paciente no resuelve el caso', () => {
-    // 6, y también 12 a 14: disparan todos y no sobra inspiración, pero con pH de equilibrio ≈ 7,27–7,31.
+    // 6, y también 12 a 14: disparan todos y no sobra inspiración, pero la PaCO₂ sube a 61–73 mmHg aunque haga más fuerza.
     for (const psupport of [6, 12, 13, 14]) {
       const poco = tras('CC-08', { psupport });
       expect(poco.ok('ph'), `soporte ${psupport}`).toBe(false);
