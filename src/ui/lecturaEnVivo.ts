@@ -239,7 +239,7 @@ const esMaquina = (b: WaveBreath): boolean => b.type === 'mandatory' || b.type =
  * después de arrancar la insuflación. Devuelve el inicio y el pico del pulso evocado, o null.
  *
  * La latencia sola no basta: quien respira a su ritmo entre las respiraciones de la máquina tiene esfuerzos que caen en
- * esa ventana por azar (SC-18, con Rexp 60; SC-19 en A/C, cuyo período varía ±20 %) o por ser su frecuencia
+ * esa ventana por azar (SC-18, con la Rexp alta; SC-19 en A/C, cuyo período varía ±20 %) o por ser su frecuencia
  * conmensurable con la programada (SC-10: 30/min sobre 15/min; SC-18 con FR 18). Lo que distingue al reflejo es que va
  * atado a la máquina a latencia fija: los `cadena` − 1 pulsos anteriores (`historial`, las respiraciones anteriores a
  * `b`, la última al final) empezaron también tras una respiración de máquina, con la misma latencia ± 0,15 s. Cuentan
