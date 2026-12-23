@@ -134,6 +134,8 @@ export const PALETTE_COMMANDS: readonly PaletteEntry[] = [
   { id: 'expiratory', label: 'Bloqueo espiratorio', keywords: 'autopeep peep intrinseca' },
   { id: 'p01', label: 'P0.1 · presión de oclusión', keywords: 'p01 impulso drive oclusión esfuerzo pocc' },
   { id: 'exam', label: 'Modo examen', keywords: 'evaluación estimaciones' },
+  { id: 'standby', label: 'Pasar a espera o volver a ventilar', keywords: 'standby detener ventilación iniciar en espera' },
+  { id: 'model', label: 'Acerca del simulador: modelo y límites', keywords: 'versión alcance limitaciones física motor' },
   { id: 'session', label: 'Sesión y archivos', keywords: 'guardar importar exportar' },
   { id: 'exportSession', label: 'Exportar sesión', keywords: 'json archivo descargar' },
   { id: 'exportDebrief', label: 'Resumen de práctica TXT', keywords: 'resumen práctica informe debriefing' },

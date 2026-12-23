@@ -116,16 +116,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.instructor-about button {
-  flex: none;
-  min-height: 24px;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--shell-dim);
-  font-size: var(--type-xs);
-  text-decoration: underline;
-}
 .wave-options-wrap {
   position: relative;
 }
@@ -1262,10 +1252,48 @@
 :is(#instructor-patient, .flyout) .phys-range-labels {
   display: none;
 }
-/* Con ratón, − y + aparecen al acercarse a su control (o al llegar con el teclado): el valor y el deslizador ya bastan para
-   leerlo. Con el dedo se ven siempre. */
+.phys-leido {
+  display: none;
+}
+/* Con ratón, un parámetro es su nombre, su valor escrito y el deslizador. La casilla con − y + aparece en el sitio del valor
+   al acercarse a la fila o al llegar con el teclado. Con el dedo no hay «acercarse»: la casilla se ve siempre. */
 @media (hover: hover) and (pointer: fine) and (min-width: 701px) {
   :is(#instructor-patient, .flyout) .phys-field:not(:hover, :focus-within) .phys-value > .step-button {
+    opacity: 0;
+  }
+  #patient-controls .phys-field {
+    margin-bottom: 4px;
+  }
+  #patient-controls .parameter-label {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+  }
+  #patient-controls .phys-value {
+    position: relative;
+  }
+  #patient-controls .phys-value > input {
+    order: 1;
+    width: 46px;
+    padding-right: 8px;
+    text-align: right;
+  }
+  #patient-controls .phys-leido {
+    display: block;
+    position: absolute;
+    right: 8px;
+    color: var(--shell-text);
+    font-size: 14px;
+    font-weight: 600;
+    pointer-events: none;
+  }
+  #patient-controls .phys-field:is(:hover, :focus-within) .phys-leido {
+    opacity: 0;
+  }
+  #patient-controls .phys-field:not(:hover, :focus-within) .phys-value {
+    border-color: transparent;
+  }
+  #patient-controls .phys-field:not(:hover, :focus-within) .phys-value > input {
     opacity: 0;
   }
 }

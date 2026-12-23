@@ -72,7 +72,7 @@ export function profileShort(profile: PatientProfile): string {
   return `C ${displayNumber(patient.crs * 1000)} · R ${r}`;
 }
 
-function stableEqual(a: unknown, b: unknown): boolean {
+export function stableEqual(a: unknown, b: unknown): boolean {
   if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 1e-9;
   if (Object.is(a, b)) return true;
   if (Array.isArray(a) || Array.isArray(b)) {

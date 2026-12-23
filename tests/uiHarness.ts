@@ -93,6 +93,7 @@ export function uiHarness(): { ctx: { -readonly [K in keyof AppContext]: AppCont
       ctx.examMode = on;
     }),
     examMasked: vi.fn(() => false),
+    cifrasAntes: null,
     clearLock: vi.fn(),
     markDirty: vi.fn(),
     updateUI: vi.fn(),

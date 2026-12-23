@@ -55,11 +55,12 @@
 .curvas-grandes .alarm-band .alarm-silence {
   width: 48px;
 }
-.curvas-grandes :is(.alarm-silence, .alarm-setup) .icon {
+.curvas-grandes .alarm-silence .icon {
   width: 22px;
   height: 22px;
 }
-.curvas-grandes .alarm-silence small:empty {
+.curvas-grandes .alarm-silence small:empty,
+.curvas-grandes .alarm-band:not(.silenciable) .alarm-silence {
   display: none;
 }
 .curvas-grandes .alarm-message {
@@ -70,11 +71,9 @@
 .curvas-grandes .alarm-message .alarm-msg {
   font-size: var(--mon-fs-lg);
 }
-.curvas-grandes .alarm-band .alarm-setup {
-  width: 104px;
-  padding: 4px;
-  gap: 2px;
-  justify-content: center;
+/* Los límites están en la propia banda (al pulsarla) y en el menú; pasar a espera, en el menú. */
+.curvas-grandes :is(.alarm-setup, .standby-key) {
+  display: none;
 }
 
 /* En medio: las curvas y seis cifras en una columna. */
@@ -126,6 +125,10 @@
 .curvas-grandes .numeric-grid .numeric-unit {
   font-size: var(--mon-fs-xs);
 }
+/* «antes 15» se lee con la curva «Antes»: mismo nombre, mismo color, y del tamaño del rótulo. */
+.curvas-grandes .numeric-grid .con-antes .numeric-age {
+  font-size: var(--mon-fs-md);
+}
 .curvas-grandes .numeric-leak {
   display: none;
 }
@@ -161,7 +164,7 @@
 
 /* Abajo: los ajustes del modo. */
 .curvas-grandes .quick-controls {
-  grid-template-columns: 138px repeat(var(--nkeys, 6), minmax(0, 1fr)) 88px;
+  grid-template-columns: 138px repeat(var(--nkeys, 6), minmax(0, 1fr));
 }
 .curvas-grandes .power-key {
   display: none;

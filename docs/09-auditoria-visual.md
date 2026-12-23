@@ -82,10 +82,12 @@ La réplica del equipo reparte la pantalla como el equipo: curvas, trece cifras,
 | Curvas a 1366 × 768 (% de la ventana) | 13,8 % | 36,5 % |
 | Con el panel oculto | sin cambio | 52,4 % |
 | Curvas a 800 × 1000 (tableta) | 2 % antes, 15,6 % ahora | 39,5 % |
-| Controles a la vista a 1366 × 768 | 81 antes | 49 (30 con el panel oculto) |
+| Controles a la vista a 1366 × 768 | 81 antes | 49, y 39 desde el 23-12-2026 (30 y 26 con el panel oculto) |
 
 - **Criterio.** La vista de curvas no imita una pantalla del equipo (P: presentación docente). Usa sus mismos colores, letras, bandas y teclas, y no dice nada que el equipo no mida. La réplica no cambia y sigue siendo la que se compara con el manual y las fotografías.
 - **La curva manda sobre el texto.** Los rótulos pequeños llevan un fondo del color de la pantalla cuando caen sobre el relleno, y nunca donde pasa la traza (`cajaVelo`). «PEEP» se escribía debajo del relleno y no se leía; ahora va encima, y baja al otro lado de su línea si la traza lo cruza.
+- **Un control por parámetro (23-12-2026).** El panel Paciente enseñaba cuatro maneras de mover cada valor (−, +, casilla y deslizador). Ahora se lee el valor y se mueve el deslizador; el resto aparece al llegar a la fila. También salen de la vista las teclas que repetían otra: «En espera» (Menú), «Config. de alarmas» (la banda) y silenciar cuando nada suena.
+- **La cifra de antes, del color de la curva de antes** (`--mon-antes`, sobre el azul pizarra). Sólo la dice la cifra que cambió.
 - **Medir no tapa.** Con la ventana de bloqueo abierta la columna de cifras se ensancha y las curvas se estrechan (26 % de la ventana), en vez de quedar debajo.
 - **Entre 701 y 1020 px** el monitor se quedaba en 280 px de ancho, porque una regla posterior deshacía el apilado. Ahora va a todo lo ancho, con el panel debajo.
 

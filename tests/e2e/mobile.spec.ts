@@ -233,6 +233,10 @@ test.describe('VIS-10 móvil · bisel y vistas sin desbordamiento', () => {
     await showPanel(page, 'patient');
 
     await expect(page.locator('#flyout-advanced')).toBeHidden();
+    // «Restablecer» aparece cuando el paciente deja de ser el del escenario.
+    await expect(page.locator('#reset-patient')).toBeHidden();
+    await page.locator('[data-phys-step="compliance"][data-direction="1"]').click();
+    await expect(page.locator('#reset-patient')).toBeVisible();
     const targets = page.locator(
       '#patient-profiles .profile-chip, #patient-controls [data-phys-step], #undo-event, [data-action="resetPatient"], [data-flyout]',
     );

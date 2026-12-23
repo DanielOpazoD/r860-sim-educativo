@@ -15,7 +15,15 @@ import { $, $$, element, esc, put } from './dom';
 import type { HoldPanel } from './holdPanel';
 import { contextualHelpPanel } from './helpPanels';
 import type { MetricsView } from './metricsView';
-import { frRespaldoQueCede, matchesProfile, PATIENT_PROFILES, profileHint, profileShort, profileState } from './patientProfiles';
+import {
+  frRespaldoQueCede,
+  matchesProfile,
+  PATIENT_PROFILES,
+  profileHint,
+  profileShort,
+  profileState,
+  stableEqual,
+} from './patientProfiles';
 import { PATIENT_GROUPS, PATIENT_MAIN, PHYS, physHtml, presetHtml, type PhysSpec } from './patientControls';
 import { TISSUE_PRESETS, TUBE_PRESETS } from '../domain/mechanicsPresets';
 import type { PlotsView } from './plotsView';
@@ -89,6 +97,22 @@ export function createInstructorPanel(
       tb.setAttribute('title', `${teacherVisible ? 'Ocultar' : 'Mostrar'} el panel lateral`);
     }
   }
+  /** Valor de un control fisiológico en sus tres sitios: la casilla, el texto que la sustituye en reposo y el deslizador. */
+  function pintarValor(k: string, valor: string, deslizador: number): void {
+    const sp = PHYS[k] as PhysSpec;
+    const r = $<HTMLInputElement>(`[data-phys-range="${k}"]`);
+    $<HTMLInputElement>(`[data-phys-number="${k}"]`).value = valor;
+    put(`[data-phys-leido="${k}"]`, valor.replace('.', ','));
+    if (Number(r.value) !== deslizador) r.value = String(deslizador);
+    r.style.setProperty('--fill', `${(100 * (Number(r.value) - sp.min)) / (sp.max - sp.min)}%`);
+  }
+  /** «Restablecer» sólo se ofrece cuando el paciente ya no es el del escenario: si lo es, no haría nada. */
+  function syncReset(truth: EngineFrame['truth']): void {
+    const sc = ctx.scenario;
+    $('#reset-patient').hidden =
+      !!ctx.fixtureId ||
+      (stableEqual(truth.patient, sc.patient) && stableEqual(truth.effort, sc.effort) && stableEqual(truth.sensors, sc.sensors));
+  }
   function syncProfileButtons(patient: EngineFrame['truth']['patient'], effort: EngineFrame['truth']['effort'], oculta: boolean): void {
     // La referencia fotográfica llega después del primer pintado: los perfiles se bloquean al entrar en ella.
     const json = JSON.stringify([patient, effort, !!ctx.fixtureId, oculta]);
@@ -131,14 +155,9 @@ export function createInstructorPanel(
         r = $<HTMLInputElement>(`[data-phys-range="${k}"]`);
       const v = sp.get(fr);
       n.closest('.phys-field')?.classList.toggle('masked', oculta);
-      if (oculta) {
-        n.value = '?';
-        r.value = String(sp.min);
-      } else if (!physEditing.has(k) && !n.closest('.phys-field')?.contains(document.activeElement)) {
-        n.value = String(Math.round(v * 100) / 100);
-        r.value = String(v);
-      }
-      r.style.setProperty('--fill', `${(100 * (Number(r.value) - sp.min)) / (sp.max - sp.min)}%`);
+      if (oculta) pintarValor(k, '?', sp.min);
+      else if (!physEditing.has(k) && !n.closest('.phys-field')?.contains(document.activeElement))
+        pintarValor(k, String(Math.round(v * 100) / 100), v);
       // Oculto, el número queda de sólo lectura y no deshabilitado: sigue enfocable y con su ayuda contextual.
       n.readOnly = oculta;
       if (oculta) syncDisabled(k, n, r, true, 'Valor oculto', false);
@@ -150,6 +169,7 @@ export function createInstructorPanel(
     const labelC = document.querySelector('label[for="phys-compliance"]');
     if (labelC && labelC.textContent !== rotuloC) labelC.textContent = rotuloC;
     syncProfileButtons(p, fr.truth.effort, oculta);
+    syncReset(fr.truth);
     syncPreset(
       $<HTMLSelectElement>('#preset-tissue'),
       TISSUE_PRESETS,
@@ -434,10 +454,7 @@ export function createInstructorPanel(
       else ctx.toast('No hay cambios para deshacer.');
     },
     physRangeInput(el) {
-      const k = el.dataset.physRange as string;
-      $<HTMLInputElement>(`[data-phys-number="${k}"]`).value = el.value;
-      const sp = PHYS[k] as PhysSpec;
-      el.style.setProperty('--fill', `${(100 * (Number(el.value) - sp.min)) / (sp.max - sp.min)}%`);
+      pintarValor(el.dataset.physRange as string, el.value, Number(el.value));
     },
     async physChange(el) {
       const k = ((el as HTMLInputElement).dataset.physRange ?? (el as HTMLInputElement).dataset.physNumber) as string;
@@ -463,15 +480,12 @@ export function createInstructorPanel(
     },
     async stepPhys(k, direction) {
       const input = $<HTMLInputElement>(`[data-phys-number="${k}"]`);
-      const range = $<HTMLInputElement>(`[data-phys-range="${k}"]`);
       const sp = PHYS[k] as PhysSpec;
       const raw = input.value.trim();
       const current = parseDecimal(raw);
       const next = raw && Number.isFinite(current) ? Math.min(sp.max, Math.max(sp.min, current + direction * sp.step)) : sp.min;
       const value = Number((sp.min + Math.round((next - sp.min) / sp.step) * sp.step).toFixed(6));
-      input.value = String(value);
-      range.value = String(value);
-      range.style.setProperty('--fill', `${(100 * (value - sp.min)) / (sp.max - sp.min)}%`);
+      pintarValor(k, String(value), value);
       physEditing.add(k);
       try {
         await this.physChange(input);

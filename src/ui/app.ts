@@ -245,6 +245,9 @@ export function startApp(opts: AppOptions): void {
     examMasked(key) {
       return examMode && !metrics.examEstimated(key);
     },
+    get cifrasAntes() {
+      return plots.cifrasAntes;
+    },
     clearLock() {
       locked = false;
       $('#lock-overlay').hidden = true;

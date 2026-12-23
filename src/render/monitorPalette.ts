@@ -17,6 +17,7 @@ export const MON_CSS = {
   texto: '#ffffff',
   textoSuave: '#e6ecf2',
   unidad: '#d6dee8',
+  antes: '#f3d593', // lo de antes del último cambio: la curva, su rótulo y las cifras
   rotulo: '#c9d0da',
   eje: '#dbe3ec',
   trazo: '#7d93ad',
@@ -164,7 +165,7 @@ export const PLOT_TEXT_COLORS = {
   /** Anotaciones de fase sobre las curvas («Inicio», «Ciclado», «Fin esp.»). */
   anotacion: '#c4e5f2',
   /** Rótulo de la curva previa («Antes») y de la referencia. */
-  antes: '#f3d593',
+  antes: MON_CSS.antes,
   /** Leyenda «Referencia» de los bucles. */
   referencia: '#eed49d',
   /** Marca de Pplat sobre la curva. */
