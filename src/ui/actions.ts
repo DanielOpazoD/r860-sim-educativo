@@ -253,41 +253,21 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
     const viewDialog = $<HTMLDialogElement>('#wave-options');
     const viewButton = $('#wave-options-button');
     viewButton.addEventListener('click', () => {
+      // Se abre bajo su botón y sin velo: las curvas siguen a la vista mientras se elige cómo verlas.
+      viewDialog.style.setProperty('--vista-derecha', `${Math.max(12, window.innerWidth - viewButton.getBoundingClientRect().right)}px`);
       viewDialog.showModal();
       viewButton.setAttribute('aria-expanded', 'true');
-      viewDialog.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+      viewDialog.querySelector<HTMLElement>('input:checked')?.focus();
     });
     viewDialog.addEventListener('close', () => {
       viewButton.setAttribute('aria-expanded', 'false');
       viewButton.focus();
     });
+    // Un clic fuera la cierra: sobre el fondo del diálogo el objetivo es el propio diálogo.
+    viewDialog.addEventListener('click', (e) => {
+      if (e.target === viewDialog) viewDialog.close();
+    });
     $('#view-options-close').addEventListener('click', () => viewDialog.close());
-    const viewTabs = [...viewDialog.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    const selectViewTab = (tab: HTMLButtonElement): void => {
-      const selectedTab = viewTabs.find((item) => item.getAttribute('aria-selected') === 'true');
-      if (selectedTab !== tab) viewDialog.querySelector<HTMLElement>('.view-settings-body')!.scrollTop = 0;
-      for (const item of viewTabs) {
-        const selected = item === tab;
-        item.setAttribute('aria-selected', String(selected));
-        item.tabIndex = selected ? 0 : -1;
-        $('#' + item.getAttribute('aria-controls')).hidden = !selected;
-      }
-      tab.focus();
-    };
-    for (const [index, tab] of viewTabs.entries()) {
-      tab.addEventListener('click', () => selectViewTab(tab));
-      tab.addEventListener('keydown', (e) => {
-        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
-        e.preventDefault();
-        const next =
-          e.key === 'Home'
-            ? 0
-            : e.key === 'End'
-              ? viewTabs.length - 1
-              : (index + (e.key === 'ArrowLeft' ? -1 : 1) + viewTabs.length) % viewTabs.length;
-        selectViewTab(viewTabs[next]!);
-      });
-    }
     const morePopover = { button: $<HTMLButtonElement>('#more-button'), panel: $('#more-menu') };
     const popovers = [morePopover];
     const setPopoverOpen = (popover: (typeof popovers)[number], open: boolean, returnFocus = false): void => {

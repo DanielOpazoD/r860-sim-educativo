@@ -9,6 +9,8 @@ import {
   expandBounds,
   getBounds,
   labelBaseline,
+  lineaLectura,
+  pisaHueco,
   leyendaBaseline,
   cajaVelo,
   phaseBaseline,
@@ -445,6 +447,52 @@ describe('CUR-04 · los rótulos de las marcas no se pisan', () => {
   });
   it('si abajo también choca, se queda en su sitio (no salta a ciegas)', () => {
     expect(labelBaseline([inicio, { x0: 100, x1: 160, y: 33 }], 102, 140, 20, 33, 10)).toBe(20);
+  });
+});
+
+describe('CUR-08 · la lectura en vivo se lee entera y junto a su punto', () => {
+  const linea = 12,
+    alto = 9,
+    base = 20;
+  /** Traza horizontal a la altura `y`, de 0 a 300. */
+  const traza = (y: number) => [
+    [
+      { x: 0, y },
+      { x: 300, y },
+    ],
+  ];
+  const elegir = (escritos: Parameters<typeof lineaLectura>[0], y: number): number =>
+    lineaLectura(escritos, traza(y), 100, 160, base, linea, alto);
+  it('sola, arriba; con otra lectura o «Pmáx» encima, en la primera línea libre', () => {
+    expect(elegir([], 200)).toBe(0);
+    expect(elegir([{ x0: 90, x1: 150, y: base }], 200)).toBe(1);
+    expect(
+      elegir(
+        [
+          { x0: 90, x1: 150, y: base },
+          { x0: 120, x1: 180, y: base + linea },
+        ],
+        200,
+      ),
+    ).toBe(2);
+    expect(elegir([{ x0: 200, x1: 260, y: base }], 200)).toBe(0); // al lado, no encima
+  });
+  it('no cruza la traza si hay otra línea libre', () => {
+    expect(elegir([], base - 4)).toBeGreaterThan(0);
+  });
+  it('sin ninguna línea limpia, la primera sin otro rótulo; y nunca se sale del panel', () => {
+    const alta = [[0, 60].map((y) => ({ x: 130, y })), [0, 90].map((y) => ({ x: 130, y }))];
+    expect(lineaLectura([{ x0: 90, x1: 150, y: base }], alta, 100, 160, base, linea, alto)).toBe(1);
+    const todas = [0, 1, 2, 3].map((k) => ({ x0: 90, x1: 150, y: base + k * linea }));
+    expect(elegir(todas, 200)).toBe(0);
+  });
+  it('un rótulo que toca el hueco del barrido no se escribe («in esp.»); a los dos lados, sí', () => {
+    expect(pisaHueco(100, 140, 120)).toBe(true);
+    expect(pisaHueco(125, 160, 120)).toBe(true); // empieza dentro del hueco
+    expect(pisaHueco(100, 119, 120)).toBe(true); // pegado al borde
+    expect(pisaHueco(60, 110, 120)).toBe(false);
+    expect(pisaHueco(131, 170, 120)).toBe(false);
+    expect(pisaHueco(100, 140, null)).toBe(false); // congelada o en continuo no hay hueco
   });
 });
 

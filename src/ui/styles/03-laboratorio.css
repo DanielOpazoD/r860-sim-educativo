@@ -669,18 +669,6 @@
   .bezel-signature > span {
     font-size: var(--type-xs);
   }
-  .stage-sub {
-    display: none;
-  }
-  .time-controls {
-    gap: 9px;
-  }
-  .signal-toolbar {
-    gap: 7px;
-  }
-  .simulation-clock {
-    font-size: var(--type-2xs);
-  }
 }
 @media (max-width: 1020px) {
   .workspace {
@@ -728,14 +716,5 @@
   .hard-key .icon {
     width: 23px;
     height: 23px;
-  }
-  .stage-sub {
-    display: inline;
-  }
-  .time-controls {
-    gap: 15px;
-  }
-  .simulation-clock {
-    font-size: var(--type-xs);
   }
 }

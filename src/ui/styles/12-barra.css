@@ -1,0 +1,260 @@
+/*
+ * La barra de arriba (una sola en toda la app: el caso a la izquierda, la simulación y la pantalla en medio, el panel a la
+ * derecha), la ventana «Personalizar vista» que se abre bajo ella y la línea de la lectura en vivo bajo el equipo.
+ */
+.signal-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.app-top .signal-toolbar .button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--shell-muted);
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.app-top .signal-toolbar .button:hover {
+  background: var(--shell-hover);
+  color: var(--shell-text);
+}
+.app-top .signal-toolbar .aids-toggle[aria-pressed='true'] {
+  color: var(--shell-accent);
+}
+.app-top .signal-toolbar .simulation-pause {
+  /* «Pausar» y «Reanudar» miden lo mismo: los botones de al lado no se mueven al pulsarlo. */
+  min-width: 104px;
+  margin-right: 6px;
+  border-color: var(--shell-line);
+  background: var(--shell-raised);
+  color: var(--shell-text);
+}
+.signal-toolbar .icon {
+  width: 16px;
+  height: 16px;
+}
+@media (min-width: 701px) {
+  .app-top {
+    gap: 16px;
+  }
+  .app-context {
+    max-width: 560px;
+  }
+  /* Las herramientas van junto a Buscar y el panel, también en una pantalla ancha. */
+  .signal-toolbar {
+    margin-left: auto;
+  }
+  .top-actions {
+    margin-left: 0;
+  }
+  .top-actions > .button {
+    white-space: nowrap;
+  }
+}
+/* Donde no caben los rótulos quedan los iconos, con su nombre al pasar por encima. */
+@media (max-width: 1360px) {
+  .palette-trigger > :is(span, kbd) {
+    display: none;
+  }
+}
+@media (max-width: 1160px) {
+  .app-top .signal-toolbar :is(#screen-toggle, .aids-toggle, .wave-options-button) > span {
+    display: none;
+  }
+}
+@media (max-width: 1020px) {
+  .wordmark strong {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .signal-toolbar {
+    order: 6;
+  }
+  .app-top .signal-toolbar .button {
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+  }
+}
+
+/* Personalizar vista: una hoja pequeña bajo su botón, con cada opción en una línea y las curvas a la vista. */
+#wave-options {
+  /* actions.ts la iguala al borde derecho del botón al abrir. */
+  --vista-derecha: 20px;
+  position: fixed;
+  inset: 58px var(--vista-derecha) auto auto;
+  width: min(380px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 74px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--shell-line);
+  border-radius: var(--radius-lg);
+  background: var(--shell-surface);
+  color: var(--shell-text);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--type-sm);
+}
+#wave-options::backdrop {
+  background: none;
+}
+.view-options-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 8px 0 16px;
+}
+.view-options-heading h2 {
+  margin: 0;
+  font-size: var(--type-md);
+}
+.view-settings-body {
+  display: grid;
+  gap: 8px;
+  padding: 8px 16px 14px;
+}
+.inline-segment {
+  display: grid;
+  grid-template-columns: 84px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.inline-segment[hidden] {
+  display: none;
+}
+.inline-segment > :is(legend, .segment-label) {
+  /* Flotante, la leyenda es una celda más de la rejilla y no una línea aparte sobre las opciones. */
+  float: left;
+  padding: 0;
+  color: var(--shell-muted);
+}
+.inline-segment > label {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+.inline-segment input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.inline-segment label > span,
+.speed-option {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 32px;
+  margin-left: -1px;
+  padding: 4px 6px;
+  border: 1px solid var(--shell-line);
+  border-radius: 0;
+  background: var(--shell-surface);
+  color: var(--shell-text);
+  font: inherit;
+  font-size: var(--type-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.inline-segment label:first-of-type > span,
+.speed-option:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+.inline-segment label:last-of-type > span,
+.speed-option:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.inline-segment input:checked + span,
+.speed-option[aria-checked='true'] {
+  position: relative;
+  z-index: 1;
+  border-color: var(--shell-accent);
+  background: var(--shell-accent-soft);
+  color: var(--shell-accent);
+  font-weight: 600;
+}
+.inline-segment input:focus-visible + span,
+.speed-option:focus-visible {
+  position: relative;
+  z-index: 2;
+  outline: none;
+  box-shadow: var(--shell-focus);
+}
+#speed-options {
+  display: flex;
+}
+.view-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.view-switch small {
+  color: var(--shell-dim);
+  font-size: var(--type-xs);
+}
+.view-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+#wave-options .view-actions .button {
+  justify-content: flex-start;
+  min-height: 34px;
+}
+.view-actions .button[aria-pressed='true'] {
+  border-color: var(--shell-accent);
+  background: var(--shell-accent-soft);
+  color: var(--shell-accent);
+}
+.view-actions .icon {
+  width: 14px;
+  height: 14px;
+}
+.simulation-clock {
+  color: var(--shell-dim);
+  font-size: var(--type-xs);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 700px) {
+  #wave-options {
+    inset: auto 12px 12px;
+    width: auto;
+  }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .inline-segment label > span,
+  .speed-option,
+  .view-switch,
+  #wave-options .view-actions .button,
+  .view-options-heading .button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Lectura en vivo: qué acaba de pasar en la curva y por qué, en una línea bajo el equipo (ayuda; no en examen). */
+.live-reading {
+  padding: 8px 4px 0;
+  color: var(--shell-text);
+  font-size: var(--type-sm);
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: pretty;
+}
+.live-reading p {
+  margin: 0;
+}
