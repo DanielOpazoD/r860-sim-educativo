@@ -47,8 +47,9 @@ export const PLATEAU_REVERSAL_CMH2O = 0.3;
 /**
  * Bondad mínima del ajuste de la rama espiratoria para dar por buena una constante de tiempo (P). Medido sobre los
  * escenarios desde el pico del flujo hasta el 95 % de lo espirado (E-147): los vaciamientos de un compartimento dan de
- * 0,9984 a 1,0000; la espiración estrangulada de SC-16, 0,9905; la curva P-V sigmoide de SC-15, 0,9858, y el tejido
- * viscoelástico de SC-14, 0,9850. 0,995 los separa.
+ * 0,9980 a 1,0000; la espiración estrangulada de SC-16, 0,9905; la curva P-V sigmoide de SC-15, 0,9858, y el tejido
+ * viscoelástico de SC-14, 0,9850. 0,995 los separa con los ajustes de cada escenario, no con cualquiera: SC-14 con FR 25,
+ * SC-15 con PEEP 10 o SC-16 con VT 300 dan una rama casi recta y la publican (la de esa espiración, no la del modelo).
  */
 export const TAU_EXP_MIN_R2 = 0.995;
 /**

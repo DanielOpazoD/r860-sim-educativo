@@ -340,8 +340,8 @@ export interface BreathRecord {
   /** Por qué no hay índice de estrés, cuando no lo hay. */
   stressIndexReason?: string | null;
   /**
-   * Constante de tiempo espiratoria (s) ajustada sobre la rama espiratoria, o null cuando el vaciamiento no es una sola
-   * exponencial pasiva (esfuerzo, dos unidades, flujo estrangulado) y la pendiente ya no significa lo que se cree.
+   * Constante de tiempo espiratoria (s) ajustada sobre la rama espiratoria, o null cuando el vaciamiento no se parece a una
+   * sola exponencial pasiva (esfuerzo, flujo estrangulado, sigmoide). Dos unidades con constantes parecidas sí la dan.
    */
   tauExpS?: number | null;
   /** Por qué no hay constante de tiempo, cuando no la hay. */

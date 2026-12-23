@@ -103,7 +103,8 @@ Historia del recuento: 14 comparaciones, 8 dentro y 6 fuera, en la primera versi
 compliance del paciente no reproducía la meseta del estudio y VAL-03b porque el esfuerzo del banco no reproducía el de
 Tassaux); 10 dentro, 4 fuera y 1 indeterminada con el motor 0.9.5 (VAL-01 fuera por los componentes); hoy, tras subir la
 respuesta del disparo a 65 ms, VAL-01 deja de estar fuera y VAL-15 gana la caída de la Pva, y VAL-08 pasa a fuera porque
-ahora se mide con una ventana que converge: el motor no empeoró ahí, la medida de antes era corta.
+ahora se mide con una ventana que converge (480 s): con ella ya estaba fuera en el 0.9.5 (z +2,11), y la respuesta de 65 ms
+lo alejó 0,3 DE más (+2,41 en el 0.9.6; +2,43 con la válvula nueva).
 
 ## 4. Sensibilidad: cada comparación, al revés
 
@@ -243,18 +244,32 @@ empezar la espiración, con la mecánica del mismo paciente:
 | | 20 | 40 | 60 | 80 ms | PTP espiratorio, banco de Pinède |
 | --- | --- | --- | --- | --- | --- |
 | Motor 0.9.6 | 6 | 10 | 17 | 33 | 5,81 cmH₂O·s |
-| Área a ritmo constante (descartada) | 39 | 69 | 85 | 94 | 3,90 |
+| Área a ritmo constante, también en 110 ms (descartada) | 39 | 69 | 85 | 94 | 3,90 |
 | **Área que frena al llegar al tope (0.9.7)** | 60 | 88 | 98 | 100 | 3,48 |
 | Medido | 57 | 88 | 100 | 95 (PB840, C36, cinco respiraciones) | 2,4 (2,1–2,4; Carescape, C07) |
 
 La forma se eligió con el PB840, que no es un R860 y se muestrea cada 20 ms; el banco de Pinède no entró en la elección y
-mejora, pero sigue alto (U-42).
+mejora, pero sigue alto. **El dato no separa la forma del tiempo de apertura**: los 110 ms son del Carescape, y con el área a
+ritmo constante en 72 ms (el equipo más rápido de Pinède) el PB840 se ajusta igual o mejor (error 3,1 puntos frente a 6,5) y
+el banco de Pinède da lo mismo (3,57 frente a 3,48). Se eligió la forma que encaja con los 110 ms medidos en el equipo de la
+misma marca (U-42).
 
 **VAL-09b, causa medida e indeterminado** (*medido* en el banco BM-PS, `tests/bench/peepiSoporte.test.ts`, E-144; las cifras
-de este apartado son del motor 0.9.5 y de ventanas de 60 s). Con el 0.9.7 y la misma ventana: CC-08 +0,53; a 18 · 15 ·
-12/min, +0,69 · −2,08 y baja; con espiración activa, −1,54 y menos; con Pmus × 1,25, −0,69; con C ÷ 2, −0,59; con Rinsp 5 ·
-10, −0,51 · −0,44. **La subida de CC-08 era en parte de la ventana**: con 240 s es +0,08 y con 480 s, −0,17. El veredicto no
-cambia: el sentido y el tamaño los siguen decidiendo condiciones no publicadas.
+de este apartado son del motor 0.9.5 y de ventanas de 60 s, que se quedan cortas con soporte 15 y 5 %). **Con el 0.9.7 y
+480 s**, que convergen (subida con soporte 15; retraso de VAL-08 con el 5 %):
+
+| Variante | Subida | Retraso | Conclusión |
+| --- | --- | --- | --- |
+| CC-08 | −0,17 | 2,14 s | casi no cambia: el +0,58 era en parte de la ventana |
+| H1 · impulso químico | +2,07 | 3,12 | sigue descartada |
+| H2 · 26 · 18 · 15 · 12/min | +0,78 · +0,17 · −2,59 · −2,10 | 2,51 · 2,04 · 1,99 · 1,89 | se corrige entre 18 y 15, como antes |
+| H6 · espiración activa 1 · 2 · 4 | −1,21 · −1,58 · −1,95 | 2,53 · 2,67 · 2,61 | corrige y aleja el retraso, como antes |
+| H7 · Rinsp 10 · 5 | +0,10 · −0,25 | 1,36 · 0,88 | **no corrige el sentido** (los −0,40 eran de la ventana); el retraso sí cae |
+| Pmus × 0,5 · 0,75 · 1,25 · 1,5 · 2 | +0,01 · +1,10 · −0,65 · −2,76 · −1,11 | 3,11 · 2,86 · 1,56 · 1,00 · 0,50 | con la mitad de esfuerzo ya no baja |
+| C ÷ 2 | −0,59 | 0,43 | baja, como antes |
+
+El veredicto no cambia: el sentido lo siguen decidiendo condiciones no publicadas (frecuencia, amplitud del esfuerzo y
+compliance); la resistencia inspiratoria deja de ser una de ellas.
 Las hipótesis se escribieron antes de medir (commit aparte). Del texto de Chiumello sólo se leyó el resumen (el completo
 es de pago): no da frecuencia, VT, P0.1 ni esfuerzos inefectivos por condición, y da que sólo con soporte 5 el 40 % bajó
 el VT y el esfuerzo. Thille 2008 (C34, resumen) da en pacientes con esfuerzos inefectivos frecuencia, esfuerzo y PaCO₂
@@ -289,8 +304,9 @@ descarta (el criterio suponía la PEEPi media, ≈ 3, y no la del comienzo de la
 decisión: el motor no se toca en ningún caso.
 
 El sentido lo deciden condiciones del paciente que Chiumello no publica (U-61): la frecuencia neural (con 15/min las dos
-PEEPi caen en ±1 DE, 3,95 → 1,85), la amplitud del esfuerzo (sube con 5,25 y 7 cmH₂O; baja con 3,5 y con 8,75 o más), la compliance (÷ 2 baja) y
-la resistencia inspiratoria (con Rinsp 5 el retraso de VAL-08 es el de los pacientes, 0,89 s). Con Pmus × 1,25 (8,75
+PEEPi caen en ±1 DE, 3,95 → 1,85), la amplitud del esfuerzo (con 480 s sube con 5,25 cmH₂O, casi no cambia con 3,5 y 7 y baja con 8,75 o más) y la
+compliance (÷ 2 baja). La resistencia inspiratoria no decide el sentido, pero con Rinsp 5 el retraso de VAL-08 es el de
+los pacientes (0,88 s). Con Pmus × 1,25 (8,75
 cmH₂O) las ocho cifras de VAL-08 y VAL-09 quedan en ±2 DE (|z| máximo 1,59) con el sentido publicado, y el retraso con
 soporte 15 y 5 % pasa de 1,91 s (z +1,96) a 1,48 (z +1,11); tampoco esta candidata reproduce las condiciones con
 soporte 5: su PaCO₂ es 121,2 y 125,0 mmHg (z +3,6 y +3,8, *medido*). Las mediciones de amplitud y compliance son de la revisión

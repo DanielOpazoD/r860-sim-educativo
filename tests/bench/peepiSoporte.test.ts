@@ -173,6 +173,14 @@ import {
  * sentido con Rinsp 5** (+0,04; antes −0,40), así que la τ inspiratoria deja de ser una de las condiciones que lo deciden.
  * Con Pmus × 1,25, −1,08. El veredicto (indeterminado) no cambia.
  *
+ * Con el motor 0.9.7 y un tramo de 480 s, no 60 (con 60 la media de soporte 15 y 5 % no converge; medido): base −0,17,
+ * retraso 2,14 s. H1 sigue descartada (+2,07, retraso 3,12); H2 cruza entre 18 (+0,17) y 15/min (−2,59), con 26 +0,78 y
+ * con 12 −2,10; H6 sigue corrigiendo (−1,21, −1,58, −1,95) y alejando el retraso (2,53–2,67). **H7 no se confirma**: con
+ * Rinsp 10, +0,10, y con 5, −0,25, menos de lo que pide el criterio; el retraso sí cae, a 1,36 y 0,88 s. Los −0,40 de
+ * arriba eran de la ventana. En la revisión, Pmus × 0,75 +1,10, × 1,25 −0,65, × 1,5 −2,76, × 2 −1,11, C ÷ 2 −0,59, y
+ * con × 0,5 no cambia (+0,01). Deciden el sentido, pues, la frecuencia, la amplitud y la compliance; la resistencia
+ * inspiratoria, no.
+ *
  * Decisión: ninguna hipótesis adoptable lo arregla y el protocolo de VAL-09 no cambia (CC-08, PEEP 5). La regla escrita
  * antes de medir decía «si ninguna lo arregla, VAL-09b sigue fuera»; la primera versión de este banco la aplicó así y
  * argumentaba con la frecuencia de Thille. La revisión lo corrigió con la regla de docs/11 §2 (la de VAL-01): el sentido
@@ -334,10 +342,10 @@ function medir(c: Condiciones, estabS = 60, tramoS = 60): Medida {
 }
 
 /** Las cuatro condiciones de Chiumello con una variante (soporte 15 puede llevar otra). */
-function cuatro(v: Variante = {}, v15: Variante = v, estabS = 60) {
+function cuatro(v: Variante = {}, v15: Variante = v, estabS = 60, tramoS = 60) {
   return {
-    5: [medir(epoc(5, 0.05, v), estabS), medir(epoc(5, 0.4, v), estabS)],
-    15: [medir(epoc(15, 0.05, v15), estabS), medir(epoc(15, 0.4, v15), estabS)],
+    5: [medir(epoc(5, 0.05, v), estabS, tramoS), medir(epoc(5, 0.4, v), estabS, tramoS)],
+    15: [medir(epoc(15, 0.05, v15), estabS, tramoS), medir(epoc(15, 0.4, v15), estabS, tramoS)],
   } as const;
 }
 type Cuatro = ReturnType<typeof cuatro>;
@@ -365,6 +373,12 @@ const resumen = (m: Cuatro) =>
     ),
   );
 
+/**
+ * Tramo (s) con el que la media de soporte 15 y 5 % converge (disparoCiclado.test.ts, VAL-08). Lo usan H7 y la revisión:
+ * con 60 s daban un sentido que no es el del modelo.
+ */
+const TRAMO_LARGO_S = 480;
+
 /** Lo que da cada variante: las cuatro condiciones (H1, H3–H7) o sólo soporte 15 con otra frecuencia (H2). */
 const veredictos = () => {
   const base = cuatro();
@@ -374,7 +388,7 @@ const veredictos = () => {
     h2: Object.fromEntries([26, 18, 15, 12].map((r) => [r, cuatro({}, { ratePerMin: r })])) as Record<26 | 18 | 15 | 12, Cuatro>,
     h4: { 0: cuatro({ peep: 'off' }), 6: cuatro({ peep: 6 }) },
     h6: Object.fromEntries([1, 2, 4].map((a) => [a, cuatro({ expAmplitude: a })])) as Record<1 | 2 | 4, Cuatro>,
-    h7: Object.fromEntries([10, 5].map((r) => [r, cuatro({ rInsp: r })])) as Record<10 | 5, Cuatro>,
+    h7: Object.fromEntries([10, 5].map((r) => [r, cuatro({ rInsp: r }, undefined, 60, TRAMO_LARGO_S)])) as Record<10 | 5, Cuatro>,
   };
 };
 
@@ -517,10 +531,11 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
     }
   });
 
-  // La subida con Rinsp 5 · 10 cambió con cada motor: −0,40 · −0,11 (0.9.5), +0,04 · −0,32 (0.9.6), −0,51 · −0,44 (0.9.7).
-  it('BM-PS · H7 (sólo sensibilidad): con menos resistencia inspiratoria la PEEPi baja del 5 al 40 % y con Rinsp 5 el retraso cae a 0,87 s', () => {
+  // Con 60 s la subida con Rinsp 5 · 10 cambiaba con cada motor (−0,40 · −0,11, +0,04 · −0,32 y −0,51 · −0,44 con el
+  // 0.9.5, 0.9.6 y 0.9.7): era la ventana. Con 480 s, −0,25 y +0,10: ninguna baja lo que pide el criterio.
+  it('BM-PS · H7 (sólo sensibilidad): la resistencia inspiratoria no corrige el sentido, pero con Rinsp 5 el retraso cae a 0,88 s', () => {
     for (const [r, m] of Object.entries(v.h7)) informe(`BM-PS H7 Rinsp ${r}`, { ...resumen(m), s5: subida(m, 5), s15: subida(m, 15) });
-    for (const r of [5, 10] as const) expect(subida(v.h7[r], 15)).toBeLessThan(BAJA);
+    for (const r of [5, 10] as const) expect(subida(v.h7[r], 15)).toBeGreaterThan(BAJA);
     expect(Math.abs(v.h7[5][15][0].retrasoPes - RETRASO_PS15_5)).toBeLessThan(0.1);
   });
 
@@ -542,10 +557,10 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
 
   // Revisión (añadida tras medir; no estaba entre las hipótesis): el sentido también lo deciden la amplitud del esfuerzo
   // y la compliance del paciente, que el resumen tampoco publica. Por eso VAL-09b es indeterminado (U-61), no «fuera».
-  it('BM-PS · revisión: con 22/min la PEEPi sube con Pmus × 0,75 y baja con Pmus × 1,25, 1,5, 2 y 0,5 y con C ÷ 2; con 26/min baja con C ÷ 2 y Pmus × 1,5 y × 2', () => {
+  it('BM-PS · revisión: con 22/min la PEEPi sube con Pmus × 0,75 y baja con Pmus × 1,25, 1,5 y 2 y con C ÷ 2; con 26/min baja con C ÷ 2 y Pmus × 1,5 y × 2', () => {
     const detalle: Record<string, { perdidos: number; retraso: number }> = {};
     const s15 = (v15: Variante): number => {
-      const x = [medir(epoc(15, 0.05, v15)), medir(epoc(15, 0.4, v15))];
+      const x = [medir(epoc(15, 0.05, v15), 60, TRAMO_LARGO_S), medir(epoc(15, 0.4, v15), 60, TRAMO_LARGO_S)];
       detalle[JSON.stringify(v15)] = { perdidos: x[0]!.perdidosMin, retraso: x[0]!.retrasoPes };
       return x[1]!.peepiPmus - x[0]!.peepiPmus;
     };
@@ -566,6 +581,8 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
     informe('BM-PS revisión 26/min', r26);
     informe('BM-PS revisión, PS 15 y 5 %', detalle);
     expect(r22.p075).toBeGreaterThan(0.35);
-    for (const x of [r22.p125, r22.p15, r22.p2, r22.p05, r22.c05, r26.c05, r26.p15, r26.p2]) expect(x).toBeLessThan(BAJA);
+    // Con la mitad de esfuerzo no cambia (+0,01); los −0,40 que se publicaron eran de una ventana de 60 s.
+    expect(Math.abs(r22.p05)).toBeLessThan(0.35);
+    for (const x of [r22.p125, r22.p15, r22.p2, r22.c05, r26.c05, r26.p15, r26.p2]) expect(x).toBeLessThan(BAJA);
   });
 });

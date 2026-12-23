@@ -50,7 +50,9 @@ export const ESFUERZO_MIN_CMH2O = 0.5;
 export const PLAZO_DISPARO_S = 1.0;
 /**
  * Espiración más corta que esto entre dos respiraciones disparadas: la segunda llegó antes de espirar la primera. En
- * SC-18, que las apila, dura 0,34 s; un esfuerzo regular a 48–50/min, que no apila, deja 0,80–0,83.
+ * SC-18, que las apila, dura 0,34 s; un esfuerzo regular a 48–50/min, que no apila, deja 0,80–0,83. Las duraciones se
+ * solapan y ningún umbral las separa del todo: desde ≈ 52/min un esfuerzo regular ya se lee como apilado, y una apilada
+ * tardía (disparo reverso con latencia 1,2 s, 0,83 s) no se nombra.
  */
 export const TEXP_APILADA_S = 0.8;
 /** Sin Pmus por encima de esto alrededor del disparo, nadie lo pidió: fuga u oscilación cardíaca. */
