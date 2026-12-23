@@ -9,7 +9,7 @@ test.describe('A/C PC y edición', () => {
     await page.click('.mode-option[data-mode="AC_PC"]');
     await expect(page.locator('#mode-fields')).toContainText('controlado por presión');
     await page.click('[data-action="confirmModes"]');
-    await expect(page.locator('#scenario-sub')).toContainText('A/C PC');
+    await expect(page.locator('#quick-mode')).toContainText('A/C PC');
     await expect.poll(async () => (await frame(page)).settings.mode).toBe('AC_PC');
     await expect(page.locator('#quick-controls [data-key]')).toHaveCount(6); // PC: sin Plimit
     expect(await page.$$eval('#quick-controls [data-key]', (e) => e.map((x) => (x as HTMLElement).dataset.key))).toEqual([

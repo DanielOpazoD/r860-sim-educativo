@@ -37,6 +37,27 @@ export interface WaveMarker {
   value?: number;
 }
 
+/** Orden en que se escriben los rótulos: el primero elige sitio; una fase que no quepa se queda en su línea, sin nombre. */
+const PRIORIDAD_ROTULO: Record<WaveMarkerKind, number> = {
+  lectura: 0,
+  pplat: 1,
+  peeptot: 1,
+  ppeak: 2,
+  effort: 3,
+  cycle: 4,
+  start: 5,
+  end: 6,
+};
+/** Ancho del hueco que el barrido abre por delante de la traza (px del lienzo). */
+const HUECO_BARRIDO = 8;
+
+/**
+ * ¿Toca un rótulo el hueco del barrido, que está en `cursor` (null si no lo hay)? El hueco borra lo que pisa y el rótulo se
+ * leería cortado («in esp.»): se escribe entero cuando la traza ya lo ha dejado atrás.
+ */
+export const pisaHueco = (x0: number, x1: number, cursor: number | null): boolean =>
+  cursor !== null && x0 < cursor + HUECO_BARRIDO + 2 && x1 > cursor - 2;
+
 /** Caja de un rótulo ya escrito sobre la curva: extremos en x y línea base; `texto`, para las pruebas. */
 export interface LabelBox {
   x0: number;
@@ -75,6 +96,30 @@ export function leyendaBaseline(
 export function labelBaseline(taken: LabelBox[], x0: number, x1: number, preferred: number, below: number, height: number): number {
   const choca = (y: number): boolean => pisaAlguno(taken, x0, x1, y, height);
   return choca(preferred) && !choca(below) ? below : preferred;
+}
+
+/**
+ * Línea (0, 1, 2…) en que se escribe una lectura en vivo: la primera que no pisa otro rótulo ni cruza la traza; si todas la
+ * cruzan, la primera sin otro rótulo encima. Su punto baja con ella: separados no se sabía de cuál era cada nombre.
+ */
+export function lineaLectura(
+  taken: LabelBox[],
+  segments: { x: number; y: number }[][],
+  x0: number,
+  x1: number,
+  base: number,
+  linea: number,
+  height: number,
+  lineas = 4,
+): number {
+  let libre = -1;
+  for (let k = 0; k < lineas; k++) {
+    const y = base + k * linea;
+    if (pisaAlguno(taken, x0, x1, y, height)) continue;
+    if (cajaVelo(segments, x0, x1, y)) return k;
+    if (libre < 0) libre = k;
+  }
+  return Math.max(0, libre);
 }
 
 /** Alto que ocupa la traza (en píxeles del lienzo) entre x0 y x1, o null si allí no pasa: cuenta todo tramo que lo cruce. */
@@ -977,16 +1022,26 @@ export function drawWave(
       text(ctx, 'PEEP', rotuloPeep.x0, rotuloPeep.y, '2xs', PLOT_TEXT_COLORS.lineaPeep);
     }
     const escritos: LabelBox[] = [];
+    const hueco = style === 'sweep' && !options.frozen ? xfn(end) : null;
     const rotular = (s: string, x: number, y: number, color: string): void => {
       ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
-      velar(x, x + ctx.measureText(s).width, y);
+      const x1 = x + ctx.measureText(s).width;
+      if (pisaHueco(x, x1, hueco)) return;
+      velar(x, x1, y);
       text(ctx, s, x, y, '2xs', color);
-      escritos.push({ x0: x, x1: x + ctx.measureText(s).width, y, texto: s });
+      escritos.push({ x0: x, x1, y, texto: s });
     };
-    for (const marker of options.markers ?? []) {
-      if (marker.t < end - win || marker.t > end) continue;
+    // «Antes · Después» se escribe al final, pero su esquina ya está pedida.
+    const sitioLeyenda: LabelBox[] = leyenda ? [{ x0: left + 5, x1: left + 90, y: ytop + 11 }] : [];
+    // Primero lo que se lee (lecturas y presiones) y después las fases: si no caben todos, falta «Inicio» y no el hallazgo.
+    const enOrden = (options.markers ?? [])
+      .filter((m) => m.t >= end - win && m.t <= end)
+      .sort((a, b) => PRIORIDAD_ROTULO[a.kind] - PRIORIDAD_ROTULO[b.kind]);
+    for (const marker of enOrden) {
       const x = xfn(marker.t);
       if (x < left || x > w - right) continue;
+      ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
+      const ancho = ctx.measureText(marker.label).width;
       if (marker.kind === 'start' || marker.kind === 'cycle' || marker.kind === 'end') {
         ctx.save();
         ctx.setLineDash([2, 4]);
@@ -994,17 +1049,13 @@ export function drawWave(
         ctx.restore();
         if (i === 0) {
           const labelY = marker.kind === 'start' ? ytop + 10 : marker.kind === 'cycle' ? ybottom - 18 : Math.min(ybottom - 5, yf(0) - 5);
-          ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
-          const span = traceSpan(segments, x + 3, x + 3 + ctx.measureText(marker.label).width);
-          rotular(marker.label, x + 3, phaseBaseline(span, labelY, MON_FS['2xs'], ytop, ybottom), PLOT_TEXT_COLORS.anotacion);
+          // «Fin esp.» va a la izquierda de su línea, dentro de la espiración que termina.
+          const x0 = marker.kind === 'end' && x - 3 - ancho >= left ? x - 3 - ancho : x + 3;
+          const y = phaseBaseline(traceSpan(segments, x0, x0 + ancho), labelY, MON_FS['2xs'], ytop, ybottom);
+          if (!pisaAlguno(escritos, x0, x0 + ancho, y, MON_FS['2xs'])) rotular(marker.label, x0, y, PLOT_TEXT_COLORS.anotacion);
         }
       } else if (i === 0) {
         const value = marker.value ?? sp.min;
-        // La lectura en vivo va arriba del panel; junto a los bordes baja una línea para no pisar «Antes · Después» a la
-        // izquierda ni la unidad y el rótulo de Pmáx a la derecha.
-        const linea = MON_FS['2xs'] + 3;
-        const lecturaY = x > w - right - 110 ? ytop + 7 + 2 * linea : x < left + 90 ? ytop + 7 + linea : ytop + 7;
-        const y = marker.kind === 'effort' ? ybottom - 4 : marker.kind === 'lectura' ? lecturaY : yf(value);
         const markerColor =
           marker.kind === 'pplat' || marker.kind === 'peeptot'
             ? PLOT_TEXT_COLORS.marcaPplat
@@ -1013,30 +1064,41 @@ export function drawWave(
               : marker.kind === 'lectura'
                 ? PLOT_TEXT_COLORS.lectura
                 : PLOT_TEXT_COLORS.marcaEsfuerzo;
+        // El rótulo va a la derecha de su marca; si ahí no cabe, a la izquierda (como el del cambio de modo).
+        const x0 = x + 5 + ancho <= w - right - 2 ? x + 5 : x - 5 - ancho;
+        let y: number, base: number;
+        if (marker.kind === 'lectura') {
+          // Arriba del panel, en la primera línea sin otro rótulo: tampoco pisa «Antes · Después» ni «Pmáx».
+          const linea = MON_FS['2xs'] + 3,
+            primera = ytop + 10;
+          base =
+            primera +
+            linea *
+              lineaLectura(
+                [...escritos, ...fijos, ...sitioLeyenda],
+                segments,
+                Math.min(x - 3, x0),
+                Math.max(x + 3, x0 + ancho),
+                primera,
+                linea,
+                MON_FS['2xs'],
+              );
+          y = base - 3;
+        } else {
+          y = marker.kind === 'effort' ? ybottom - 4 : yf(value);
+          base = labelBaseline(escritos, x0, x0 + ancho, Math.max(ytop + 10, y - 4), Math.min(ybottom - 3, y + 13), MON_FS['2xs']);
+        }
         ctx.fillStyle = markerColor;
         ctx.beginPath();
         ctx.arc(x, y, 2.8, 0, Math.PI * 2);
         ctx.fill();
-        ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
-        const ancho = ctx.measureText(marker.label).width;
-        // El rótulo va a la derecha de su marca; si ahí no cabe, a la izquierda (como el del cambio de modo).
-        const x0 = x + 4 + ancho <= w - right - 2 ? x + 4 : x - 4 - ancho;
-        // La lectura en vivo baja hasta tres líneas si arriba ya hay un rótulo (Ppico, otra lectura): no se pisan.
-        const base = labelBaseline(
-          escritos,
-          x0,
-          x0 + ancho,
-          Math.max(ytop + 10, y - 4),
-          marker.kind === 'lectura' ? ytop + 10 + 3 * (MON_FS['2xs'] + 2) : Math.min(ybottom - 3, y + 13),
-          MON_FS['2xs'],
-        );
         rotular(marker.label, x0, base, markerColor);
       }
     }
     if (style === 'sweep' && !options.frozen) {
       const cursor = xfn(end);
       ctx.fillStyle = MON.barrido;
-      ctx.fillRect(cursor + 1, ytop, 8, ph);
+      ctx.fillRect(cursor + 1, ytop, HUECO_BARRIDO, ph);
       line(ctx, cursor, ytop, cursor, ybottom, MON.cursorBarrido, 0.8);
     } else if (style === 'sweep') {
       // Congeladas en barrido: a la izquierda de esta línea está la pasada nueva y a la derecha la anterior. Sin marca,

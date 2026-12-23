@@ -91,6 +91,24 @@ La réplica del equipo reparte la pantalla como el equipo: curvas, trece cifras,
 - **Medir no tapa.** Con la ventana de bloqueo abierta la columna de cifras se ensancha y las curvas se estrechan (26 % de la ventana), en vez de quedar debajo.
 - **Entre 701 y 1020 px** el monitor se quedaba en 280 px de ancho, porque una regla posterior deshacía el apilado. Ahora va a todo lo ancho, con el panel debajo.
 
+## Una barra y menos cosas (23-12-2026)
+
+Había dos barras: la de arriba y otra bajo el equipo. Ahora hay una, y su sitio es para las curvas. No se añade ninguna función; medido en la app (SC-13, Curvas grandes):
+
+| | Antes | Después |
+| --- | --- | --- |
+| Curvas a 1366 × 768 con el panel (% de la ventana) | 36,5 % | 39,5 % |
+| Con el panel oculto | 52,4 % | 56,6 % |
+| Tableta en vertical, 820 × 1180 | 34,4 % | 64,6 % |
+| Alto de la cifra medida a 1366 × 768 | 31 px | 41 px |
+| Controles a la vista a 1366 × 768 | 39 | 39 |
+
+- **«Personalizar vista» sin pestañas.** Eran tres para nueve ajustes y un velo tapaba justo lo que se estaba ajustando. Ahora es una hoja pequeña bajo su botón: cada opción en una línea y la curva a la vista, cambiando.
+- **La banda «Sin alarmas» de Curvas grandes deja de ser verde**: cuando no pasa nada, no pide atención. Queda el punto verde y el texto; al sonar, la banda vuelve a su color. El equipo completo conserva la verde del manual.
+- **La cifra manda.** En Curvas grandes el nombre y la unidad comparten línea y el número crece; igual en las teclas de los ajustes.
+- **Lista de casos sin cajas**: los once a la vista a 900 px de alto.
+- **Los rótulos de la curva**: la lectura en vivo busca una línea libre y su punto baja con ella; las fases (inicio, ciclado, fin) ceden el sitio a lo que se lee; «Fin esp.» va dentro de la espiración que termina, y ninguno se escribe a medias sobre el hueco del barrido.
+
 ## Pendiente con las fotografías originales
 
 - Comprobar con P1–P3 los colores de las curvas y del relleno que tenía configurados ese equipo (el manual deja elegirlos) y la tipografía.

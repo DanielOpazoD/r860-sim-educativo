@@ -146,23 +146,10 @@ export async function openModelData(page: Page): Promise<void> {
   if (await panel.isHidden()) await page.locator('[data-flyout="model"]').click();
   await expect(panel).toBeVisible();
 }
-async function selectViewTab(page: Page, tabName: 'aids' | 'monitor' | 'time'): Promise<void> {
+export async function openPersonalization(page: Page): Promise<void> {
   const dialog = page.locator('#wave-options');
   if (!(await dialog.evaluate((el) => (el as HTMLDialogElement).open))) await page.locator('#wave-options-button').click();
   await expect(dialog).toBeVisible();
-  const tab = page.locator(`#view-tab-${tabName}`);
-  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator(`#${tabName === 'monitor' ? 'view-presentation' : `view-${tabName}`}`)).toBeVisible();
-}
-export async function openPersonalization(page: Page): Promise<void> {
-  await selectViewTab(page, 'aids');
-}
-export async function openPresentation(page: Page): Promise<void> {
-  await selectViewTab(page, 'monitor');
-}
-export async function openTimeControls(page: Page): Promise<void> {
-  await selectViewTab(page, 'time');
 }
 export async function closePersonalization(page: Page): Promise<void> {
   const dialog = page.locator('#wave-options');

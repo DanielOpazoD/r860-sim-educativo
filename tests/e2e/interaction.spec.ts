@@ -13,9 +13,7 @@ import {
   openModelData,
   openMoreParams,
   openPersonalization,
-  openPresentation,
   backToMonitor,
-  openTimeControls,
   showPanel,
   toggleExam,
 } from './helpers';
@@ -91,16 +89,16 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
   test('el diálogo de personalización cierra con Escape y devuelve el foco', async ({ page }) => {
     await open(page);
     const button = page.locator('#wave-options-button');
-    await openPresentation(page);
+    await openPersonalization(page);
     await chooseRadio(page, 'wave-window', '24');
-    await expect(button).toContainText('Personalizar vista');
+    await expect(button).toHaveAccessibleName('Personalizar vista');
     await closePersonalization(page);
     await expect(button).toBeFocused();
   });
-  test('la versión vive en el panel docente y ya no existe el listón de seguridad', async ({ page }) => {
+  test('la versión vive en Más opciones y ya no existe el listón de seguridad', async ({ page }) => {
     await open(page);
     await expect(page.locator('.safety-strip')).toHaveCount(0);
-    await expect(page.locator('#version-tag').locator('xpath=..')).toHaveClass(/instructor-about/);
+    await expect(page.locator('#version-tag').locator('xpath=..')).toHaveAttribute('id', 'more-menu');
   });
   test('INT-01 · seleccionar PEEP y girar sin confirmar no cambia ajustes ni motor', async ({ page }) => {
     await open(page, { autopause: 4000, speed: 4, instructor: 0 });
@@ -658,7 +656,7 @@ test.describe('CUR · medir sobre la curva congelada', () => {
     await page.waitForFunction(() => (window.__ventila.frame as unknown as { simTimeMs: number }).simTimeMs >= 30_000, null, {
       timeout: 40_000,
     });
-    await openTimeControls(page);
+    await openPersonalization(page);
     await page.locator('#freeze-button').click();
     await closePersonalization(page);
     await expect(page.locator('#signal-inspector')).toBeVisible();
@@ -720,10 +718,9 @@ test.describe('CUR · medir sobre la curva congelada', () => {
     // En continuo el centro del área de trazado es «final − ventana/2». La conversión anterior usaba márgenes distintos
     // de los del dibujo y el cursor caía unos 90 ms más allá. La ventana por omisión es 12 s en escritorio y 6 s en
     // teléfono, así que se fija: la cuentas del centro dependen de ella.
-    await openPresentation(page);
+    await openPersonalization(page);
     await chooseRadio(page, 'wave-window', '12');
     await chooseRadio(page, 'wave-style', 'scroll');
-    await openTimeControls(page);
     await page.click('#freeze-button');
     await closePersonalization(page);
     const lienzo = page.locator('#waves-canvas');
@@ -844,7 +841,7 @@ test.describe('TIE · controles de tiempo en la barra de curvas', () => {
     await expect(page.locator('.signal-toolbar button:visible')).toHaveCount(info.project.name === 'mobile' ? 3 : 4);
     await expect(page.locator('#sim-pause')).toBeVisible();
     await expect(page.locator('#wave-options-button')).toBeVisible();
-    await openTimeControls(page);
+    await openPersonalization(page);
     await expect(page.locator('#freeze-button')).toBeVisible();
     await expect(page.locator('#speed-options')).toHaveAttribute('role', 'radiogroup');
     await expect(page.locator('#speed-options [role="radio"]')).toHaveCount(5);
@@ -857,35 +854,33 @@ test.describe('TIE · controles de tiempo en la barra de curvas', () => {
     await expect(page.locator('#sim-pause')).toHaveText('Reanudar');
     await page.click('#sim-pause');
     await expect(page.locator('#sim-pause')).toHaveText('Pausar');
-    await openTimeControls(page);
+    await openPersonalization(page);
     await expect(page.locator('#speed-options [aria-checked="true"]')).toHaveText('4×');
   });
   test('la velocidad se actualiza desde el menú y Escape devuelve el foco', async ({ page }) => {
     await open(page);
-    await openTimeControls(page);
+    await openPersonalization(page);
     await page.locator('#speed-options [data-speed="2"]').click();
     await expect.poll(() => page.evaluate(() => window.__ventila.speed)).toBe(2);
-    await expect(page.locator('#speed-value')).toHaveText('2×');
     await expect(page.locator('#speed-options [data-speed="2"]')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#speed-options')).toBeVisible();
     await expect(page.locator('#simulation-clock')).toContainText('2×');
     await page.locator('#speed-options [data-speed="4"]').focus();
     await closePersonalization(page);
     await expect(page.locator('#wave-options-button')).toBeFocused();
-    await openTimeControls(page);
+    await openPersonalization(page);
     await page.locator('#freeze-button').click();
     await expect(page.locator('#freeze-button')).toHaveClass(/active/);
   });
-  test('una velocidad personalizada de la URL aparece en Revisar curvas y tiempo', async ({ page }) => {
+  test('una velocidad personalizada de la URL aparece entre las opciones', async ({ page }) => {
     await open(page, { speed: 3 });
-    await openTimeControls(page);
-    await expect(page.locator('#speed-value')).toHaveText('3×');
+    await openPersonalization(page);
     await expect(page.locator('#speed-options [data-speed="3"]')).toHaveAttribute('aria-checked', 'true');
   });
   test('la escala alterna entre automática y fija', async ({ page }) => {
     await open(page);
     await expect(page.locator('#wave-scale input[value="auto"]')).toBeChecked();
-    await openPresentation(page);
+    await openPersonalization(page);
     await chooseRadio(page, 'wave-scale', 'fixed');
     await expect.poll(() => page.evaluate(() => window.__ventila.waveScale)).toBe('fixed');
     await chooseRadio(page, 'wave-scale', 'auto');
@@ -940,7 +935,7 @@ test.describe('CUR · comparación antes/después', () => {
     await expect.poll(async () => (await frame(page)).breathCount, { timeout: 20_000 }).toBeGreaterThanOrEqual(bc0 + 2);
     // Con la traza congelada el dibujo es estático: los únicos píxeles que cambian al quitar la referencia son
     // los del fantasma. La línea base se toma tras el primer repintado congelado.
-    await openTimeControls(page);
+    await openPersonalization(page);
     await page.click('#freeze-button');
     await expect(page.locator('#frozen-ribbon')).toBeVisible();
     await closePersonalization(page);
@@ -1246,22 +1241,21 @@ test.describe('DEN · densidad de la columna numérica', () => {
   test('Casillas vive en Pantalla y se oculta fuera de Curvas', async ({ page }) => {
     await open(page);
     const density = page.locator('#numeric-density');
-    const densityField = page.locator('#density-field');
     expect(await density.evaluate((el) => el.tagName.toLowerCase())).toBe('fieldset');
     expect(await density.evaluate((el) => el.closest('#wave-options'))).not.toBeNull();
-    await openPresentation(page);
+    await openPersonalization(page);
     await expect(density).toBeVisible();
     await closePersonalization(page);
     await page.locator('.monitor-nav [data-view="loops"]').click();
-    await expect(densityField).toHaveJSProperty('hidden', true);
+    await expect(density).toHaveJSProperty('hidden', true);
     await page.locator('.monitor-nav [data-view="waves"]').click();
-    await expect(densityField).toHaveJSProperty('hidden', false);
-    await openPresentation(page);
+    await expect(density).toHaveJSProperty('hidden', false);
+    await openPersonalization(page);
     await expect(density).toBeVisible();
     await closePersonalization(page);
     await page.locator('.monitor-nav [data-view="data"]').click();
-    await openPresentation(page);
-    await expect(densityField).toHaveJSProperty('hidden', true);
+    await openPersonalization(page);
+    await expect(density).toHaveJSProperty('hidden', true);
     await closePersonalization(page);
   });
 
@@ -1269,7 +1263,7 @@ test.describe('DEN · densidad de la columna numérica', () => {
     await open(page);
     const visibles = () => page.locator('#numeric-grid .numeric:visible');
     await expect(visibles()).toHaveCount(13);
-    await openPresentation(page);
+    await openPersonalization(page);
     await chooseRadio(page, 'numeric-density', '6');
     await expect(visibles()).toHaveCount(6);
     await expect(page.locator('#numeric-density input[value="6"]')).toBeChecked();
@@ -1281,7 +1275,7 @@ test.describe('DEN · densidad de la columna numérica', () => {
     // La preferencia persiste entre recargas.
     await page.reload();
     await expect(page.locator('#numeric-grid .numeric:visible')).toHaveCount(6);
-    await openPresentation(page);
+    await openPersonalization(page);
     await chooseRadio(page, 'numeric-density', '13');
     await expect(page.locator('#numeric-grid .numeric:visible')).toHaveCount(13);
     await expect(page.locator('#numeric-density input[value="13"]')).toBeChecked();
@@ -1427,7 +1421,7 @@ test.describe('PREF · bienvenida y memoria de preferencias', () => {
     await hidePanel(page);
     await page.locator('.monitor-nav [data-view="loops"]').click();
     await expect(page.locator('#view-loops')).toHaveClass(/active/);
-    await openPresentation(page);
+    await openPersonalization(page);
     await chooseRadio(page, 'wave-window', '24');
     await page.reload();
     await page.waitForFunction(() => !!window.__ventila && window.__ventila.frame !== null, null, { timeout: 15_000 });

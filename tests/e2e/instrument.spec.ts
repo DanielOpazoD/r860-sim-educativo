@@ -93,16 +93,16 @@ test('device dialog follows visible monitor bounds, scrolls internally, and rese
       inlinePosition: [style.left, style.top, style.width, style.height],
       position: getComputedStyle(el).position,
       centerX: rect.left + rect.width / 2,
-      centerY: rect.top + rect.height / 2,
+      abajo: window.innerHeight - rect.bottom,
       viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
     };
   });
   expect(globalGeometry.deviceDialog).toBe(false);
   expect(globalGeometry.inlinePosition).toEqual(['', '', '', '']);
   expect(globalGeometry.position).toBe('fixed');
   expect(Math.abs(globalGeometry.centerX - globalGeometry.viewportWidth / 2)).toBeLessThanOrEqual(2);
-  expect(Math.abs(globalGeometry.centerY - globalGeometry.viewportHeight / 2)).toBeLessThanOrEqual(2);
+  // En el teléfono la hoja de la vista sale de abajo, con el margen de siempre.
+  expect(globalGeometry.abajo).toBeCloseTo(12, 0);
 });
 
 test('resizing to 390×844 recomputes device dialog bounds without horizontal overflow', async ({ page }) => {

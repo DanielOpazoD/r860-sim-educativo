@@ -8,11 +8,11 @@
   display: none;
 }
 .curvas-grandes {
-  /* La cabecera (52), los márgenes del espacio de trabajo y la barra de herramientas con su aire. */
-  --curvas-chrome: 122px;
+  /* La barra (52), los márgenes del espacio de trabajo (12 + 8) y la línea de la lectura en vivo (34). */
+  --curvas-chrome: 106px;
   max-width: none;
 }
-.curvas-grandes :is(.device-shell, .signal-toolbar) {
+.curvas-grandes .device-shell {
   max-width: none;
 }
 .curvas-grandes .device-shell {
@@ -29,9 +29,13 @@
   height: clamp(420px, calc(100dvh - var(--curvas-chrome)), 78vw);
   border-radius: 10px;
 }
+/* Con el panel cerrado, una tableta en vertical puede dar a las curvas toda su altura. */
+.curvas-grandes.teacher-hidden .screen-window {
+  height: clamp(420px, calc(100dvh - var(--curvas-chrome)), 130vw);
+}
 .curvas-grandes .monitor {
-  /* 56 px: la altura de la banda con una alarma, para que las curvas no salten cuando llega. */
-  grid-template-rows: 56px minmax(0, 1fr) 74px;
+  /* 46 px: la altura de la banda con una alarma, para que las curvas no salten cuando llega. */
+  grid-template-rows: 46px minmax(0, 1fr) 58px;
   gap: 5px;
 }
 
@@ -47,10 +51,12 @@
 }
 .curvas-grandes .top-key {
   padding: 4px;
+  flex-direction: row;
+  gap: 6px;
 }
 .curvas-grandes .top-key .icon {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 .curvas-grandes .alarm-band .alarm-silence {
   width: 48px;
@@ -64,12 +70,37 @@
   display: none;
 }
 .curvas-grandes .alarm-message {
-  justify-content: center;
-  gap: 1px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding: 2px 11px;
 }
 .curvas-grandes .alarm-message .alarm-msg {
   font-size: var(--mon-fs-lg);
+}
+.curvas-grandes .alarm-message small {
+  flex: none;
+}
+/* Sin alarmas, la banda calla: un punto verde y dos palabras. El color queda para cuando hay algo que atender. */
+.curvas-grandes .alarm-band:not(.silenciable, .high, .medium, .previous) {
+  background: #ffffff08;
+  border-color: transparent;
+}
+.curvas-grandes .alarm-band:not(.silenciable, .high, .medium, .previous) #alarm-label {
+  font-size: var(--mon-fs-sm);
+}
+.curvas-grandes .alarm-band:not(.silenciable, .high, .medium, .previous) #alarm-label::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--mon-reposo-borde);
+}
+.curvas-grandes .alarm-band:not(.silenciable, .high, .medium, .previous) small {
+  color: var(--mon-unidad);
 }
 /* Los límites están en la propia banda (al pulsarla) y en el menú; pasar a espera, en el menú. */
 .curvas-grandes :is(.alarm-setup, .standby-key) {
@@ -106,9 +137,22 @@
 .curvas-grandes .numeric-grid [data-curvas='false'].alarm-value {
   display: grid;
 }
+/* La unidad, junto al nombre; debajo la cifra y, al pie, su nota («antes 15», «Mín. 5»), con el sitio siempre reservado. */
 .curvas-grandes .numeric-grid .numeric {
   align-content: center;
   order: 3;
+}
+.curvas-grandes .numeric-grid .numeric-label {
+  grid-column: 1;
+  align-self: baseline;
+}
+.curvas-grandes .numeric-grid .numeric-unit {
+  grid-area: 1 / 2;
+  align-self: baseline;
+}
+.curvas-grandes .numeric-grid .numeric-age {
+  grid-column: 1 / -1;
+  height: 1.1em;
 }
 .curvas-grandes .numeric-grid [data-metric='ppeak'] {
   order: 0;
@@ -117,7 +161,8 @@
   order: 1;
 }
 .curvas-grandes .numeric-grid .numeric-value {
-  font-size: var(--mon-fs-4xl);
+  font-size: var(--mon-fs-5xl);
+  line-height: 1;
 }
 .curvas-grandes .numeric-grid .numeric-label {
   font-size: var(--mon-fs-md);
@@ -166,14 +211,49 @@
 .curvas-grandes .quick-controls {
   grid-template-columns: 138px repeat(var(--nkeys, 6), minmax(0, 1fr));
 }
+/* Nombre y unidad en una línea y la cifra debajo, como las casillas. */
+.curvas-grandes .quick-key[data-setting-quick] {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-content: center;
+  justify-content: center;
+  align-items: baseline;
+  justify-items: center;
+  column-gap: 4px;
+  padding: 2px 0;
+}
+.curvas-grandes .quick-key[data-setting-quick] :is(b, i) {
+  grid-column: 1 / -1;
+  line-height: 1.15;
+}
+.curvas-grandes .quick-key[data-setting-quick] small {
+  white-space: nowrap;
+}
+.curvas-grandes .quick-key[data-setting-quick] em {
+  grid-area: 1 / 2;
+}
+.curvas-grandes .quick-key[data-setting-quick] em:empty {
+  display: none;
+}
+.curvas-grandes .quick-key[data-setting-quick]:has(em:empty) small {
+  grid-column: 1 / -1;
+}
+.curvas-grandes .quick-key.mode-key {
+  justify-content: center;
+  padding: 2px;
+}
+.curvas-grandes .quick-key.mode-key b {
+  margin: 0;
+  line-height: 1.15;
+}
 .curvas-grandes .power-key {
   display: none;
 }
 .curvas-grandes .quick-editor {
   left: auto;
   right: 8px;
-  bottom: 86px;
-  max-height: calc(100% - 100px);
+  bottom: 70px;
+  max-height: calc(100% - 84px);
 }
 @media (max-width: 700px) {
   #screen-toggle {

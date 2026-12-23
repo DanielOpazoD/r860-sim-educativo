@@ -28,7 +28,7 @@ import { createHoldPanel } from './holdPanel';
 import { learnerText } from './humanize';
 import { createInstructorPanel } from './instructorPanel';
 import { bindKeyboard } from './keyboard';
-import { isMobile, MODE_LABEL } from './labels';
+import { isMobile } from './labels';
 import { createLessonTracker } from './lessonTracker';
 import { createMetricsView } from './metricsView';
 import { createModeDialog } from './modeDialog';
@@ -357,8 +357,6 @@ export function startApp(opts: AppOptions): void {
     if (!fr) return;
     put('#scenario-name', fixtureId ? `Referencia fotográfica ${fixtureId} (transcripción, sin motor)` : scenario.name);
     // Un solo canal: la propuesta se anuncia en la tecla que cambia («5 → 10») y, al confirmar, en un aviso efímero.
-    // Antes el mismo hecho se decía tres veces: listón sobre los botones de vista, aviso flotante y este subtítulo.
-    put('#scenario-sub', `Adulto virtual · ${MODE_LABEL[fr.settings.mode]}`);
     put(
       '#phase-status',
       !running
@@ -373,9 +371,8 @@ export function startApp(opts: AppOptions): void {
       `Sesión ${clock(fr.simTimeMs / 1000)} · ${speed}×${!running ? ' · pausada' : ''}${discontinuities.length ? ` · ${discontinuities.length} discontinuidad(es)` : ''}`,
     );
     $('#live-dot').classList.toggle('paused', !running);
-    // Sólo la acción: la velocidad se elige y se lee en «Personalizar vista → Tiempo» (y en el reloj de la sesión).
+    // Sólo la acción: la velocidad se elige y se lee en «Personalizar vista» (y en el reloj de la sesión).
     $('#sim-pause').innerHTML = icon(running ? 'pause' : 'play') + `<span>${running ? 'Pausar' : 'Reanudar'}</span>`;
-    put('#view-active-state', plots.frozen ? 'Curvas congeladas' : '');
     $('#sim-pause').setAttribute(
       'aria-label',
       running ? 'Pausar simulación' : `Reanudar simulación${pauseReason ? ' · ' + pauseReason : ''}`,
@@ -477,7 +474,6 @@ export function startApp(opts: AppOptions): void {
       option.textContent = `${v}×`;
       options.append(option);
     }
-    put('#speed-value', `${v}×`);
     for (const option of options.querySelectorAll<HTMLButtonElement>('[data-speed]')) {
       option.setAttribute('aria-checked', String(Number(option.dataset.speed) === v));
       option.tabIndex = Number(option.dataset.speed) === v ? 0 : -1;
@@ -568,15 +564,6 @@ export function startApp(opts: AppOptions): void {
     plots.setWaveScaleMode(prefs.waveScale);
   }
   views.initMonitorScale();
-  const toolbar = $('.signal-toolbar');
-  const toolbarHome = { parent: toolbar.parentElement, next: toolbar.nextElementSibling };
-  const dockToolbar = (mobile: boolean): void => {
-    if (mobile) $('.app-top').append(toolbar);
-    else toolbarHome.parent?.insertBefore(toolbar, toolbarHome.next);
-  };
-  const mobileQuery = window.matchMedia('(max-width:700px)');
-  dockToolbar(mobileQuery.matches);
-  mobileQuery.addEventListener('change', (e) => dockToolbar(e.matches));
   instructor.initChrome();
   cases.init();
   versionTag();

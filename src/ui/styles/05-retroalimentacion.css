@@ -64,7 +64,7 @@
 }
 /* ---- Ajuste a pantallas bajas (MacBook Air 13): el equipo se encoge para que quepa entero sin desplazar. ---- */
 /* Exterior claro; la carcasa y la pantalla azul del equipo conservan sus colores. */
-:is(.app-top, .instructor, .signal-toolbar, .more-menu, .command-palette, .app-dialog, .toast) {
+:is(.app-top, .instructor, .more-menu, .command-palette, .app-dialog, .toast) {
   --text: var(--shell-text);
 }
 .app-top {

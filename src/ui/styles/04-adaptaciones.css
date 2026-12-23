@@ -51,12 +51,6 @@
     padding: 18px 13px;
     gap: 22px;
   }
-  .stage-sub {
-    display: block;
-    flex-basis: 100%;
-    margin-left: 13px;
-    margin-top: -3px;
-  }
   .device-scroll {
     overflow-x: auto;
     scrollbar-width: thin;
@@ -67,25 +61,6 @@
     width: 35px;
     height: 34px;
     padding: 7px;
-  }
-  .signal-toolbar {
-    margin-top: 12px;
-  }
-  .time-controls {
-    gap: 9px;
-    flex-wrap: wrap;
-  }
-  .signal-toolbar .time-group {
-    width: 100%;
-    border-left: none;
-    padding-left: 0;
-  }
-  .signal-toolbar .button {
-    font-size: var(--type-2xs);
-    padding: 8px;
-  }
-  .simulation-clock {
-    font-size: var(--type-2xs);
   }
   .instructor {
     border-radius: var(--radius-lg);
@@ -258,7 +233,6 @@
   }
   .app-top,
   .instructor,
-  .signal-toolbar,
   .app-dialog,
   .toast-stack {
     display: none !important;
