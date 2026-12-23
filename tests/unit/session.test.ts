@@ -117,6 +117,7 @@ describe('VER-01 · la versión del motor de una sesión decide si se importa y 
       '0.9.4',
       '0.9.5',
       '0.9.6',
+      '0.9.7',
     ]);
     const buena = sesion();
     for (const v of anteriores) {

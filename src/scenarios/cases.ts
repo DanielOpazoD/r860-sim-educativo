@@ -276,7 +276,7 @@ const EPOC_PS = { crs: 0.06, rInsp: 15, rExp: 25, r2: 0, p0: 0, gas: EPOC_GAS };
 const VARIABILIDAD_DESTETE = { amplitudeFrac: 0.12, periodFrac: 0 };
 const ESFUERZO_EPOC: EffortParams = {
   enabled: true,
-  amplitude: 7,
+  amplitude: 7.7,
   ratePerMin: 22,
   tiS: 0.8,
   phaseS: 0.3,
@@ -286,13 +286,13 @@ const ESFUERZO_EPOC: EffortParams = {
 /**
  * CC-06, calibrado con Thille (Intensive Care Med 2008) sobre el paciente intubado (tubo 8,0 y rama espiratoria del
  * equipo, con limitación al flujo y la variabilidad de un destete difícil): con soporte 20 no dispara ≈ 40 % de los
- * esfuerzos (38–46 % según el minuto; 45 % en el estudio, RIC 36–52) con VT ≈ 8,9 mL/kg (10,2; RIC 7,2–11,5); con 13,
- * disparan todos con ≈ 5,1 mL/kg (5,9; 4,9–6,7), y con 14 con ≈ 5,3. Frecuencia neural 26/min (26,5 en el estudio).
+ * esfuerzos (45 % en el estudio, RIC 36–52) con VT ≈ 8,7 mL/kg (10,2; RIC 7,2–11,5); con 13, disparan todos con ≈ 5,0
+ * mL/kg (5,9; 4,9–6,7), y con 14 con ≈ 5,2. La amplitud es la de la vía ocluida (E-148). Frecuencia neural 26/min (26,5 en el estudio).
  * Con Rexp 24 (sólo en este caso).
  */
 const ESFUERZO_THILLE: EffortParams = {
   enabled: true,
-  amplitude: 8.25,
+  amplitude: 8.65,
   ratePerMin: 26,
   tiS: 1,
   phaseS: 0.3,
@@ -320,14 +320,14 @@ const PS_BASE = { mode: 'CPAP_PS' as const, peep: 5, flowTrigger: 2 / 60, minRat
  */
 /**
  * CC-11, sobreasistencia en el destete (E-140): el esfuerzo responde a la PaCO₂ (`effort.chemo`, valores por omisión:
- * umbral apneico 6 mmHg bajo la PaCO₂ habitual de 40, retardo 6 s, τ 20 s). Pmus 6 a 16/min a la PaCO₂ habitual, una
- * Pmus que con soporte 8 deja la PaCO₂ cerca de 40. Con soporte 18 cada esfuerzo recibe un VT grande, la PaCO₂ cae bajo
+ * umbral apneico 6 mmHg bajo la PaCO₂ habitual de 40, retardo 6 s, τ 20 s). Pmus 7,5 con la vía ocluida (≈ 6 con flujo,
+ * E-148) a 16/min a la PaCO₂ habitual, un esfuerzo que con soporte 8 deja la PaCO₂ cerca de 40. Con soporte 18 cada esfuerzo recibe un VT grande, la PaCO₂ cae bajo
  * el umbral y el impulso se apaga: apnea central, alarma y respaldo (Meza 1998; Parthasarathy y Tobin 2002). El disparo
  * va en 3 L/min: con 2, el latido de los casos dispara al ventilador durante la apnea (autodisparo, otro caso: CC-07).
  */
 const ESFUERZO_QUIMICO: EffortParams = {
   enabled: true,
-  amplitude: 6,
+  amplitude: 7.5,
   ratePerMin: 16,
   tiS: 0.9,
   phaseS: 0.3,
@@ -808,7 +808,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'Con soporte 20 el volumen corriente es grande (≈ 585 mL, 8,9 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330–345 mL, 5,0–5,2 mL/kg); con 14 disparan todos con ≈ 340–355 mL (5,3 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min) porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 39 mmHg (pH 7,48); con 14, en ≈ 50 (pH 7,40), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
+        'Con soporte 20 el volumen corriente es grande (≈ 575 mL, 8,7 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330 mL, 5,0 mL/kg); con 14 disparan todos con ≈ 345 mL (5,2 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min) porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 39 mmHg (pH 7,47); con 14, en ≈ 52 (pH 7,39), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
       solution: {
         steps: [
           { kind: 'ajuste', changes: { psupport: 14 }, waitS: 65, note: 'menos soporte: el VT baja y los esfuerzos vuelven a disparar' },
@@ -936,7 +936,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'precoz',
           text: 'Ciclado precoz: corta su inspiración',
           correct: false,
-          why: 'Al revés: su esfuerzo ya terminó cuando el equipo cicla. La inspiración mecánica dura ≈ 1 s más que la suya, no menos.',
+          why: 'Al revés: su esfuerzo ya terminó cuando el equipo cicla. La inspiración mecánica dura ≈ 0,9 s más que la suya, no menos.',
         },
         {
           id: 'hambre',
@@ -948,7 +948,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'tardio',
           text: 'Ciclado tardío: insufla cuando ya espira',
           correct: true,
-          why: 'Con un criterio de ciclado del 5 % el flujo de un pulmón obstructivo tarda en caer: la insuflación sigue ≈ 1 s después de su esfuerzo, y ella espira contra la máquina.',
+          why: 'Con un criterio de ciclado del 5 % el flujo de un pulmón obstructivo tarda en caer: la insuflación sigue más de 1 s después de su esfuerzo, y ella espira contra la máquina.',
         },
         {
           id: 'umbral',
@@ -991,7 +991,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando ≈ 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y alrededor de uno de cada tres esfuerzos siguientes no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
+        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando más de 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y entre uno de cada cuatro y uno de cada tres esfuerzos no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
       solution: {
         steps: [
           {
@@ -1015,7 +1015,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Ti mecánico mucho mayor que el neural.',
     caution:
-      'Esfuerzo sintético periódico. Sin limitación al flujo espiratorio, aunque una EPOC real suele tenerla: con ella este esfuerzo sintético ya no reproduce la asincronía que enseña el caso. El esfuerzo no responde a la PaCO₂: con poco soporte la PaCO₂ sube mucho más que en una paciente real, que haría más fuerza (con soporte 5, ≈ 180 mmHg frente a 53 ± 19 en EPOC).',
+      'Esfuerzo sintético periódico. Sin limitación al flujo espiratorio, aunque una EPOC real suele tenerla: con ella este esfuerzo sintético ya no reproduce la asincronía que enseña el caso. El esfuerzo no responde a la PaCO₂: con poco soporte la PaCO₂ sube mucho más que en una paciente real, que haría más fuerza (con soporte 5, ≈ 190–200 mmHg frente a 53 ± 19 en EPOC).',
   },
   {
     id: 'CC-09',
@@ -1296,7 +1296,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'Con soporte 18 cada esfuerzo recibe ≈ 760 mL (11 mL/kg de peso predicho) y la PaCO₂, que parte de la habitual (40), baja a ≈ 30 mmHg en menos de un minuto. El impulso respiratorio depende de la PaCO₂: unos milímetros bajo la habitual (aquí 6: de 40 a 34) el centro respiratorio deja de mandar esfuerzos y la Pmus queda plana. Es una apnea central, no un esfuerzo que el ventilador no ve. A los 30 s sin respirar el equipo alarma y pasa a su respaldo (A/C PC), ≈ 1,3 min después de empezar; en él la PaCO₂ vuelve a ≈ 39 y los esfuerzos, a ≈ 5 cmH₂O. Confirmar otra vez CPAP/PS con 18 lo repite en ≈ 1,3 min. Con 14 o 15 el ritmo no se sostiene ni se apaga del todo: la PaCO₂ sube y baja (≈ 31–43 mmHg) en ciclos de ≈ 100 s, con pausas de hasta 30 s que no llegan a hacer saltar la alarma; con 16 llegan a los 30 s, y el equipo casi siempre vuelve a su respaldo en 1–5 min. Es la respiración periódica que Meza provocó con presión de soporte, y por eso el caso se juzga sobre 3 minutos, dos ciclos. Con 13 o menos respira sin pausas; con 8, PaCO₂ ≈ 40, Pmus ≈ 6 cmH₂O y VT ≈ 460 mL (6,6 mL/kg). Dos cosas del equipo: bajar el soporte no saca del respaldo, hay que confirmar el modo; y si la PaCO₂ aún está baja al bajarlo, puede llegar una última apnea. En el respaldo la lectura en vivo marca ciclado tardío en cada respiración: es cierto (la insuflación de 1,7 s dura más que el esfuerzo), pero no es el problema. Un disparo más sensible tampoco lo resuelve: con 1 o 2 L/min el latido dispara al ventilador durante la apnea y la alarma calla, pero esas respiraciones no las pide el paciente. Como en el modelo la frecuencia del esfuerzo es fija, el soporte de más sólo puede acabar en esfuerzos más débiles y en apnea, no en una frecuencia más lenta. Meza provocó respiración periódica con apneas centrales en 11 de 12 sanos dormidos al subir la presión de soporte, con el umbral de apnea entre 1,5 y 5,8 mmHg bajo su PCO₂; Parthasarathy y Tobin vieron apneas centrales con presión de soporte en 6 de 11 críticos, más a menudo con insuficiencia cardíaca (83 % frente a 20 %), por la hipocapnia y la falta de frecuencia de respaldo. Despierto, el impulso no depende sólo del CO₂: tras hiperventilar, Skatrud y Dempsey no vieron apneas en vigilia y sí en sueño. Al revés que en el EPOC con aire atrapado de CC-06, aquí el disparo no falla: falta el esfuerzo.',
+        'Con soporte 18 cada esfuerzo recibe ≈ 725 mL (10 mL/kg de peso predicho) y la PaCO₂, que parte de la habitual (40), baja a ≈ 30 mmHg en menos de un minuto. El impulso respiratorio depende de la PaCO₂: unos milímetros bajo la habitual (aquí 6: de 40 a 34) el centro respiratorio deja de mandar esfuerzos y la Pmus queda plana. Es una apnea central, no un esfuerzo que el ventilador no ve. A los 30 s sin respirar el equipo alarma y pasa a su respaldo (A/C PC), ≈ 1,3 min después de empezar; en él la PaCO₂ vuelve a ≈ 39 y los esfuerzos, a ≈ 5,5 cmH₂O. Confirmar otra vez CPAP/PS con 18 lo repite en ≈ 1,3 min. Con 14 o 15 el ritmo no se sostiene ni se apaga del todo: la PaCO₂ sube y baja (≈ 33–40 mmHg con 14 y 32–42 con 15), con pausas de 20–25 s que no llegan a hacer saltar la alarma; con 16 llegan a los 30 s, y el equipo casi siempre vuelve a su respaldo en 1–5 min. Es la respiración periódica que Meza provocó con presión de soporte, y por eso el caso se juzga sobre 3 minutos, dos ciclos. Con 13 o menos respira sin pausas; con 8, PaCO₂ ≈ 40, Pmus ≈ 6 cmH₂O y VT ≈ 460 mL (6,6 mL/kg). Dos cosas del equipo: bajar el soporte no saca del respaldo, hay que confirmar el modo; y si la PaCO₂ aún está baja al bajarlo, puede llegar una última apnea. En el respaldo la lectura en vivo marca ciclado tardío en cada respiración: es cierto (la insuflación de 1,7 s dura más que el esfuerzo), pero no es el problema. Un disparo más sensible tampoco lo resuelve: con 1 o 2 L/min el latido dispara al ventilador durante la apnea y la alarma calla, pero esas respiraciones no las pide el paciente. Como en el modelo la frecuencia del esfuerzo es fija, el soporte de más sólo puede acabar en esfuerzos más débiles y en apnea, no en una frecuencia más lenta. Meza provocó respiración periódica con apneas centrales en 11 de 12 sanos dormidos al subir la presión de soporte, con el umbral de apnea entre 1,5 y 5,8 mmHg bajo su PCO₂; Parthasarathy y Tobin vieron apneas centrales con presión de soporte en 6 de 11 críticos, más a menudo con insuficiencia cardíaca (83 % frente a 20 %), por la hipocapnia y la falta de frecuencia de respaldo. Despierto, el impulso no depende sólo del CO₂: tras hiperventilar, Skatrud y Dempsey no vieron apneas en vigilia y sí en sueño. Al revés que en el EPOC con aire atrapado de CC-06, aquí el disparo no falla: falta el esfuerzo.',
       solution: {
         steps: [
           {

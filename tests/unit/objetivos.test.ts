@@ -375,7 +375,7 @@ describe('ALM · los límites por omisión vigilan sin molestar', () => {
     // SC-18 ya no da VTesp bajo: sus respiraciones apiladas bajan del límite una a una, nunca tres seguidas, y el equipo
     // exige tres (URM SW10 8-25). CC-11 alarma de apnea y pasa al respaldo: es su viñeta
     // (la sobreasistencia apaga el impulso químico, E-140).
-    expect(ruidosos.sort()).toEqual(['CC-05: mveLow', 'CC-06: vteHigh', 'CC-11: apnea,backup', 'SC-18: ppeakLow,vteHigh']);
+    expect(ruidosos.sort()).toEqual(['CC-05: mveLow', 'CC-06: vteHigh', 'CC-11: apnea,backup', 'SC-18: vteHigh']);
   });
 });
 

@@ -18,13 +18,13 @@ vi.mock('../../src/engine/breathAnalysis', async (original) => {
 // P01-01 · el esfuerzo de cada escenario es coherente con su impulso. Telias et al. 2020 (C15): P0.1 ≤ 1,0 cmH₂O
 // identifica esfuerzo bajo (PTP esofágico ≤ 50 cmH₂O·s/min) y P0.1 > 3,5 esfuerzo alto (PTP ≥ 200). El P0.1 implícito es
 // la Pmus a los 100 ms de empezar el esfuerzo (vía aérea ocluida, sin flujo) y el PTP, la integral de la Pmus positiva en
-// un minuto. Un escenario no puede tener las dos medidas en franjas opuestas, salvo la excepción registrada (U-55).
+// un minuto. Un escenario no puede tener las dos medidas en franjas opuestas (SC-18 las tuvo hasta E-148: U-55).
 
 type Franja = 'bajo' | 'intermedio' | 'alto';
 const porP01 = (p: number): Franja => (p <= 1 ? 'bajo' : p > 3.5 ? 'alto' : 'intermedio');
 const porPtp = (p: number): Franja => (p <= 50 ? 'bajo' : p >= 200 ? 'alto' : 'intermedio');
 /** Excepciones conocidas, cada una con su vacío: si se recalibra el escenario, hay que sacarlo de aquí. */
-const EXCEPCIONES: Record<string, string> = { 'SC-18': 'U-55' };
+const EXCEPCIONES: Record<string, string> = {};
 
 const conEsfuerzo = SCENARIOS.filter((s) => s.effort?.enabled && s.effort.amplitude > 0);
 
@@ -573,8 +573,12 @@ describe('P01-07 · ΔPocc: sólo con el esfuerzo entero a la vista, desde la PE
 
 describe('P01-08 · circuito, espera y fin de la maniobra', () => {
   it('con compliance de circuito la P0.1 es la del músculo por 1/(1 + Cc·E): la caída se reparte con el circuito', () => {
-    // Con 2 mL/cmH₂O y E = 20 cmH₂O/L: 1,5607/1,04 = 1,5007. No es un error de la lectura: es lo que la Pva ve.
-    const { dato } = medirOclusion(benchSim({ effort: A8, patient: { ...BENCH_PATIENT, circuitComplianceLPerCmH2O: 0.002 } }), 'p01');
+    // Con 2 mL/cmH₂O y E = 20 cmH₂O/L: 1,5607/1,04 = 1,5007. No es un error de la lectura: es lo que la Pva ve. Isométrico
+    // para que la identidad sea exacta: el gas que cede el circuito acorta el músculo y le quita un 0,8 % más (E-148).
+    const { dato } = medirOclusion(
+      benchSim({ effort: { ...A8, isometrico: true }, patient: { ...BENCH_PATIENT, circuitComplianceLPerCmH2O: 0.002 } }),
+      'p01',
+    );
     expect(dato.quality).toBe('valid');
     expect(Math.abs(dato.value! - P01_A8 / (1 + 0.002 / 0.05))).toBeLessThanOrEqual(0.005);
   });
@@ -587,7 +591,7 @@ describe('P01-08 · circuito, espera y fin de la maniobra', () => {
       for (const amplitude of [1.5, 3]) {
         const referencia = new EffortGenerator({ ...A8, amplitude }, 1).pmusAt(A8.phaseS + 0.1) / (1 + cc / BENCH_PATIENT.crs);
         for (let k = 0; k < 8; k++) {
-          const effort = { ...A8, amplitude, phaseS: 2.5 + k * 0.095 };
+          const effort = { ...A8, amplitude, isometrico: true, phaseS: 2.5 + k * 0.095 };
           const patient = { ...CON_LATIDO, circuitComplianceLPerCmH2O: cc };
           const { dato } = medirOclusion(benchSim({ effort, patient }), 'p01');
           const caso = `Cc ${cc * 1000}, A ${amplitude}, fase ${k}`;

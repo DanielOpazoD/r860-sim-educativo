@@ -15,6 +15,17 @@ export const DEFAULT_RELAX_TAU_S = 0.15;
 export const DEFAULT_CHEMO = { gapMmHg: 6, delayS: 6, tauS: 20, maxFactor: 3 };
 
 /**
+ * Fuerza del músculo mientras se acorta (E-148), todo P. `hill`: asíntota de presión de la hipérbola de Hill, 0,25 de la
+ * isométrica, y `tauS`, 60 ms: los valores que supone el modelo de Younes y Riddle 1981, no medidas suyas; sus 60 ms van
+ * de la activación a la presión y aquí retrasan el flujo. `flujoLps`: asíntota de flujo, y `porLitro`: lo que pierde por
+ * litro inspirado (longitud-tensión), ajustados: con ellos el paciente de Bertoni 2019 hace con flujo 0,73 de la presión
+ * que hace ocluido (0,74 en el estudio; IC 95 % 0,69–0,78).
+ */
+export const MUSCULO = { hill: 0.25, flujoLps: 4, porLitro: 0.25, tauS: 0.06 };
+/** Pmus (cmH₂O) por debajo de la cual el músculo se da por relajado: ahí empieza a contar el volumen del siguiente. */
+const RELAJADO_CMH2O = 0.05;
+
+/**
  * Esfuerzo muscular sintético (P): dos formas de pulso de Pmus con amplitud, frecuencia y duración,
  * cuya fase es independiente del reloj del ventilador. 'riseRelax' es la fisiológica (subida hasta el
  * pico al final de la inspiración neural y relajación exponencial del diafragma, P). Pmus > 0 favorece
@@ -38,6 +49,13 @@ export class EffortGenerator {
   private quimioK = Number.NEGATIVE_INFINITY;
   private quimioF = 1;
   private quimioFPrev = 1;
+  /** Fracción de la presión isométrica que el músculo conserva con el flujo y el volumen de ahora (1 = ocluido). */
+  private fuerza = 1;
+  private flujoL = 0;
+  private volumenPrevio: number | null = null;
+  private volumenInicio = 0;
+  private isoPrevia = 0;
+  private relajando = true;
   constructor(params: EffortParams, seed = 1) {
     this.params = { ...params };
     this.rng = mulberry32(seed);
@@ -137,7 +155,42 @@ export class EffortGenerator {
     this.machineCount++;
     if (this.machineCount % (r.ratio ?? 1) === 0) this.reverseOnsetS = tS + r.delayS;
   }
+  /**
+   * El músculo tras un paso del pulmón (E-148): cuanto más deprisa se acorta y más se ha acortado, menos presión hace. El
+   * acortamiento se lee en el pulmón —el flujo que entra, retrasado `tauS`, y lo inspirado desde que empezó este esfuerzo—.
+   * Con la vía ocluida los dos son 0 y la Pmus es la isométrica: la amplitud programada es la que mide una oclusión (ΔPocc).
+   * El pulso espiratorio no cambia. Con `isometrico` (un pulmón de banco, que impone la presión) no actúa.
+   */
+  muscleStep(dtS: number, tS: number, volumenL: number): void {
+    // Un subpaso de duración 0 (la Pva toca Plimit justo al empezar) no mueve el pulmón: el músculo sigue como estaba.
+    if (!(dtS > 0)) return;
+    if (this.params.isometrico || !this.params.enabled) return this.volumenImpuesto(volumenL);
+    const flujo = this.volumenPrevio === null ? 0 : (volumenL - this.volumenPrevio) / dtS;
+    this.volumenPrevio = volumenL;
+    this.flujoL += (flujo - this.flujoL) * (1 - Math.exp(-dtS / MUSCULO.tauS));
+    const iso = this.pmusOcluidaAt(tS);
+    if (iso <= RELAJADO_CMH2O || (this.relajando && iso > this.isoPrevia)) this.volumenInicio = volumenL;
+    this.relajando = iso <= this.isoPrevia;
+    this.isoPrevia = iso;
+    const q = Math.max(0, this.flujoL),
+      v = Math.max(0, volumenL - this.volumenInicio);
+    const porFlujo = (MUSCULO.flujoLps - MUSCULO.hill * q) / (MUSCULO.flujoLps + q);
+    this.fuerza = Math.max(0, porFlujo) * Math.max(0, 1 - MUSCULO.porLitro * v);
+  }
+  /** El volumen cambió sin que entrara aire (salida de espera, volumen fijado por un ensayo): eso no acorta el músculo. */
+  volumenImpuesto(volumenL: number): void {
+    this.fuerza = 1;
+    this.flujoL = 0;
+    this.volumenPrevio = volumenL;
+    this.volumenInicio = volumenL;
+  }
+  /** Pmus que mueve el pulmón ahora: la isométrica por lo que el músculo conserva al acortarse. */
   pmusAt(tS: number): number {
+    const iso = this.pmusOcluidaAt(tS);
+    return iso > 0 ? iso * this.fuerza : iso;
+  }
+  /** Pmus con la vía ocluida: la activación, sin acortamiento. */
+  pmusOcluidaAt(tS: number): number {
     const p = this.params;
     if (!p.enabled) return 0;
     // Si quitaron `reverse` por setEffort, el conteo se limpia una vez (con params externos no hay setter).

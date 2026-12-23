@@ -209,7 +209,7 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
 // --- pacientes EPOC en soporte (Tassaux 2005, Chiumello 2007) -------------------------------------------------------
 
 /**
- * La EPOC en soporte del simulador (CC-08: C 60, Rinsp 15, Rexp 25, tubo 7,5, Pmus 7 a 22/min, Ti neural 0,8 s). El caso
+ * La EPOC en soporte del simulador (CC-08: C 60, Rinsp 15, Rexp 25, tubo 7,5, Pmus 7,7 ocluida a 22/min, Ti neural 0,8 s). El caso
  * se diseñó con Tassaux 2005 como referencia (docs/08: «1,26 → 0,25 s»): VAL-04…07 no son del todo independientes.
  */
 function epoc(ps: number, ets: number, factorPmus = 1): Condiciones {
@@ -304,11 +304,11 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
   it('VAL-08/09 · condiciones: con soporte 15 la PaCO₂ del modelo queda en ±2 DE de la de los pacientes (53 ± 19 mmHg)', () => {
     for (const x of m[15]) expect(Math.abs(veredictoDE(x.paco2, ...PACO2).z)).toBeLessThanOrEqual(2);
   });
-  it('VAL-08/09 · guarda de condiciones: con soporte 5 la PaCO₂ del modelo está entre 170 y 200 mmHg', () => {
+  it('VAL-08/09 · guarda de condiciones: con soporte 5 la PaCO₂ del modelo está entre 175 y 215 mmHg', () => {
     informe('VAL-08/09 PaCO₂', { ps5: m[5].map((x) => x.paco2), ps15: m[15].map((x) => x.paco2) });
     for (const x of m[5]) {
-      expect(x.paco2).toBeGreaterThan(170);
-      expect(x.paco2).toBeLessThan(200);
+      expect(x.paco2).toBeGreaterThan(175); // 188,8 y 200,5
+      expect(x.paco2).toBeLessThan(215);
     }
   });
   it.fails('VAL-08/09 · condiciones: con soporte 5 la PaCO₂ del modelo queda en ±2 DE de la de los pacientes', () => {
@@ -325,25 +325,26 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
     }
     expect(Math.abs(z08(5, 0)), 'PS 5, 5 %').toBeLessThanOrEqual(2);
   });
-  // Fuera: 2,14 s frente a 0,93 ± 0,50. Con la ventana de 60 s que se usaba hasta el motor 0.9.6 pasaba por centésimas (z
-  // +1,99); con el 0.9.5 y 480 s ya era z +2,11. Con Pmus × 1,25 entra (z +1,26): también lo decide el esfuerzo (U-61).
+  // Fuera: 2,40 s frente a 0,93 ± 0,50 (z +2,95). Con el músculo isométrico (motor 0.9.7) era 2,14 (z +2,43): el esfuerzo
+  // más débil con flujo tarda más en volver a disparar y la inspiración del 5 % se alarga. Con el 0.9.5 y 480 s ya era z
+  // +2,11. Con Pmus × 1,25 entra (z +1,55): también lo decide el esfuerzo (U-61).
   it.fails('VAL-08 · con soporte 15 y 5 % el retraso queda en ±2 DE del de los pacientes', () => {
     expect(Math.abs(z08(15, 0))).toBeLessThanOrEqual(2);
   });
-  it('VAL-08 · guarda: con soporte 15 y 5 % el retraso del modelo está entre 1,9 y 2,4 s', () => {
-    expect(m[15][0].retrasoPes).toBeGreaterThan(1.9);
-    expect(m[15][0].retrasoPes).toBeLessThan(2.4);
+  it('VAL-08 · guarda: con soporte 15 y 5 % el retraso del modelo está entre 2,1 y 2,7 s', () => {
+    expect(m[15][0].retrasoPes).toBeGreaterThan(2.1);
+    expect(m[15][0].retrasoPes).toBeLessThan(2.7);
   });
 
   // VAL-09a: las cuatro magnitudes dentro de ±2 DE y la caída con soporte 5, en un `it`. VAL-09b, el sentido con soporte
   // 15, es INDETERMINADO (U-61; docs/11 §2, la regla de VAL-01): lo deciden condiciones del paciente que el resumen no
-  // publica. Con el paciente de CC-08 (Pmus 7 a 22/min) casi no cambia del 5 al 40 % (−0,17 en 480 s; +0,53 en los 60 s que
-  // mide BM-PS): con el 5 % la inspiración (2,24 s) casi llena el período neural (2,73 s) y cada esfuerzo perdido cae con el
-  // pulmón 0,6 L por encima, donde el retroceso elástico supera su Pmus (E-144; no es el disparo del motor). Con un esfuerzo
-  // algo mayor (Pmus × 1,25, 8,75 cmH₂O), con la compliance ÷ 2, con 15/min o con menos Rinsp BAJA, como en los pacientes.
-  // Por eso no hay `it` de dentro ni `it.fails`: una guarda por candidata. La de CC-08 acota la cifra de hoy; la de Pmus ×
-  // 1,25 (−1,5 a −0,35) exige además que con ella las ocho cifras de VAL-08 y VAL-09 queden en ±2 DE. Tampoco esta
-  // candidata reproduce las condiciones con soporte 5: su PaCO₂ es 122,5 y 127,9 mmHg (z +3,7 y +3,9).
+  // publica. Con el paciente de CC-08 (Pmus 7,7 ocluida a 22/min) BAJA del 5 al 40 %, como en los pacientes: −0,45 con el
+  // músculo que pierde fuerza al acortarse (E-148); con el isométrico casi no cambiaba (−0,17). Pero la amplitud lo sigue
+  // decidiendo (con 480 s: +0,73 con Pmus × 0,75, −0,99 con × 0,9, −0,12 con × 1,1, −1,95 con × 1,25), y no a pasos
+  // regulares, porque con el 5 % la inspiración casi llena el período neural y cada esfuerzo perdido cae con el pulmón aún
+  // lleno (E-144; no es el disparo del motor). Por eso no hay `it` de dentro ni `it.fails`: una guarda por candidata. La de
+  // CC-08 acota la cifra de hoy; la de Pmus × 1,25 exige además que con ella las ocho cifras de VAL-08 y VAL-09 queden en
+  // ±2 DE. Tampoco esta candidata reproduce las condiciones con soporte 5: su PaCO₂ es 128,6 y 135,0 mmHg (z +4,0 y +4,3).
   const subidaPs15 = m[15][1].peepiDin - m[15][0].peepiDin;
   it('VAL-09 · PEEPi dinámica dentro de ±2 DE en las cuatro condiciones, y baja del 5 al 40 % con soporte 5', () => {
     for (const ps of [5, 15] as const) {
@@ -362,9 +363,10 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
     }
     expect(m[5][1].peepiDin).toBeLessThan(m[5][0].peepiDin);
   });
-  it('VAL-09 · guarda, candidata CC-08 (Pmus 7): con soporte 15 la PEEPi dinámica cambia menos de 0,5 cmH₂O del 5 al 40 %', () => {
+  it('VAL-09 · guarda, candidata CC-08: con soporte 15 la PEEPi dinámica baja del 5 al 40 %, entre 0,35 y 0,7 cmH₂O', () => {
     informe('VAL-09 CC-08', { subida: subidaPs15 });
-    expect(Math.abs(subidaPs15)).toBeLessThan(0.5);
+    expect(subidaPs15).toBeLessThan(-0.35);
+    expect(subidaPs15).toBeGreaterThan(-0.7);
   });
   // «Baja» exige la mitad de la caída publicada (0,7): una caída de centésimas no cuenta como sentido publicado.
   it(
@@ -375,7 +377,7 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
       const s = c[15][1].peepiDin - c[15][0].peepiDin;
       informe('VAL-09 Pmus × 1,25', { subida: s, retrasoPs15: c[15][0].retrasoPes, paco2: [...c[5], ...c[15]].map((x) => x.paco2) });
       expect(s).toBeLessThan(-0.35);
-      expect(s).toBeGreaterThan(-1.5);
+      expect(s).toBeGreaterThan(-2.5);
       expect(dentroVal0809(c)).toBe(true);
     },
   );

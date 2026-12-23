@@ -120,10 +120,10 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     expect(lecturaAutoPeep(r.flujoFinal.at(-1) ?? null)).toBeNull();
   });
 
-  it('SC-18: Ti neural 2 s frente a Ti mecánico 1 s da dobles disparos; con Rexp 60 los esfuerzos se vuelven inefectivos', () => {
+  it('SC-18: Ti neural 2 s frente a Ti mecánico 1 s da dobles disparos; con Rexp 75 ninguno vuelve a disparar', () => {
     const e = findScenario('SC-18')!;
     const pendientes = [...e.perturbations];
-    const r = leer(escenario('SC-18'), 90_000, (sim) => {
+    const r = leer(escenario('SC-18'), 120_000, (sim) => {
       while (pendientes.length && sim.simTimeMs >= pendientes[0]!.atSimTimeMs) {
         const p = pendientes.shift()!;
         if (p.patient) sim.command({ type: 'setPatient', params: p.patient });
@@ -131,14 +131,15 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     });
     expect(cuenta(r.lecturas, 'doble')).toBeGreaterThanOrEqual(3);
     expect(r.lecturas.filter((l) => l.kind === 'doble' && l.t < 40).length).toBeGreaterThanOrEqual(3);
-    expect(cuenta(r.lecturas, 'inefectivo', 45)).toBeGreaterThanOrEqual(3);
+    expect(cuenta(r.lecturas, 'inefectivo', 45)).toBeGreaterThanOrEqual(10);
+    expect(r.sim.breaths.filter((b) => b.type === 'assisted' && b.startSimTimeMs > 45_000)).toEqual([]);
     expect(cuenta(r.lecturas, 'autodisparo')).toBe(0);
     const doble = r.lecturas.find((l) => l.kind === 'doble')!;
     expect(doble.porque).toMatch(/seguía inspirando/);
     expect(doble.porque).toMatch(/\d,\d\d s/); // coma decimal: es texto, no el monitor
   });
 
-  it('un esfuerzo regular a 48–50/min no es un doble disparo: espira 0,80–0,83 s, el doble que las apiladas de SC-18', () => {
+  it('un esfuerzo regular a 48–50/min no es un doble disparo: espira 0,76–0,81 s, el doble que las apiladas de SC-18', () => {
     for (const ratePerMin of [48, 50]) {
       const r = leer(escenario('SC-19', {}, { ratePerMin, variability: undefined }), 60_000);
       expect(r.sim.breaths.length, `FR ${ratePerMin}`).toBeGreaterThan(40);

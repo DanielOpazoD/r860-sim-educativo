@@ -58,8 +58,8 @@ describe('SYN-02 · disparo por presión', () => {
   it('todo el rango de umbral admitido dispara cuando el esfuerzo lo alcanza (regresión: −3 o menos quedaban inertes)', () => {
     // La guardia anti-desconexión exigía Pva > PEEP−3 en el INSTANTE del disparo, así que un umbral de −3 o más
     // profundo nunca podía cumplirla: no disparaba aunque el esfuerzo hundiera la Pva más allá del umbral.
-    // Ahora la guardia mira si la espiración sostuvo PEEP (dwell), y con Pmus 12 el valle llega a ≈ −5 cmH₂O.
-    const profundo = { ...effort, amplitude: 12 };
+    // Ahora la guardia mira si la espiración sostuvo PEEP (dwell), y con Pmus 15 ocluida el esfuerzo alcanza los cuatro umbrales.
+    const profundo = { ...effort, amplitude: 15 };
     for (const umbral of [-0.5, -3, -5, -10]) {
       const sim = benchSim({
         effort: profundo,

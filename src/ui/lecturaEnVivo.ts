@@ -50,11 +50,12 @@ export const ESFUERZO_MIN_CMH2O = 0.5;
 export const PLAZO_DISPARO_S = 1.0;
 /**
  * Espiración más corta que esto entre dos respiraciones disparadas: la segunda llegó antes de espirar la primera. En
- * SC-18, que las apila, dura 0,34 s; un esfuerzo regular a 48–50/min, que no apila, deja 0,80–0,83. Las duraciones se
- * solapan y ningún umbral las separa del todo: desde ≈ 52/min un esfuerzo regular ya se lee como apilado, y una apilada
- * tardía (disparo reverso con latencia 1,2 s, 0,83 s) no se nombra.
+ * SC-18, que las apila, dura 0,34 s; un esfuerzo regular a 48–50/min, que no apila, deja 0,76–0,81 (E-148; con el
+ * músculo isométrico, 0,78–0,83). Las duraciones se solapan y ningún umbral las separa del todo: desde ≈ 52/min un
+ * esfuerzo regular ya se lee como apilado, y una apilada tardía (disparo reverso con latencia 1,0–1,2 s, 0,75–0,83 s; el
+ * 2 % de las apiladas en variantes de SC-18) no se nombra. SC-24, con 0,73 s, queda a 20 ms.
  */
-export const TEXP_APILADA_S = 0.8;
+export const TEXP_APILADA_S = 0.75;
 /** Sin Pmus por encima de esto alrededor del disparo, nadie lo pidió: fuga u oscilación cardíaca. */
 export const SIN_ESFUERZO_CMH2O = 0.2;
 // Umbrales de las cuatro asincronías leídas sobre la Pmus (P, E-134): medidos en SC-19, SC-20, SC-24, CC-08 y los
@@ -238,7 +239,7 @@ const esMaquina = (b: WaveBreath): boolean => b.type === 'mandatory' || b.type =
  * después de arrancar la insuflación. Devuelve el inicio y el pico del pulso evocado, o null.
  *
  * La latencia sola no basta: quien respira a su ritmo entre las respiraciones de la máquina tiene esfuerzos que caen en
- * esa ventana por azar (SC-18, con Rexp 60; SC-19 en A/C, cuyo período varía ±20 %) o por ser su frecuencia
+ * esa ventana por azar (SC-18, con la Rexp alta; SC-19 en A/C, cuyo período varía ±20 %) o por ser su frecuencia
  * conmensurable con la programada (SC-10: 30/min sobre 15/min; SC-18 con FR 18). Lo que distingue al reflejo es que va
  * atado a la máquina a latencia fija: los `cadena` − 1 pulsos anteriores (`historial`, las respiraciones anteriores a
  * `b`, la última al final) empezaron también tras una respiración de máquina, con la misma latencia ± 0,15 s. Cuentan

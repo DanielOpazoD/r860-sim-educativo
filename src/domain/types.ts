@@ -275,7 +275,10 @@ export interface GasExchangeParams {
 
 export interface EffortParams {
   enabled: boolean;
-  /** Amplitud de Pmus (positiva = esfuerzo inspiratorio). */
+  /**
+   * Amplitud de Pmus con la vía ocluida (positiva = esfuerzo inspiratorio): la que mide una oclusión. Mientras entra gas el
+   * músculo hace menos (fuerza-velocidad, E-148).
+   */
   amplitude: CmH2O;
   ratePerMin: number;
   /** Duración del esfuerzo (s). */
@@ -305,6 +308,8 @@ export interface EffortParams {
    * Ausente = amplitud fija, como siempre. Los campos que falten toman DEFAULT_CHEMO (src/engine/effort.ts).
    */
   chemo?: { gapMmHg?: number; delayS?: number; tauS?: number; maxFactor?: number };
+  /** La Pmus no depende del flujo ni del volumen: un pulmón de banco, que impone la presión. Ausente = músculo (E-148). */
+  isometrico?: boolean;
 }
 
 export interface SensorParams {

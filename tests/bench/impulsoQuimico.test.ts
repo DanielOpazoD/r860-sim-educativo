@@ -80,6 +80,9 @@ const SANO: PatientParams = { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 };
 const FR_NEURAL = 15;
 const FASE_S = 0.5;
 const A0 = 8;
+// Isométrico: este banco fijó los parámetros del controlador con un músculo que no perdía fuerza (hasta el motor 0.9.7) y
+// es su registro. Es el caso menos estable: con la fuerza-velocidad (E-148) el esfuerzo pesa menos en el volumen y el lazo
+// oscila menos. El lazo con el músculo de hoy lo prueban IQ-03 (tests/unit/impulsoQuimico.test.ts) y CC-11.
 const esfuerzo = (amplitude: number): EffortParams => ({
   enabled: true,
   amplitude,
@@ -87,6 +90,7 @@ const esfuerzo = (amplitude: number): EffortParams => ({
   tiS: 0.8,
   phaseS: FASE_S,
   shape: 'riseRelax',
+  isometrico: true,
 });
 const PS = (psupport: number, apneaTimeS = 20): Partial<VcSettings> => ({
   mode: 'CPAP_PS',

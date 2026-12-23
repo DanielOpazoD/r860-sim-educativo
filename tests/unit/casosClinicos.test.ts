@@ -883,6 +883,15 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     return r;
   };
   const ok = (k: Caso, id: string) => k.resultado().criteria.find((c) => c.id === id)!.ok;
+  /** Pmus máxima en los 10 s siguientes: la real, con la fuerza que pierde el músculo (E-148). */
+  const pmusPico = (k: Caso) => {
+    let pico = 0;
+    for (const fin = k.sim.simTimeMs + 10_000; k.sim.simTimeMs < fin;) {
+      k.sim.run(20);
+      pico = Math.max(pico, k.sim.frame().truth.pmus);
+    }
+    return pico;
+  };
   /** Desde el respaldo (100 s después del calentamiento), confirmar CPAP/PS con estos cambios. */
   const desdeRespaldo = (cambios: Partial<VcSettings>) => {
     const k = caso('CC-11');
@@ -907,8 +916,9 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     k.correr(150_000);
     expect(k.sim.gas.paco2).toBeGreaterThan(36);
     expect(k.sim.gas.paco2).toBeLessThan(43);
-    expect(k.sim.effort.chemoFactor * 6).toBeGreaterThan(3);
-    expect(k.sim.effort.chemoFactor * 6).toBeLessThan(7);
+    const pico = pmusPico(k);
+    expect(pico).toBeGreaterThan(4.5);
+    expect(pico).toBeLessThan(6.5);
     expect(tipos(k).assisted).toBeGreaterThan(12);
     expect(k.resultado().passed).toBe(false);
   });
@@ -987,8 +997,9 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     k.correr(300_000);
     expect(k.sim.gas.paco2).toBeGreaterThan(38.5);
     expect(k.sim.gas.paco2).toBeLessThan(42);
-    expect(k.sim.effort.chemoFactor * 6).toBeGreaterThan(5);
-    expect(k.sim.effort.chemoFactor * 6).toBeLessThan(7);
+    const pico = pmusPico(k);
+    expect(pico).toBeGreaterThan(5);
+    expect(pico).toBeLessThan(7);
     const ult = k.sim.breaths.filter((b) => b.startSimTimeMs > k.sim.simTimeMs - 60_000);
     const vt = ult.reduce((a, b) => a + b.vtExp, 0) / ult.length;
     expect((vt * 1000) / pbw175).toBeGreaterThan(5.8);

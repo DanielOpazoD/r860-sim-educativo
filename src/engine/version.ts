@@ -17,7 +17,9 @@
 // respiración disparada por el paciente; las mandatorias por tiempo son las de antes.
 // 0.9.7: la válvula espiratoria abre como un orificio cuya área crece (E-147), no como una resistencia que decae desde
 // 200. Cambia los primeros 110 ms de toda espiración, y con ellos todas las huellas.
-export const ENGINE_VERSION = '0.9.7';
+// 0.9.8: el músculo inspiratorio pierde fuerza al acortarse (E-148): la Pmus depende del flujo y del volumen, y la amplitud
+// del esfuerzo pasa a ser la de la vía ocluida. Cambia toda respiración con esfuerzo; las pasivas son las de antes.
+export const ENGINE_VERSION = '0.9.8';
 /**
  * Versiones cuyas sesiones se aceptan con aviso: se reproducen con la física de hoy, que puede diferir de la que las
  * grabó; los ajustes que faltan toman el valor por omisión.
@@ -36,5 +38,6 @@ export const ACCEPTED_ENGINE_VERSIONS = [
   '0.9.5',
   '0.9.6',
   '0.9.7',
+  '0.9.8',
 ];
 export const SESSION_SCHEMA_VERSION = '1.0.0';

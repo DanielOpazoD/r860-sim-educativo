@@ -290,7 +290,8 @@ export const HELP: Record<string, HelpEntry> = {
   'patient.effort': {
     title: 'Intensidad del esfuerzo',
     text: [
-      'Amplitud de la presión generada por los músculos inspiratorios del paciente virtual. Cero representa un paciente pasivo.',
+      'Presión que harían los músculos inspiratorios del paciente virtual con la vía aérea cerrada. Cero representa un paciente pasivo.',
+      'Cuando entra aire el músculo se acorta y pierde fuerza: la presión que hace de verdad, en «Datos del modelo», es menor cuanto más flujo y más volumen recibe.',
       'El esfuerzo puede disparar respiraciones y aumentar el volumen. Durante un bloqueo también modifica la presión: una línea sin flujo no garantiza una medición estática válida.',
     ],
   },

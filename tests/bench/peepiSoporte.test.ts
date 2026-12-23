@@ -199,12 +199,18 @@ interface Variante {
   /** Revisión: factor de la amplitud del esfuerzo y de la compliance (sigmoide y segunda unidad no las tiene CC-08). */
   factorPmus?: number;
   factorC?: number;
+  /** El paciente de CC-08 tal como está hoy (músculo de E-148). Sin ella, el de este banco: Pmus 7 isométrica. */
+  hoy?: boolean;
 }
 
-/** `epoc()` de VAL-08/09 (CC-08 con soporte y ciclaje) con los cambios de la variante. */
+/**
+ * CC-08 con soporte y ciclaje, con los cambios de la variante. El esfuerzo es el que tenía cuando se hizo este banco (Pmus 7
+ * que no pierde fuerza con el flujo, hasta el motor 0.9.7): es el registro de aquel diagnóstico. Lo que sostiene la
+ * validez de VAL-08 y VAL-09 se mide con `hoy`.
+ */
 function epoc(ps: number, ets: number, v: Variante = {}): Condiciones {
   const e = escenario('CC-08');
-  const effort: EffortParams = { ...e.effort };
+  const effort: EffortParams = v.hoy ? { ...e.effort } : { ...e.effort, amplitude: 7, isometrico: true };
   if (v.chemo) effort.chemo = {};
   if (v.ratePerMin) effort.ratePerMin = v.ratePerMin;
   if (v.expAmplitude) effort.expAmplitude = v.expAmplitude;
@@ -385,6 +391,7 @@ const veredictos = () => {
   return {
     base,
     h1: cuatro({ chemo: true }, { chemo: true }, 240),
+    h1Hoy: cuatro({ hoy: true, chemo: true }, { hoy: true, chemo: true }, 240),
     h2: Object.fromEntries([26, 18, 15, 12].map((r) => [r, cuatro({}, { ratePerMin: r })])) as Record<26 | 18 | 15 | 12, Cuatro>,
     h4: { 0: cuatro({ peep: 'off' }), 6: cuatro({ peep: 6 }) },
     h6: Object.fromEntries([1, 2, 4].map((a) => [a, cuatro({ expAmplitude: a })])) as Record<1 | 2 | 4, Cuatro>,
@@ -402,7 +409,7 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
   const { base } = v;
   informe('BM-PS base', { ...resumen(base), s5: subida(base, 5), s15: subida(base, 15) });
 
-  it('BM-PS · instrumentos: la base reproduce VAL-08 y VAL-09 (asincronia, la misma traza)', () => {
+  it('BM-PS · instrumentos: la base se mide igual que VAL-08 y VAL-09 (asincronia, la misma traza)', () => {
     for (const ps of [5, 15] as const)
       for (const [j, ets] of [0.05, 0.4].entries()) {
         const a = asincronia(epoc(ps, ets)),
@@ -440,7 +447,7 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
   // s y z −1,000000001, «en el borde» por una milmillonésima; la prueba pide ±2 DE); PEEPi 3,03 → 2,93 (z −0,48 y −0,08).
   // Las dos bajan, como en los pacientes.
   it('BM-PS · condición de VAL-08/09a: con soporte 5 e impulso químico la PaCO₂ queda en ±2 DE y las cuatro cifras de soporte 5 siguen en ±2 DE y bajan del 5 al 40 %', () => {
-    const [a, b] = v.h1[5];
+    const [a, b] = v.h1Hoy[5];
     const z = {
       paco2: [veredictoDE(a.paco2, 53, 19).z, veredictoDE(b.paco2, 53, 19).z],
       retraso: [veredictoDE(a.retrasoPes, 0.4, 0.2).z, veredictoDE(b.retrasoPes, 0.29, 0.16).z],
@@ -539,18 +546,20 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
     expect(Math.abs(v.h7[5][15][0].retrasoPes - RETRASO_PS15_5)).toBeLessThan(0.1);
   });
 
-  it('BM-PS · CC-08: con su soporte (12) la PEEPi no es monótona (sube del 5 al 10–15 %, baja con 25 y 50 %); con soporte 15, del 5 % a 25–50 % sube', () => {
-    const a = (ps: number, ets: number) => asincronia(epoc(ps, ets));
+  it('BM-PS · CC-08: con su soporte (12) y su músculo de hoy (E-148) la PEEPi baja al ciclar antes desde el 10 %; con soporte 15, del 5 al 40 y al 50 % baja', () => {
+    // 480 s: con esfuerzos perdidos la media no se asienta antes, y con 60 s la subida del 5 al 10 % no se veía.
+    const a = (ps: number, ets: number) => asincronia(epoc(ps, ets, { hoy: true }), 480);
     const ps12 = [0.05, 0.1, 0.15, 0.25, 0.5].map((e) => a(12, e)),
       ps15 = [0.05, 0.25, 0.4, 0.5].map((e) => a(15, e).peepiDin);
     const p12 = ps12.map((x) => x.peepiDin);
     informe('BM-PS CC-08', { ps12: p12, perdidos12: ps12.map((x) => x.sinDisparoMin), ps15 });
-    expect(p12[1]!).toBeGreaterThan(p12[0]!);
-    expect(p12[2]!).toBeGreaterThan(p12[0]!);
-    expect(p12[3]!).toBeLessThan(p12[0]!);
-    expect(p12[4]!).toBeLessThan(p12[3]!);
-    for (const x of ps15.slice(1)) expect(x).toBeGreaterThan(ps15[0]!);
-    // El desarrollo de CC-08 dice «alrededor de uno de cada tres» esfuerzos sin disparo con el 5 %: 8,3 de 22/min (38 %).
+    // 4,73 · 5,03 · 4,42 · 3,52 · 2,86. Del 5 al 10 % aún sube (0,30; con el músculo isométrico, 0,61).
+    expect(p12[1]! - p12[0]!).toBeLessThan(0.45);
+    for (let i = 2; i < p12.length; i++) expect(p12[i]!).toBeLessThan(p12[i - 1]!);
+    expect(p12[4]!).toBeLessThan(p12[0]! - 1);
+    expect(ps15[2]!).toBeLessThan(ps15[0]!); // 4,07 → 3,63 y 3,30; con el 25 % sube a 4,99: ya no pierde ninguno
+    expect(ps15[3]!).toBeLessThan(ps15[0]!);
+    // El desarrollo de CC-08 dice «alrededor de uno de cada tres» esfuerzos sin disparo con el 5 %: 7,2 de 22/min (33 %).
     expect(ps12[0]!.sinDisparoMin / 22).toBeGreaterThan(0.28);
     expect(ps12[0]!.sinDisparoMin / 22).toBeLessThan(0.42);
   });

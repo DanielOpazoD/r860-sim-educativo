@@ -326,16 +326,20 @@ export const SCENARIOS: Scenario[] = [
           text: 'Tras la perturbación, solicita un bloqueo espiratorio de 2 s y observa cómo el esfuerzo impide estimar PEEP total pasiva. Repite si el bloqueo cae íntegramente entre esfuerzos: una cola estable no demuestra que toda la maniobra fuera pasiva.',
           test: 'expHoldWithEffort',
         },
-        { id: 'trig', text: 'Baja el disparo por flujo a 1 L/min y comprueba si recupera alguna respiración.', test: 'trigger1' },
+        {
+          id: 'trig',
+          text: 'Baja el disparo por flujo a 1 L/min y comprueba que no recupera ninguna: lo que frena al esfuerzo es la auto-PEEP, no el umbral.',
+          test: 'trigger1',
+        },
       ],
     },
     question: '¿Por qué el mismo esfuerzo primero sobra y luego no basta?',
     answer:
       'Porque el disparo compara el flujo que genera el esfuerzo, y ese flujo depende de la mecánica. Al principio el pulmón se vacía bien, así que el esfuerzo que sobrevive al ciclado dispara otra respiración encima: eso apila volumen y, por sí solo, ya genera PEEP intrínseca. Cuando además sube la resistencia espiratoria, el esfuerzo se gasta primero en vencer la presión atrapada y deja de generar flujo suficiente para disparar.',
     description:
-      'Ti neural 2 s frente a Ti mecánico 1 s: doble disparo. A los 40 s la resistencia espiratoria pasa a 60 y los esfuerzos se vuelven inefectivos.',
+      'Ti neural 2 s frente a Ti mecánico 1 s: doble disparo. A los 40 s la resistencia espiratoria pasa a 75 y los esfuerzos se vuelven inefectivos.',
     patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
-    effort: { enabled: true, amplitude: 12, ratePerMin: 12, tiS: 2, phaseS: 0, shape: 'riseRelax' },
+    effort: { enabled: true, amplitude: 14, ratePerMin: 12, tiS: 2, phaseS: 0, shape: 'riseRelax' },
     sensors: idealSensors,
     settings: {
       vt: 0.5,
@@ -350,7 +354,7 @@ export const SCENARIOS: Scenario[] = [
       biasFlow: 4 / 60,
     },
     initialV: 'equilibrium',
-    perturbations: [{ atSimTimeMs: 40_000, patient: { rExp: 60 }, note: 'Rexp 10 → 60' }],
+    perturbations: [{ atSimTimeMs: 40_000, patient: { rExp: 75 }, note: 'Rexp 10 → 75' }],
     observe:
       'Respiraciones apiladas y la PEEP intrínseca que ellas mismas generan; después, esfuerzos sin disparo y muesca en el flujo espiratorio.',
     caution: 'Las asincronías salen de la mecánica y del disparo, no de una regla que las imponga.',
@@ -505,9 +509,9 @@ export const SCENARIOS: Scenario[] = [
     question: '¿Por qué el ventilador no muestra Cstat durante el esfuerzo?',
     answer:
       'Porque la presión ocluida varía con Pmus; el estimador exige una meseta estable y declara el motivo en vez de mostrar un número engañoso.',
-    description: 'Esfuerzo fuerte continuo (Pmus 8 cmH2O a 30/min): el bloqueo inspiratorio resulta inestable e inválido.',
+    description: 'Esfuerzo fuerte continuo (Pmus 10 cmH2O a 30/min): el bloqueo inspiratorio resulta inestable e inválido.',
     patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
-    effort: { enabled: true, amplitude: 8, ratePerMin: 30, tiS: 0.8, phaseS: 0.2, shape: 'riseRelax' },
+    effort: { enabled: true, amplitude: 10, ratePerMin: 30, tiS: 0.8, phaseS: 0.2, shape: 'riseRelax' },
     sensors: idealSensors,
     settings: { vt: 0.5, rr: 15, ie: 1 / 3, peep: 5, pmax: 40, plimit: 100, pausePct: 0, assistControl: false },
     initialV: 'equilibrium',
@@ -933,9 +937,9 @@ SCENARIOS.push({
   category: 'Sincronía',
   level: 3,
   description:
-    'A/C VC con VT 400 mL, FR 12 e I:E 1:3 (Ti 1,25 s, flujo ≈ 19 L/min). El paciente dispara a 18/min con Pmus 12 cmH₂O y Ti neural 0,9 s: pide más flujo del programado y la presión se hunde durante la insuflación.',
+    'A/C VC con VT 400 mL, FR 12 e I:E 1:3 (Ti 1,25 s, flujo ≈ 19 L/min). El paciente dispara a 18/min con Pmus 14 cmH₂O y Ti neural 0,9 s: pide más flujo del programado y la presión se hunde durante la insuflación.',
   patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
-  effort: { enabled: true, amplitude: 12, ratePerMin: 18, tiS: 0.9, phaseS: 0.5, shape: 'riseRelax' },
+  effort: { enabled: true, amplitude: 14, ratePerMin: 18, tiS: 0.9, phaseS: 0.5, shape: 'riseRelax' },
   sensors: idealSensors,
   settings: {
     vt: 0.4,
@@ -968,11 +972,11 @@ SCENARIOS.push({
   category: 'Sincronía',
   level: 3,
   description:
-    'CPAP/PS con PS 10 sobre PEEP 5 y ciclado al 60 % del flujo pico. El paciente inspira 1,4 s con Pmus 8 a 15/min: el soporte corta cuando el flujo aún es alto y el esfuerzo sigue.',
+    'CPAP/PS con PS 10 sobre PEEP 5 y ciclado al 60 % del flujo pico. El paciente inspira 1,4 s con Pmus 9 a 15/min: el soporte corta cuando el flujo aún es alto y el esfuerzo sigue.',
   patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
   effort: {
     enabled: true,
-    amplitude: 8,
+    amplitude: 9,
     ratePerMin: 15,
     tiS: 1.4,
     phaseS: 0.5,

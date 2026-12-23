@@ -1,5 +1,5 @@
 {
-  "motor": "0.9.7",
+  "motor": "0.9.8",
   "escenarios": {
     "SC-01": {
       "hash": "12c3b274fdb129f4",
@@ -22,8 +22,8 @@
       "respiraciones": 7
     },
     "SC-05": {
-      "hash": "e7421a926aa66aa6",
-      "gas": "60754a0f67659ef2",
+      "hash": "289292fd875a2fd9",
+      "gas": "46054089117def9b",
       "respiraciones": 6
     },
     "SC-09": {
@@ -32,8 +32,8 @@
       "respiraciones": 7
     },
     "SC-18": {
-      "hash": "59db87627dfb5d8c",
-      "gas": "6a59ac74cbdb17ae",
+      "hash": "fcfd84fab4597e3c",
+      "gas": "1544efa2dcb3a0e0",
       "respiraciones": 11
     },
     "SC-17": {
@@ -57,8 +57,8 @@
       "respiraciones": 7
     },
     "SC-10": {
-      "hash": "d67e88b55e67fe5d",
-      "gas": "a0f423b70fa984f2",
+      "hash": "9b4b2908e5e9fe1e",
+      "gas": "bd612e0977e7cb2d",
       "respiraciones": 7
     },
     "SC-12": {
@@ -67,8 +67,8 @@
       "respiraciones": 7
     },
     "SC-24": {
-      "hash": "4e7b633188148e82",
-      "gas": "e6c4185e2a98dd4d",
+      "hash": "9592e527aab15f64",
+      "gas": "8962fbec067dcd89",
       "respiraciones": 15
     },
     "SC-13": {
@@ -77,13 +77,13 @@
       "respiraciones": 7
     },
     "SC-19": {
-      "hash": "6fc1f499b278171c",
-      "gas": "2711f5c2c0213d2b",
+      "hash": "7205c443286611f6",
+      "gas": "8780c81a15331d8d",
       "respiraciones": 7
     },
     "SC-20": {
-      "hash": "5ec18b9e26565a0c",
-      "gas": "e4e03b90f1888346",
+      "hash": "248a19411aa66ea4",
+      "gas": "e1b2ddb93c3d72ce",
       "respiraciones": 7
     },
     "SC-21": {
@@ -107,13 +107,13 @@
       "respiraciones": 7
     },
     "SC-26": {
-      "hash": "59a2b4a8284d76b9",
-      "gas": "30cf103f465cac93",
+      "hash": "42c1b3e50feaaa3c",
+      "gas": "e939dc7e42f03fef",
       "respiraciones": 8
     },
     "SC-27": {
-      "hash": "29a34a9c4e0ca3d4",
-      "gas": "7605035ea8d7177f",
+      "hash": "78d03dd81504e94c",
+      "gas": "aa786db4e24d0211",
       "respiraciones": 7
     },
     "SC-P": {
@@ -147,8 +147,8 @@
       "respiraciones": 5
     },
     "CC-06": {
-      "hash": "58b3db4bf07c55b7",
-      "gas": "39fece1d4d94eb4d",
+      "hash": "0c74709d582ccc37",
+      "gas": "ba340949f0484821",
       "respiraciones": 8
     },
     "CC-07": {
@@ -157,9 +157,9 @@
       "respiraciones": 8
     },
     "CC-08": {
-      "hash": "5310f30109d5c0ff",
-      "gas": "754fa89a7e0a4a75",
-      "respiraciones": 5
+      "hash": "008ed93c5051af34",
+      "gas": "4824974d804e7f4a",
+      "respiraciones": 8
     },
     "CC-09": {
       "hash": "cc36271112860fed",
@@ -172,8 +172,8 @@
       "respiraciones": 10
     },
     "CC-11": {
-      "hash": "0aa676acb72e4c29",
-      "gas": "b119ad005258930d",
+      "hash": "96d22c521ce1b408",
+      "gas": "fdf1bcc6215bc15e",
       "respiraciones": 7
     }
   }

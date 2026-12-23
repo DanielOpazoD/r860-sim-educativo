@@ -240,9 +240,9 @@ describe('SC-26 · hambre de flujo', () => {
     return 5 - min;
   }
 
-  it.each(SEMILLAS.slice(0, 3))('semilla %i: la Pva cae más de 2 cmH₂O bajo la PEEP; en PC o con Ti 0,5 s, no más de 0,5', (seed) => {
+  it.each(SEMILLAS.slice(0, 3))('semilla %i: la Pva cae más de 3 cmH₂O bajo la PEEP; en PC o con Ti 0,5 s, no más de 0,5', (seed) => {
     const antes = leer('SC-26', seed, 40);
-    expect(caidaBajoPeep(antes, 12, 40)).toBeGreaterThan(2);
+    expect(caidaBajoPeep(antes, 12, 40)).toBeGreaterThan(3); // 3,83
     const n = antes.sim.breaths.filter((b) => b.startSimTimeMs >= 12_000).length;
     expect(new Set(antes.lecturas.filter((l) => l.kind === 'hambre' && l.t >= 12).map((l) => l.breathId)).size).toBeGreaterThanOrEqual(
       0.8 * n,
