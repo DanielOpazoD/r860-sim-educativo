@@ -56,18 +56,6 @@
   margin: 0;
 }
 
-/* Ayudas sobre las curvas: botón con icono junto a «Personalizar vista», con su misma caja; encendido, en acento. */
-.signal-toolbar .button.icon-only.aids-toggle {
-  background: var(--shell-raised);
-  border-color: var(--shell-line);
-  color: var(--shell-dim);
-}
-.signal-toolbar .button.icon-only.aids-toggle[aria-pressed='true'] {
-  background: var(--shell-accent-soft);
-  border-color: var(--shell-accent);
-  color: var(--shell-accent);
-}
-
 /* Pestañas y gasometría quedan arriba aunque el panel se desplace por dentro. */
 .instructor-head {
   position: sticky;
@@ -205,40 +193,40 @@
   line-height: 1.5;
   margin: 0 0 12px;
 }
+/* Una fila por caso, sin caja: el código y el tema en pequeño y el nombre debajo. Caben los once sin desplazarse. */
 .case-list {
   display: grid;
-  gap: 6px;
+  margin: 0 -6px;
 }
 .case-item {
   display: grid;
-  gap: 2px;
   text-align: left;
   color: var(--shell-text);
-  background: var(--shell-surface);
-  border: 1px solid var(--shell-line);
-  border-radius: var(--radius-md);
-  padding: 9px 12px;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--shell-hover);
+  padding: 6px;
+}
+.case-item:first-child {
+  border-top: 0;
 }
 .case-item:hover {
-  border-color: var(--shell-accent);
+  background: var(--shell-raised);
 }
 .case-item.current {
-  border-color: var(--shell-accent);
-  box-shadow: inset 3px 0 0 var(--shell-accent);
+  background: var(--shell-accent-soft);
 }
 .case-item strong {
-  font-size: var(--type-md);
+  font-size: var(--type-sm);
   font-weight: 600;
   line-height: 1.35;
 }
-.case-item.solved .aula-kicker {
-  color: var(--shell-accent);
+.case-item :is(.aula-kicker) {
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
 }
-/* La práctica «Reconocer curvas», primera de la lista: el mismo botón con el fondo del acento, para que no parezca un caso. */
-.case-item.practice {
-  background: var(--shell-accent-soft);
-}
-.case-item.practice .aula-kicker {
+.case-item:is(.solved, .practice) .aula-kicker {
   color: var(--shell-accent);
 }
 
@@ -987,7 +975,8 @@
   .pane-action,
   .flyout-launcher,
   .flyout-tab,
-  .case-link {
+  .case-link,
+  .case-item {
     min-height: 44px;
   }
   .case-back {
@@ -1011,7 +1000,7 @@
   }
 }
 
-/* ---------- Móvil: cabecera fija en dos filas; la barra de señal se acopla a ella en vez de flotar ---------- */
+/* ---------- Móvil: cabecera fija en dos filas ---------- */
 @media (max-width: 700px) {
   .app-top {
     position: sticky;
@@ -1024,12 +1013,9 @@
     padding: 4px 12px;
     background: var(--shell-bg);
   }
-  .top-actions .button,
-  .app-top .signal-toolbar .button.small {
-    min-height: 44px;
-  }
   .top-actions .button {
     min-width: 44px;
+    min-height: 44px;
   }
   .app-top .app-context {
     flex-basis: 100%;
@@ -1051,46 +1037,6 @@
     text-align: center;
     line-height: 1.1;
     font-size: var(--type-xs);
-  }
-  .app-top .signal-toolbar {
-    order: 6;
-    position: static;
-    flex: none;
-    width: auto;
-    max-width: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-  }
-  .app-top .signal-toolbar .button.small {
-    height: 44px;
-    padding: 0 12px;
-    font-size: var(--type-md);
-    /* «Reanudar» en una línea: sin esto el rótulo se partía en dos dentro de la tecla. */
-    white-space: nowrap;
-  }
-  .app-top .signal-toolbar .wave-options-button,
-  .app-top .signal-toolbar .aids-toggle {
-    width: 44px;
-    min-width: 44px;
-    padding: 0;
-    justify-content: center;
-  }
-  .app-top .signal-toolbar .wave-options-button > span {
-    display: none;
-  }
-  .app-top .signal-toolbar .wave-options-button > .icon {
-    width: 18px;
-    height: 18px;
-  }
-  .app-top #speed-options {
-    top: calc(100% + 6px);
-    bottom: auto;
-    right: 0;
-    left: auto;
   }
   .workspace {
     padding-bottom: 12px;

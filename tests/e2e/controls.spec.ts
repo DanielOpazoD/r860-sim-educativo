@@ -1,15 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import {
-  closePersonalization,
-  frame,
-  hidePanel,
-  open,
-  openPersonalization,
-  openPresentation,
-  openTimeControls,
-  showPanel,
-} from './helpers';
+import { closePersonalization, frame, hidePanel, open, openPersonalization, showPanel } from './helpers';
 
 async function chooseRadio(page: Page, groupId: string, value: string) {
   const radio = page.locator(`#${groupId} input[type="radio"][value="${value}"]`);
@@ -20,7 +11,7 @@ async function chooseRadio(page: Page, groupId: string, value: string) {
 test.describe('Controles exteriores coherentes', () => {
   test('los segmentados de Pantalla cambian sus controles y las preferencias persisten al recargar', async ({ page }) => {
     await open(page);
-    await openPresentation(page);
+    await openPersonalization(page);
     await chooseRadio(page, 'wave-window', '12');
     await chooseRadio(page, 'wave-window', '6');
     await chooseRadio(page, 'wave-style', 'scroll');
@@ -68,8 +59,8 @@ test.describe('Controles exteriores coherentes', () => {
       }));
     // Primero la descripción encendida y luego apagada: lo que debe sobrevivir es la elección, no el valor por omisión.
     await openPersonalization(page);
-    await page.locator('.view-description-toggle:has(#variable-descriptions)').click();
-    await page.locator('.view-description-toggle:has(#variable-descriptions)').click();
+    await page.locator('.view-switch:has(#variable-descriptions)').click();
+    await page.locator('.view-switch:has(#variable-descriptions)').click();
     await expect(page.locator('#variable-descriptions')).not.toBeChecked();
     const esperado = {
       descripcion: false,
@@ -82,14 +73,13 @@ test.describe('Controles exteriores coherentes', () => {
       velocidad: 4,
     };
     await closePersonalization(page);
-    await openPresentation(page);
+    await openPersonalization(page);
     await chooseRadio(page, 'wave-window', '6');
     await chooseRadio(page, 'wave-window', '12');
     await chooseRadio(page, 'wave-window', '6');
     await chooseRadio(page, 'wave-style', 'scroll');
     await chooseRadio(page, 'wave-scale', 'fixed');
     await chooseRadio(page, 'numeric-density', '6');
-    await openTimeControls(page);
     await page.locator('.speed-option[data-speed="4"]').click();
     await closePersonalization(page);
     await page.locator('#wave-aids-toggle').click();
@@ -100,7 +90,7 @@ test.describe('Controles exteriores coherentes', () => {
     await expect.poll(estado).toEqual(esperado);
   });
 
-  test('la barra muestra exactamente Pausar, Curvas grandes (en escritorio), Personalizar vista y las ayudas; Sesión sólo en Más opciones', async ({
+  test('la barra de arriba, una sola, lleva Pausar, Equipo completo (en escritorio), Ayudas y Vista; Sesión y la versión, en Más opciones', async ({
     page,
   }, info) => {
     await open(page);
@@ -108,9 +98,11 @@ test.describe('Controles exteriores coherentes', () => {
     await expect(page.locator('#sim-pause')).toBeVisible();
     await expect(page.locator('#wave-options-button')).toBeVisible();
     await expect(page.locator('#wave-aids-toggle')).toBeVisible();
+    await expect(page.locator('.app-top .signal-toolbar')).toHaveCount(1);
     await expect(page.locator('.top-actions > [data-action="session"]')).toHaveCount(0);
     await page.locator('#more-button').click();
     await expect(page.locator('#more-menu [data-action="session"]')).toBeVisible();
+    await expect(page.locator('#more-menu #version-tag')).toBeVisible();
     await page.keyboard.press('Escape');
   });
 
@@ -178,142 +170,86 @@ test.describe('Controles exteriores coherentes', () => {
     await open(page, { speed: 3 });
     await expect.poll(async () => (await frame(page)).breathCount, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
     await openPersonalization(page);
-    await expect(page.locator('#wave-ref-button')).toBeVisible();
-    await expect(page.locator('#freeze-button')).toBeHidden();
-    await openTimeControls(page);
     await page.locator('#freeze-button').click();
-    await expect(page.locator('#view-active-state')).toContainText('Curvas congeladas');
-    await openPersonalization(page);
+    // Que están congeladas se dice una vez, sobre las propias curvas.
+    await expect(page.locator('#frozen-ribbon')).toBeVisible();
     await page.locator('#wave-ref-button').click();
-    // La referencia no se anuncia con texto: el botón de la barra ya lo muestra.
-    await expect(page.locator('#view-active-state')).not.toContainText('Referencia');
     await expect(page.locator('#wave-aids-toggle')).toHaveAttribute('aria-pressed', 'true');
     await closePersonalization(page);
     await page.locator('#sim-pause').click();
     // El botón dice sólo la acción; la velocidad sigue marcada en Tiempo (FDU-13).
     await expect(page.locator('#sim-pause')).toHaveText('Reanudar');
-    await openTimeControls(page);
+    await openPersonalization(page);
     await expect(page.locator('#speed-options [aria-checked="true"]')).toHaveText('3×');
     await closePersonalization(page);
     await expect(page.locator('#wave-ref-button')).toBeHidden();
     await expect(page.locator('#freeze-button')).toBeHidden();
-    await expect(page.locator('#view-active-state')).toContainText('Curvas congeladas');
-    await expect(page.locator('#view-active-state')).not.toContainText('Referencia');
+    await expect(page.locator('#frozen-ribbon')).toBeVisible();
   });
 
-  test('el diálogo conserva su caja y no desborda al cambiar de pestaña', async ({ page, isMobile }) => {
+  test('VIS-V · «Personalizar vista» es una sola hoja bajo su botón: todo a la vista, sin velo sobre las curvas y sin desborde', async ({
+    page,
+    isMobile,
+  }) => {
     if (isMobile) await page.setViewportSize({ width: 375, height: 800 });
     await open(page, { scenario: 'SC-02', instructor: 0 });
-    const boxes: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      right: number;
-      scroll: number;
-      client: number;
-    }[] = [];
-    for (const select of [openPersonalization, openPresentation, openTimeControls]) {
-      await select(page);
-      boxes.push(
-        await page.locator('#wave-options').evaluate((el) => {
-          const rect = el.getBoundingClientRect();
-          return {
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            height: rect.height,
-            right: rect.right,
-            scroll: el.scrollWidth,
-            client: el.clientWidth,
-          };
-        }),
-      );
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        await page.evaluate(() => window.innerWidth + 1),
-      );
-    }
-    for (const box of boxes) {
-      expect(box.x).toBeCloseTo(boxes[0]!.x, 0);
-      expect(box.y).toBeCloseTo(boxes[0]!.y, 0);
-      expect(box.width).toBeCloseTo(boxes[0]!.width, 0);
-      expect(box.height).toBeCloseTo(boxes[0]!.height, 0);
-      expect(box.right).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth + 1));
-      expect(box.scroll).toBeLessThanOrEqual(box.client + 1);
-    }
+    await openPersonalization(page);
+    const hoja = page.locator('#wave-options');
+    for (const id of [
+      '#wave-window',
+      '#wave-style',
+      '#wave-scale',
+      '#numeric-density',
+      '#speed-options',
+      '#freeze-button',
+      '#wave-ref-button',
+      '#simulation-clock',
+    ])
+      await expect(page.locator(id)).toBeInViewport({ ratio: 0.99 });
+    const caja = await hoja.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        izquierda: r.left,
+        derecha: innerWidth - r.right,
+        abajo: innerHeight - r.bottom,
+        desborde: el.scrollWidth - el.clientWidth,
+        pagina: document.documentElement.scrollWidth - innerWidth,
+        velo: getComputedStyle(el, '::backdrop').backgroundColor,
+      };
+    });
+    expect(Math.min(caja.izquierda, caja.derecha, caja.abajo)).toBeGreaterThanOrEqual(0);
+    expect(caja.desborde).toBeLessThanOrEqual(1);
+    expect(caja.pagina).toBeLessThanOrEqual(1);
+    expect(caja.velo).toBe('rgba(0, 0, 0, 0)');
+    // Con poca altura se desplaza por dentro y llega hasta el final.
     if (!isMobile) {
       await page.setViewportSize({ width: 844, height: 320 });
-      await openPersonalization(page);
-      const dialog = page.locator('#wave-options');
-      const body = dialog.locator('.view-settings-body');
-      const before = await dialog.boundingBox();
-      expect(before).not.toBeNull();
-      await body.evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-      });
-      await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-      await page.locator('#view-tab-monitor').click();
-      await expect(body).toHaveJSProperty('scrollTop', 0);
-      await expect(page.locator('#wave-window')).toBeVisible();
-      await expect(page.locator('#wave-window label').first()).toBeVisible();
-      const after = await dialog.boundingBox();
-      expect(after).not.toBeNull();
-      expect(after!.x).toBeCloseTo(before!.x, 0);
-      expect(after!.y).toBeCloseTo(before!.y, 0);
-      expect(after!.width).toBeCloseTo(before!.width, 0);
-      expect(after!.height).toBeCloseTo(before!.height, 0);
+      await page.locator('#simulation-clock').scrollIntoViewIfNeeded();
+      await expect(page.locator('#simulation-clock')).toBeInViewport({ ratio: 0.99 });
     }
   });
 
-  test('las pestañas usan flechas/Home/End, el diálogo atrapa el foco y Escape lo cierra', async ({ page }) => {
+  test('la ventana de vista atrapa el foco y se cierra con Escape, con su botón o con un clic fuera', async ({ page }) => {
     await open(page);
+    const hoja = page.locator('#wave-options');
+    const boton = page.locator('#wave-options-button');
     await openPersonalization(page);
-    await expect(page.locator('#wave-options')).toHaveJSProperty('open', true);
-    await expect(page.locator('#wave-options-button')).toHaveAttribute('aria-expanded', 'true');
-    const aids = page.locator('#view-tab-aids');
-    const monitor = page.locator('#view-tab-monitor');
-    const time = page.locator('#view-tab-time');
-    const checkSelection = async (selected: 'aids' | 'monitor' | 'time') => {
-      const panels = {
-        aids: page.locator('#view-aids'),
-        monitor: page.locator('#view-presentation'),
-        time: page.locator('#view-time'),
-      };
-      const tabs = { aids, monitor, time };
-      for (const key of ['aids', 'monitor', 'time'] as const) {
-        await expect(tabs[key]).toHaveAttribute('aria-selected', key === selected ? 'true' : 'false');
-        await expect(tabs[key]).toHaveJSProperty('tabIndex', key === selected ? 0 : -1);
-        if (key === selected) await expect(panels[key]).toBeVisible();
-        else await expect(panels[key]).toBeHidden();
-      }
-    };
-    await expect(aids).toBeFocused();
-    await checkSelection('aids');
-    await page.keyboard.press('ArrowRight');
-    await expect(monitor).toBeFocused();
-    await checkSelection('monitor');
-    await page.keyboard.press('ArrowRight');
-    await expect(time).toBeFocused();
-    await checkSelection('time');
-    await page.keyboard.press('ArrowLeft');
-    await expect(monitor).toBeFocused();
-    await checkSelection('monitor');
-    await page.keyboard.press('Home');
-    await expect(aids).toBeFocused();
-    await checkSelection('aids');
-    await page.keyboard.press('End');
-    await expect(time).toBeFocused();
-    await checkSelection('time');
+    await expect(boton).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#wave-window input[value="12"]')).toBeFocused();
     for (let i = 0; i < 14; i++) {
       await page.keyboard.press('Tab');
-      expect(await page.locator('#wave-options').evaluate((el) => el.contains(document.activeElement))).toBe(true);
+      expect(await hoja.evaluate((el) => el.contains(document.activeElement) || document.activeElement === document.body)).toBe(true);
     }
     await closePersonalization(page);
     await openPersonalization(page);
     await page.locator('#view-options-close').click();
-    await expect(page.locator('#wave-options')).toBeHidden();
-    await expect(page.locator('#wave-options-button')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('#wave-options-button')).toBeFocused();
+    await expect(hoja).toBeHidden();
+    await expect(boton).toHaveAttribute('aria-expanded', 'false');
+    await expect(boton).toBeFocused();
+    await openPersonalization(page);
+    await page.mouse.click(4, 200);
+    await expect(hoja).toBeHidden();
+    await expect(boton).toBeFocused();
   });
 
   test('Modo: el paso de VT cruza 300 mL por la regla, slider sincroniza y Cancelar no aplica', async ({ page }) => {
@@ -489,11 +425,10 @@ test.describe('Controles exteriores coherentes', () => {
     await patientField.focus();
     await expect(page.locator(`#${helpId}`)).toBeVisible();
     await hidePanel(page);
-    await openPresentation(page);
+    await openPersonalization(page);
     await page.locator('#wave-window input[value="12"]').focus();
     await page.keyboard.press('Home');
     await expect(page.locator('#wave-window input:checked')).toHaveValue('6');
-    await openTimeControls(page);
     const expectSpeed = async (speed: number) => {
       const option = page.locator(`.speed-option[data-speed="${speed}"]`);
       await expect(option).toBeFocused();

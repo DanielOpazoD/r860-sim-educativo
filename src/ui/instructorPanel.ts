@@ -50,7 +50,7 @@ export interface InstructorPanel {
   readonly teacherVisible: boolean;
   /** Construye perfiles y controles de paciente. */
   init(): void;
-  /** Estado inicial del botón de mostrar/ocultar y pie del panel (tras medir el monitor, como en el arranque original). */
+  /** Estado inicial del botón de mostrar/ocultar (tras medir el monitor, como en el arranque original). */
   initChrome(): void;
   updateTeacher(): void;
   setPhys(cmds: Command[], undo: Command[] | null): Promise<boolean>;
@@ -349,9 +349,6 @@ export function createInstructorPanel(
     },
     flyouts,
     init() {
-      const status = element('p', 'profile-status', 'Personalizado');
-      status.id = 'profile-status';
-      status.setAttribute('aria-live', 'polite');
       $('#patient-profiles').replaceChildren(
         element(
           'div',
@@ -365,7 +362,6 @@ export function createInstructorPanel(
             return button;
           }),
         ),
-        status,
       );
       profileTruthJson = null;
       $('#patient-controls').innerHTML = physHtml(PATIENT_MAIN, contextualHelpPanel);

@@ -129,11 +129,10 @@ describe('tokens CSS', () => {
       }
     }
     const acrossSheets = [...owners.values()].filter((set) => set.size > 1).length;
-    // Trinquete: sólo puede bajar. Las repeticiones restantes separan propiedades que otra regla intermedia (casi siempre
-    // un @media) también declara con efecto: juntarlas cambiaría qué gana. Las que una regla posterior anulaba a cualquier
-    // ancho eran código muerto y se quitaron antes de juntar (docs/04 §5).
-    expect(repeatedWithin.length).toBeLessThanOrEqual(3);
-    expect(acrossSheets).toBeLessThanOrEqual(23);
+    // Dentro de una hoja no queda ninguna. Entre hojas, trinquete: sólo puede bajar. Las que quedan separan propiedades que
+    // otra regla intermedia (casi siempre un @media) también declara con efecto: juntarlas cambiaría qué gana (docs/04 §5).
+    expect(repeatedWithin).toEqual([]);
+    expect(acrossSheets).toBeLessThanOrEqual(21);
   });
 
   it('reserva !important para [hidden], movimiento reducido e impresión', () => {

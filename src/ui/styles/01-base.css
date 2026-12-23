@@ -291,11 +291,6 @@ a {
 .stage {
   min-width: 0;
 }
-.stage-sub {
-  margin-left: 7px;
-  font-size: var(--type-xs);
-  color: var(--shell-muted);
-}
 .live-dot {
   width: 6px;
   height: 6px;
@@ -1083,35 +1078,6 @@ a {
 }
 .home-key {
   margin-left: 5px;
-}
-.signal-toolbar {
-  display: flex;
-  align-items: center;
-}
-.time-controls {
-  display: flex;
-  align-items: center;
-  gap: 17px;
-  flex-wrap: wrap;
-}
-.time-group {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-}
-.time-group + .time-group {
-  border-left: 1px solid #354b62;
-  padding-left: 15px;
-}
-.simulation-clock {
-  font:
-    11px/1.5 ui-monospace,
-    SFMono-Regular,
-    Consolas,
-    monospace;
-  color: #99b0c4;
-  white-space: nowrap;
 }
 .signal-inspector {
   padding: 12px 15px;

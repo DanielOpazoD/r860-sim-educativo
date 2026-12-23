@@ -301,7 +301,7 @@ export function createPlotsView(
         lineas.set(`${l.titulo}|${l.porque}`, element('p', '', element('b', '', l.titulo), ` · ${l.porque}`));
     if (atrapado)
       lineas.set('fin', element('p', '', element('b', '', anonimas ? 'Fin de la espiración' : 'Aire atrapado'), ` · ${atrapado}`));
-    caja.replaceChildren(element('span', 'aula-kicker', 'Lectura en vivo'), ...lineas.values());
+    caja.replaceChildren(...lineas.values());
   }
   // Cambios de modo aplicados, con el modo vigente y el último evento leído; null hasta el primer cuadro de una sesión.
   let modeChanges: ModeChangeMark[] = [],
@@ -633,7 +633,6 @@ export function createPlotsView(
     $('#freeze-button').classList.toggle('active', frozen);
     $('#freeze-button').setAttribute('aria-pressed', String(frozen));
     $('#freeze-button').setAttribute('aria-label', frozen ? 'Reanudar curvas' : 'Congelar curvas');
-    put('#view-active-state', frozen ? 'Curvas congeladas' : '');
     dirty = true;
   }
   /** Cinta y cursores sólo donde hay curvas congeladas: la cinta en las vistas con trazo, los cursores en Curvas y datos. */
@@ -694,7 +693,6 @@ export function createPlotsView(
     (btn.querySelector('span') as HTMLElement).textContent = 'Comparar última respiración';
     btn.setAttribute('aria-label', 'Comparar última respiración');
     waveRefTitle();
-    put('#view-active-state', frozen ? 'Curvas congeladas' : '');
   }
   return {
     get gaugePaw() {

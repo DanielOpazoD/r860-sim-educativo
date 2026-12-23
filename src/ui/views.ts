@@ -43,7 +43,7 @@ export function createViews(ctx: AppContext, inicial: Pantalla = 'curvas'): View
   function aplicarPantalla(): void {
     curvasGrandes = pantalla === 'curvas' && view === 'waves' && !isMobile() && !ctx.fixtureId;
     $('#workspace').classList.toggle('curvas-grandes', curvasGrandes);
-    $('#density-field').hidden = view !== 'waves' || curvasGrandes;
+    $('#numeric-density').hidden = view !== 'waves' || curvasGrandes;
     const boton = $<HTMLButtonElement>('#screen-toggle');
     const rotulo = curvasGrandes ? 'Equipo completo' : 'Curvas grandes';
     (boton.querySelector('span') as HTMLElement).textContent = rotulo;
