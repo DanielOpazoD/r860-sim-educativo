@@ -3,7 +3,7 @@ import type { EffortParams } from '../../src/domain/types';
 import { TRIGGER_REFRACTORY_S } from '../../src/engine/trigger';
 import {
   asincronia,
-  escenario,
+  cc08AntesE149,
   indice,
   iniciosNeurales,
   informe,
@@ -209,7 +209,7 @@ interface Variante {
  * validez de VAL-08 y VAL-09 se mide con `hoy`.
  */
 function epoc(ps: number, ets: number, v: Variante = {}): Condiciones {
-  const e = escenario('CC-08');
+  const e = cc08AntesE149();
   const effort: EffortParams = v.hoy ? { ...e.effort } : { ...e.effort, amplitude: 7, isometrico: true };
   if (v.chemo) effort.chemo = {};
   if (v.ratePerMin) effort.ratePerMin = v.ratePerMin;
@@ -519,7 +519,7 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
     // 6,30 frente a una Pmus de 6,44, 1,80 s tras el ciclado). Al empezar el esfuerzo, Pst − Pva es 6,3–11,9 cmH₂O en 10
     // de ellos (2,0 en el que empieza 0,02 s tras el ciclado, con la Pva aún bajando; llega a 10,1 en su pico de Pmus); los
     // 7 de plena espiración empiezan 0,28–1,80 s tras el ciclado. El esfuerzo inefectivo de libro, no un fallo del disparo.
-    const umbral = escenario('CC-08').settings.flowTrigger as number;
+    const umbral = cc08AntesE149().settings.flowTrigger as number;
     expect(enEspiracion).toHaveLength(11);
     for (const x of enEspiracion) expect(x.qMax).toBeLessThan(umbral);
     expect(enEspiracion.filter((x) => x.netoMin > 0).length).toBeGreaterThanOrEqual(enEspiracion.length - 1);

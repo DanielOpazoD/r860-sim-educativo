@@ -117,6 +117,19 @@ export function escenario(id: string): Required<Omit<Condiciones, 'formaEsfuerzo
 }
 
 /**
+ * La EPOC de CC-08 antes de E-149: C 60, Rinsp 15, tejido sano, sin limitación al flujo y soporte 12. Los bancos previos
+ * BM-PS, BM-IE y BM-RF se midieron con ella: la conservan para que sus conclusiones sigan siendo comprobables. La de hoy
+ * la miden VAL-04…09 y VAL-13 y el banco BM-EP.
+ */
+export function cc08AntesE149(): ReturnType<typeof escenario> {
+  const e = escenario('CC-08');
+  e.patient = { ...e.patient, crs: 0.06, rInsp: 15, rExp: 25, eVisc: 3, tauViscS: 1.1 };
+  delete e.patient.efl;
+  e.settings = { ...e.settings, psupport: 12 };
+  return e;
+}
+
+/**
  * Prueba de sensibilidad (docs/11 §4). `VAL_SENSIBILIDAD` cambia una condición en todas las simulaciones a la vez:
  * `R2` duplica las resistencias del paciente; `C05` divide su compliance por dos (también la capacidad de la sigmoide
  * y la de la segunda unidad); `VISC0` le quita el tejido viscoelástico; `PMUS2` y `PMUS05` duplican o dividen por dos
@@ -322,6 +335,43 @@ export function oclusion(
     p1 = tr.paw[i]!,
     p2 = tr.paw[indice(tr, tr.t[i]! + 4.95)]!;
   return { flujo: q, rmin: (ppico - p1) / q, dr: (p1 - p2) / q, rmax: (ppico - p2) / q, ppico, p2 };
+}
+
+/**
+ * Mecánica pasiva de una EPOC ventilada en las condiciones de Malliotakis 2008 (C38): volumen control con flujo cuadrado,
+ * sin PEEP, tubo 8,0. VT 0,525 L, FR 15 e I:E 1:4,5 (0,72 L/s): lo más cercano que admite el equipo a 0,52 L, 14,6/min y
+ * 0,72 L/s. PEEPi por oclusión teleespiratoria y P1 y P2 por oclusión teleinspiratoria, de 5 s; sin latido.
+ */
+export function mecanicaMalliotakis(p: PatientParams): Record<'ppico' | 'p1' | 'p2' | 'peepi' | 'rint' | 'dr' | 'rrs' | 'cst', number> {
+  const vt = 0.525,
+    rr = 15,
+    ie = 1 / 4.5;
+  const q = vt / ((60 / rr) * (ie / (1 + ie)));
+  const ocluir = (kind: 'inspHold' | 'expHold'): { antes: number; inicio: number; fin: number } => {
+    const sim = simular({
+      patient: { ...p, r2: 4.7, cardiac: undefined },
+      settings: { mode: 'AC_VC', vt, rr, ie, peep: 'off', pmax: 100, plimit: 100, pausePct: 0, assistControl: false },
+    });
+    sim.run(60_000);
+    if (!sim.command({ type: 'requestHold', kind, durationS: 5 }).accepted) throw new Error(`${kind} rechazado`);
+    const tr = registrar(sim, 14_000);
+    const fase = kind === 'inspHold' ? 'holdInsp' : 'holdExp';
+    const i = tr.fase.findIndex((f, k) => f === fase && tr.q[k] === 0);
+    if (i <= 0) throw new Error(`${kind}: sin oclusión`);
+    return { antes: tr.paw[i - 1]!, inicio: tr.paw[i]!, fin: tr.paw[indice(tr, tr.t[i]! + 4.95)]! };
+  };
+  const insp = ocluir('inspHold'),
+    peepi = ocluir('expHold').fin;
+  return {
+    ppico: insp.antes,
+    p1: insp.inicio,
+    p2: insp.fin,
+    peepi,
+    rint: (insp.antes - insp.inicio) / q,
+    dr: (insp.inicio - insp.fin) / q,
+    rrs: (insp.antes - insp.fin) / q,
+    cst: (vt * 1000) / (insp.fin - peepi),
+  };
 }
 
 /**

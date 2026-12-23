@@ -120,6 +120,12 @@ const REF = {
       'Al Otair HA, BaHammam AS. Ventilator- and interface-related factors influencing patient-ventilator asynchrony during noninvasive ventilation. Ann Thorac Med. 2020;15(1):1-8.',
     url: pubmed('32002040'),
   },
+  malliotakis2008: {
+    short: 'Malliotakis, Crit Care 2008',
+    citation:
+      'Malliotakis P, Linardakis M, Gavriilidis G, Georgopoulos D. Duration of salmeterol-induced bronchodilation in mechanically ventilated chronic obstructive pulmonary disease patients: a prospective clinical study. Crit Care. 2008;12(6):R140.',
+    url: pubmed('19014570'),
+  },
   tassaux2005: {
     short: 'Tassaux, Am J Respir Crit Care Med 2005',
     citation:
@@ -251,7 +257,7 @@ const RECLUTAMIENTO_DISPERSO = {
 const SDRA_POCO_RECLUTABLE = { shuntBase: 0.25, lowVqFrac: 0.05, lowVqRatio: 0.1 };
 const SDRA_RECLUTABLE = { shuntBase: 0.15, shuntRecruitable: 0.15, lowVqFrac: 0.05, lowVqRatio: 0.1 };
 /**
- * Limitación al flujo espiratorio del EPOC (resistor de Starling): Armaganidis (Crit Care Med 2000) la encontró en 11 de
+ * Limitación al flujo espiratorio de CC-06 (resistor de Starling): Armaganidis (Crit Care Med 2000) la encontró en 11 de
  * 13 pacientes ventilados por una insuficiencia de origen pulmonar, con PEEPi estática 7,1 ± 2,8 frente a 1,2 sin
  * ella; Ranieri (Am Rev Respir Dis 1993) midió en EPOC limitados PEEPi 9,8 y que la PEEP externa hasta ≈ 85 % de ella
  * (la presión crítica) no aumentaba el volumen ni la PEEP total. Presión crítica 9 cmH₂O (P, de ese orden).
@@ -266,8 +272,14 @@ const EPOC_EFL = { pcrit: 9, rusFraction: 0.5 };
  */
 // HCO₃⁻ 32 a su PaCO₂ habitual de 60 mmHg: la compensación renal crónica de +4 mEq/L por cada 10 mmHg (reglas de Boston).
 const EPOC_GAS = { alveolarDeadspaceFrac: 0.3, hco3: 32, paco2Basal: 60 };
-/** Paciente EPOC en soporte: obstrucción espiratoria y esfuerzo propio (CC-06, CC-08). */
-const EPOC_PS = { crs: 0.06, rInsp: 15, rExp: 25, r2: 0, p0: 0, gas: EPOC_GAS };
+/**
+ * Mecánica de una EPOC exacerbada, intubada y pasiva (CC-02, CC-08), ajustada a la que midió Malliotakis (Crit Care 2008)
+ * en diez pacientes con tubo 8,0, VT 0,52 L a 0,72 L/s y sin PEEP: compliance 54 mL/cmH₂O, Rint 17,6 y ΔR 7,7
+ * cmH₂O·s/L (Rint incluye el tubo), y PEEPi 7,1 cmH₂O, que fija la presión crítica. La ΔR es la presión que cede después
+ * de cerrar, dividida por el flujo. Malliotakis la atribuye al tejido viscoelástico y a las zonas de vaciamiento desigual;
+ * aquí la da entera el tejido, unas cinco veces el sano (P). τ₂ no está publicada: la del tejido sano (P). CC-06 no la usa: está calibrado con otro estudio (Thille), y con ella su VT queda corto (E-149).
+ */
+const EPOC_MEDIDA = { crs: 0.054, rInsp: 14, eVisc: 15.7, tauViscS: 1.1, efl: { pcrit: 6, rusFraction: 0.5 } };
 /**
  * Variabilidad respiración a respiración de un paciente en destete difícil: Wysocki (Crit Care Med 2006) separó a los
  * que fracasaban por un coeficiente de variación del impulso (VT/Ti) menor de 19 %; aquí la amplitud varía ±12 %
@@ -427,27 +439,27 @@ export const CLINICAL_CASES: Scenario[] = [
           'Qué es: si la inspiración siguiente empieza antes de que el pulmón termine de vaciarse, queda volumen atrapado. Al final de la espiración ese volumen mantiene la presión alveolar por encima de la PEEP programada; esa diferencia es la PEEP intrínseca o auto-PEEP (PEEPi).',
           'Por qué no se ve: con la válvula espiratoria abierta el manómetro mide el circuito, que está a la PEEP programada (PEEPe). La presión alveolar queda detrás de la resistencia de la vía aérea.',
           'Cómo se sospecha: en la curva de flujo, el flujo espiratorio no vuelve a cero antes de la inspiración siguiente.',
-          'Cómo se mide: al final de la espiración, un bloqueo espiratorio cierra las válvulas. Sin flujo, la presión de la vía aérea se iguala con la alveolar y se asienta en una meseta: la PEEP total. PEEPi = PEEP total − PEEPe. La paciente debe estar pasiva (un esfuerzo deforma la meseta) y el bloqueo debe durar hasta que la presión se asiente: en esta paciente, unos 4 s con la programación inicial; con más tiempo espiratorio bastan 3.',
+          'Cómo se mide: al final de la espiración, un bloqueo espiratorio cierra las válvulas. Sin flujo, la presión de la vía aérea se iguala con la alveolar y se asienta en una meseta: la PEEP total. PEEPi = PEEP total − PEEPe. La paciente debe estar pasiva (un esfuerzo deforma la meseta) y el bloqueo debe durar hasta que la presión se asiente: en esta paciente, unos 6 s.',
           'De qué depende: del tiempo espiratorio frente a la constante de tiempo (τ = R·C). Con menos de unas tres constantes de tiempo, el pulmón no alcanza a vaciarse.',
         ],
       },
       vignette:
         'Mujer de 71 años con EPOC grave, intubada por una exacerbación. Antes de intubarla: pH 7,26, PaCO₂ 78 mmHg, HCO₃⁻ 34 mEq/L. Está sedada, sin esfuerzo propio, en volumen control: VT 500 mL, FR 20, I:E 1:2.',
       question:
-        'Responde qué muestran las curvas y corrígelo: PEEP total ≤ 10 cmH₂O, medida con un bloqueo espiratorio tras tu último ajuste, y pH de equilibrio entre 7,30 y 7,50.',
+        'Responde qué muestran las curvas y corrígelo: PEEP total ≤ 10 cmH₂O, medida con un bloqueo espiratorio tras tu último ajuste, y pH de equilibrio entre 7,30 y 7,45.',
       kind: 'mixto',
       options: [
         {
           id: 'peep',
           text: 'La PEEP programada frena la salida del aire',
           correct: false,
-          why: 'Una PEEP de 5, por debajo de la presión crítica de su limitación al flujo (≈ 9), no frena el vaciamiento (Ranieri): lo que falta es tiempo para espirar.',
+          why: 'Quitarla no lo corrige: la PEEP total baja a ≈ 10, pero la intrínseca sube de ≈ 8 a ≈ 10. Sigue faltando tiempo para espirar.',
         },
         {
           id: 'tiempo',
           text: 'Le falta tiempo para espirar: aire atrapado',
           correct: true,
-          why: 'Con FR 20 e I:E 1:2 el tiempo espiratorio es de 2 s, menos de una constante de tiempo (≈ 2,6 s): el flujo espiratorio no llega a cero y queda una PEEP intrínseca de ≈ 8 cmH₂O.',
+          why: 'Con FR 20 e I:E 1:2 el tiempo espiratorio es de 2 s, menos de una constante de tiempo (≈ 2,3 s): el flujo espiratorio no llega a cero y queda una PEEP intrínseca de ≈ 8 cmH₂O.',
         },
         {
           id: 'activa',
@@ -468,7 +480,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'mide',
           text: 'Mediste la PEEP total con un bloqueo espiratorio después de tu último ajuste',
           test: 'expHold',
-          hint: 'Falta un bloqueo espiratorio tras tu último ajuste.',
+          hint: 'Falta un bloqueo espiratorio válido tras el ajuste.',
         },
         {
           id: 'peeptot',
@@ -477,28 +489,29 @@ export const CLINICAL_CASES: Scenario[] = [
           params: { max: 10 },
           hint: 'La PEEP total sigue alta o sin medir tras el ajuste.',
         },
+        // 7,45 y no 7,50: con 7,50 se aprobaba quitando sólo la PEEP (PEEP total 9,93; pH 7,494), sin ventilar menos.
         {
           id: 'ph',
-          text: 'El pH de equilibrio con tu ventilación queda entre 7,30 y 7,50',
+          text: 'El pH de equilibrio con tu ventilación queda entre 7,30 y 7,45',
           test: 'phEqRange',
-          params: { min: 7.3, max: 7.5 },
+          params: { min: 7.3, max: 7.45 },
           hint: 'pH fuera de rango: revisa cuánto ventilas.',
         },
       ],
       reveal:
-        'La constante de tiempo espiratoria de esta paciente es (Rexp + rama espiratoria del ventilador)·C = (40 + 3) × 0,06 ≈ 2,6 s. Con FR 20 e I:E 1:2 el tiempo espiratorio es de 2 s, menos de una constante de tiempo: cada inspiración empieza antes de que el pulmón vuelva a su volumen de reposo y queda una PEEP total de ≈ 13 cmH₂O (PEEP intrínseca ≈ 8). El tiempo espiratorio crece sobre todo bajando la frecuencia —y con ella el volumen minuto—; alargar sólo el I:E ayuda poco. Con FR 12 e I:E 1:4 la PEEP total baja a ≈ 9,6, pero no mucho más: la paciente tiene limitación al flujo espiratorio, como casi todos los EPOC ventilados por una insuficiencia de origen pulmonar (Armaganidis), y por debajo de una presión crítica (≈ 9 cmH₂O) el pulmón deja de vaciarse por más tiempo que se le dé. Por eso la PEEP externa hasta ≈ 85 % de esa presión no aumenta el atrapamiento (Ranieri): con FR 12 e I:E 1:4, subir la PEEP de 5 a 7 deja la PEEP total en ≈ 10; por encima, la suma. En una paciente pasiva tampoco la reduce: lo que desinfla es menos ventilación y más tiempo espiratorio. Para medirla, el bloqueo espiratorio necesita unos 4 s con la programación inicial; con más tiempo espiratorio (FR 12 e I:E 1:4) bastan 3: los tejidos siguen redistribuyendo presión después de cerrar la válvula y la meseta late con el corazón, así que una oclusión corta no llega a una meseta estable. Además, ventilar de más a una paciente con retención crónica de CO₂ (HCO₃⁻ 32 a su PaCO₂ habitual de ≈ 60) baja su PaCO₂ por debajo de lo habitual para ella: con la programación inicial la PaCO₂ de equilibrio sería ≈ 37 y el pH ≈ 7,49, en el límite alto aunque los tampones restan ≈ 5 mEq/L de bicarbonato en la hipocapnia aguda. Su riñón no compensa en minutos.',
+        'Con FR 20 e I:E 1:2 el tiempo espiratorio es de 2 s, menos de una constante de tiempo: (Rexp + rama espiratoria del ventilador)·C = (40 + 3) × 0,054 ≈ 2,3 s. Es un cálculo; el monitor no da una τ porque este pulmón no se vacía como un solo compartimento. Cada inspiración empieza antes de que el pulmón vuelva a su volumen de reposo y queda una PEEP total de ≈ 13 cmH₂O (PEEP intrínseca ≈ 8). Lo que desinfla es ventilar menos y dar más tiempo para espirar, sobre todo bajando la frecuencia; alargar sólo el I:E ayuda poco. Con FR 12 e I:E 1:4 la PEEP total baja a ≈ 8. Quitar sólo la PEEP externa no lo corrige: la total baja a ≈ 10, pero la intrínseca sube a ≈ 10 y la paciente sigue hiperventilada. Con la frecuencia ya corregida, quitarla casi no cambia nada (≈ 7 en vez de ≈ 8): la paciente tiene limitación al flujo espiratorio, como casi todos los EPOC ventilados por una insuficiencia de origen pulmonar (Armaganidis), y por debajo de una presión crítica (≈ 6 cmH₂O) el pulmón deja de vaciarse. Cuando el pulmón ya se vació hasta cerca de ese punto, una PEEP externa menor casi no aumenta el atrapamiento (Ranieri); si es mayor, o si el pulmón sigue muy atrapado, se suma entera. Para medir la PEEP total el bloqueo espiratorio necesita unos 6 s, y el inspiratorio, 4: en la EPOC la presión se sigue repartiendo entre los tejidos y las zonas que se vacían a distinto ritmo después de cerrar la válvula (Malliotakis), así que una oclusión corta no llega a una meseta estable. Además, ventilar de más a una paciente con retención crónica de CO₂ (HCO₃⁻ 32 a su PaCO₂ habitual de ≈ 60) baja su PaCO₂ por debajo de lo habitual para ella: con la programación inicial la PaCO₂ de equilibrio sería ≈ 37 y el pH ≈ 7,49, una alcalosis aunque los tampones resten ≈ 5 mEq/L de bicarbonato en la hipocapnia aguda. Su riñón no compensa en minutos.',
       solution: {
         steps: [
           { kind: 'ajuste', changes: { rr: 12, ie: 1 / 4 }, waitS: 60, note: 'más tiempo para espirar en cada ciclo' },
-          { kind: 'bloqueo', which: 'expHold', note: 'mide la PEEP total después del ajuste' },
+          { kind: 'bloqueo', which: 'expHold', note: 'mide la PEEP total después del ajuste, con 6 s de bloqueo' },
         ],
       },
-      references: [REF.marini2011, REF.armaganidis2000, REF.ranieri1993, REF.hess2014],
+      references: [REF.marini2011, REF.malliotakis2008, REF.armaganidis2000, REF.ranieri1993, REF.hess2014],
     },
     question: '¿Por qué bajar la frecuencia reduce el atrapamiento más que alargar sólo el I:E?',
     answer:
       'Porque el tiempo espiratorio depende de la duración del ciclo: a menor frecuencia, más segundos para vaciar el pulmón con la misma constante de tiempo.',
-    patient: { crs: 0.06, rInsp: 20, rExp: 40, p0: 0, ...INTUBADA_M, efl: EPOC_EFL, gas: EPOC_GAS },
+    patient: { rExp: 40, p0: 0, ...INTUBADA_M, ...EPOC_MEDIDA, gas: EPOC_GAS },
     effort: passive,
     sensors: idealSensors,
     settings: { vt: 0.5, rr: 20, ie: 1 / 2, peep: 5, pmax: 60, plimit: 100, pausePct: 0 },
@@ -506,7 +519,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Flujo espiratorio que no llega a cero y PEEP total mayor que la programada.',
     caution:
-      'Limitación al flujo como resistor de Starling con una presión crítica fija de 9 cmH₂O, valor propuesto por el simulador; sin efectos hemodinámicos.',
+      'Limitación al flujo como resistor de Starling con una presión crítica fija de 6 cmH₂O, la que da la PEEP intrínseca medida en EPOC ventilados; sin efectos hemodinámicos.',
   },
   {
     id: 'CC-03',
@@ -819,7 +832,7 @@ export const CLINICAL_CASES: Scenario[] = [
     question: '¿Por qué más soporte puede significar peor sincronía?',
     answer:
       'Porque un VT mayor deja menos tiempo para vaciar el pulmón: la PEEP intrínseca resultante se interpone entre el esfuerzo y el disparo.',
-    patient: { ...EPOC_PS, ...INTUBADO_H, rExp: 24, efl: EPOC_EFL },
+    patient: { crs: 0.06, rInsp: 15, rExp: 24, p0: 0, ...INTUBADO_H, efl: EPOC_EFL, gas: EPOC_GAS },
     effort: ESFUERZO_THILLE,
     sensors: idealSensors,
     settings: { ...PS_BASE, psupport: 20, expTriggerPct: 0.25 },
@@ -927,16 +940,16 @@ export const CLINICAL_CASES: Scenario[] = [
     clinical: {
       theme: 'EPOC · presión de soporte',
       vignette:
-        'Mujer de 69 años con EPOC, en presión de soporte 12 cmH₂O y FiO₂ 0,3. Está incómoda, pide que le quiten el aire y el ventilador cuenta menos respiraciones que las que ella intenta.',
+        'Mujer de 69 años con EPOC, en presión de soporte 18 cmH₂O y FiO₂ 0,3. Está incómoda, pide que le quiten el aire y el ventilador cuenta menos respiraciones que las que ella intenta.',
       question:
-        'Responde qué la incomoda y corrígelo: en el último minuto la inspiración del ventilador no dura más de 0,3 s que la suya, disparan todos sus esfuerzos y el pH de equilibrio queda ≥ 7,25.',
+        'Responde qué la incomoda y corrígelo: en el último minuto la inspiración del ventilador no dura más de 0,3 s que la suya, disparan todos sus esfuerzos y el pH de equilibrio queda ≥ 7,35.',
       kind: 'mixto',
       options: [
         {
           id: 'precoz',
           text: 'Ciclado precoz: corta su inspiración',
           correct: false,
-          why: 'Al revés: su esfuerzo ya terminó cuando el equipo cicla. La inspiración mecánica dura ≈ 0,9 s más que la suya, no menos.',
+          why: 'Al revés: la máquina sigue insuflando más de 1 s después de que su esfuerzo terminó.',
         },
         {
           id: 'hambre',
@@ -973,13 +986,15 @@ export const CLINICAL_CASES: Scenario[] = [
           params: { fraction: 0.95 },
           hint: 'Hay esfuerzos que no disparan, o falta un minuto.',
         },
-        // Bajar el soporte acorta el Ti en un obstructivo y aprobaba con PS 6 y pH de equilibrio 7,12. 7,25 y no 7,30:
-        // el equilibrio sale de tres respiraciones y oscila ±0,03 con la variabilidad del esfuerzo.
+        // Bajar el soporte también acorta la inspiración en un obstructivo, a costa de ventilar. Con el ciclaje al 5 % y el pH
+        // en 7,25 o más se aprobaba con soporte 12 a 14; con 7,35 no aprueba ninguno de 12 a 16, salvo 14 y 15 en 9 y 5 de 600
+        // segundos (el pH sale de tres respiraciones y oscila con la variabilidad del esfuerzo). Con el ciclaje al 15–50 % no
+        // baja de 7,38.
         {
           id: 'ph',
-          text: 'pH de equilibrio ≥ 7,25',
+          text: 'pH de equilibrio ≥ 7,35',
           test: 'phEqRange',
-          params: { min: 7.25, max: 7.6 },
+          params: { min: 7.35, max: 7.6 },
           hint: 'pH fuera de rango: ciclar no debe costar ventilación.',
         },
         {
@@ -991,7 +1006,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando más de 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y entre uno de cada cuatro y uno de cada tres esfuerzos no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
+        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando más de 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y cerca de la mitad de sus esfuerzos no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Bajar el soporte también la acorta, pero la deja en acidosis. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
       solution: {
         steps: [
           {
@@ -1007,15 +1022,15 @@ export const CLINICAL_CASES: Scenario[] = [
     question: '¿Por qué el ciclado tardío es más frecuente en pulmones obstructivos?',
     answer:
       'Porque con una constante de tiempo larga el flujo inspiratorio tarda en caer al porcentaje del pico que termina la inspiración.',
-    patient: { ...EPOC_PS, ...INTUBADA_M },
+    patient: { rExp: 25, p0: 0, ...INTUBADA_M, ...EPOC_MEDIDA, gas: EPOC_GAS },
     effort: ESFUERZO_EPOC,
     sensors: idealSensors,
-    settings: { ...PS_BASE, fio2: 0.3, psupport: 12, expTriggerPct: 0.05 },
+    settings: { ...PS_BASE, fio2: 0.3, psupport: 18, expTriggerPct: 0.05 },
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Ti mecánico mucho mayor que el neural.',
     caution:
-      'Esfuerzo sintético periódico. Sin limitación al flujo espiratorio, aunque una EPOC real suele tenerla: con ella este esfuerzo sintético ya no reproduce la asincronía que enseña el caso. El esfuerzo no responde a la PaCO₂: con poco soporte la PaCO₂ sube mucho más que en una paciente real, que haría más fuerza (con soporte 5, ≈ 190–200 mmHg frente a 53 ± 19 en EPOC).',
+      'Esfuerzo sintético periódico, que no responde a la PaCO₂: con poco soporte la PaCO₂ sube mucho más que en una paciente real, que haría más fuerza (con soporte 5 pasa de 300 mmHg, frente a 53 ± 19 en EPOC).',
   },
   {
     id: 'CC-09',

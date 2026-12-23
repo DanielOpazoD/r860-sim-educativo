@@ -41,14 +41,15 @@
  *   soporte 5: 71–72 mmHg). HD se confirmó: con soporte 8 disparan todos con pH ≈ 7,28.
  * - Las pruebas de abajo lo reproducen con el motor de hoy (`chemo` de E-140 con brecha 13, sin piso: sobre la
  *   habitual es lo mismo). Decisión del usuario (13-12-2026): se registra (E-145, U-62) y no se toca el caso.
+ * - La CC-08 de este banco es la de entonces (`cc08AntesE149`: soporte 12, tejido sano).
  */
 import { describe, expect, it } from 'vitest';
 import { gasParams } from '../../src/engine/gasExchange';
-import { escenario, simular, tiNeural, type Condiciones } from '../validacion/banco';
+import { cc08AntesE149, escenario, simular, tiNeural, type Condiciones } from '../validacion/banco';
 
 /** CC-06 o CC-08 con otro soporte (y ciclaje), con o sin impulso químico de brecha 13 (Rialp 2015). */
 function caso(id: 'CC-06' | 'CC-08', ps: number, ets: number | null, impulso: boolean): Condiciones {
-  const e = escenario(id);
+  const e = id === 'CC-08' ? cc08AntesE149() : escenario(id);
   const effort = { ...e.effort, ...(impulso ? { chemo: { gapMmHg: 13 } } : {}) };
   return { patient: e.patient, effort, settings: { ...e.settings, psupport: ps, ...(ets !== null ? { expTriggerPct: ets } : {}) } };
 }
@@ -80,7 +81,7 @@ function medir(c: Condiciones) {
   };
 }
 
-const TI_CC08 = tiNeural(escenario('CC-08').effort);
+const TI_CC08 = tiNeural(cc08AntesE149().effort);
 
 describe('BM-IE · impulso químico del EPOC despierto (E-145, U-62)', () => {
   it('soporte 5: sin impulso la PaCO₂ pasa de 170; con brecha 13 queda en ±1 DE de Chiumello (53 ± 19)', () => {

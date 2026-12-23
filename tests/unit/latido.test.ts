@@ -67,8 +67,9 @@ describe('LAT · oscilación cardiogénica', () => {
   });
 
   it('la constante de tiempo se sigue midiendo: la recta se ajusta junto con el latido', () => {
-    const con = caso('CC-02', true),
-      sin = caso('CC-02', false);
+    // Un pasivo de vaciamiento casi exponencial: el de la EPOC de CC-02 ya no lo es (prueba siguiente).
+    const con = caso('CC-01', true),
+      sin = caso('CC-01', false);
     con.run(40_000);
     sin.run(40_000);
     const tc = con.frame().metrics.tauExp,
@@ -76,6 +77,14 @@ describe('LAT · oscilación cardiogénica', () => {
     expect(tc?.quality).toBe('valid');
     expect(tc!.value! / ts!.value!).toBeGreaterThan(0.97);
     expect(tc!.value! / ts!.value!).toBeLessThan(1.03);
+  });
+
+  it('en la EPOC de CC-02 no se da una τ: con limitación al flujo y ese tejido el vaciamiento no es exponencial (E-149)', () => {
+    for (const latido of [true, false]) {
+      const sim = caso('CC-02', latido);
+      sim.run(40_000);
+      expect(sim.frame().metrics.tauExp).toMatchObject({ quality: 'unavailable', reason: 'vaciamientoNoExponencial' });
+    }
   });
 
   it('el índice de estrés se lee descontando el latido: el mismo número que sin latido, respiración a respiración', () => {

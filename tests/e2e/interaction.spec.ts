@@ -1651,7 +1651,7 @@ test.describe('MES · meseta anotada y mediciones a un clic', () => {
     const pplat = page.locator('#numeric-grid [data-metric="pplat"]');
     await expect(pplat.locator('.numeric-value')).toHaveText('—');
     await pplat.click(); // 1
-    await page.getByRole('button', { name: 'Medir ahora (bloqueo 3 s)' }).click(); // 2
+    await page.getByRole('button', { name: 'Medir ahora' }).click(); // 2
     await expect(page.locator('#hold-panel')).toBeVisible();
     await expect(page.locator('#hold-duration')).toHaveValue('3');
     await expect(pplat.locator('.numeric-value')).toHaveText(/^\d+$/, { timeout: 20_000 });
@@ -1661,6 +1661,48 @@ test.describe('MES · meseta anotada y mediciones a un clic', () => {
     await pplat.click();
     await expect(page.locator('#app-dialog')).toBeVisible();
     await expect(page.locator('[data-action="measureNow"]')).toHaveCount(0);
+  });
+
+  test('MES-E5b · si la meseta no se asienta, el panel propone 6 s y al repetir mide (EPOC de CC-02); otro paciente vuelve a 3 s', async ({
+    page,
+  }) => {
+    await open(page, { scenario: 'CC-02', speed: 4, instructor: 0 });
+    const pplat = page.locator('#numeric-grid [data-metric="pplat"] .numeric-value');
+    await page.locator('#numeric-grid [data-metric="pplat"]').click();
+    await page.getByRole('button', { name: 'Medir ahora' }).click();
+    await expect(page.locator('#hold-status')).toContainText('No válida: la presión aún no se asienta', { timeout: 20_000 });
+    await expect(page.locator('#hold-duration')).toHaveValue('6');
+    await expect(pplat).toHaveText('—');
+    await page.click('#hold-run');
+    await expect(pplat).toHaveText(/^\d+$/, { timeout: 20_000 });
+    // Al cambiar de paciente, la duración de siempre: la de la EPOC no se hereda.
+    await page.click('[data-action="closeHold"]');
+    const nombre = await page.locator('#scenario-name').innerText();
+    await page.locator('.app-context').click();
+    await page.locator('#instructor-case [data-case-id="CC-01"]').click();
+    await expect(page.locator('#scenario-name')).not.toHaveText(nombre);
+    await page.locator('[data-action="inspiratory"]').click();
+    await expect(page.locator('#hold-duration')).toHaveValue('3');
+  });
+
+  test('MES-E5c · con una fuga la presión no se asienta por más tiempo que se le dé: el panel no pasa de 6 s', async ({ page }) => {
+    await open(page, { scenario: 'SC-22', speed: 4, instructor: 0 });
+    await page.locator('[data-action="inspiratory"]').click();
+    for (let i = 0; i < 2; i++) {
+      const previo = await page.evaluate(() => window.__ventila.frame?.procedure.last.inspHold?.procedureId);
+      await page.click('#hold-run');
+      await page.waitForFunction(
+        (id) => {
+          const h = window.__ventila.frame?.procedure.last.inspHold;
+          return !!h && h.procedureId !== id;
+        },
+        previo,
+        { timeout: 20_000 },
+      );
+      await expect(page.locator('#hold-status')).toContainText('No válida');
+      await expect(page.locator('#hold-duration')).toHaveValue('6');
+    }
+    await expect(page.locator('#hold-value')).toHaveText('✕');
   });
 
   test('MES-E6 · la definición de una casilla aparece al pasar el puntero y no tapa ninguna cifra', async ({ page }) => {

@@ -45,7 +45,7 @@ const EVENT_KIND: Record<string, string> = {
   mode: 'modo',
 };
 
-/** Casillas que sólo da un bloqueo inspiratorio: sin valor, su ficha ofrece «Medir ahora (bloqueo 3 s)». */
+/** Casillas que sólo da un bloqueo inspiratorio: sin valor, su ficha ofrece «Medir ahora». */
 export const MEDIBLES_AHORA: readonly string[] = ['pplat', 'cstat', 'driving'];
 
 function setAttributeIfChanged(el: Element, name: string, value: string): void {
@@ -429,7 +429,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
       if (metric) {
         const entry = ALL_METRICS.find((x) => x.key === metric);
         if (!entry) return;
-        // Pplat, Cstat y ΔP sin valor: la ficha ofrece medirlas ya, con el bloqueo inspiratorio de 3 s (en frío, de la
+        // Pplat, Cstat y ΔP sin valor: la ficha ofrece medirlas ya, con el bloqueo inspiratorio (en frío, de la
         // casilla a la cifra en dos clics). El bloqueo es el mismo que el del panel: misma solicitud, mismo resultado.
         const medible =
           MEDIBLES_AHORA.includes(entry.key) && value(entry) === null && ctx.frame?.ventilation !== 'standby' && !ctx.frame?.procedure.hold;
@@ -441,7 +441,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
               ? `<p class="measurement-now">Se obtiene con un bloqueo inspiratorio: el flujo se detiene al final de la inspiración y la presión cae a la meseta.</p>`
               : '') +
             `<div class="measurement-explanation">${helpContent(METRIC_HELP[metric] ?? '')}</div>`,
-          medible ? CLOSE_BTN + btn('Medir ahora (bloqueo 3 s)', 'measureNow') : CLOSE_BTN,
+          medible ? CLOSE_BTN + btn('Medir ahora', 'measureNow') : CLOSE_BTN,
           'compact',
         );
         return;
