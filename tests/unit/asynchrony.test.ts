@@ -6,7 +6,7 @@ import { BENCH_PATIENT, BENCH_SETTINGS, benchSim } from '../helpers';
 // y del disparo. Estas pruebas fijan ese comportamiento para que no se pierda en futuros cambios del motor.
 const settings = { ...BENCH_SETTINGS, assistControl: true, flowTrigger: 2 / 60, biasFlow: 4 / 60, plimit: 100, rr: 15, ie: 1 / 3 };
 // Ti neural (2 s) mayor que el mecánico (1 s): el esfuerzo sigue vivo cuando el ventilador ya ciclo.
-const effort = { enabled: true, amplitude: 12, ratePerMin: 12, tiS: 2, phaseS: 0 };
+const effort = { enabled: true, amplitude: 14, ratePerMin: 12, tiS: 2, phaseS: 0 }; // el de SC-18
 const intervalos = (sim: ReturnType<typeof benchSim>): number[] => {
   const t = sim.breaths.map((b) => b.startSimTimeMs);
   return t.slice(1).map((x, i) => x - (t[i] as number));

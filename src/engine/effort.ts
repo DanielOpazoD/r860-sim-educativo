@@ -169,7 +169,7 @@ export class EffortGenerator {
     const flujo = this.volumenPrevio === null ? 0 : (volumenL - this.volumenPrevio) / dtS;
     this.volumenPrevio = volumenL;
     this.flujoL += (flujo - this.flujoL) * (1 - Math.exp(-dtS / MUSCULO.tauS));
-    const iso = this.isometrica(tS);
+    const iso = this.pmusOcluidaAt(tS);
     if (iso <= RELAJADO_CMH2O || (this.relajando && iso > this.isoPrevia)) this.volumenInicio = volumenL;
     this.relajando = iso <= this.isoPrevia;
     this.isoPrevia = iso;
@@ -180,11 +180,11 @@ export class EffortGenerator {
   }
   /** Pmus que mueve el pulmón ahora: la isométrica por lo que el músculo conserva al acortarse. */
   pmusAt(tS: number): number {
-    const iso = this.isometrica(tS);
+    const iso = this.pmusOcluidaAt(tS);
     return iso > 0 ? iso * this.fuerza : iso;
   }
   /** Pmus con la vía ocluida: la activación, sin acortamiento. */
-  private isometrica(tS: number): number {
+  pmusOcluidaAt(tS: number): number {
     const p = this.params;
     if (!p.enabled) return 0;
     // Si quitaron `reverse` por setEffort, el conteo se limpia una vez (con params externos no hay setter).

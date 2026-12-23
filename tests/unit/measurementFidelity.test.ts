@@ -7,7 +7,8 @@ import { LESSON_TESTS } from '../../src/ui/lesson';
 import { ALL_METRICS, metricStatus } from '../../src/ui/metricsTable';
 import { AVISO_ESFUERZO, tarjetas } from '../../src/ui/teaching';
 
-const effort = { enabled: true, amplitude: 4, ratePerMin: 3, tiS: 3, phaseS: 0, shape: 'riseRelax' as const };
+// Isométrico: la meseta es la analítica (15 − 4), sin lo que el músculo pierde con el flujo (E-148).
+const effort = { enabled: true, amplitude: 4, ratePerMin: 3, tiS: 3, phaseS: 0, shape: 'riseRelax' as const, isometrico: true };
 
 describe('fidelidad de medición: señal, validez y canales', () => {
   it('con músculo y meseta estable el equipo publica lo que mide; el modelo la marca como no pasiva', () => {

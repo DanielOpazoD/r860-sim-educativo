@@ -437,18 +437,16 @@
     {
       "id": "U-55",
       "question": "SC-18 (doble disparo) tiene un esfuerzo alto por su producto presión-tiempo (205 cmH₂O·s/min) y bajo por su P0.1 implícito (0,94 cmH₂O): clases opuestas de Telias 2020, aunque las dos en el borde.",
-      "policy": "P: se conserva. La subida senoidal del esfuerzo (A·sin(πτ/2Ti)) no permite un P0.1 alto con una inspiración neural larga, que es lo que provoca el doble disparo; y retocar amplitud y Ti (11 cmH₂O, 1,6 s, coherente) rompe el objetivo de la lección del escenario (measurementFidelity). Recalibrarlo pide decidir antes una subida más rápida al principio (otra forma del pulso) o rehacer la lección.",
-      "status": "nueva (2026-10-14)",
+      "policy": "Cerrada: con la amplitud reexpresada como ocluida (14 cmH₂O) la P0.1 implícita de SC-18 es 1,10 cmH₂O, intermedia, y ya no contradice a su producto presión-tiempo (alto). Queda P la subida senoidal del esfuerzo, que no permite una P0.1 alta con una inspiración neural larga.",
+      "status": "cerrada (2026-12-23, E-148)",
       "blocks": []
     },
     {
       "id": "U-56",
       "question": "La Pmus del modelo no pierde fuerza con el flujo: falta la relación fuerza-velocidad del músculo (y la de longitud-tensión), así que el diafragma hace la misma presión con la vía ocluida que mientras entra gas.",
-      "policy": "P: se conserva; la P0.1 y la ΔPocc (E-136) se miden sobre esta física sin cambiarla. Consecuencia: con la vía ocluida y sin compliance de circuito la ΔPocc es la Pmus entera (−8,00 con Pmus 8 en el banco), Pocc/Pmus = 1 (con circuito, 1/(1 + Cc·E): 0,96 con 2 mL/cmH₂O y E = 20), mientras que en pacientes el esfuerzo ocluido no equivale a la Pmus de una respiración con flujo y Bertoni 2019 (C20) deriva un factor de conversión entre ellos. Por eso no se publican una Pmus ni una presión transpulmonar estimadas desde la ΔPocc: con el factor clínico, la estimación quedaría por debajo de la Pmus del modelo. La P0.1 se afecta poco: a los 100 ms el músculo apenas se ha acortado. Cerrarlo pide una Pmus que dependa del flujo y del volumen, y una versión nueva del motor.",
-      "status": "nueva (2026-12-10)",
-      "blocks": [
-        "estimación de Pmus y de presión transpulmonar dinámica desde la ΔPocc"
-      ]
+      "policy": "Cerrada: la Pmus depende del flujo y del volumen inspirado (hipérbola de Hill y longitud-tensión), calibrada con los factores de Bertoni 2019 (C20). Con la vía ocluida es la de antes, así que la P0.1 y la ΔPocc no cambian. Siguen sin publicarse una Pmus ni una presión transpulmonar estimadas desde la ΔPocc: sería una función nueva. Queda U cuánto varía el factor entre pacientes y con la hiperinsuflación (el músculo parte del volumen de cada esfuerzo, no del de relajación).",
+      "status": "cerrada (2026-12-23, E-148)",
+      "blocks": []
     },
     {
       "id": "U-57",

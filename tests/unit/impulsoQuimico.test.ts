@@ -12,7 +12,8 @@ import { validateEffort } from '../../src/domain/validation';
 import type { EffortParams, PatientParams, VcSettings } from '../../src/domain/types';
 
 const DT = 0.004;
-const A0 = 8;
+/** Pmus con la vía ocluida; con flujo, ≈ 8 (E-148). */
+const A0 = 9.6;
 const FR = 15;
 const FASE_S = 0.5;
 const esfuerzo = (chemo?: EffortParams['chemo']): EffortParams => ({
@@ -267,7 +268,7 @@ function lazo(prog: Partial<VcSettings>, chemo: EffortParams['chemo'] | undefine
     let pico = 0;
     while (Math.floor((sim.simTimeMs / 1000 - FASE_S) / periodo) === k && sim.simTimeMs < 900_000) {
       sim.step();
-      pico = Math.max(pico, sim.effort.pmusAt(sim.simTimeMs / 1000));
+      pico = Math.max(pico, sim.effort.pmusOcluidaAt(sim.simTimeMs / 1000));
       respaldo ||= Boolean(sim.controller.respaldoActivo);
     }
     pa.push(sim.gas.paco2);
@@ -325,7 +326,7 @@ describe('IQ-03 · el lazo cerrado en el motor (valores por omisión)', () => {
     it(`sobreasistencia (PS ${ps}): el esfuerzo cae, llega la apnea y el respaldo, y la PaCO₂ apenas baja`, () => {
       const fijo = lazo(PS(ps), undefined);
       const quimico = lazo(PS(ps), {});
-      expect(fijo.paco2).toBeLessThan(21);
+      expect(fijo.paco2).toBeLessThan(23); // 22,2 con soporte 15 (E-148)
       expect(fijo.respaldo).toBe(false);
       expect(quimico.respaldo).toBe(true);
       expect(quimico.amp).toBeLessThan(0.3 * A0);

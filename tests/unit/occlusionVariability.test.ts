@@ -8,6 +8,7 @@ it('la pausa conserva Pmus inicial al cruzar la frontera de un período variable
     effort: {
       enabled: true,
       amplitude: 0.2,
+      isometrico: true,
       ratePerMin: 12,
       tiS: 4,
       phaseS: -4.198,

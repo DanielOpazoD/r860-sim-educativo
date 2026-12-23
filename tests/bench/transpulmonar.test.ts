@@ -136,8 +136,8 @@ describe('BM-PL-04 · PS con esfuerzo: el pulmón ve más que la vía aérea (P-
     const rango = (x: number[]): number => Math.max(...x) - Math.min(...x);
     return { dPaw: Math.max(...paw) - 5, dPl: rango(pl), dPes: rango(pes) };
   }
-  it('Pmus 15 y PS 5: ΔPL > ΔPva, y la Pes baja con el músculo', () => {
-    const e = excursiones(15);
+  it('Pmus 20 ocluida y PS 5: ΔPL > ΔPva, y la Pes baja con el músculo', () => {
+    const e = excursiones(20);
     expect(e.dPaw).toBeCloseTo(5, 1);
     expect(e.dPl).toBeGreaterThan(e.dPaw);
     expect(e.dPl).toBeGreaterThan(10);

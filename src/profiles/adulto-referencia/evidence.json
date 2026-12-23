@@ -270,7 +270,7 @@
       "id": "C20",
       "title": "Bertoni M, Telias I, Urner M, et al. A novel non-invasive method to detect excessively high respiratory effort and dynamic transpulmonary driving pressure during mechanical ventilation. Crit Care 2019;23(1):346 (PMID 31694692; PMC6836358; doi 10.1186/s13054-019-2617-0)",
       "kind": "literatura clínica",
-      "note": "NO es documentación del fabricante. Sólo el resumen, leído en Europe PMC (2026-12-10); el texto completo no se pudo abrir (PMC pidió una verificación de navegador y Springer, iniciar sesión). Define ΔPocc como la oscilación de la presión de la vía aérea que genera el esfuerzo muscular con la vía ocluida brevemente en ventilación asistida; 16 pacientes, 52 registros diarios; la ΔPocc detectó Pmus > 10 cmH₂O (AUROC 0,92) y presión transpulmonar dinámica > 15 cmH₂O (AUROC 0,93), y los autores derivan un factor de conversión de ΔPocc a Pmus. Los coeficientes no están en el resumen: no se usan."
+      "note": "NO es documentación del fabricante. Texto completo leído en PMC (23-12-2026); hasta E-147, sólo el resumen. Define ΔPocc como la oscilación de la presión de la vía aérea que genera el esfuerzo muscular con la vía ocluida brevemente en ventilación asistida; 16 pacientes, 52 registros diarios; la ΔPocc detectó Pmus > 10 cmH₂O (AUROC 0,92) y presión transpulmonar dinámica > 15 cmH₂O (AUROC 0,93), y los autores derivan dos factores de conversión: k1 = Pmus/ΔPocc 0,74 (IC 95 % 0,69–0,78) y k2 = ΔPes/ΔPocc 0,66 (0,61–0,70), con la Pmus media de las respiraciones sin ocluir."
     },
     {
       "id": "C21",
@@ -367,6 +367,12 @@
       "title": "ventMAP: Rehm GB, Kuhn BT, Delplanque JP, Guo EC, Lieng MK, Nguyen J, Anderson NR, Adams JY. Repositorio abierto del analizador de ondas de ventilador, con registros de ejemplo (github.com/hahnicity/ventMAP, licencia GPL v3)",
       "kind": "datos abiertos",
       "note": "NO es documentación del fabricante ni un R860. Registros de presión y flujo de pacientes ventilados con un Puritan Bennett 840, una muestra cada 0,02 s según su README. Leídas en la web cinco respiraciones de los archivos de ejemplo (23-12-2026); ni datos ni código copiados al repositorio, sólo las cifras. Se usan para la forma del comienzo de la espiración (E-147): resolución de 20 ms, cinco respiraciones, otro fabricante."
+    },
+    {
+      "id": "C37",
+      "title": "Younes M, Riddle W. A model for the relation between respiratory neural and mechanical outputs. I. Theory. J Appl Physiol 1981;51(4):963–78 (doi:10.1152/jappl.1981.51.4.963); Younes M, Riddle W, Polacheck J. III. Validation. J Appl Physiol 1981;51(4):990–1001 (doi:10.1152/jappl.1981.51.4.990)",
+      "kind": "literatura fisiológica",
+      "note": "NO es documentación del fabricante. Resúmenes leídos en PubMed (23-12-2026); el texto completo no se leyó. Modelo que convierte la salida neural en presión, flujo y volumen con la fuerza-velocidad, la longitud-tensión y la respuesta mecánica del músculo inspiratorio. Se usa para la forma de la ley (E-148)."
     }
   ],
   "claims": [
@@ -2077,6 +2083,20 @@
         "tests/bench/disparoReverso.test.ts (BM-RT)",
         "tests/validacion/mecanica.test.ts (VAL-10, VAL-11, VAL-14)",
         "tests/unit/huella.test.ts (HUE-01)"
+      ]
+    },
+    {
+      "id": "E-148",
+      "claim": "El músculo inspiratorio pierde fuerza al acortarse. La Pmus que mueve el pulmón es la isométrica (la activación, con la forma y la amplitud programadas) por (b − 0,25·q)/(b + q), una hipérbola de Hill en el flujo inspiratorio q retrasado 60 ms, con b = 4 L/s, y por 1 − 0,25·ΔV, una recta en los litros inspirados desde que empezó el esfuerzo. Con la vía ocluida los dos factores son 1: la P0.1 y la ΔPocc (E-136) no cambian, y la amplitud del esfuerzo pasa a ser la que mide una oclusión. No actúa sobre el pulso espiratorio ni en los pulmones de banco, que imponen la presión. Antes el músculo hacía la misma presión con flujo que ocluido: Pmus/ΔPocc 1,00 y ΔPes/ΔPocc 0,90. Ahora, con un paciente de C 40, R 12, ΔPocc 21,6 y soporte 5, 0,73 y 0,65, frente a 0,74 (0,69–0,78) y 0,66 (0,61–0,70) en los pacientes de Bertoni; en otras seis combinaciones de mecánica, esfuerzo y soporte, 0,66–0,80 y 0,56–0,72. b y la pendiente del volumen se ajustaron a la primera cifra: es una calibración, no una validación. Consecuencias (motor 0.9.8): con CC-08 y soporte 15 la PEEPi dinámica baja 0,45 cmH₂O al pasar el ciclaje del 5 al 40 % (0,7 en Chiumello; antes 0,17), y con su soporte (12) baja de forma continua del 5 al 50 % (4,99 → 2,86; antes subía hasta el 10–15 %). En contra: el retraso del ciclado con soporte 15 y 5 % se aleja más de los pacientes, 2,14 → 2,40 s frente a 0,93 ± 0,50 (z +2,43 → +2,95). La amplitud de los esfuerzos se reexpresó como ocluida donde la lección lo pedía: CC-06 8,25 → 8,65 (con soporte 20 pierde el 43 % de los esfuerzos; 45 % en Thille), CC-08 7 → 7,7, CC-11 6 → 7,5, SC-10 8 → 10, SC-18 12 → 14 y SC-27 8 → 9; los demás conservan la suya y hacen menos presión con flujo. En SC-18 la P0.1 implícita deja de ser baja (1,10) y cierra U-55. La lectura en vivo llama «apilada» a una espiración de menos de 0,75 s (antes 0,8): un esfuerzo regular a 48–50/min deja ahora 0,76–0,81.",
+      "status": "D (los factores de Bertoni y su intervalo) / O (la forma de la ley, de los resúmenes de Younes y Riddle) / P (b, la pendiente del volumen y los 60 ms, la reexpresión de las amplitudes; el flujo y el volumen del pulmón como medida del acortamiento) / U (cuánto varía entre pacientes y con la hiperinsuflación)",
+      "source": "C20, C37, C27",
+      "locator": "C20: texto completo, resultados («Detecting excessive Pmus and ΔPL from ΔPocc»); C37: resúmenes; petición del usuario 23-12-2026 (un músculo más real)",
+      "implemented": "src/engine/effort.ts (MUSCULO, muscleStep, pmusOcluidaAt); src/engine/controller.ts (account); src/domain/types.ts (EffortParams.amplitude, isometrico); src/domain/validation.ts; src/scenarios/cases.ts; src/scenarios/index.ts; src/ui/lecturaEnVivo.ts (TEXP_APILADA_S); src/engine/version.ts (0.9.8)",
+      "tests": [
+        "tests/bench/musculo.test.ts (BM-MU)",
+        "tests/validacion/disparoCiclado.test.ts (VAL-04…09)",
+        "tests/bench/peepiSoporte.test.ts (BM-PS)",
+        "tests/unit/esfuerzoP01.test.ts (P01-01, P01-08)"
       ]
     }
   ]

@@ -335,7 +335,7 @@ export const SCENARIOS: Scenario[] = [
     description:
       'Ti neural 2 s frente a Ti mecánico 1 s: doble disparo. A los 40 s la resistencia espiratoria pasa a 60 y los esfuerzos se vuelven inefectivos.',
     patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
-    effort: { enabled: true, amplitude: 12, ratePerMin: 12, tiS: 2, phaseS: 0, shape: 'riseRelax' },
+    effort: { enabled: true, amplitude: 14, ratePerMin: 12, tiS: 2, phaseS: 0, shape: 'riseRelax' },
     sensors: idealSensors,
     settings: {
       vt: 0.5,
@@ -505,9 +505,9 @@ export const SCENARIOS: Scenario[] = [
     question: '¿Por qué el ventilador no muestra Cstat durante el esfuerzo?',
     answer:
       'Porque la presión ocluida varía con Pmus; el estimador exige una meseta estable y declara el motivo en vez de mostrar un número engañoso.',
-    description: 'Esfuerzo fuerte continuo (Pmus 8 cmH2O a 30/min): el bloqueo inspiratorio resulta inestable e inválido.',
+    description: 'Esfuerzo fuerte continuo (Pmus 10 cmH2O a 30/min): el bloqueo inspiratorio resulta inestable e inválido.',
     patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
-    effort: { enabled: true, amplitude: 8, ratePerMin: 30, tiS: 0.8, phaseS: 0.2, shape: 'riseRelax' },
+    effort: { enabled: true, amplitude: 10, ratePerMin: 30, tiS: 0.8, phaseS: 0.2, shape: 'riseRelax' },
     sensors: idealSensors,
     settings: { vt: 0.5, rr: 15, ie: 1 / 3, peep: 5, pmax: 40, plimit: 100, pausePct: 0, assistControl: false },
     initialV: 'equilibrium',
@@ -968,11 +968,11 @@ SCENARIOS.push({
   category: 'Sincronía',
   level: 3,
   description:
-    'CPAP/PS con PS 10 sobre PEEP 5 y ciclado al 60 % del flujo pico. El paciente inspira 1,4 s con Pmus 8 a 15/min: el soporte corta cuando el flujo aún es alto y el esfuerzo sigue.',
+    'CPAP/PS con PS 10 sobre PEEP 5 y ciclado al 60 % del flujo pico. El paciente inspira 1,4 s con Pmus 9 a 15/min: el soporte corta cuando el flujo aún es alto y el esfuerzo sigue.',
   patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
   effort: {
     enabled: true,
-    amplitude: 8,
+    amplitude: 9,
     ratePerMin: 15,
     tiS: 1.4,
     phaseS: 0.5,

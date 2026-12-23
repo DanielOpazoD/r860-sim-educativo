@@ -131,9 +131,9 @@ En CPAP/PS no hay frecuencia ni tiempo inspiratorio programados: el paciente dis
 
 Cifras del banco PHY-03 (`tests/unit/soporte.test.ts`): PS 10 sobre PEEP 5, R 10, C 0,05, Pmus 8 cmH₂O en medio seno de 0,8 s a 15/min, rampa 100 ms, ciclaje 25 %:
 
-- Ppico = **15 cmH₂O** en todas las respiraciones; flujo pico ≈ **73 L/min**; Ti ≈ **0,64 s**; VTe ≈ **570 mL**. Con ciclaje al 50 %: Ti ≈ 0,54 s y VTe ≈ 527 mL; al 10 %: Ti ≈ 0,70 s y VTe ≈ 582 mL.
-- PS 15: VTe ≈ 748 mL; PS 5: ≈ 393 mL; Pmus 4 en vez de 8: ≈ 461 mL. El volumen es la suma de lo que ponen el ventilador y el paciente: **en soporte, VT no mide la mecánica, mide la mecánica más el esfuerzo**.
-- R 25 (τ = 1,25 s): flujo pico ≈ 35 L/min, Ti ≈ 0,74 s, VTe ≈ 321 mL: el flujo tarda más en caer al 25 % de un pico más bajo, así que la inspiración se alarga mientras el volumen baja. Es el **ciclado tardío** del paciente obstructivo (D: Mireles-Cabodevila y Chatburn 2025 sobre asincronía de ciclado; Messina y Olarewaju 2023): el remedio en el simulador es subir el porcentaje de ciclaje.
+- Ppico = **15 cmH₂O** en todas las respiraciones; flujo pico ≈ **68 L/min**; Ti ≈ **0,60 s**; VTe ≈ **490 mL**. Con ciclaje al 50 %: Ti ≈ 0,49 s y VTe ≈ 443 mL; al 10 %: Ti ≈ 0,67 s y VTe ≈ 504 mL.
+- PS 15: VTe ≈ 657 mL; PS 5: ≈ 334 mL; Pmus 4 en vez de 8: ≈ 421 mL. El volumen es la suma de lo que ponen el ventilador y el paciente: **en soporte, VT no mide la mecánica, mide la mecánica más el esfuerzo**.
+- R 25 (τ = 1,25 s): flujo pico ≈ 33 L/min, Ti ≈ 0,77 s, VTe ≈ 297 mL: el flujo tarda más en caer al 25 % de un pico más bajo, así que la inspiración se alarga mientras el volumen baja. Es el **ciclado tardío** del paciente obstructivo (D: Mireles-Cabodevila y Chatburn 2025 sobre asincronía de ciclado; Messina y Olarewaju 2023): el remedio en el simulador es subir el porcentaje de ciclaje.
 
 ### 4.2 Efecto de cada parámetro en CPAP/PS
 
@@ -160,7 +160,11 @@ Sin flujo el volumen pulmonar no cambia y, sin circuito compresible, la Pva = Pe
 
 Cada P0.1 es un bloqueo para las alarmas: durante la oclusión quedan fuera las mismas que en el bloqueo espiratorio y, al terminar, VMesp bajo, FR baja y FiO₂ esperan 60 s, como tras cualquier bloqueo (P).
 
-Límite (U-56): la Pmus del modelo no pierde fuerza con el flujo, así que sin compliance de circuito la ΔPocc es la Pmus entera (Pocc/Pmus = 1). En pacientes no es así, y por eso el simulador no convierte la ΔPocc en una Pmus estimada.
+**La fuerza del músculo mientras se acorta (E-148).** La amplitud del esfuerzo es la de la vía ocluida. Cuando entra gas, el músculo se acorta y hace menos presión:
+
+    Pmus = Pmus_ocluida · (b − 0,25·q) / (b + q) · (1 − 0,25·ΔV)
+
+con q el flujo inspiratorio (L/s) retrasado 60 ms, b = 4 L/s y ΔV los litros inspirados desde que empezó ese esfuerzo. La hipérbola de Hill, su asíntota de presión (0,25) y los 60 ms son de Younes y Riddle 1981 (D); b y la pendiente del volumen (P) se ajustaron para que un paciente como los de Bertoni 2019 haga con flujo 0,73 de la presión que hace ocluido (0,74 en el estudio, IC 95 % 0,69–0,78); la oscilación de la Pes sale en 0,65 (0,66; 0,61–0,70). Antes eran 1,00 y 0,90. En las curvas se nota en el soporte: el mismo esfuerzo mete menos volumen y el flujo pico es menor. Con la vía ocluida nada cambia, así que la P0.1 y la ΔPocc son las de antes. El simulador no publica una Pmus estimada desde la ΔPocc: el factor cambia con la mecánica, el esfuerzo y el soporte (0,66–0,80 en el banco BM-MU).
 
 ### 4.4 El impulso que responde al CO₂ (opcional, E-140)
 
@@ -174,7 +178,7 @@ El umbral está medido: en el sueño NREM, tras hiperventilar, la apnea llega 3�
 
 La aceleración también decide la apnea. Con la cinética de un adulto real (ACELERACION_TEJIDOS 1), soporte 14 a 20 en el paciente de CC-11 deja esfuerzos débiles y perdidos con la PaCO₂ en ≈ 32–41 y pausas de hasta 26 s, pero nunca 30 s sin respirar ni el respaldo: la planta va ≈ 10 veces más deprisa que en un paciente y el receptor no. La apnea de CC-11 es de la cinética acelerada (U-57).
 
-Medido en el **banco aislado** BM-IQ (el controlador fuera del motor; Pmus 8 a 15/min, C 50 mL/cmH₂O, R 10; 300 s con PS 8, el cambio y 600 s), PaCO₂ de equilibrio sin → con impulso químico. Son cifras del banco, no del motor (vueltas a medir con el disparo de 65 ms, E-146):
+Medido en el **banco aislado** BM-IQ (el controlador fuera del motor, con un músculo que no pierde fuerza al acortarse, que es el caso menos estable; Pmus 8 a 15/min, C 50 mL/cmH₂O, R 10; 300 s con PS 8, el cambio y 600 s), PaCO₂ de equilibrio sin → con impulso químico. Son cifras del banco, no del motor (vueltas a medir con el disparo de 65 ms, E-146):
 
 | Programación | PaCO₂ (mmHg) | Pmus (cmH₂O) | VT (mL) | Lo que pasa |
 | --- | --- | --- | --- | --- |
