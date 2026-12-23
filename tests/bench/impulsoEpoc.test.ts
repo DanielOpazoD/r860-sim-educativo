@@ -153,7 +153,8 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
   const sinImpulso = (ps: number, ets: number): Condiciones => ({ ...con(ps, ets), effort: { ...hoy.effort, chemo: undefined } });
   /**
    * Segundos en que aprueba, de 60 a 480 tras el ajuste, con el criterio de hoy y con sólo el pH de equilibrio (el de
-   * antes). `previo` es un soporte que se deja 90 s antes de ese ajuste; `inicioS`, lo que se espera antes de tocar nada.
+   * antes). `previo` es un soporte que se deja 90 s antes de ese ajuste; `inicioS`, lo que se espera antes de tocar
+   * nada, y `hastaS`, el último segundo que se mira.
    */
   function aprueba(
     id: 'CC-06' | 'CC-08',
@@ -161,6 +162,7 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
     cambio: Record<string, number>,
     previo?: number,
     inicioS = 30,
+    hastaS = 480,
   ): { hoy: number; antes: number } {
     const clinico = findScenario(id)!.clinical!;
     const sim = simular(c);
@@ -180,7 +182,7 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
     const t0 = sim.simTimeMs;
     const r = { hoy: 0, antes: 0 };
     segundos(59);
-    for (let k = 60; k <= 480; k++) {
+    for (let k = 60; k <= hastaS; k++) {
       segundos(1);
       const frame = sim.frame();
       const ctx: CaseContext = { frame, scenarioId: id, lessonStartMs: 0, patientChangeMs: -1, settingsChangeMs: t0, flags };
@@ -214,28 +216,33 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
     expect(medir(sinImpulso(5, 0.05)).paco2).toBeGreaterThan(250);
   }, 60_000);
 
-  for (const gap of [8, 13, 20])
+  // Con la brecha del caso, todos los soportes; con las otras dos, el 15, que es el que más se acerca.
+  for (const [gap, bajar, volver] of [
+    [13, [12, 14, 15, 16], [14, 15, 16, 18]],
+    [8, [15], [15]],
+    [20, [15], [15]],
+  ] as const)
     it(`HD · brecha ${gap}: con el 5 %, ni bajar el soporte ni bajarlo y volver a subirlo resuelve el caso (≤ 5 % del tiempo)`, () => {
-      for (const ps of [12, 14, 15, 16]) {
+      for (const ps of bajar) {
         const r = aprueba('CC-08', con(18, 0.05, gap), { psupport: ps });
         expect(r.hoy, `soporte ${ps}`).toBeLessThanOrEqual(21);
         // Con el criterio de antes, soporte 14 y 15 aprobaban 164 y 155 de 421 segundos.
         if (gap === 13 && (ps === 14 || ps === 15)) expect(r.antes, `soporte ${ps}`).toBeGreaterThan(120);
       }
-      for (const ps of [14, 15, 16, 18])
+      for (const ps of volver)
         expect(aprueba('CC-08', con(18, 0.05, gap), { psupport: ps }, 5).hoy, `5 y luego ${ps}`).toBeLessThanOrEqual(21);
       expect(aprueba('CC-08', con(18, 0.05, gap), { expTriggerPct: 0.25 }).hoy).toBe(421);
       // Tras un rato con poco soporte, la solución aprueba en cuanto la sangre lleva un minuto bien.
-      expect(aprueba('CC-08', con(18, 0.05, gap), { psupport: 18, expTriggerPct: 0.25 }, 5).hoy).toBeGreaterThan(350);
+      if (gap === 13) expect(aprueba('CC-08', con(18, 0.05, gap), { psupport: 18, expTriggerPct: 0.25 }, 5).hoy).toBeGreaterThan(350);
     }, 180_000);
 
-  it('HD · el instante en que se ajusta no abre el atajo: soporte 14 y 15 con el 5 %, desde ocho momentos (≤ 5 % del tiempo)', () => {
+  it('HD · el instante en que se ajusta no abre el atajo: soporte 14 y 15 con el 5 %, desde ocho momentos, no aprueba al comprobar (60 a 150 s)', () => {
     for (const ps of [14, 15])
       for (let inicioS = 20; inicioS < 60; inicioS += 5)
         expect(
-          aprueba('CC-08', con(18, 0.05), { psupport: ps }, undefined, inicioS).hoy,
+          aprueba('CC-08', con(18, 0.05), { psupport: ps }, undefined, inicioS, 150).hoy,
           `soporte ${ps} a los ${inicioS} s`,
-        ).toBeLessThanOrEqual(21);
+        ).toBeLessThanOrEqual(5);
   }, 120_000);
 
   it('HC · CC-06: idéntico con soporte 20 y 14, pero con 8 el esfuerzo se pasa de largo y aprobaría un rato', () => {

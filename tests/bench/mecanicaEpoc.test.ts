@@ -66,22 +66,27 @@ const PEEPI = { 5: [3.9, 1.8, 3.1, 2.1], 15: [2.4, 2.0, 1.7, 1.4] } as const;
 interface Variante {
   paciente?: Partial<PatientParams>;
   esfuerzo?: Partial<EffortParams>;
-  segundos?: number;
+  medida?: typeof CORTA;
 }
-/** Con y sin impulso, los mismos segundos de estabilización: los que necesita el impulso. */
-const ESTABILIZA_S = 300;
+/**
+ * Segundos de estabilización (los mismos con y sin impulso), de ventana, y de ventana con soporte 15 y 5 %. Con la corta las
+ * cifras de las 17 variantes quedan a menos de 0,25 DE de las de la larga, que son las de docs/11; con 12/min hay pocos esfuerzos
+ * por ventana y la caída de la PEEPi es tan pequeña (0,12) que sólo se ve con la larga.
+ */
+const CORTA = { estabilizaS: 240, s: 60, sLarga: 180 };
+const LARGA = { estabilizaS: 300, s: 180, sLarga: 480 };
 function chiumello(v: Variante): { peor: number; bajaRetraso: boolean; subida5: number; subida15: number; paco2: number[] } {
   const e = escenario('CC-08');
-  const medir = (ps: number, ets: number, s: number) => {
+  const { estabilizaS, s, sLarga } = v.medida ?? CORTA;
+  const medir = (ps: number, ets: number, ventanaS: number) => {
     const c: Condiciones = {
       patient: { ...e.patient, ...v.paciente },
       effort: { ...e.effort, ...v.esfuerzo },
       settings: { ...e.settings, psupport: ps, expTriggerPct: ets },
     };
-    return asincronia(c, s, ESTABILIZA_S);
+    return asincronia(c, ventanaS, estabilizaS);
   };
-  const s = v.segundos ?? 180;
-  const m = { 5: [medir(5, 0.05, s), medir(5, 0.4, s)], 15: [medir(15, 0.05, 480), medir(15, 0.4, s)] } as const;
+  const m = { 5: [medir(5, 0.05, s), medir(5, 0.4, s)], 15: [medir(15, 0.05, sLarga), medir(15, 0.4, s)] } as const;
   const zs = ([5, 15] as const).flatMap((ps) =>
     ([0, 1] as const).flatMap((j) => [
       veredictoDE(m[ps][j].retrasoPes, RETRASO[ps][2 * j]!, RETRASO[ps][2 * j + 1]!).z,
@@ -106,7 +111,7 @@ describe('BM-EP · VAL-08 y VAL-09 ya no dependen de lo que el estudio no public
     'Pmus × 0,9': { esfuerzo: { amplitude: 0.9 * A } },
     'Pmus × 1,25': { esfuerzo: { amplitude: 1.25 * A } },
     'Pmus × 1,5': { esfuerzo: { amplitude: 1.5 * A } },
-    '12/min': { esfuerzo: { ratePerMin: 12 } },
+    '12/min': { esfuerzo: { ratePerMin: 12 }, medida: LARGA },
     '15/min': { esfuerzo: { ratePerMin: 15 } },
     '26/min': { esfuerzo: { ratePerMin: 26 } },
     '30/min': { esfuerzo: { ratePerMin: 30 } },
@@ -130,7 +135,7 @@ describe('BM-EP · VAL-08 y VAL-09 ya no dependen de lo que el estudio no public
       expect(x.subida15).toBeLessThan(nombre === '12/min' ? 0 : -0.35);
     });
   it('sin el impulso de E-150 (esfuerzo fijo) la PaCO₂ con soporte 5 pasa de 270 mmHg, y el veredicto es el mismo', () => {
-    const x = chiumello({ esfuerzo: { chemo: undefined }, segundos: 60 });
+    const x = chiumello({ esfuerzo: { chemo: undefined } });
     informe('BM-EP sin impulso', x);
     for (const p of x.paco2.slice(0, 2)) expect(p).toBeGreaterThan(270); // 303 y 342
     expect(x.peor).toBeLessThanOrEqual(2);
@@ -146,7 +151,7 @@ describe('BM-EP · VAL-08 y VAL-09 ya no dependen de lo que el estudio no public
       expect(Math.abs(mecanicaMalliotakis(p).dr - 7.7)).toBeLessThan(0.1);
       const effort = impulso ? e.effort : { ...e.effort, chemo: undefined };
       const c = { patient: p, effort, settings: { ...e.settings, psupport: 15, expTriggerPct: 0.05 } };
-      return veredictoDE(asincronia(c, 480, ESTABILIZA_S).retrasoPes, 0.93, 0.5).z;
+      return veredictoDE(asincronia(c, CORTA.sLarga, CORTA.estabilizaS).retrasoPes, 0.93, 0.5).z;
     };
     const zs = { 0.6: z(0.6, 18.8), 0.8: z(0.8, 16.9), 1.5: z(1.5, 15.3), 2: z(2, 15.6) };
     informe('BM-EP τ₂', zs);
@@ -183,7 +188,9 @@ describe('BM-EP · qué parte del cambio adelanta el ciclado (soporte 15)', () =
 describe('BM-EP · la lección de CC-08', () => {
   it('con soporte 18 y 5 % cerca de la mitad de los esfuerzos no dispara; desde el 15 % disparan todos y la PEEPi sigue bajando', () => {
     const e = escenario('CC-08');
-    const a = (ets: number) => asincronia({ patient: e.patient, effort: e.effort, settings: { ...e.settings, expTriggerPct: ets } }, 240);
+    // Con soporte 18 el factor del impulso es 1: no hace falta esperarlo.
+    const a = (ets: number) =>
+      asincronia({ patient: e.patient, effort: e.effort, settings: { ...e.settings, expTriggerPct: ets } }, 240, 60);
     const r = [0.05, 0.15, 0.25, 0.4, 0.5].map(a);
     informe('BM-EP lección', {
       peepi: r.map((x) => x.peepiDin),
