@@ -19,7 +19,9 @@
 // 200. Cambia los primeros 110 ms de toda espiración, y con ellos todas las huellas.
 // 0.9.8: el músculo inspiratorio pierde fuerza al acortarse (E-148): la Pmus depende del flujo y del volumen, y la amplitud
 // del esfuerzo pasa a ser la de la vía ocluida. Cambia toda respiración con esfuerzo; las pasivas son las de antes.
-export const ENGINE_VERSION = '0.9.8';
+// 0.9.9: la EPOC de CC-02 y CC-08 toma la mecánica que se midió en EPOC ventilados (E-149): tejido viscoelástico, compliance,
+// resistencia y presión crítica. El motor no cambia; cambian sus pacientes, y con ellos lo que reproduce una sesión suya.
+export const ENGINE_VERSION = '0.9.9';
 /**
  * Versiones cuyas sesiones se aceptan con aviso: se reproducen con la física de hoy, que puede diferir de la que las
  * grabó; los ajustes que faltan toman el valor por omisión.
@@ -39,5 +41,6 @@ export const ACCEPTED_ENGINE_VERSIONS = [
   '0.9.6',
   '0.9.7',
   '0.9.8',
+  '0.9.9',
 ];
 export const SESSION_SCHEMA_VERSION = '1.0.0';

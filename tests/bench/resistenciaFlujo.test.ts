@@ -6,6 +6,7 @@ import { REFERENCE_PROFILE, defaultInit } from '../../src/profiles';
 import {
   SENSORES_IDEALES,
   asincronia,
+  cc08AntesE149,
   escenario,
   informe,
   media,
@@ -101,6 +102,8 @@ const K2_EPOC = 1;
 const V_REF = 0.5;
 const conRohrer = (p: PatientParams, k2 = K2_EPOC): ConK2 => ({ ...p, rawK2: k2, rInsp: p.rInsp - k2 * V_REF });
 const sinLatido = (id: string): PatientParams => ({ ...escenario(id).patient, cardiac: undefined });
+/** La CC-08 de este banco es la de entonces, con el tejido sano (E-149). */
+const cc08SinLatido = (): PatientParams => ({ ...cc08AntesE149().patient, cardiac: undefined });
 
 const FLUJOS = [0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1, 1.28, 1.6];
 const argmin = (r: number[]): number => FLUJOS[r.indexOf(Math.min(...r))]!;
@@ -112,7 +115,7 @@ const interior = (r: number[]): boolean => {
 describe('BM-RF · Rrs de la EPOC frente al flujo (VAL-13, Tantucci 1991)', () => {
   // La misma medida que VAL-13 (`oclusion` de banco.ts): CC-08 sin latido, 0,5 L, PEEP 5, Rrs = (Ppico − P2)/V̇.
   const curva = (p: PatientParams): number[] => conCandidato(() => FLUJOS.map((f) => oclusion(p, 0.5, f, 5).rmax));
-  const cc08 = sinLatido('CC-08');
+  const cc08 = cc08SinLatido();
   const hoySin = curva({ ...cc08, r2: 0 }),
     hoyCon = curva(cc08);
   const rfSin = curva(conRohrer({ ...cc08, r2: 0 })),
@@ -152,7 +155,7 @@ describe('BM-RF · Ppico − P2 en VC a flujo constante', () => {
       const o = oclusion(p, 0.5, f, 5);
       return o.ppico - o.p2;
     });
-  const epoc = [0.5, 1].map((f) => ({ f, hoy: dp(sinLatido('CC-08'), f), rf: dp(conRohrer(sinLatido('CC-08')), f) }));
+  const epoc = [0.5, 1].map((f) => ({ f, hoy: dp(cc08SinLatido(), f), rf: dp(conRohrer(cc08SinLatido()), f) }));
   const sano = [0.5, 1].map((f) => ({ f, hoy: dp(sinLatido('CC-05'), f) }));
   informe('BM-RF Ppico-P2', { epoc, sano });
 
@@ -230,7 +233,7 @@ describe('BM-RF · estabilidad, identidad con K2 = 0 y coste', () => {
     [
       'CC-08 (soporte, tubo)',
       () => {
-        const e = escenario('CC-08');
+        const e = cc08AntesE149();
         return [e.patient, e.settings, e.effort];
       },
     ],
@@ -266,7 +269,7 @@ describe('BM-RF · estabilidad, identidad con K2 = 0 y coste', () => {
     });
 
   it('CC-08 con K2 = 1: el flujo inspiratorio del soporte no añade oscilaciones', () => {
-    const e = escenario('CC-08');
+    const e = cc08AntesE149();
     const hoy = traza(e.patient, e.settings, e.effort);
     const a = conCandidato(() => traza(conRohrer(e.patient), e.settings, e.effort));
     const insp = (f: string | undefined): boolean => f === 'inspSupport' || f === 'inspPressure' || f === 'inspFlow';
@@ -319,7 +322,7 @@ describe('BM-RF · estabilidad, identidad con K2 = 0 y coste', () => {
   ];
   for (const [nombre, s, ef] of pruebasPaso)
     it(`K2 = 1, ${nombre}: el paso de 4 ms da las mismas respiraciones que el de 1 ms (VT ± 1 %, Ti ± 8 ms)`, () => {
-      const p = conRohrer(escenario('CC-08').patient);
+      const p = conRohrer(cc08AntesE149().patient);
       const r4 = conCandidato(() => respiraciones(p, s, ef, 4)),
         r1 = conCandidato(() => respiraciones(p, s, ef, 1));
       const pares = r4.map((x) => [x, r1.find((y) => Math.abs(y.startSimTimeMs - x.startSimTimeMs) <= 50)] as const);
@@ -334,9 +337,9 @@ describe('BM-RF · estabilidad, identidad con K2 = 0 y coste', () => {
 
   it('en el cruce por flujo cero (oclusión y cambio de fase) la Pva no salta: K2·|V̇|·V̇ se anula con el flujo', () => {
     // VC con pausa: al pasar a la pausa el flujo cae a 0 en un paso; la Pva salta lo resistivo y nada más.
-    const p = conRohrer(sinLatido('CC-08'));
+    const p = conRohrer(cc08SinLatido());
     const o = conCandidato(() => oclusion(p, 0.5, 1, 5));
-    const hoy = oclusion(sinLatido('CC-08'), 0.5, 1, 5);
+    const hoy = oclusion(cc08SinLatido(), 0.5, 1, 5);
     expect(o.p2).toBeCloseTo(hoy.p2, 1); // la meseta no depende de K2
     expect(o.rmin - hoy.rmin).toBeCloseTo(K2_EPOC * (1 - V_REF), 1);
   });

@@ -1073,14 +1073,14 @@ export const SCENARIO_WAVEFORM_CONTRACTS: Record<string, ScenarioWaveformContrac
   'SC-P': { atSimTimeMs: 18_000, ranges: { ppeak: [32, 36], peakExpFlow: [-80, -60], maxVolume: [280, 290] } },
   // Casos clínicos: Ppico = PEEP + (R + K₂·Q)·Q + VT/C más la carga viscoelástica, con la mecánica intubada de cada caso.
   'CC-01': { atSimTimeMs: 18_000, ranges: { ppeak: [27, 30], peakInspFlow: [27, 31], maxVolume: [440, 460] } },
-  'CC-02': { atSimTimeMs: 18_000, ranges: { ppeak: [31, 36], peakInspFlow: [29, 31], peakExpFlow: [-26, -18], maxVolume: [490, 510] } },
+  'CC-02': { atSimTimeMs: 18_000, ranges: { ppeak: [32, 37], peakInspFlow: [29, 31], peakExpFlow: [-30, -22], maxVolume: [490, 510] } },
   'CC-03': { atSimTimeMs: 18_000, ranges: { ppeak: [39, 43], peakInspFlow: [27, 31], maxVolume: [590, 610] } },
   'CC-04': { atSimTimeMs: 18_000, ranges: { ppeak: [23, 27], peakInspFlow: [20, 23], maxVolume: [390, 410] } },
   'CC-05': { atSimTimeMs: 18_000, ranges: { ppeak: [14, 17], peakInspFlow: [11, 13], maxVolume: [390, 410] } },
   // Soporte de presión: Ppico = PEEP + soporte; el flujo y el volumen dependen del esfuerzo.
   'CC-06': { atSimTimeMs: 18_000, ranges: { ppeak: [24, 26], peakInspFlow: [52, 70] } },
   'CC-07': { atSimTimeMs: 18_000, ranges: { ppeak: [15, 19], maxVolume: [490, 510] } },
-  'CC-08': { atSimTimeMs: 18_000, ranges: { ppeak: [16, 18], peakInspFlow: [35, 47] } },
+  'CC-08': { atSimTimeMs: 18_000, ranges: { ppeak: [22, 24], peakInspFlow: [50, 66] } },
   // VC con PEEP 14: la Ppico es la de siempre (PEEP + VT/C + R·Q); la pleura alta no la ve el equipo.
   'CC-09': { atSimTimeMs: 18_000, ranges: { ppeak: [36, 39], peakInspFlow: [22, 26], maxVolume: [390, 410] } },
   // VC con PEEP 8 en un SDRA reclutable: Ppico = PEEP + VT/C (≈ 32 mL/cmH₂O, sin abrir) + R·Q.

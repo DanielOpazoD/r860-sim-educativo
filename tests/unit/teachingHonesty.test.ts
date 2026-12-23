@@ -123,14 +123,15 @@ it('HON-02 · la nota de ΔP dice PEEPe sin bloqueo espiratorio previo y PEEP to
     REFERENCE_PROFILE,
   );
   const nota = (): string => tarjetas(sim.frame()).find((t) => t.id === 'driving')!.nota;
+  // 5 y 6 s: con el tejido de la EPOC (E-149) la meseta tarda más en asentarse.
   sim.run(40_000);
-  expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 }).accepted).toBe(true);
+  expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 5 }).accepted).toBe(true);
   sim.run(15_000);
   expect(nota()).toContain('Denominador con PEEPe');
-  expect(sim.command({ type: 'requestHold', kind: 'expHold', durationS: 4 }).accepted).toBe(true);
+  expect(sim.command({ type: 'requestHold', kind: 'expHold', durationS: 6 }).accepted).toBe(true);
   sim.run(15_000);
   expect(sim.procedures.last.expHold?.quality).toBe('valid');
-  expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 }).accepted).toBe(true);
+  expect(sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 5 }).accepted).toBe(true);
   sim.run(15_000);
   expect(nota()).toContain('Denominador con PEEP total medida');
 });

@@ -107,10 +107,10 @@ describe('VAL · resistencia por oclusión a flujo constante', () => {
 
   // Tantucci 1991 (C30): en seis EPOC ventilados, con 0,5 L de inflado, la Rrs total fue mínima a 1,28 L/s de media
   // (a/V̇ del tejido que cae, cV̇ de la vía aérea que sube). Sólo da la media: tolerancia ×2 (0,64–2,56 L/s), y que el
-  // mínimo sea interior. El resumen no dice si su Rrs incluye el tubo: la comparación se hace con el tubo del caso (P),
-  // y se mide también sin él. El modelo no tiene un mínimo interior en ninguno de los dos. Hasta 1,6 L/s: con
-  // 0,5 L a 2 L/s el Tinsp (0,25 s, FR 60) no deja hacer el bloqueo. Se mide fuera de `it.fails`, para que un fallo del
-  // banco no pase por el fallo esperado de la comparación.
+  // mínimo sea interior. Estuvo fuera (con el tejido sano la Rrs subía desde 0,1 L/s); con el que se midió en la EPOC
+  // (E-149) el mínimo queda en 1 L/s. El resumen no dice si su Rrs incluye el tubo: la comparación se hace con el del caso
+  // (P). Sin él la Rrs baja hasta 1,6 L/s, el flujo mayor que se puede medir (con 0,5 L a 2 L/s el Tinsp, 0,25 s, no deja
+  // hacer el bloqueo): el mínimo, si lo hay, está dentro de la tolerancia o por encima. Por eso es indeterminado.
   const FLUJOS = [0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1, 1.28, 1.6];
   const curva = (p: PatientParams): number[] => FLUJOS.map((f) => oclusion(p, 0.5, f, 5).rmax);
   const conTubo = curva(sinLatido('CC-08'));
@@ -119,24 +119,16 @@ describe('VAL · resistencia por oclusión a flujo constante', () => {
   it('VAL-13 · el banco mide la Rrs en todos los flujos (validez de la comparación de abajo)', () => {
     for (const r of [...conTubo, ...sinTubo]) expect(Number.isFinite(r)).toBe(true);
   });
-  // Guarda de la cifra de hoy: con el tubo la Rrs sube con el flujo de 18,8 a 25,1; sin él baja de 18,2 a 15,5.
-  it('VAL-13 · guarda: la Rrs con tubo sube con el flujo (17–21 → 22,5–27,5) y sin tubo baja', () => {
-    for (let k = 1; k < FLUJOS.length; k++) {
-      expect(conTubo[k]!).toBeGreaterThan(conTubo[k - 1]!);
-      expect(sinTubo[k]!).toBeLessThan(sinTubo[k - 1]!);
-    }
-    expect(conTubo[0]!).toBeGreaterThan(17);
-    expect(conTubo[0]!).toBeLessThan(21);
-    expect(conTubo.at(-1)!).toBeGreaterThan(22.5);
-    expect(conTubo.at(-1)!).toBeLessThan(27.5);
-  });
-  it.fails('VAL-13 · la Rrs de la EPOC es mínima con un flujo de 0,64–2,56 L/s (1,28 de media) al inflar 0,5 L', () => {
+  it('VAL-13 · guarda, candidata con el tubo: la Rrs de la EPOC es mínima con un flujo de 0,64–2,56 L/s (1,28 de media) al inflar 0,5 L', () => {
     informe('VAL-13', { flujos: FLUJOS, conTubo, minConTubo: argmin(conTubo), sinTubo, minSinTubo: argmin(sinTubo) });
     const k = conTubo.indexOf(Math.min(...conTubo));
     expect(k).toBeGreaterThan(0);
     expect(k).toBeLessThan(FLUJOS.length - 1);
     expect(argmin(conTubo)).toBeGreaterThanOrEqual(0.64);
     expect(argmin(conTubo)).toBeLessThanOrEqual(2.56);
+  });
+  it('VAL-13 · guarda, candidata sin el tubo: la Rrs baja en todo el rango medible, hasta 1,6 L/s', () => {
+    for (let k = 1; k < FLUJOS.length; k++) expect(sinTubo[k]!).toBeLessThan(sinTubo[k - 1]!);
   });
 });
 
@@ -150,18 +142,22 @@ describe('VAL · resistencia por oclusión a flujo constante', () => {
  * resumen dice «hacia el final de la espiración», no «del primer tramo al último» (P); Kondili resta tubo y circuito
  * sólo en los tramos sin limitación al flujo, y aquí se restan siempre; la Ceff es la verdad del modelo (P).
  */
-function tramos(peep: number | 'off'): { rrs: number[]; tauRs: number[] } {
+function tramos(
+  peep: number | 'off',
+  id = 'CC-03',
+  vent: { vt: number; rr: number; ie: number } = { vt: 0.55, rr: 10, ie: 1 / 3 },
+): { rrs: number[]; tauRs: number[]; rtot: number[]; tau: number[] } {
   // Válvula abierta desde el principio: mientras abre, su resistencia no es del paciente y taparía el primer quinto.
-  const p = { ...sinLatido('CC-03'), expValveOpenMs: 0 };
+  const p = { ...sinLatido(id), expValveOpenMs: 0 };
   const sim = simular({
     patient: p,
-    settings: { mode: 'AC_VC', vt: 0.55, rr: 10, ie: 1 / 3, peep, pmax: 100, plimit: 100, pausePct: 0, assistControl: false },
+    settings: { mode: 'AC_VC', ...vent, peep, pmax: 100, plimit: 100, pausePct: 0, assistControl: false },
   });
-  sim.run(30_000);
+  sim.run(60_000);
   const fase = (): string => sim.controller.phase;
   while (fase() === 'exp') sim.step();
   while (fase() !== 'exp') sim.step();
-  const tr = registrar(sim, 4400);
+  const tr = registrar(sim, (60 / vent.rr) * (1 / (1 + vent.ie)) * 1000 - 100);
   const esp: number[] = [];
   for (let i = 0; i < tr.t.length; i++) if (tr.fase[i] === 'exp' && tr.q[i]! < -1e-4) esp.push(i);
   const vIni = tr.v[esp[0]!]!,
@@ -169,7 +165,7 @@ function tramos(peep: number | 'off'): { rrs: number[]; tauRs: number[] } {
   // Desde el pico del flujo espiratorio: antes la válvula aún abre y la pendiente no es la del vaciamiento.
   const iPico = esp.reduce((a, i) => (tr.q[i]! < tr.q[a]! ? i : a), esp[0]!);
   const rama = p.rExpValve ?? DEFAULT_EXP_BRANCH_R_CMH2O_S_L;
-  const out = { rrs: [] as number[], tauRs: [] as number[] };
+  const out = { rrs: [] as number[], tauRs: [] as number[], rtot: [] as number[], tau: [] as number[] };
   for (let k = 0; k < 5; k++) {
     const hi = vIni - ((vIni - vFin) * k) / 5,
       lo = vIni - ((vIni - vFin) * (k + 1)) / 5;
@@ -186,6 +182,8 @@ function tramos(peep: number | 'off'): { rrs: number[]; tauRs: number[] } {
     const rrs = tauE / ceff - (p.r2 ?? 0) * qMedio - rama;
     out.rrs.push(rrs);
     out.tauRs.push(rrs * ceff);
+    out.rtot.push(tauE / ceff);
+    out.tau.push(tauE);
   }
   return out;
 }
@@ -234,4 +232,24 @@ describe('VAL · vaciamiento por tramos en el SDRA (Kondili 2002)', () => {
     informe('VAL-14 PEEP 15', { tauRs: subida(peep15.tauRs), rrs: subida(peep15.rrs), rrsTramos: peep15.rrs, tauTramos: peep15.tauRs });
     expect(subida(peep15.tauRs)).toBeLessThan(subida(zeep.tauRs));
   });
+});
+
+// --- vaciamiento de la EPOC (Kondili 2011) ---------------------------------------------------------------------------
+
+describe('VAL · resistencia espiratoria de la EPOC (Kondili 2011)', () => {
+  // Kondili 2011 (C39): diez EPOC agudizados, ventilados y pasivos; el mismo método de los cinco tramos. Antes del
+  // broncodilatador, Rrs espiratoria media 42,68 ± 17,8 cmH₂O·s/L y τ media 2,51 ± 1,2 s. El resumen no da el VT, la FR
+  // ni la PEEP (P: los de Malliotakis 2008, del mismo grupo, sin PEEP), ni dice si resta el tubo (P: no; R = τ/Ceff).
+  // Las dos pacientes quedan por debajo de la media: la CC-08 (Rexp 25), en el borde.
+  const vent = { vt: 0.525, rr: 15, ie: 1 / 4.5 };
+  for (const id of ['CC-02', 'CC-08'])
+    it(`VAL-16 · ${id}: R espiratoria 42,7 ± 17,8 cmH₂O·s/L y τ 2,51 ± 1,2 s, media de los cinco tramos`, () => {
+      const t = tramos('off', id, vent);
+      const media = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+      const a = veredictoDE(media(t.rtot), 42.68, 17.8),
+        b = veredictoDE(media(t.tau), 2.51, 1.2);
+      informe(`VAL-16 ${id}`, { r: media(t.rtot), zR: a.z, tau: media(t.tau), zTau: b.z, tramos: t.rtot });
+      expect(Math.abs(a.z)).toBeLessThanOrEqual(2);
+      expect(Math.abs(b.z)).toBeLessThanOrEqual(2);
+    });
 });

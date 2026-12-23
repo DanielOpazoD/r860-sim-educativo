@@ -492,20 +492,27 @@
     {
       "id": "U-61",
       "question": "Con qué frecuencia neural, qué amplitud de esfuerzo, qué compliance, qué resistencia inspiratoria y cuántos esfuerzos inefectivos respiraban los trece EPOC de Chiumello 2007 (C27) en cada condición (soporte 5 y 15, ciclaje 5 y 40 %). El resumen no lo da y el texto completo es de pago.",
-      "policy": "P: VAL-08 y VAL-09 usan el paciente de CC-08 (Pmus 7,7 con la vía ocluida a 22/min, C 60, Rinsp 15; el tubo 7,5 aparte) en las cuatro condiciones. BM-PS (E-144, con el músculo isométrico y la Pmus 7 de entonces) y la revisión midieron que el sentido de VAL-09b lo deciden la frecuencia neural (con soporte 15 se corrige entre 18 y 15/min), la amplitud del esfuerzo y la compliance (÷ 2 baja); la resistencia inspiratoria, no (con 480 s, +0,10 con Rinsp 10 y −0,25 con 5). Con el músculo que pierde fuerza al acortarse (E-148) sigue decidiéndolo la amplitud, y no a pasos regulares: con 480 s la PEEPi sube 0,73 con Pmus × 0,75 y baja 0,99, 0,45, 0,12, 1,95 y 2,81 con × 0,9, 1, 1,1, 1,25 y 1,5; con CC-08 no disparan 11,0 esfuerzos por minuto con soporte 15 y 5 %. VAL-09b es indeterminado (docs/11 §2): una guarda por candidata, CC-08 (baja 0,45; con el músculo isométrico, 0,17) y Pmus × 1,25 (baja 1,95, con las ocho cifras de VAL-08 y VAL-09 en ±2 DE; tampoco reproduce las condiciones con soporte 5: PaCO₂ 128,6 y 135,0 mmHg, z +4,0 y +4,3). La frecuencia de Thille 2008 (C34, 26,5/min) no lo decide: se midió después de ver las demás, con ella el sentido también cambia con la compliance y la amplitud, y su cohorte es otra. No se cambia el protocolo: ninguna candidata es preferible con lo publicado.",
-      "status": "nueva (2026-12-11)",
-      "blocks": [
-        "un veredicto de VAL-09b (dentro o fuera) que no dependa de la frecuencia, la amplitud del esfuerzo y la mecánica elegidas para CC-08"
-      ]
+      "policy": "Cerrada por E-149: con la mecánica que se midió en EPOC ventilados (C38) el sentido de VAL-09b ya no depende de lo que el resumen no publica. La PEEPi con soporte 15 baja del 5 al 40 % con el esfuerzo × 0,8 a × 1,5, de 12 a 30/min, con Ti neural de 0,65 a 1 s, con impulso químico y con la compliance, la ΔR y la resistencia inspiratoria a ±1 DE (BM-EP), y las ocho cifras de VAL-08 y VAL-09 siguen en ±2 DE. Hasta el motor 0.9.8, con el tejido de un pulmón sano, lo decidían la amplitud y la frecuencia del esfuerzo (BM-PS, E-144, que conserva aquel paciente). Los datos de los trece pacientes siguen sin publicarse en el resumen.",
+      "status": "cerrada (2026-12-23, E-149)",
+      "blocks": []
     },
     {
       "id": "U-62",
       "question": "Cómo darle al EPOC despierto de CC-08 un esfuerzo que responda a la PaCO₂ sin que el caso se resuelva solo: con qué amplitud en su PaCO₂ habitual, qué piso de vigilia y qué criterio frena que bajar el soporte apruebe el caso.",
-      "policy": "P: el esfuerzo de CC-06 y CC-08 es fijo (E-145). Con poco soporte la PaCO₂ sube mucho más que en un paciente (CC-08 con soporte 5: ≈ 180 mmHg frente a 53 ± 19 en C27); el criterio de pH de CC-08 lo frena y su alcance lo avisa. Con el impulso de E-140 y la pendiente de C35 (brecha 13), CC-08 se resuelve solo con su programación, bajar el soporte a 8 aprueba, y CC-06 con soporte 20 pierde más esfuerzos. Un arreglo pide rehacer CC-08: amplitud a la PaCO₂ habitual, piso de vigilia en el motor, un criterio de esfuerzo (por ejemplo la P0.1 del equipo) y volver a medir VAL-08 y VAL-09.",
+      "policy": "P: el esfuerzo de CC-06 y CC-08 es fijo (E-145). Con poco soporte la PaCO₂ sube mucho más que en un paciente (CC-08 con soporte 5: 303–342 mmHg con la mecánica de E-149, ≈ 180 con la de antes, frente a 53 ± 19 en C27); el criterio de pH de CC-08 lo frena y su alcance lo avisa. Con el impulso de E-140 y la pendiente de C35 (brecha 13), CC-08 se resuelve solo con su programación, bajar el soporte a 8 aprueba, y CC-06 con soporte 20 pierde más esfuerzos. Esas cifras son del paciente de antes de E-149; con el de hoy (soporte 18) el impulso ya no resuelve el caso solo, pero con el 25 % de la solución aún no disparan 5,8 de 22 esfuerzos/min. Un arreglo pide rehacer CC-08: amplitud a la PaCO₂ habitual, piso de vigilia en el motor, un criterio de esfuerzo (por ejemplo la P0.1 del equipo) y volver a medir VAL-08 y VAL-09.",
       "status": "nueva (2026-12-13)",
       "blocks": [
         "que el esfuerzo del EPOC suba con la hipercapnia, como en un paciente",
         "usar CC-08 con soporte bajo como condición de validación sin impulso químico"
+      ]
+    },
+    {
+      "id": "U-63",
+      "question": "Cómo darle a CC-06 el tejido que se midió en la EPOC (C38) sin perder lo que reproduce de Thille 2008: con soporte 20, 45 % de esfuerzos sin disparo y 10,2 mL/kg; con 13, ninguno y 5,9. El resumen no publica la mecánica de esos doce pacientes.",
+      "policy": "P: CC-06 conserva la mecánica anterior (C 60, Rinsp 15, tejido sano, presión crítica 9), con la que da 43 %, 8,7 mL/kg y 5,0. En un barrido de 768 combinaciones con el tejido de C38 lo mejor entre las plausibles fue 40 %, 7,6 y 4,9 con soporte 20 y 13, y pedía un Ti neural de 1,2 s o una compliance de 75. Los tres casos de EPOC no comparten, por eso, una misma mecánica.",
+      "status": "nueva (2026-12-23)",
+      "blocks": [
+        "que las curvas de presión y flujo de CC-06 muestren la caída lenta de la meseta que se ve en CC-02 y en los pacientes"
       ]
     }
   ],

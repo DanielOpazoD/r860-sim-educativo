@@ -284,8 +284,9 @@ class Caso {
   /** Bloqueo como el panel: si es válido y pasivo, anota el punto de titulación. */
   bloqueo(kind: 'inspHold' | 'expHold'): void {
     const previo = this.sim.procedures.last[kind];
-    // Inspiratorio de 3 s (lo que ofrece el panel); espiratorio de 4: con latido y tejido viscoelástico 3 no se asienta.
-    this.sim.command({ type: 'requestHold', kind, durationS: kind === 'expHold' ? 4 : 3 });
+    // Inspiratorio de 3 s (lo que ofrece el panel); espiratorio de 4: con latido y tejido viscoelástico 3 no se asienta. En la
+    // EPOC de CC-02 el tejido pesa cinco veces más (E-149): 6, como dice su desarrollo.
+    this.sim.command({ type: 'requestHold', kind, durationS: kind === 'inspHold' ? 3 : this.sc.id === 'CC-02' ? 6 : 4 });
     for (let i = 0; i < 6000 && this.sim.procedures.last[kind] === previo; i++) this.sim.step();
     const h = this.sim.procedures.last[kind]!;
     const cstat = h.values.cstat?.value;
@@ -353,21 +354,22 @@ describe('CAS-02 · EPOC: atrapamiento', () => {
 
 describe('CAS-02b · EPOC con limitación al flujo: la PEEP externa hasta la presión crítica no infla', () => {
   /** PEEP total medida con FR 12 e I:E 1:4 y la PEEP externa dada. */
-  const peepTot = (peep: number): number => {
+  const peepTot = (peep: number | 'off'): number => {
     const k = caso('CC-02');
     k.ajustar({ rr: 12, ie: 1 / 4, peep });
     k.correr(60_000);
     k.bloqueo('expHold');
     return k.sim.procedures.last.expHold!.values.peepTot!.value!;
   };
-  it('con PEEP 5 la PEEP total no baja de ≈ 9,6 (presión crítica 9); con 7 casi no cambia (Ranieri 1993); con 11 la suma', () => {
-    const p5 = peepTot(5),
+  it('bajo la presión crítica (6) la PEEP externa casi no infla (Ranieri 1993): 7,2 sin ella y 8,1 con 5; por encima se suma', () => {
+    const p0 = peepTot('off'),
+      p5 = peepTot(5),
       p7 = peepTot(7),
       p11 = peepTot(11);
-    expect(p5).toBeGreaterThan(9);
-    expect(p5).toBeLessThan(10);
-    expect(p7 - p5).toBeLessThan(0.6);
-    expect(p11 - p5).toBeGreaterThan(3);
+    expect(Math.abs(p0 - 7.2)).toBeLessThan(0.3);
+    expect(Math.abs(p5 - 8.1)).toBeLessThan(0.3);
+    expect(p5 - p0).toBeLessThan(0.25 * 5); // cinco de PEEP externa añaden menos de la cuarta parte
+    expect(p11 - p7).toBeGreaterThan(0.95 * 4); // y cuatro más, casi enteros
   });
 });
 
@@ -582,7 +584,7 @@ describe('CAS-07 · autodisparo por fuga', () => {
 });
 
 describe('CAS-08 · ciclado tardío', () => {
-  it('con 5 % el ventilador insufla ≈ 1 s de más; con 25 % termina con la paciente y disparan todos', () => {
+  it('con 5 % el ventilador insufla más de 1 s de más; con 25 % termina con la paciente y disparan todos', () => {
     const inicio = caso('CC-08');
     inicio.ajustar({});
     inicio.correr(65_000);
@@ -591,7 +593,7 @@ describe('CAS-08 · ciclado tardío', () => {
         .frame()
         .trends.slice(-10)
         .reduce((s, t) => s + t.tInspS, 0) / 10;
-    expect(tiMec - inicio.sim.frame().truth.effort.tiS).toBeGreaterThan(0.6);
+    expect(tiMec - inicio.sim.frame().truth.effort.tiS).toBeGreaterThan(1);
     expect(inicio.resultado().passed).toBe(false);
     const bien = caso('CC-08');
     bien.ajustar({ expTriggerPct: 0.25 });
@@ -1094,9 +1096,12 @@ describe('CAS-AUD · los casos de sincronía no se resuelven con atajos', () => 
     expect(c08.r.passed).toBe(false);
   });
   it('CC-08: bajar el soporte hasta la acidosis o ciclar antes que la paciente no resuelve el caso', () => {
-    const poco = tras('CC-08', { psupport: 6 });
-    expect(poco.ok('ph')).toBe(false);
-    expect(poco.r.passed).toBe(false);
+    // 6, y también 12 y 14: disparan todos y no sobra inspiración, pero con pH de equilibrio ≈ 7,27–7,31.
+    for (const psupport of [6, 12, 14]) {
+      const poco = tras('CC-08', { psupport });
+      expect(poco.ok('ph'), `soporte ${psupport}`).toBe(false);
+      expect(poco.r.passed, `soporte ${psupport}`).toBe(false);
+    }
     const precoz = tras('CC-08', { expTriggerPct: 0.8 });
     expect(precoz.ok('ets')).toBe(false);
     expect(precoz.r.passed).toBe(false);
@@ -1415,8 +1420,8 @@ describe('CAS-SOL · el desarrollo muestra la solución en una tabla', () => {
       );
     };
     const cc02 = verdad('CC-02');
-    expect(cc02['Compliance']).toBe('60 mL/cmH₂O');
-    expect(cc02['Presión crítica (limitación al flujo)']).toBe('9 cmH₂O');
+    expect(cc02['Compliance']).toBe('54 mL/cmH₂O');
+    expect(cc02['Presión crítica (limitación al flujo)']).toBe('6 cmH₂O');
     expect(cc02['Auto-PEEP verdadera']).toMatch(/^\d+,\d cmH₂O$/);
     const cc05 = verdad('CC-05');
     expect(cc05['Espacio muerto']).toMatch(/^vía aérea 200 mL · fracción alveolar 0,12 · VD\/VT 0,\d\d$/);

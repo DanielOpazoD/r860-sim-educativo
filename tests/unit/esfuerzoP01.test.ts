@@ -309,7 +309,16 @@ describe('P01-04 · con latido la P0.1 se lee sin él, o no se publica', () => {
 
   it('un esfuerzo de 0,3 cmH₂O bajo el latido no se confunde con él: «sin esfuerzo detectado»', () => {
     // Antes la caída del latido (0,9 de pico a pico) más la del esfuerzo pasaba el umbral y daba P0.1 ≈ 0,20 válida.
-    const { dato } = medirOclusion(escenario('CC-08', { effort: { variability: undefined, amplitude: 0.3 } }), 'p01');
+    // La CC-08 de antes de E-149 (tejido sano, sin limitación al flujo, soporte 12): con la de hoy un esfuerzo así ya no
+    // dispara, y sin un primer ciclo no hay oclusión que pedir.
+    const { dato } = medirOclusion(
+      escenario('CC-08', {
+        effort: { variability: undefined, amplitude: 0.3 },
+        patient: { crs: 0.06, rInsp: 15, eVisc: 3, efl: undefined },
+        settings: { psupport: 12 },
+      }),
+      'p01',
+    );
     expect(dato.quality).toBe('invalid');
     expect(dato.reason).toBe('sinEsfuerzoDetectado');
   });
@@ -559,14 +568,20 @@ describe('P01-07 · ΔPocc: sólo con el esfuerzo entero a la vista, desde la PE
   });
 
   it('SC-20 (variabilidad) y CC-08 (latido): la ΔPocc es el pico del músculo en esa oclusión', () => {
-    for (const sim of [escenario('SC-20'), escenario('CC-08')]) {
+    // En CC-08 el tejido de la EPOC (E-149) sigue redistribuyendo presión durante la oclusión: la base sube mientras el
+    // músculo tira y la ΔPocc queda ≈ 0,14 cmH₂O corta (de 7,7: un 2 %).
+    for (const [id, margen] of [
+      ['SC-20', 0.05],
+      ['CC-08', 0.2],
+    ] as const) {
+      const sim = escenario(id);
       const { dato, pmus } = medirOclusion(sim, 'expHold', { duracionS: 6, antesMs: 4_000 });
       // Referencia: el pico del esfuerzo que empieza dentro de la oclusión (el primero que sube desde el reposo).
       const k = pmus.findIndex((p, i) => i > 0 && pmus[i - 1]! <= 1e-3 && p > 1e-3);
       expect(k).toBeGreaterThan(0);
       const pico = Math.max(...pmus.slice(k, k + 500));
       expect(dato.quality, String(dato.reason)).toBe('valid');
-      expect(Math.abs(dato.value! + pico)).toBeLessThanOrEqual(0.05);
+      expect(Math.abs(dato.value! + pico), id).toBeLessThanOrEqual(margen);
     }
   });
 });
