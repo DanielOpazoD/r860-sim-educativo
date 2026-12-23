@@ -223,7 +223,8 @@ describe('VAL · ciclado en la EPOC (Tassaux 2005)', () => {
   // Tassaux 2005 (C26): diez EPOC intubados en soporte, ciclaje al 10 y al 70 % del pico (media ± DE). El soporte de
   // los pacientes no está en el resumen: se usa el del caso, 18 cmH₂O (P). Con 12 a 20, las seis cifras de VAL-04…06
   // siguen en ±2 DE; el PTP de VAL-07, no: lo decide el soporte (guarda abajo).
-  const e10 = asincronia(epoc(18, 0.1), 240);
+  // Con el 10 % se pierden esfuerzos en un patrón largo: 480 s, porque con 240 la cifra depende de cuándo se empieza a medir.
+  const e10 = asincronia(epoc(18, 0.1), 480);
   const e70 = asincronia(epoc(18, 0.7));
 
   it('VAL-04 · retraso del ciclado: 1,26 ± 0,72 s con el 10 % y 0,25 ± 0,18 s con el 70 %', () => {
@@ -303,22 +304,18 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
     15: [asincronia(epoc(15, 0.05), VENTANA_LARGA_S), asincronia(epoc(15, 0.4))],
   } as const;
 
-  // Condiciones (M1 de la revisión): con soporte 5 la paciente de CC-08, con su esfuerzo fijo, hipoventila y su PaCO₂ pasa
-  // de 300 mmHg, a +13 DE de la publicada: esa mitad de VAL-08 y VAL-09 se mide fuera de las condiciones del estudio. Con
-  // soporte 15 cuadra (68 y 59). Con impulso químico la PaCO₂ con soporte 5 es 68 (z +0,8) y las ocho cifras siguen en ±2
-  // DE con el sentido publicado (BM-EP), así que por la regla de condiciones de docs/11 §2 esa mitad cuenta por su z.
-  it('VAL-08/09 · condiciones: con soporte 15 la PaCO₂ del modelo queda en ±2 DE de la de los pacientes (53 ± 19 mmHg)', () => {
-    for (const x of m[15]) expect(Math.abs(veredictoDE(x.paco2, ...PACO2).z)).toBeLessThanOrEqual(2);
-  });
-  it('VAL-08/09 · guarda de condiciones: con soporte 5 la PaCO₂ del modelo está entre 270 y 380 mmHg', () => {
+  // Condiciones (M1 de la revisión): con el esfuerzo fijo, la paciente de CC-08 con soporte 5 hipoventilaba y su PaCO₂ pasaba
+  // de 300 mmHg, a +13 DE de la publicada. Con el impulso de E-150 las cuatro condiciones quedan dentro. Su pendiente sale
+  // de Rialp 2015 (C35), no de este estudio.
+  it('VAL-08/09 · condiciones: la PaCO₂ del modelo queda en ±2 DE de la de los pacientes (53 ± 19 mmHg) en las cuatro', () => {
     informe('VAL-08/09 PaCO₂', { ps5: m[5].map((x) => x.paco2), ps15: m[15].map((x) => x.paco2) });
-    for (const x of m[5]) {
-      expect(x.paco2).toBeGreaterThan(270); // 303 y 342
-      expect(x.paco2).toBeLessThan(380);
-    }
+    for (const x of [...m[5], ...m[15]]) expect(Math.abs(veredictoDE(x.paco2, ...PACO2).z)).toBeLessThanOrEqual(2);
   });
-  it.fails('VAL-08/09 · condiciones: con soporte 5 la PaCO₂ del modelo queda en ±2 DE de la de los pacientes', () => {
-    for (const x of m[5]) expect(Math.abs(veredictoDE(x.paco2, ...PACO2).z)).toBeLessThanOrEqual(2);
+  it('VAL-08/09 · guarda: con soporte 5 la PaCO₂ está entre 70 y 82 mmHg, sobre la media publicada', () => {
+    for (const x of m[5]) {
+      expect(x.paco2).toBeGreaterThan(70); // 75 y 76, z +1,2
+      expect(x.paco2).toBeLessThan(82);
+    }
   });
 
   const z08 = (ps: 5 | 15, j: 0 | 1): number =>
@@ -332,10 +329,11 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
     }
   });
   // Estuvo fuera: 2,40 s (z +2,95) con el tejido sano de antes. La inspiración llenaba un pulmón de τ larga y blando; con
-  // la ΔR que se midió en la EPOC el flujo cae antes al 5 % del pico (E-149).
-  it('VAL-08 · guarda: con soporte 15 y 5 % el retraso del modelo está entre 0,9 y 1,4 s (publicado, 0,93 ± 0,5)', () => {
-    expect(m[15][0].retrasoPes).toBeGreaterThan(0.9);
-    expect(m[15][0].retrasoPes).toBeLessThan(1.4);
+  // la ΔR que se midió en la EPOC el flujo cae antes al 5 % del pico (E-149: 1,15 s), y con soporte 15 la PaCO₂ roza la habitual
+  // y la paciente hace algo más de fuerza (E-150: 0,94 s).
+  it('VAL-08 · guarda: con soporte 15 y 5 % el retraso del modelo está entre 0,8 y 1,1 s (publicado, 0,93 ± 0,5)', () => {
+    expect(m[15][0].retrasoPes).toBeGreaterThan(0.8);
+    expect(m[15][0].retrasoPes).toBeLessThan(1.1);
   });
 
   // El sentido con soporte 15 fue indeterminado (U-61): con la mecánica de antes lo decidían la amplitud y la frecuencia

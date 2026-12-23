@@ -29,7 +29,7 @@ import { AlarmEngine, type AlarmBar } from './alarms';
 import { SimClock } from './clock';
 import { VcController } from './controller';
 import type { ControllerEvent } from './controllerTypes';
-import { EffortGenerator } from './effort';
+import { DEFAULT_CHEMO, EffortGenerator } from './effort';
 import { GasExchange, gasParams, type GasState } from './gasExchange';
 import { Oxygenation, oxygenContent, type OxygenState } from './oxygenation';
 import { Circulation, circulationParams, type CirculationState } from './circulation';
@@ -177,7 +177,8 @@ export class Simulator {
   /**
    * CO₂ arterial de modelo: lo alimenta el volumen pulmonar verdadero, no el sensor del ventilador. Parte del equilibrio
    * de las primeras respiraciones; con impulso químico (`effort.chemo`, E-140), de la PaCO₂ habitual del paciente: un
-   * equilibrio fijado con el esfuerzo programado ya sería una PaCO₂ que el impulso debería haber corregido.
+   * equilibrio fijado con el esfuerzo programado ya sería una PaCO₂ que el impulso debería haber corregido. Con piso de
+   * vigilia (E-150) sólo lo sería por encima de la habitual: parte del equilibrio, con ella de techo.
    */
   readonly gas: GasExchange;
   readonly oxygenation = new Oxygenation();
@@ -268,7 +269,12 @@ export class Simulator {
     );
     // Un primer equilibrio sin avanzar el tiempo: el cuadro de t = 0 ya lleva oxigenación, como lleva gasometría.
     const gp0 = gasParams(this.patient.params.gas);
-    this.gas = new GasExchange(init.effort.chemo ? gp0.paco2Basal : 'equilibrium');
+    // Sin impulso químico, la gasometría parte de su equilibrio. Con él, de la PaCO₂ habitual, que es donde el receptor
+    // empieza; si además hay piso de vigilia (1), bajo la habitual el esfuerzo no cambia y puede partir de su equilibrio.
+    const piso = init.effort.chemo?.minFactor ?? DEFAULT_CHEMO.minFactor;
+    this.gas = !init.effort.chemo
+      ? new GasExchange()
+      : new GasExchange(piso >= 1 ? 'equilibrium' : gp0.paco2Basal, undefined, gp0.paco2Basal);
     this.circulation.step(0, circulationParams(this.patient.params.circulation), this.patient.params.crs, this.presionMedia, true);
     this.oxygenation.step(
       0,
@@ -538,7 +544,7 @@ export class Simulator {
     this.gas.step(dtS, gp);
     // Impulso químico (E-140): el quimiorreceptor ve la PaCO₂ arterial del modelo; es la única realimentación del gas.
     // Sin `chemo` el paso sólo olvida el estado del receptor y el esfuerzo es el de siempre. Con `chemo` desde el inicio
-    // la gasometría parte de la PaCO₂ habitual y no fija equilibrio; si el impulso se enciende después (setEffort) en
+    // la gasometría parte de la PaCO₂ habitual y no fija equilibrio (salvo con piso de vigilia); si el impulso se enciende después (setEffort) en
     // los primeros 20 s, el receptor espera a que la gasometría lo fije: una apnea en esa ventana lo fijaba con la
     // ventilación de la apnea (PaCO₂ de más de 100 mmHg).
     if (!this.gas.fijandoEquilibrio) this.effort.chemoStep(dtS, this.gas.paco2, gp.paco2Basal);

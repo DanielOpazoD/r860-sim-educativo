@@ -182,6 +182,7 @@ export function validateEffort(e: EffortParams): string[] {
       if (fuera(c.delayS, 0, 30)) r.push('esfuerzo: retardo del quimiorreceptor fuera de 0–30 s');
       if (fuera(c.tauS, 0.5, 300)) r.push('esfuerzo: constante de tiempo del quimiorreceptor fuera de 0,5–300 s');
       if (fuera(c.maxFactor, 1, 5)) r.push('esfuerzo: factor máximo del impulso fuera de 1–5');
+      if (fuera(c.minFactor, 0, 1)) r.push('esfuerzo: piso del impulso fuera de 0–1');
     }
   }
   return r;

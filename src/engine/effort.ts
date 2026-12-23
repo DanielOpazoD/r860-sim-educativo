@@ -11,8 +11,9 @@ export const DEFAULT_RELAX_TAU_S = 0.15;
  * elegido por estabilidad: con la cinética del CO₂ acelerada (ACELERACION_TEJIDOS) una brecha de 3–4 da respiración
  * periódica ya con PS 5–10, y con los depósitos de un adulto real no. `delayS`: retardo pulmón → quimiorreceptor, P.
  * `tauS`: un solo quimiorreceptor entre el periférico rápido y el central lento, P. `maxFactor`: tope del músculo, P.
+ * `minFactor`: piso de vigilia; 0, ninguno: el de un paciente dormido o sedado.
  */
-export const DEFAULT_CHEMO = { gapMmHg: 6, delayS: 6, tauS: 20, maxFactor: 3 };
+export const DEFAULT_CHEMO = { gapMmHg: 6, delayS: 6, tauS: 20, maxFactor: 3, minFactor: 0 };
 
 /**
  * Fuerza del músculo mientras se acorta (E-148), todo P. `hill`: asíntota de presión de la hipérbola de Hill, 0,25 de la
@@ -124,12 +125,16 @@ export class EffortGenerator {
     const tau = c.tauS ?? DEFAULT_CHEMO.tauS;
     this.quimioVista += (retrasada - this.quimioVista) * (1 - Math.exp(-dtS / tau));
   }
-  /** Factor del impulso químico ahora (1 sin `chemo`): 1 a la PaCO₂ habitual, 0 en el umbral apneico y por debajo. */
+  /**
+   * Factor del impulso químico ahora (1 sin `chemo`): 1 a la PaCO₂ habitual; por debajo baja hasta 0 en el umbral apneico, o
+   * hasta el piso de vigilia (`minFactor`) si lo hay.
+   */
   get chemoFactor(): number {
     const c = this.params.chemo;
     if (!c || this.quimioVista === null) return 1;
     const brecha = c.gapMmHg ?? DEFAULT_CHEMO.gapMmHg;
-    return Math.max(0, Math.min(c.maxFactor ?? DEFAULT_CHEMO.maxFactor, 1 + (this.quimioVista - this.quimioEupnea) / brecha));
+    const f = Math.min(c.maxFactor ?? DEFAULT_CHEMO.maxFactor, 1 + (this.quimioVista - this.quimioEupnea) / brecha);
+    return Math.max(c.minFactor ?? DEFAULT_CHEMO.minFactor, f);
   }
   /** PaCO₂ que ve el quimiorreceptor (mmHg), o null sin impulso químico. */
   get chemoPaco2(): number | null {

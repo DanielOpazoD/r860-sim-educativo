@@ -620,6 +620,39 @@ describe('CAS-08 · ciclado tardío', () => {
     bien.correr(65_000);
     expect(bien.resultado().passed).toBe(true);
   });
+  it('el pH se juzga en la sangre, un minuto entero: tras un soporte 5 largo, corregir aprueba cuando la PaCO₂ lleva un minuto baja', () => {
+    const k = caso('CC-08');
+    k.ajustar({ psupport: 5 });
+    k.correr(240_000);
+    const g = () => k.sim.frame().truth.gas!;
+    expect(g().paco2!).toBeGreaterThan(68); // 75; con el esfuerzo fijo pasaba de 250
+    expect(g().paco2!).toBeLessThan(90);
+    k.ajustar({ psupport: 18, expTriggerPct: 0.25 });
+    const ph = () => k.resultado().criteria.find((c) => c.id === 'ph')!.ok;
+    k.correr(20_000);
+    expect(g().phTarget!).toBeGreaterThan(7.35);
+    expect(g().ph!).toBeLessThan(7.35);
+    expect(ph()).toBe(false);
+    k.correr(40_000); // al minuto la sangre ya está bien, pero no lo estuvo todo ese minuto
+    expect(g().ph!).toBeGreaterThan(7.35);
+    expect(ph()).toBe(false);
+    k.correr(60_000);
+    expect(k.resultado().passed).toBe(true);
+  });
+  it('bajar el soporte un rato y volver a subirlo, sin tocar el ciclaje, no resuelve el caso', () => {
+    // La sangre se normaliza antes que el esfuerzo: durante unos segundos ella aún hace más fuerza, cicla a tiempo y el pH
+    // ya es bueno. Con el pH del instante aprobaba hasta volviendo al soporte inicial (revisión de E-150).
+    for (const psupport of [15, 18]) {
+      const k = caso('CC-08');
+      k.ajustar({ psupport: 5 });
+      k.correr(90_000);
+      k.ajustar({ psupport });
+      for (let s = 60; s <= 95; s += 5) {
+        k.correr(s === 60 ? 60_000 : 5_000);
+        expect(k.resultado().passed, `soporte ${psupport}, ${s} s`).toBe(false);
+      }
+    }
+  });
 });
 
 describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
@@ -1116,8 +1149,9 @@ describe('CAS-AUD · los casos de sincronía no se resuelven con atajos', () => 
     expect(c08.r.passed).toBe(false);
   });
   it('CC-08: bajar el soporte hasta la acidosis o ciclar antes que la paciente no resuelve el caso', () => {
-    // 6, y también 12 a 14: disparan todos y no sobra inspiración, pero con pH de equilibrio ≈ 7,27–7,31.
-    for (const psupport of [6, 12, 13, 14]) {
+    // Disparan todos y no sobra inspiración, pero la PaCO₂ sube a 62-73 mmHg aunque haga más fuerza. 14 y 15 quedan más cerca
+    // y se miden segundo a segundo, desde varios instantes, en BM-IE.
+    for (const psupport of [6, 12, 13]) {
       const poco = tras('CC-08', { psupport });
       expect(poco.ok('ph'), `soporte ${psupport}`).toBe(false);
       expect(poco.r.passed, `soporte ${psupport}`).toBe(false);
@@ -1641,8 +1675,8 @@ describe('CAS-PIS · cada pista es cierta en el estado en que se muestra', () =>
           rangos++;
           expect(cr.hint, `${sc.id}/${cr.id}`).not.toMatch(direccion);
         }
-    // pH de CC-02, CC-03 y CC-08; PaCO₂ de CC-05; PEEP final de CC-04.
-    expect(rangos).toBe(5);
+    // pH de CC-02 y CC-03; PaCO₂ de CC-05; PEEP final de CC-04. El de CC-08 sólo pide un mínimo, y su pista lo dice.
+    expect(rangos).toBe(4);
   });
 
   it('el texto que el alumno lee no nombra «Entregar», que ya no existe: el botón es «Comprobar»', () => {

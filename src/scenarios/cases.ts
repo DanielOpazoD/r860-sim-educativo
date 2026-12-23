@@ -196,6 +196,12 @@ const REF = {
       'Parthasarathy S, Tobin MJ. Effect of ventilator mode on sleep quality in critically ill patients. Am J Respir Crit Care Med. 2002;166(11):1423-9.',
     url: pubmed('12406837'),
   },
+  rialp2015: {
+    short: 'Rialp, Respir Care 2015',
+    citation:
+      'Rialp G, Raurich JM, Llompart-Pou JA, Ayestarán I. Role of respiratory drive in hyperoxia-induced hypercapnia in ready-to-wean subjects with COPD. Respir Care. 2015;60(3):328-34.',
+    url: pubmed('25492961'),
+  },
   skatrud1983: {
     short: 'Skatrud, J Appl Physiol 1983',
     citation:
@@ -286,6 +292,12 @@ const EPOC_MEDIDA = { crs: 0.054, rInsp: 14, eVisc: 15.7, tauViscS: 1.1, efl: { 
  * (CV ≈ 7 %). La frecuencia del esfuerzo queda fija para que los criterios de sincronía cuenten esfuerzos.
  */
 const VARIABILIDAD_DESTETE = { amplitudeFrac: 0.12, periodFrac: 0 };
+/**
+ * Impulso de una EPOC despierta en destete (E-150). Sobre su PaCO₂ habitual hace más fuerza: Rialp (Respir Care 2015) midió
+ * 0,22 cmH₂O de P0.1 por mmHg sobre una P0.1 de 2,85, un 7,7 % por mmHg, que son 13 mmHg de brecha (RIC 5,8–24). Por
+ * debajo no hace menos (P): despierta, la hipocapnia no apaga el impulso (Skatrud y Dempsey 1983).
+ */
+const IMPULSO_EPOC = { gapMmHg: 13, minFactor: 1 };
 const ESFUERZO_EPOC: EffortParams = {
   enabled: true,
   amplitude: 7.7,
@@ -294,6 +306,7 @@ const ESFUERZO_EPOC: EffortParams = {
   phaseS: 0.3,
   shape: 'riseRelax',
   variability: VARIABILIDAD_DESTETE,
+  chemo: IMPULSO_EPOC,
 };
 /**
  * CC-06, calibrado con Thille (Intensive Care Med 2008) sobre el paciente intubado (tubo 8,0 y rama espiratoria del
@@ -942,7 +955,7 @@ export const CLINICAL_CASES: Scenario[] = [
       vignette:
         'Mujer de 69 años con EPOC, en presión de soporte 18 cmH₂O y FiO₂ 0,3. Está incómoda, pide que le quiten el aire y el ventilador cuenta menos respiraciones que las que ella intenta.',
       question:
-        'Responde qué la incomoda y corrígelo: en el último minuto la inspiración del ventilador no dura más de 0,3 s que la suya, disparan todos sus esfuerzos y el pH de equilibrio queda ≥ 7,35.',
+        'Responde qué la incomoda y corrígelo: en el último minuto la inspiración del ventilador no dura más de 0,3 s que la suya, disparan todos sus esfuerzos y el pH no baja de 7,35; el de equilibrio, tampoco.',
       kind: 'mixto',
       options: [
         {
@@ -986,16 +999,15 @@ export const CLINICAL_CASES: Scenario[] = [
           params: { fraction: 0.95 },
           hint: 'Hay esfuerzos que no disparan, o falta un minuto.',
         },
-        // Bajar el soporte también acorta la inspiración en un obstructivo, a costa de ventilar. Con el ciclaje al 5 % y el pH
-        // en 7,25 o más se aprobaba con soporte 12 a 14; con 7,35 no aprueba ninguno de 12 a 16, salvo 14 y 15 en 9 y 5 de 600
-        // segundos (el pH sale de tres respiraciones y oscila con la variabilidad del esfuerzo). Con el ciclaje al 15–50 % no
-        // baja de 7,38.
+        // Bajar el soporte también acorta la inspiración en un obstructivo, a costa de ventilar: la PaCO₂ sube y la paciente lo
+        // compensa en parte con más fuerza. En régimen estable sólo hace más fuerza con la PaCO₂ sobre 60, que con su
+        // bicarbonato es un pH bajo 7,35. Mientras cambia no: por eso el pH se pide durante todo el minuto en que se juzga la
+        // sincronía. Medido segundo a segundo, con uno y con dos ajustes, en E-150.
         {
           id: 'ph',
-          text: 'pH de equilibrio ≥ 7,35',
-          test: 'phEqRange',
-          params: { min: 7.35, max: 7.6 },
-          hint: 'pH fuera de rango: ciclar no debe costar ventilación.',
+          text: 'pH ≥ 7,35 todo el último minuto, y en el equilibrio',
+          test: 'sinAcidemia',
+          hint: 'Acidemia reciente o en camino, o falta un minuto.',
         },
         {
           id: 'ets',
@@ -1006,7 +1018,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando más de 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y cerca de la mitad de sus esfuerzos no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Bajar el soporte también la acorta, pero la deja en acidosis. Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
+        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando más de 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y cerca de la mitad de sus esfuerzos no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Bajar el soporte también la acorta, pero entonces ventila menos: la PaCO₂ sube y ella tiene que hacer más fuerza (con soporte 12, ≈ 63 mmHg y casi un cuarto más). Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
       solution: {
         steps: [
           {
@@ -1017,7 +1029,7 @@ export const CLINICAL_CASES: Scenario[] = [
           },
         ],
       },
-      references: [REF.tassaux2005, REF.hess2005],
+      references: [REF.tassaux2005, REF.hess2005, REF.rialp2015],
     },
     question: '¿Por qué el ciclado tardío es más frecuente en pulmones obstructivos?',
     answer:
@@ -1030,7 +1042,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Ti mecánico mucho mayor que el neural.',
     caution:
-      'Esfuerzo sintético periódico, que no responde a la PaCO₂: con poco soporte la PaCO₂ sube mucho más que en una paciente real, que haría más fuerza (con soporte 5 pasa de 300 mmHg, frente a 53 ± 19 en EPOC).',
+      'Esfuerzo sintético periódico de frecuencia fija. Su fuerza aumenta cuando la PaCO₂ pasa de la habitual (60 mmHg), con una pendiente tomada de otros EPOC en destete (Rialp), pero no disminuye cuando baja de ella: es una simplificación de la respiración despierta.',
   },
   {
     id: 'CC-09',

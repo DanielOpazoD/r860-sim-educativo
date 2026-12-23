@@ -215,10 +215,12 @@ export class GasExchange {
   /**
    * Con un valor numérico, el alvéolo y la muestra parten de él y la venosa, de su equilibrio con la producción por omisión.
    * `aceleracion` divide el depósito de la sangre y los tejidos: la del simulador por omisión, 1 para el adulto real.
+   * `techoInicial` limita la PaCO₂ de partida cuando es la de equilibrio (mmHg).
    */
   constructor(
     initialPaco2: number | 'equilibrium' = 'equilibrium',
     readonly aceleracion = ACELERACION_TEJIDOS,
+    private readonly techoInicial = Number.POSITIVE_INFINITY,
   ) {
     this.pendingEquilibrium = initialPaco2 === 'equilibrium';
     this.paco2 = initialPaco2 === 'equilibrium' ? 40 : initialPaco2;
@@ -267,8 +269,9 @@ export class GasExchange {
       if (endS >= EQUILIBRIUM_WINDOW_S - 1e-6) this.pendingEquilibrium = false;
       // La V̇A de las últimas respiraciones (el atrapamiento ya asentado), o de la primera si es la única.
       const va = this.vaLMin(endS);
-      const target = va === null ? null : steadyPaco2(p.vco2MlMin, va);
-      if (target !== null) {
+      const equilibrio = va === null ? null : steadyPaco2(p.vco2MlMin, va);
+      if (equilibrio !== null) {
+        const target = Math.min(equilibrio, this.techoInicial);
         // Al terminar la respiración el alvéolo está en el valle de su oscilación: la media del ciclo es el equilibrio.
         this.paco2 = target;
         this.alveolar = target * Math.exp(-vaL / (2 * LUNG_CO2_STORE_L));
