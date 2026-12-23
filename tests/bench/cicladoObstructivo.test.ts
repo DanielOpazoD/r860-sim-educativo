@@ -253,7 +253,7 @@ describe('BM-CO · ciclado del obstructivo en el banco de Tassaux, hipótesis po
     expect(base.enRelajacion).toBeGreaterThan(0.8);
     expect(base.pmusAlCiclar).toBeGreaterThan(0.1);
     // Nueve formas × 20 condiciones × 30 s: en la CI con cobertura tarda ≈ 67 s, por encima de los 60 s por omisión.
-  }, 240_000);
+  });
 
   it('BM-CO · H2: el restrictivo sigue precoz con el esfuerzo sostenido (la comparación no es «todo tarde»)', () => {
     const sc21 = escenario('SC-21').patient;
@@ -273,7 +273,7 @@ describe('BM-CO · ciclado del obstructivo en el banco de Tassaux, hipótesis po
     // parte restrictiva de VAL-03 depende de la subida, que no está publicada.
     expect(out.rampa.precoces).toBeLessThan(15);
     // Tres formas × 20 condiciones × 30 s: ≈ 35 s en la CI con cobertura, cerca de los 60 s por omisión.
-  }, 240_000);
+  });
 
   it('BM-CO · H2: con el esfuerzo sostenido el retraso crece con la τ, y con la τ del restrictivo es precoz', () => {
     const serie: Record<string, Rejilla> = {};
@@ -288,7 +288,7 @@ describe('BM-CO · ciclado del obstructivo en el banco de Tassaux, hipótesis po
     informe('BM-CO H2 normal', normal);
     expect(Math.abs(normal.media)).toBeLessThan(0.05);
     // Seis rejillas × 20 condiciones × 30 s: en la CI con cobertura tardó 40–53 s en main y 73 s en el PR #205.
-  }, 240_000);
+  });
 
   it('BM-CO · H3: medido al pico del medio seno sería tardío, pero el estudio da 1 s de tiempo inspiratorio', () => {
     const pico = rejilla({ forma: medioSeno, fin: 0.5 });

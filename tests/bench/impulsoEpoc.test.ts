@@ -109,7 +109,7 @@ describe('BM-IE · impulso químico del EPOC despierto (E-145, U-62)', () => {
     expect(con.paco2).toBeGreaterThan(62); // 70,2
     expect(con.paco2).toBeLessThan(72);
     expect(con.fMax).toBeLessThan(3); // 2,04: bajo el tope
-  }, 60_000);
+  });
 
   it('HA falla: con impulso, CC-08 con su programación ya cumple los criterios del caso sin tocar el ciclaje', () => {
     const sin = medir(caso('CC-08', 12, 0.05, false));
@@ -123,7 +123,7 @@ describe('BM-IE · impulso químico del EPOC despierto (E-145, U-62)', () => {
     expect(con.disparos).toBe(22);
     expect(con.ti - TI_CC08).toBeLessThan(0.3);
     expect(con.ph).toBeGreaterThanOrEqual(7.25);
-  }, 60_000);
+  });
 
   it('HD: con impulso, bajar el soporte a 8 también aprobaría (disparan todos con pH ≥ 7,25); sin él, el pH lo frena', () => {
     const sin = medir(caso('CC-08', 8, 0.05, false));
@@ -132,7 +132,7 @@ describe('BM-IE · impulso químico del EPOC despierto (E-145, U-62)', () => {
     expect(con.disparos).toBe(22);
     expect(con.ti - TI_CC08).toBeLessThan(0.3); // 0,79 s
     expect(con.ph).toBeGreaterThanOrEqual(7.25); // 7,33, PaCO₂ 65,5
-  }, 60_000);
+  });
 
   it('sin piso de vigilia: con soporte 20, CC-06 baja la Pmus y pierde más esfuerzos que el calibrado con Thille', () => {
     const sin = medir(caso('CC-06', 20, null, false));
@@ -140,7 +140,7 @@ describe('BM-IE · impulso químico del EPOC despierto (E-145, U-62)', () => {
     expect(sin.disparos).toBe(16); // de 26
     expect(con.fMin).toBeLessThan(0.6); // 0,44 con la PaCO₂ en ≈ 39–52
     expect(con.disparos).toBeLessThanOrEqual(12); // 10
-  }, 60_000);
+  });
 });
 
 describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () => {
@@ -206,7 +206,7 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
       expect(a.ti).toBeCloseTo(b.ti, 6);
       expect(a.paco2).toBeCloseTo(b.paco2, 6);
     }
-  }, 60_000);
+  });
 
   it('HB · con soporte 5 la PaCO₂ queda en 65–80 mmHg (sin impulso, sobre 250), bajo el tope del impulso', () => {
     const x = medir(con(5, 0.05));
@@ -214,7 +214,7 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
     expect(x.paco2).toBeLessThan(80);
     expect(x.fMax).toBeLessThan(3);
     expect(medir(sinImpulso(5, 0.05)).paco2).toBeGreaterThan(250);
-  }, 60_000);
+  });
 
   // Con la brecha del caso, todos los soportes; con las otras dos, el 15, que es el que más se acerca.
   for (const [gap, bajar, volver] of [
@@ -234,7 +234,7 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
       expect(aprueba('CC-08', con(18, 0.05, gap), { expTriggerPct: 0.25 }).hoy).toBe(421);
       // Tras un rato con poco soporte, la solución aprueba en cuanto la sangre lleva un minuto bien.
       if (gap === 13) expect(aprueba('CC-08', con(18, 0.05, gap), { psupport: 18, expTriggerPct: 0.25 }, 5).hoy).toBeGreaterThan(350);
-    }, 180_000);
+    });
 
   it('HD · el instante en que se ajusta no abre el atajo: soporte 14 y 15 con el 5 %, desde ocho momentos, no aprueba al comprobar (60 a 150 s)', () => {
     for (const ps of [14, 15])
@@ -243,7 +243,7 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
           aprueba('CC-08', con(18, 0.05), { psupport: ps }, undefined, inicioS, 150).hoy,
           `soporte ${ps} a los ${inicioS} s`,
         ).toBeLessThanOrEqual(5);
-  }, 120_000);
+  });
 
   it('HC · CC-06: idéntico con soporte 20 y 14, pero con 8 el esfuerzo se pasa de largo y aprobaría un rato', () => {
     const e = escenario('CC-06');
@@ -261,5 +261,5 @@ describe('BM-IE · segunda vuelta: el impulso en la CC-08 de hoy (E-150)', () =>
     expect(aprueba('CC-06', c(false), { psupport: 8 }).hoy).toBe(0);
     expect(aprueba('CC-06', c(true), { psupport: 8 }).hoy).toBeGreaterThan(10); // 39
     expect(aprueba('CC-06', c(true), { psupport: 14 }).hoy).toBe(421);
-  }, 120_000);
+  });
 });

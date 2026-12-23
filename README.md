@@ -37,7 +37,7 @@ npm run docs:facts     # sincroniza los números de README y docs/ con los artef
 npm run ci             # todo lo anterior en el orden de la integración continua, en un solo pase
 ```
 
-CI (GitHub Actions, `.github/workflows/ci.yml`) ejecuta lint, fronteras de capas, formato, tipos, Vitest con cobertura, build y Playwright; después comprueba que los números de esta documentación coincidan con los artefactos recién producidos (`npm run docs:facts -- --check`) y publica `coverage/coverage-summary.json` y los JSON de `test-results/`.
+CI (GitHub Actions, `.github/workflows/ci.yml`) ejecuta lint, fronteras de capas, formato, tipos y Vitest con cobertura y, a la vez, build y Playwright en cada viewport; después comprueba que los números de esta documentación coincidan con los artefactos recién producidos (`npm run docs:facts -- --check`) y publica `coverage/coverage-summary.json` y los JSON de `test-results/`.
 
 El build de producción no publica mapas de código fuente. Para depurar una copia local: `npm run build -- --sourcemap`; reconstruye con `npm run build` antes de publicar. Vite inyecta `ENGINE_VERSION` en el HTML y exige que coincida con la versión del paquete; la compatibilidad de sesiones sigue definida por `ACCEPTED_ENGINE_VERSIONS` y `SESSION_SCHEMA_VERSION`.
 
