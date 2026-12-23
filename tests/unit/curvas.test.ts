@@ -714,7 +714,7 @@ describe('CUR-07 · con la respiración de referencia a la vista, los ejes no se
       return { sim, cambios, maxFlujo };
     };
     const control = recorrer(false);
-    expect(control.maxFlujo, 'control: la transición lleva el eje a ±160').toBe(160);
+    expect(control.maxFlujo, 'control: la transición lleva el eje a ±120').toBe(120);
     const { sim, cambios, maxFlujo } = recorrer(true);
     expect(cambios.map((c) => c.t)).toEqual([29.06]);
     const enCurso = sim.breaths.find((b) => b.startSimTimeMs <= 29_060 && b.endSimTimeMs > 29_060)!;

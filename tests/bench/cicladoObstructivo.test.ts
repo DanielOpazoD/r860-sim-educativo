@@ -307,7 +307,8 @@ describe('BM-CO · ciclado del obstructivo en el banco de Tassaux, hipótesis po
   it('BM-CO · H5, H6 y H7: lazo ideal, sin limitación al flujo y disparo lento no cambian el signo', () => {
     const lazo = rejilla({ forma: medioSeno, patient: { ...SC16(), pressureLoopGain: 0 } });
     const sinEfl = rejilla({ forma: medioSeno, patient: { ...SC16(), efl: undefined, rExpVolumeDep: undefined } });
-    const disparo = rejilla({ forma: medioSeno, settings: { flowTrigger: 5 / 60, biasFlow: 6 / 60 } });
+    // 4 L/min: con 5 (motor 0.9.5) y la respuesta de 65 ms (E-146) el esfuerzo más débil dispara ya acabado su segundo.
+    const disparo = rejilla({ forma: medioSeno, settings: { flowTrigger: 4 / 60, biasFlow: 5 / 60 } });
     informe('BM-CO H5-H7', { lazo, sinEfl, disparo });
     for (const r of [lazo, sinEfl, disparo]) {
       expect(Math.abs(r.media - base.media)).toBeLessThan(0.03);

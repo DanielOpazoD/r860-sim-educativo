@@ -34,7 +34,7 @@ function correr(sim: Simulator, ms: number): { t: Float64Array; pmus: number[] }
 }
 
 describe('BM-RT · disparo reverso en SC-24', () => {
-  it('el umbral del apilamiento sale de la mecánica: con la rama espiratoria del equipo, latencia entre 0,7 y 0,8 s con Pmus 8–9', () => {
+  it('el umbral del apilamiento sale de la mecánica: 0,68 s con Pmus 9, 0,75 con 8 y 0,8 con 7', () => {
     // Baedorf Kassis 2021 (tabla 2): RT a mitad del ciclo con latencia 0,47 s (0,42–0,52) y Pmus 6,7, sin apilar; con
     // apilamiento, 0,68 s (0,63–0,73) y Pmus 7,4 (5,8–9,0). Mecánica de su mediana: elastancia 29, VT 450, FR 30, PEEP 14.
     const apiladas = (amplitude: number, delayS: number): number => {
@@ -43,12 +43,16 @@ describe('BM-RT · disparo reverso en SC-24', () => {
       correr(sim, 20_000);
       return sim.breaths.filter((b) => b.type === 'assisted').length;
     };
-    // Pmus 7 todavía no apila con 0,8 s; 8 y 9 sí (Baedorf Kassis: 7,4, IC 5,8–9,0).
-    expect(apiladas(7, 0.8)).toBe(0);
-    for (const amplitude of [8, 9]) {
-      expect(apiladas(amplitude, 0.7), `Pmus ${amplitude}`).toBe(0);
-      expect(apiladas(amplitude, 0.8), `Pmus ${amplitude}`).toBeGreaterThan(3);
+    // Cuanto mayor el esfuerzo, antes apila: el borde de cada amplitud (no apila, apila).
+    for (const [amplitude, no, si] of [
+      [9, 0.65, 0.68],
+      [8, 0.7, 0.75],
+      [7, 0.75, 0.8],
+    ] as const) {
+      expect(apiladas(amplitude, no), `Pmus ${amplitude}, ${no} s`).toBe(0);
+      expect(apiladas(amplitude, si), `Pmus ${amplitude}, ${si} s`).toBeGreaterThan(3);
     }
+    expect(apiladas(6, 0.8)).toBe(0);
   });
 
   it('con latencia 0,5 s (mitad del ciclo, Baedorf Kassis 0,47) la Pmus máxima cae a inicio+0,5+0,8 ±0,02 s y todas son mandatory', () => {

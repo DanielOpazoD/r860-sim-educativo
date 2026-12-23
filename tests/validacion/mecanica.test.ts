@@ -151,7 +151,8 @@ describe('VAL · resistencia por oclusión a flujo constante', () => {
  * sólo en los tramos sin limitación al flujo, y aquí se restan siempre; la Ceff es la verdad del modelo (P).
  */
 function tramos(peep: number | 'off'): { rrs: number[]; tauRs: number[] } {
-  const p = sinLatido('CC-03');
+  // Válvula abierta desde el principio: mientras abre, su resistencia no es del paciente y taparía el primer quinto.
+  const p = { ...sinLatido('CC-03'), expValveOpenMs: 0 };
   const sim = simular({
     patient: p,
     settings: { mode: 'AC_VC', vt: 0.55, rr: 10, ie: 1 / 3, peep, pmax: 100, plimit: 100, pausePct: 0, assistControl: false },
@@ -214,7 +215,7 @@ describe('VAL · vaciamiento por tramos en el SDRA (Kondili 2002)', () => {
   });
 
   // Kondili: la PEEP bajó la Rrs del final de la espiración y el vaciamiento fue más rápido. En el modelo la subida de
-  // la Rrs baja (+74 → +20 %), aunque la del último tramo apenas cambia (la baja viene de que suben las de los
+  // la Rrs baja (+73 → +16 %), aunque la del último tramo apenas cambia (la baja viene de que suben las de los
   // primeros), y la τe(rs) es menor en cada tramo.
   it('VAL-14 · con PEEP 15 la Rrs sube menos del primer tramo al último y cada tramo se vacía más deprisa', () => {
     expect(subida(peep15.rrs)).toBeLessThan(subida(zeep.rrs));
@@ -224,7 +225,7 @@ describe('VAL · vaciamiento por tramos en el SDRA (Kondili 2002)', () => {
   // Fuera, cualitativo: el vaciamiento «relatively constant» con PEEP. En el modelo la cola lenta es del tejido
   // viscoelástico, que la PEEP no cambia, y con la sigmoide del caso la compliance efectiva de los primeros tramos cae
   // más que la del último: la τe(rs) del vaciamiento se hace MENOS uniforme, no más.
-  // Guarda de la cifra de hoy (+179 % con PEEP 15, +89 % con PEEP 0).
+  // Guarda de la cifra de hoy (+202 % con PEEP 15, +90 % con PEEP 0).
   it('VAL-14 · guarda: con PEEP 15 la τe(rs) sube entre el 125 y el 235 % del primer tramo al último', () => {
     expect(subida(peep15.tauRs)).toBeGreaterThan(125);
     expect(subida(peep15.tauRs)).toBeLessThan(235);

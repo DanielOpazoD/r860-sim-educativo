@@ -138,6 +138,14 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     expect(doble.porque).toMatch(/\d,\d\d s/); // coma decimal: es texto, no el monitor
   });
 
+  it('un esfuerzo regular a 48–50/min no es un doble disparo: espira 0,80–0,83 s, el doble que las apiladas de SC-18', () => {
+    for (const ratePerMin of [48, 50]) {
+      const r = leer(escenario('SC-19', {}, { ratePerMin, variability: undefined }), 60_000);
+      expect(r.sim.breaths.length, `FR ${ratePerMin}`).toBeGreaterThan(40);
+      expect(cuenta(r.lecturas, 'doble', 10), `FR ${ratePerMin}`).toBe(0); // ya con el patrón asentado
+    }
+  });
+
   it('«Esfuerzo débil» (Pmus 3 a 20/min, Rexp 35): esfuerzos inefectivos, sin dobles ni autodisparos', () => {
     const { patient, effort } = profileState(PATIENT_PROFILES.find((p) => p.id === 'weak')!);
     const base = defaultInit({});

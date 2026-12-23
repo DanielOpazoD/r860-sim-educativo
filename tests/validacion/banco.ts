@@ -538,13 +538,14 @@ export function promedioRetardos(ms: Medida[]): Medida {
 /**
  * Banco del disparo de Marjanovic 2017 (C33, el único con el R860; BM-RD y VAL-15, E-143): PS 10, PEEP 10, disparo 2 L/min, P0.1 = 2 cmH₂O, sinusoidal 10/10/10 % del ciclo.
  * La frecuencia no está publicada (P: 12/min, la de su volumen control; 0,5 s por tramo); la amplitud sale de la P0.1.
+ * Tampoco la rampa (P: 0; la de fábrica del soporte del R860 es 50 ms, URM SW10 11-9: sensibilidad en BM-RD).
  */
-export function bancoMarjanovic(patient: PatientParams, subida: FormaSubida = 'coseno'): Medida {
+export function bancoMarjanovic(patient: PatientParams, subida: FormaSubida = 'coseno', riseMs = 0): Medida {
   const forma = sinusoideAsl(0.5, 0.5, 0.5, subida);
   return retardosDisparo({
     patient,
     effort: { enabled: true, amplitude: 2 / forma(0.1), ratePerMin: 12, tiS: 1, phaseS: 0.5, shape: 'riseRelax' },
-    settings: { mode: 'CPAP_PS', psupport: 10, peep: 10, flowTrigger: 2 / 60, riseMs: 0, expTriggerPct: 0.25, minRate: 'off', pmax: 45 },
+    settings: { mode: 'CPAP_PS', psupport: 10, peep: 10, flowTrigger: 2 / 60, riseMs, expTriggerPct: 0.25, minRate: 'off', pmax: 45 },
     formaEsfuerzo: (tau) => forma(tau),
   });
 }

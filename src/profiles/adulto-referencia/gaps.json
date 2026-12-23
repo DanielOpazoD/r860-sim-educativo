@@ -88,7 +88,7 @@
     {
       "id": "U-10",
       "question": "Trigger, sincronización y compensaciones precisas.",
-      "policy": "Trigger de flujo sobre el modelo con refractario 0.25 s y retardo 40 ms (P; banco de Thille 2009, C04); fuga en la Y con la ley del orificio (E-104) y desconexión modeladas desde v0.4.2 (E-088), sin compensación de fuga ni de disparo; sin compensación de tubo.",
+      "policy": "Trigger de flujo sobre el modelo con refractario 0.25 s y retardo 65 ms (P; tres bancos publicados, E-146); fuga en la Y con la ley del orificio (E-104) y desconexión modeladas desde v0.4.2 (E-088), sin compensación de fuga ni de disparo; sin compensación de tubo.",
       "status": "parcialmente cerrada (v0.4.2): fuga y desconexión modeladas; compensaciones no",
       "blocks": [
         "Leak Comp",
@@ -255,7 +255,7 @@
     {
       "id": "U-30",
       "question": "Forma real de la rampa de presión en A/C PC (lineal, exponencial o servocontrolada) y su relación exacta con el ajuste de tiempo de subida.",
-      "policy": "P: rampa de primer orden de PEEP a PEEP + Pinsp (o PS), 90 % en riseMs (τ = riseMs / ln 10; el 90 % es la definición del equipo, E-110), servida por un lazo de presión de ganancia finita (E-100): la válvula parte del flujo de base y su flujo crece con el error de presión, así que ni con riseMs = 0 la subida es un escalón y la Pva tarda más en volver sobre la PEEP cuanto más tira el paciente. La ganancia (4 L/s² por cmH₂O) está calibrada con el banco de Thille 2009 (C04: retardo inspiratorio y producto presión-tiempo del Engström); la forma y la ganancia propias del R860 siguen sin ensayo de banco.",
+      "policy": "P: rampa de primer orden de PEEP a PEEP + Pinsp (o PS), 90 % en riseMs (τ = riseMs / ln 10; el 90 % es la definición del equipo, E-110), servida por un lazo de presión de ganancia finita (E-100): la válvula parte del flujo de base y su flujo crece con el error de presión, así que ni con riseMs = 0 la subida es un escalón y la Pva tarda más en volver sobre la PEEP cuanto más tira el paciente. La ganancia (4 L/s² por cmH₂O) está calibrada con el banco de Thille 2009 (C04: retardo inspiratorio y producto presión-tiempo); la forma y la ganancia propias del R860 siguen sin ensayo de banco.",
       "status": "revisada (Thille 2009, lazo de presión)",
       "blocks": []
     },
@@ -343,10 +343,12 @@
     },
     {
       "id": "U-42",
-      "question": "Tiempo real de apertura de la válvula espiratoria del R860 y forma de la caída de resistencia.",
-      "policy": "Revisada con el banco de Pinède 2021 (C07): apertura en 110 ms (la del Carescape) con caída cuadrática de la resistencia (forma P) y rama espiratoria de 3 cmH₂O·s/L por omisión (derivada de su producto presión-tiempo), sólo para el gas que sale del paciente; 0 en el banco analítico. Con ella la rama espiratoria del bucle presión-volumen deja de ser una vertical y el pico espiratorio de SC-17 baja de −149 a −88 L/min. Lo que antes impedía activarla (SC-18 con VTe 0) era que frenaba también el gas que el paciente inhala durante la espiración.",
-      "status": "revisada (Pinède 2021)",
-      "blocks": []
+      "question": "Tiempo real de apertura de la válvula espiratoria del R860 y forma de la apertura.",
+      "policy": "Revisada con el banco de Pinède 2021 (C07): apertura en 110 ms (la del Carescape), con el área del orificio creciendo como 1 − (1 − t/T)² (P, E-147: la forma que da el flujo de cinco respiraciones de un PB840, C36, con esos 110 ms; el dato no separa la forma del tiempo, y a ritmo constante en 72 ms se ajusta igual o mejor), y rama espiratoria de 3 cmH₂O·s/L por omisión (derivada de su producto presión-tiempo), sólo para el gas que sale del paciente; 0 en el banco analítico. Con ella la rama espiratoria del bucle presión-volumen deja de ser una vertical y el pico espiratorio de SC-17 baja de −149 a −79 L/min. Lo que antes impedía activarla (SC-18 con VTe 0) era que frenaba también el gas que el paciente inhala durante la espiración. Queda abierto: el producto presión-tiempo espiratorio en el banco de Pinède es 3,48 cmH₂O·s frente a 2,4 del Carescape; bajar la rama a 2 lo acercaría, pero saldría del rango del manual del R860 (3,04–6,54).",
+      "status": "revisada (2026-12-23, E-147: forma de la apertura)",
+      "blocks": [
+        "una onda del comienzo de la espiración medida en un R860"
+      ]
     },
     {
       "id": "U-43",
@@ -421,14 +423,14 @@
     {
       "id": "U-53",
       "question": "Tiempo de respuesta del disparo del R860 (detección, decisión y apertura de válvula) y ancho de banda de su regulador de PEEP durante ese lapso; no publicados en las fuentes leídas.",
-      "policy": "P: retardo de respuesta de 40 ms tras el cruce del umbral, el mismo por flujo y por presión, calibrado con el banco de ventiladores de UCI de Thille 2009 (C04: del inicio del esfuerzo a la presurización, media 58 ms y < 50 con el Engström de GE; el modelo da ≈ 44–52 ms con disparo por flujo de 1 L/min). El disparo por presión es más lento por la física del umbral, sin retardo propio. El ancho de banda del regulador de PEEP sigue en U-43. No reproduce la cifra del R860, que no está publicada. Revisado el URM SW10 (especificaciones 13-16 a 13-24 y teoría de funcionamiento 15-7 a 15-9): no publica el tiempo de respuesta del disparo.",
-      "status": "revisada (Thille 2009; el URM SW10 no lo publica)",
+      "policy": "P: retardo de respuesta de 65 ms tras el cruce del umbral, el mismo por flujo y por presión: lo que menos se aparta a la vez de los tres bancos de ventiladores reales (E-146: Thille 2009, Garnier 2015 y Marjanovic 2017, el único con el R860). Hasta el motor 0.9.5 eran 40 ms, para imitar al Engström de GE en el banco de Thille. El disparo por presión es más lento por la física del umbral, sin retardo propio. El ancho de banda del regulador de PEEP sigue en U-43. Revisado el URM SW10 (especificaciones 13-16 a 13-24 y teoría de funcionamiento 15-7 a 15-9): no publica el tiempo de respuesta del disparo.",
+      "status": "revisada (tres bancos, E-146; el URM SW10 no lo publica)",
       "blocks": []
     },
     {
       "id": "U-54",
       "question": "Latencia del disparo reverso (tiempo entre el inicio de la insuflación de la máquina y la contracción evocada), su amplitud y el acoplamiento (ratio máquina:paciente 1:1/1:2/1:3) en pacientes reales; la literatura describe el fenómeno sin fijar cifras universales.",
-      "policy": "Calibrada con Baedorf Kassis 2021 (C05): SC-24 usa la mecánica y la programación de su mediana y Pmus 8 con latencia 0,5 s (fenotipo a mitad del ciclo: 0,47 s) que pasa a 0,8 s; con la rama espiratoria del equipo el apilamiento aparece algo más tarde que en el estudio (0,68 s). La amplitud, la latencia y el ratio siguen siendo ajustables por el instructor (0–2 s; 1–3). Sigue en P la forma del pulso evocado (comparte tiS y relaxTauS del esfuerzo) y su relajación.",
+      "policy": "Calibrada con Baedorf Kassis 2021 (C05): SC-24 usa la mecánica y la programación de su mediana y Pmus 8 con latencia 0,5 s (fenotipo a mitad del ciclo: 0,47 s) que pasa a 0,8 s; con la rama espiratoria del equipo el apilamiento aparece en 0,68 s con Pmus 9 y en 0,75 con 8 (0,68 s en el estudio). La amplitud, la latencia y el ratio siguen siendo ajustables por el instructor (0–2 s; 1–3). Sigue en P la forma del pulso evocado (comparte tiS y relaxTauS del esfuerzo) y su relajación.",
       "status": "revisada (Baedorf Kassis 2021)",
       "blocks": []
     },
@@ -451,7 +453,7 @@
     {
       "id": "U-57",
       "question": "El impulso respiratorio de los escenarios es fijo: la Pmus no responde a la PaCO₂, al oxígeno ni a la vigilia. El impulso químico (E-140) es opcional y sólo lo usa CC-11.",
-      "policy": "P: se conserva apagado por omisión para no cambiar la huella ni las lecciones que dependen de un esfuerzo fijo (CC-06 declara que su PaCO₂ sube más que en Thille por eso). El controlador de E-140 es mínimo: un solo receptor con retardo y τ, lineal con tope, sin hipoxia, sin impulso de vigilia ni histéresis del umbral, y con la frecuencia neural fija (sólo cambia la amplitud). Su brecha de 6 mmHg es la del borde alto de lo medido porque, con los depósitos de CO₂ acelerados ≈ 10 veces (ACELERACION_TEJIDOS), una brecha de 3–4 da respiración periódica ya con PS 5–10; con los depósitos reales desaparece la oscilación amplia (con PS 14–16 queda un vaivén de 2–4 mmHg). Con los depósitos reales y la brecha de 6, el soporte de más da esfuerzos débiles y perdidos (PaCO₂ ≈ 32–39), no 30 s de apnea: la apnea y el respaldo de CC-11 son de la cinética acelerada. CC-11 tiene oscilaciones sostenidas al alcance del alumno (PS 14–15, 16 con apnea a los 60 s o con frecuencia mínima, disparos de 5–9 L/min), declaradas en el caso; su ventana de 3 min no las aprueba. Cerrarlo pide receptores periférico y central, frecuencia y amplitud que respondan, el estado de vigilia, y depósitos sin acelerar (o un retardo y una ganancia recalibrados para ellos).",
+      "policy": "P: se conserva apagado por omisión para no cambiar la huella ni las lecciones que dependen de un esfuerzo fijo (CC-06 declara que su PaCO₂ sube más que en Thille por eso). El controlador de E-140 es mínimo: un solo receptor con retardo y τ, lineal con tope, sin hipoxia, sin impulso de vigilia ni histéresis del umbral, y con la frecuencia neural fija (sólo cambia la amplitud). Su brecha de 6 mmHg es la del borde alto de lo medido porque, con los depósitos de CO₂ acelerados ≈ 10 veces (ACELERACION_TEJIDOS), una brecha de 3–4 da respiración periódica ya con PS 5–10; con los depósitos reales desaparece la oscilación amplia (con PS 14–16 queda un vaivén de 2–4 mmHg). Con los depósitos reales y la brecha de 6, el soporte de más da esfuerzos débiles y perdidos (PaCO₂ ≈ 32–39, medido con el motor 0.9.5), no 30 s de apnea: la apnea y el respaldo de CC-11 son de la cinética acelerada. CC-11 tiene oscilaciones sostenidas al alcance del alumno (PS 14–15; 16, que además puede volver al respaldo; 18 con apnea a los 60 s o con frecuencia mínima), declaradas en el caso; su ventana de 3 min no las aprueba. Cerrarlo pide receptores periférico y central, frecuencia y amplitud que respondan, el estado de vigilia, y depósitos sin acelerar (o un retardo y una ganancia recalibrados para ellos).",
       "status": "nueva (2026-12-10)",
       "blocks": [
         "impulso que responde al soporte en los escenarios y casos existentes",
@@ -473,26 +475,26 @@
     {
       "id": "U-59",
       "question": "Qué forma tiene el esfuerzo «sinusoidal» del ASL 5000 dentro de su subida —pendiente nula al empezar ((1 − cos)/2), constante (rampa) o máxima (cuarto de seno)— en los bancos de Garnier 2015 (C24) y Marjanovic 2017 (C33), y qué mecánica tenía el pulmón normal de Garnier. Los artículos dan las duraciones de subida, meseta y relajación y la amplitud (o la P0.1), no la forma.",
-      "policy": "P: VAL-01 se mide con las tres formas y su ID queda indeterminado (la comparación cuenta como fuera por los componentes): 81,4 ms con (1 − cos)/2, dentro de 75–149; 52,7 con la rampa y 56,3 con el cuarto de seno, fuera. Sólo guardas, una por forma (BM-RD, E-143); ninguna forma reproduce a la vez el ΔT y la PD de los trece equipos. Lo que se sabe de la forma: la fuente del modelo de Pmus del ASL 5000 (Fresnel, Muir y Letellier, EPJ Nonlinear Biomedical Physics 2014) sólo dice «semionda sinusoidal», sin ecuación ni pendiente inicial, lo que encaja más con un seno que con (1 − cos)/2. El repositorio no es coherente consigo mismo: el banco BM-CO (E-142, ya en main) modeló el semisinusoidal del ASL 5000 de C32 como sin(πτ/Ti), con la pendiente máxima al empezar, y la (1 − cos)/2 de VAL-01 se eligió con las cifras delante y es la única forma que lo pone dentro. Hasta que se conozca la forma (el manual del ASL 5000 o los autores), ninguna se prefiere.",
-      "status": "nueva (2026-12-11)",
+      "policy": "P: VAL-01 se mide con las tres formas. Con la respuesta del disparo de 65 ms (E-146) el ID cae en el rango con las tres (110 ms con (1 − cos)/2, 81,9 con la rampa, 86 con el cuarto de seno; 75–149), así que la forma ya no lo decide; decide los componentes: ΔT y PD, dentro de los de los trece equipos con la rampa y el cuarto de seno, fuera con (1 − cos)/2. Esa parte es indeterminada, con una guarda por forma (BM-RD). También mueve la calibración de la respuesta del disparo: con el cuarto de seno y la rampa el mínimo está en 65 ms; con (1 − cos)/2, en 55. Con el motor 0.9.5 el ID sólo entraba con (1 − cos)/2 y ninguna forma daba los dos componentes (E-143). Lo que se sabe de la forma: la fuente del modelo de Pmus del ASL 5000 (Fresnel, Muir y Letellier, EPJ Nonlinear Biomedical Physics 2014) sólo dice «semionda sinusoidal», sin ecuación ni pendiente inicial, lo que encaja más con un seno que con (1 − cos)/2; el banco BM-CO (E-142) modeló el semisinusoidal del ASL 5000 de C32 como sin(πτ/Ti), con la pendiente máxima al empezar. Hasta que se conozca (el manual del ASL 5000 o los autores), ninguna se prefiere.",
+      "status": "revisada (2026-12-23, E-146: ya no decide el ID)",
       "blocks": [
-        "un veredicto del ID de VAL-01 (dentro o fuera)",
+        "un veredicto de los componentes de VAL-01 (dentro o fuera)",
         "una forma única del esfuerzo del ASL 5000 para BM-CO y VAL-01"
       ]
     },
     {
       "id": "U-60",
-      "question": "Por qué en el banco de Marjanovic 2017 (C33) los seis ventiladores, el R860 entre ellos, dejan caer la Pva 1,2–2,4 cmH₂O antes de presurizar con un esfuerzo de P0.1 = 2 cmH₂O (casi toda la Pmus, como con la vía cerrada) y tardan ≈ 145–155 ms en volver a la basal, cuando en los bancos de Thille 2009 y Garnier 2015 el mismo tipo de equipos (y el Engström de GE) tarda < 70 y ≈ 91–100 ms.",
-      "policy": "Hipótesis, no comprobada: los equipos reales cierran casi del todo el circuito hasta el disparo y presurizan más despacio que el lazo del modelo; el regulador de PEEP del modelo (U-43) deja pasar el flujo de base y la Pva cae 0,8–1,0 cmH₂O, con el retardo en 52–56 ms desde la caída. Los autores lo atribuyen a otra mecánica y a BTPS, pero la mecánica está reproducida en el banco del modelo. P: no se cambia el motor; subir el retardo de disparo para acercarlo rompería el banco de Thille y haría la caída más honda que la del R860 (E-143). La discrepancia es la comparación VAL-15, declarada fuera (it.fails con guarda).",
-      "status": "nueva (2026-12-11)",
+      "question": "Por qué en el banco de Marjanovic 2017 (C33) los seis ventiladores, el R860 entre ellos, tardan ≈ 145–155 ms en devolver la Pva a la basal desde que empieza a caer, cuando en los bancos de Thille 2009 y Garnier 2015 el mismo tipo de equipos tarda ≈ 94–100 (el Engström de GE, < 70 y 91).",
+      "policy": "La mitad de la discrepancia era del motor: con la respuesta del disparo de 65 ms (E-146) la caída de la Pva pasa de 0,8–1,0 a 1,3–1,8 cmH₂O, dentro de la de los seis (1,2–2,4). Queda el retardo: 80–88 ms con rampa 0 y 92–104 con la de fábrica (50 ms), frente a ≈ 148 del R860. Hipótesis, no comprobada: los equipos presurizan más despacio que el lazo del modelo. P: no se corrige; con una válvula con inercia y menos ganancia se llega a 128 ms, pero el banco de Garnier se va a 118–141 y VAL-08 sale de rango (E-146). Los autores lo atribuyen a otra mecánica y a BTPS; la mecánica está reproducida en el banco del modelo. VAL-15 sigue fuera por el retardo (it.fails con guarda).",
+      "status": "revisada (2026-12-23, E-146: la caída de la Pva ya entra; el retardo, no)",
       "blocks": [
-        "una comparación cuantitativa del disparo con el R860 medido en un banco"
+        "el retardo inspiratorio del R860 medido en un banco"
       ]
     },
     {
       "id": "U-61",
       "question": "Con qué frecuencia neural, qué amplitud de esfuerzo, qué compliance, qué resistencia inspiratoria y cuántos esfuerzos inefectivos respiraban los trece EPOC de Chiumello 2007 (C27) en cada condición (soporte 5 y 15, ciclaje 5 y 40 %). El resumen no lo da y el texto completo es de pago.",
-      "policy": "P: VAL-08 y VAL-09 usan el paciente de CC-08 (Pmus 7 a 22/min, C 60, Rinsp 15; el tubo 7,5 aparte) en las cuatro condiciones. BM-PS (E-144) y la revisión midieron que el sentido de VAL-09b lo deciden la frecuencia neural (con soporte 15 se corrige entre 18 y 15/min), la amplitud del esfuerzo (sube con 5,25 y 7 cmH₂O; baja con 3,5 y con 8,75 o más), la compliance (÷ 2 baja) y la resistencia inspiratoria (sólo con Rinsp 5, no EPOC); con CC-08 hay 12,4 esfuerzos perdidos por minuto con soporte 15 y 5 % en un patrón 1:1. VAL-09b es indeterminado (docs/11 §2): una guarda por candidata, CC-08 (sube +0,58) y Pmus × 1,25 (baja 0,90, guarda −1,5 a −0,35, con las ocho cifras de VAL-08 y VAL-09 en ±2 DE; tampoco reproduce las condiciones con soporte 5: PaCO₂ 121,2 y 125,0 mmHg, z +3,6 y +3,8). La frecuencia de Thille 2008 (C34, 26,5/min) no lo decide: se midió después de ver las demás, con ella el sentido también cambia con la compliance y la amplitud, y su cohorte es otra. No se cambia el protocolo: ninguna candidata es preferible con lo publicado.",
+      "policy": "P: VAL-08 y VAL-09 usan el paciente de CC-08 (Pmus 7 a 22/min, C 60, Rinsp 15; el tubo 7,5 aparte) en las cuatro condiciones. BM-PS (E-144) y la revisión midieron que el sentido de VAL-09b lo deciden la frecuencia neural (con soporte 15 se corrige entre 18 y 15/min), la amplitud del esfuerzo (con 480 s sube con 5,25 cmH₂O, casi no cambia con 3,5 y 7 y baja con 8,75 o más) y la compliance (÷ 2 baja); la resistencia inspiratoria, no (con 480 s, +0,10 con Rinsp 10 y −0,25 con 5; lo que se publicó antes era de una ventana de 60 s); con CC-08 hay 12,4 esfuerzos perdidos por minuto con soporte 15 y 5 % en un patrón 1:1. VAL-09b es indeterminado (docs/11 §2): una guarda por candidata, CC-08 (−0,17 medido con 480 s; con los 60 s de antes subía 0,55) y Pmus × 1,25 (baja 0,65, guarda −1,5 a −0,35, con las ocho cifras de VAL-08 y VAL-09 en ±2 DE; tampoco reproduce las condiciones con soporte 5: PaCO₂ 122,5 y 127,9 mmHg, z +3,7 y +3,9). La frecuencia de Thille 2008 (C34, 26,5/min) no lo decide: se midió después de ver las demás, con ella el sentido también cambia con la compliance y la amplitud, y su cohorte es otra. No se cambia el protocolo: ninguna candidata es preferible con lo publicado.",
       "status": "nueva (2026-12-11)",
       "blocks": [
         "un veredicto de VAL-09b (dentro o fuera) que no dependa de la frecuencia, la amplitud del esfuerzo y la mecánica elegidas para CC-08"

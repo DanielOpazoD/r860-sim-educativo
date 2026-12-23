@@ -38,8 +38,8 @@ describe('PLU-01 · tabla de mediciones', () => {
     expect(spec('plPlat').label).toContain('cociente');
     const ayuda = HELP['metric.plPlat']!.text.join(' ');
     expect(ayuda).toContain('método directo');
-    expect(ayuda).toContain('31,6');
-    expect(ayuda).toContain('29,2');
+    expect(ayuda).toContain('31,5');
+    expect(ayuda).toContain('29,1');
     // ΔPL/ΔP = 1 − Crs/Ccw: con la pared normal no es «casi toda» la ΔP en el paciente por omisión (Crs 50: tres cuartos).
     expect(HELP['metric.deltaPl']!.text.join(' ')).not.toContain('casi toda;');
     expect(HELP['metric.deltaPl']!.text.join(' ')).toContain('1 − Crs/Ccw');

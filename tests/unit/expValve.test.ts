@@ -3,8 +3,8 @@ import { DEFAULT_EXP_BRANCH_R_CMH2O_S_L, DEFAULT_EXP_VALVE_OPEN_MS } from '../..
 import { BENCH_PATIENT, BENCH_SETTINGS, benchSim } from '../helpers';
 
 // VAL-01 · apertura progresiva de la válvula espiratoria. Al terminar la inspiración la válvula no pasa de cerrada a
-// abierta de golpe: su resistencia decae en ≈ 110 ms (el Carescape en el banco de Pinède 2021), así que la Pva parte de
-// la presión alveolar y baja hasta la PEEP, y el flujo espiratorio alcanza su pico después de abrirse, no en el primer instante.
+// abierta de golpe: el área de su orificio crece en ≈ 110 ms (el Carescape en el banco de Pinède 2021) y frena al llegar al
+// tope, así que la Pva parte de la presión alveolar y baja sin escalones, y el flujo alcanza su pico después de abrirse.
 const APERTURA_S = DEFAULT_EXP_VALVE_OPEN_MS / 1000;
 function trazaEspiratoria(over: Parameters<typeof benchSim>[0]): { t: number; paw: number; q: number }[] {
   const sim = benchSim({ ...over, settings: { ...BENCH_SETTINGS, plimit: 100 } });
@@ -58,6 +58,37 @@ describe('VAL-01 · la válvula espiratoria abre en ≈ 110 ms, como el Carescap
 
   it('una apertura fuera de 0–200 ms se rechaza', () => {
     expect(() => benchSim({ patient: { ...BENCH_PATIENT, expValveOpenMs: 500 } })).toThrow(/válvula espiratoria/);
+  });
+});
+
+describe('VAL-03 · el comienzo de la espiración tiene la forma medida en un equipo real (E-147)', () => {
+  // Cinco respiraciones de un PB840 (C36): el flujo está en ≈ 57, 88 y 100 % de su pico a los 20, 40 y 60 ms y la Pva cae
+  // sin escalón ni rebote. Mecánica parecida a la de ese paciente. Con la forma anterior, 6, 10 y 17 %.
+  const tr = trazaEspiratoria({
+    patient: {
+      crs: 0.045,
+      rInsp: 7,
+      rExp: 6,
+      r2: 0,
+      p0: 0,
+      rExpValve: DEFAULT_EXP_BRANCH_R_CMH2O_S_L,
+      expValveOpenMs: DEFAULT_EXP_VALVE_OPEN_MS,
+    },
+  });
+  const pico = Math.max(...tr.map((x) => x.q));
+
+  it('el flujo llega a ≈ 57, 88 y 100 % de su pico a los 20, 40 y 60 ms (± 10)', () => {
+    for (const [ms, pct] of [
+      [20, 57],
+      [40, 88],
+      [60, 100],
+    ] as const)
+      expect(Math.abs((100 * tr[ms / 4 - 1]!.q) / pico - pct), `${ms} ms`).toBeLessThan(10);
+  });
+
+  it('la Pva baja en cada paso, sin escalón: a los 40 ms ha recorrido más de la mitad del camino a la PEEP', () => {
+    for (let i = 1; i < tr.length; i++) expect(tr[i]!.paw).toBeLessThanOrEqual(tr[i - 1]!.paw + 1e-9);
+    expect(tr[9]!.paw - 5).toBeLessThan((tr[0]!.paw - 5) / 2);
   });
 });
 

@@ -40,7 +40,7 @@ import {
   EXP_MAX_FLOW_LPS,
   DEFAULT_EXP_VALVE_OPEN_MS,
   DEFAULT_EXP_BRANCH_R_CMH2O_S_L,
-  VALVE_CLOSED_R,
+  EXP_VALVE_OPEN_R_CMH2O_S_L,
   PEEPE_PRE_TRIGGER_S,
   PEEPE_TRACE_S,
   RISE_TIME_TAU_FRACTION,
@@ -860,20 +860,22 @@ export class VcController {
       // La rama y la válvula espiratorias sólo frenan el gas que SALE del paciente: lo que inhala durante la espiración
       // le llega del flujo de base por la rama inspiratoria, y eso lo representa el regulador de PEEP (rDroop).
       rRama = qLibre > 0 ? 0 : rValve,
-      rCerrada = qLibre > 0 ? 0 : VALVE_CLOSED_R;
+      // Lo que añade a la rama la válvula a medio abrir; abierta del todo, nada.
+      rAbriendo = qLibre > 0 ? 0 : EXP_VALVE_OPEN_R_CMH2O_S_L;
     let dV = 0,
       dVLeak = 0,
       qEnd = 0,
       qLeakEnd = 0,
       pyEnd = peep;
     if (this.tPhase < tOpen) {
-      // La válvula se abre progresivamente: su resistencia decae desde la de cerrada hasta la de la rama.
-      // El flujo arranca casi nulo y la Pva parte de la presión alveolar, en vez de saltar a la PEEP.
+      // El área del orificio crece deprisa y frena al llegar a su tope, y con ella la conductancia: el flujo sale desde
+      // el primer instante y llega a su pico redondeado, y la Pva baja sin escalones, como en un equipo real (E-147).
       const nSub = Math.max(1, Math.ceil(h / 0.001));
       const hs = h / nSub;
       for (let i = 0; i < nSub; i++) {
-        const u = Math.max(0, 1 - (this.tPhase + (i + 0.5) * hs) / tOpen);
-        const rNow = rRama + rDroop + rCerrada * u * u;
+        const falta = Math.max(0, 1 - (this.tPhase + (i + 0.5) * hs) / tOpen);
+        const area = 1 - falta * falta;
+        const rNow = rRama + rDroop + rAbriendo * (1 / area - 1);
         const r = p.integratePressureSource(pawSrc, this.pmusAt, this.simT + i * hs, hs, false, s.biasFlow, rNow, EXP_MAX_FLOW_LPS);
         dV += r.dV;
         dVLeak += r.dVLeak;

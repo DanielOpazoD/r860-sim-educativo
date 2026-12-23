@@ -600,7 +600,7 @@ export const SCENARIOS: Scenario[] = [
     perturbations: [{ atSimTimeMs: 40_000, effort: { reverse: { amplitude: 8, delayS: 0.8 } }, note: 'latencia evocada 0,5 → 0,8 s' }],
     observe: 'Pmus fase-bloqueada tras cada insuflación; tras la perturbación, respiraciones asistidas apiladas.',
     caution:
-      'Latencias y Pmus de Baedorf Kassis (2021): 0,47 s y 6,7 cmH₂O sin apilamiento, 0,68 s y 7,4 con apilamiento. El umbral entre ambos sale de la mecánica del modelo, no se programa: con la rama espiratoria del equipo cae entre 0,7 y 0,8 s con Pmus 8, algo más tarde que en el estudio. Pulso evocado de forma fija y acoplamiento 1:1.',
+      'Latencias y Pmus de Baedorf Kassis (2021): 0,47 s y 6,7 cmH₂O sin apilamiento, 0,68 s y 7,4 con apilamiento. El umbral entre ambos sale de la mecánica del modelo, no se programa: cae en 0,68 s con Pmus 9, 0,75 con 8 y 0,8 con 7, como en el estudio o algo más tarde. Pulso evocado de forma fija y acoplamiento 1:1.',
   },
 ];
 
@@ -1081,8 +1081,8 @@ export const SCENARIO_WAVEFORM_CONTRACTS: Record<string, ScenarioWaveformContrac
   'CC-09': { atSimTimeMs: 18_000, ranges: { ppeak: [36, 39], peakInspFlow: [22, 26], maxVolume: [390, 410] } },
   // VC con PEEP 8 en un SDRA reclutable: Ppico = PEEP + VT/C (≈ 32 mL/cmH₂O, sin abrir) + R·Q.
   'CC-10': { atSimTimeMs: 18_000, ranges: { ppeak: [25, 28], peakInspFlow: [22, 26], maxVolume: [390, 410] } },
-  // Soporte 16 antes de la apnea (el impulso químico espera a que la gasometría fije su equilibrio): Ppico = PEEP + 16.
-  'CC-11': { atSimTimeMs: 18_000, ranges: { ppeak: [20, 23], peakInspFlow: [60, 75], maxVolume: [680, 730] } },
+  // Soporte 18 antes de la apnea (el impulso químico espera a que la gasometría fije su equilibrio): Ppico = PEEP + 18.
+  'CC-11': { atSimTimeMs: 18_000, ranges: { ppeak: [22, 25], peakInspFlow: [65, 80], maxVolume: [740, 790] } },
 };
 
 // Los casos clínicos son escenarios con bloque `clinical`: comparten la carga y el motor, no el catálogo guiado.
