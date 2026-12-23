@@ -17,6 +17,7 @@
   --mon-texto: #ffffff; /* rótulos y cifras */
   --mon-texto-suave: #e6ecf2; /* texto secundario claro */
   --mon-unidad: #d6dee8; /* unidades y líneas pequeñas */
+  --mon-antes: #f3d593; /* lo de antes del último cambio: la curva, su rótulo y las cifras */
   --mon-atenuado: #b4c0ce; /* cifra desactualizada: menos contraste que la vigente, aún ≥ 4,5:1 (CTR-02) */
   --mon-rotulo: #c9d0da; /* rótulos de las teclas de ajuste y mensajes */
   --mon-gris: #c9d3de; /* texto gris de las vistas */
@@ -755,6 +756,11 @@ a {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* «antes 15»: el color de la curva «Antes» (`PLOT_TEXT_COLORS.antes`), que es de donde sale la cifra. */
+.numeric.con-antes .numeric-age {
+  color: var(--mon-antes);
+  font-weight: 700;
 }
 .numeric.desactualizada .numeric-value {
   /* Valor que ya no describe lo que pasa (sin respiraciones recientes o del modo anterior): atenuado, como «Antiguo» en la

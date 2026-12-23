@@ -59,7 +59,14 @@ import {
   type LecturaKind,
 } from './lecturaEnVivo';
 import { clock } from './format';
+import { fotoDeCifras, type CifrasAntes } from './cifrasAntes';
 import { MODE_LABEL } from './labels';
+
+/**
+ * Respiraciones completas para dar por asentado un cambio: el siguiente ya se compara con él. Varios toques seguidos
+ * (PEEP 5 → 6 → 7) cuentan como uno solo y se comparan con lo que había antes del primero.
+ */
+const RESPIRACIONES_DE_UN_CAMBIO = 3;
 
 /**
  * Cambios de modo que el equipo aplicó, leídos del registro: un ajuste aplicado cuyo `mode` difiere del vigente. El
@@ -200,6 +207,8 @@ export interface PlotsView {
   /** Curva Pes/PL del modelo (presión esofágica y transpulmonar simuladas): un cuarto panel, apagado por omisión. */
   readonly pesPl: boolean;
   setPesPl(on: boolean): void;
+  /** Cifras del monitor cuando se fijó la curva «Antes», o null sin comparación o con las ayudas apagadas. */
+  readonly cifrasAntes: CifrasAntes | null;
   /** Dibuja las curvas al tamaño de la pantalla del equipo mientras `usar` las lee (la captura PNG) y las devuelve al suyo. */
   conLienzoDelEquipo(usar: () => void): void;
   /** Deslizador de historia (0–1000) con las curvas congeladas. */
@@ -240,6 +249,10 @@ export function createPlotsView(
     waveReference: Point[] | null = null,
     // El usuario quitó la comparación: no se vuelve a fijar sola hasta que la pida otra vez.
     waveRefDismissed = false,
+    // La pidió él: se queda la suya. La que se fija sola se renueva con cada cambio (`RESPIRACIONES_DE_UN_CAMBIO`).
+    waveRefPedida = false,
+    cifrasAntes: CifrasAntes | null = null,
+    respiracionesAlCambiar = 0,
     breaths: WaveBreath[] = [],
     markerCache: WaveMarker[] = [],
     markerCacheKey = '',
@@ -658,8 +671,10 @@ export function createPlotsView(
         ? 'Quita la respiración de referencia'
         : 'Superpone la última respiración completa para compararla con las siguientes';
   }
-  function setWaveReference(cyc: Point[]): void {
+  /** La curva «Antes» y las cifras del mismo momento (`fr`): se leen juntas. */
+  function setWaveReference(cyc: Point[], fr: EngineFrame): void {
     waveReference = cyc.map((x) => [...x] as Point);
+    cifrasAntes = fotoDeCifras(fr);
     const btn = $<HTMLButtonElement>('#wave-ref-button');
     btn.classList.add('active');
     btn.setAttribute('aria-pressed', 'true');
@@ -668,7 +683,11 @@ export function createPlotsView(
     waveRefTitle();
     dirty = true;
   }
-  function resetWaveReferenceButton(): void {
+  function olvidarReferencia(): void {
+    waveReference = null;
+    cifrasAntes = null;
+    waveRefPedida = false;
+    respiracionesAlCambiar = 0;
     const btn = $<HTMLButtonElement>('#wave-ref-button');
     btn.classList.remove('active');
     btn.setAttribute('aria-pressed', 'false');
@@ -718,8 +737,7 @@ export function createPlotsView(
         triggerDetectionsS = [];
         lastTriggerSeq = 0;
         loopReference = null;
-        waveReference = null;
-        resetWaveReferenceButton();
+        olvidarReferencia();
         breaths = [];
         markerCache = [];
         markerCacheKey = '';
@@ -729,15 +747,13 @@ export function createPlotsView(
         resetModeChanges();
         resetPatientChanges();
         resetLecturas();
-      } else if (
-        prev &&
-        !waveReference &&
-        !waveRefDismissed &&
-        mechanicsSignature !== '' &&
-        mechanicsSignature !== nextMechanicsSignature
-      ) {
-        const before = cyclePoints(points);
-        if (before.length >= 3) setWaveReference(before);
+      } else if (prev && mechanicsSignature !== '' && mechanicsSignature !== nextMechanicsSignature) {
+        const asentado = fr.breathCount - respiracionesAlCambiar >= RESPIRACIONES_DE_UN_CAMBIO;
+        if (!waveRefDismissed && !waveRefPedida && (!waveReference || asentado)) {
+          const before = cyclePoints(points);
+          if (before.length >= 3) setWaveReference(before, prev);
+        }
+        respiracionesAlCambiar = fr.breathCount;
       }
       const nuevas: WaveBreath[] = [];
       for (const e of fr.eventsTail) {
@@ -827,8 +843,7 @@ export function createPlotsView(
       triggerDetectionsS = [];
       lastTriggerSeq = 0;
       loopReference = null;
-      waveReference = null;
-      resetWaveReferenceButton();
+      olvidarReferencia();
       breaths = [];
       markerCache = [];
       markerCacheKey = '';
@@ -901,6 +916,9 @@ export function createPlotsView(
     get waveRefAt() {
       return waveReference?.length ? waveReference[0]![0] : null;
     },
+    get cifrasAntes() {
+      return waveAids ? cifrasAntes : null;
+    },
     saveWaveReference() {
       waveRefDismissed = false;
       const cyc = cyclePoints(points);
@@ -908,15 +926,15 @@ export function createPlotsView(
         ctx.toast('Espera un ciclo completo.', true);
         return;
       }
-      setWaveReference(cyc);
+      setWaveReference(cyc, ctx.frame as EngineFrame);
+      waveRefPedida = true;
       ctx.lesson.flags.referenceWave = true;
       dirty = true;
       ctx.lesson.evaluate();
     },
     clearWaveReference() {
-      waveReference = null;
+      olvidarReferencia();
       waveRefDismissed = true;
-      resetWaveReferenceButton();
       dirty = true;
     },
     setWaveWindow(s) {

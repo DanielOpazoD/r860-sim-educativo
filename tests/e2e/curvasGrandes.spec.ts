@@ -73,11 +73,85 @@ test.describe('CG · curvas grandes', () => {
   });
 
   test('una cifra que no está entre las seis aparece mientras alarma', async ({ page }) => {
-    await grandes(page);
+    // Con una alarma de verdad: ponerle la clase a mano fallaba a veces, porque el siguiente cuadro del motor la quita.
+    await grandes(page, { speed: 4 });
     const peep = page.locator('#numeric-grid [data-metric="peepe"]');
     await expect(peep).toBeHidden();
-    await peep.evaluate((e) => e.classList.add('alarm-value'));
-    await expect(peep).toBeVisible();
+    await expect(page.locator('.alarm-silence')).toBeHidden();
+    // Los límites están a un clic de la banda: «Config. de alarmas» no ocupa la pantalla.
+    await page.locator('.alarm-message').click();
+    await page.locator('#app-dialog [data-action="alarmSetup"]').click();
+    await page.locator('[data-limit="peepeLow"]').fill('8');
+    await page.locator('[data-action="confirmLimits"]').click();
+    await expect(peep).toBeVisible({ timeout: 20_000 });
+    await expect(peep.locator('.numeric-age')).toHaveText('Mín. 8');
+    await expect(page.locator('.alarm-silence')).toBeVisible();
+  });
+
+  test('ANT · tras bajar el VT, la Ppico y el VTesp dicen «antes…»; y una Pplat medida de nuevo, también', async ({ page }) => {
+    await grandes(page, { speed: 4 });
+    const nota = (k: string) => page.locator(`#numeric-grid [data-metric="${k}"] .numeric-age`);
+    const medir = async (hasta: string): Promise<void> => {
+      await page.locator('[data-action="inspiratory"]').first().click();
+      await page.locator('#hold-run').click();
+      await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-value')).toHaveText(hasta, { timeout: 20_000 });
+      await page.locator('[data-action="closeHold"]').click();
+    };
+    await medir('15');
+    await expect(nota('ppeak')).toBeEmpty();
+    await page.locator('[data-setting-quick="vt"]').click();
+    for (let k = 0; k < 4; k++) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(nota('ppeak')).toHaveText('antes 20', { timeout: 20_000 });
+    await expect(nota('vte')).toHaveText(/^antes (4[89]|50|51)\d$/);
+    // La FR baja sola tras un bloqueo de 3 s (alarga su ciclo): no es efecto del VT y no se compara. Y la Pplat sigue siendo la
+    // de antes hasta que se mida otra vez.
+    await expect(nota('rr')).toBeEmpty();
+    await expect(nota('pplat')).toHaveText(/^hace/);
+    await medir('13');
+    await expect(nota('pplat')).toHaveText('antes 15');
+    // Quitar la curva «Antes» quita también las cifras.
+    await page.locator('#wave-aids-toggle').click();
+    await expect(nota('ppeak')).toBeEmpty();
+  });
+
+  test('con el panel Paciente abierto hay menos de 40 controles a la vista (antes, 49)', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await grandes(page);
+    await showPanel(page, 'patient');
+    await page.mouse.move(700, 400);
+    const aLaVista = (): Promise<number> =>
+      page.evaluate(
+        () =>
+          [...document.querySelectorAll('button,input,select,a')].filter((e) => {
+            const r = e.getBoundingClientRect(),
+              s = getComputedStyle(e);
+            return (
+              r.width > 1 &&
+              r.height > 1 &&
+              s.visibility !== 'hidden' &&
+              Number(s.opacity) > 0 &&
+              r.top < innerHeight &&
+              r.bottom > 0 &&
+              !e.classList.contains('skip-link')
+            );
+          }).length,
+      );
+    await expect.poll(aLaVista).toBeLessThan(40);
+    // El valor se lee; la casilla para escribirlo aparece al llegar a la fila, con el ratón o con el teclado.
+    const leido = page.locator('[data-phys-leido="compliance"]');
+    const casilla = page.locator('[data-phys-number="compliance"]');
+    await expect(leido).toHaveText('50');
+    await expect(casilla).toHaveCSS('opacity', '0');
+    await page.locator('[data-phys-range="compliance"]').focus();
+    await expect(casilla).toHaveCSS('opacity', '1');
+    await casilla.fill('30');
+    await casilla.press('Enter');
+    await expect(leido).toHaveText('30');
+    // «Restablecer» se ofrece ahora que hay algo que restablecer, y al usarlo se va.
+    await page.locator('#reset-patient').click();
+    await expect(leido).toHaveText('50');
+    await expect(page.locator('#reset-patient')).toBeHidden();
   });
 
   test('la fuga sólo se lee cuando la hay (SC-22), no con un circuito estanco', async ({ page }) => {
@@ -132,7 +206,10 @@ test.describe('CG · curvas grandes', () => {
 
   test('en espera y al volver, la disposición es la misma', async ({ page }) => {
     await grandes(page);
-    await page.locator('.standby-key').click();
+    // Pasar a espera está en el menú: junto a «Pausar» eran dos maneras de parar a la vista.
+    await expect(page.locator('.standby-key')).toBeHidden();
+    await page.locator('[data-action="menu"]').click();
+    await page.locator('#app-dialog [data-action="standby"]').click();
     await page.locator('[data-action="confirmStandby"]').click();
     await expect(page.locator('#standby-overlay')).toBeVisible();
     await page.locator('#standby-overlay button').click();

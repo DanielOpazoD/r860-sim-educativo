@@ -5,6 +5,7 @@ import type { AppContext } from './context';
 import { parseDecimal } from './numericSteps';
 import { CANCEL_BTN, CLOSE_BTN } from './dialogHost';
 import { $, $$, btn, element, esc, icon, iconNode, put } from './dom';
+import { cifraAntes } from './cifrasAntes';
 import { clock, haceTiempo } from './format';
 import { DEFINICION_BREVE } from './help';
 import { helpContent, helpEntry, infoButton, infoPanel } from './helpPanels';
@@ -301,10 +302,15 @@ export function createMetricsView(ctx: AppContext): MetricsView {
         const est = examEstimates.get(m.key);
         // En alarma, el límite que se viola se muestra junto al valor, como en el equipo (URM SW10 8-6).
         const limite = sinDato ? null : limiteEnAlarma(fr, m);
+        const antes = oculto(m.key) || desactualizada(fr, m) ? null : cifraAntes(fr, m, ctx.cifrasAntes);
+        const conAntes = !motivoCorto && !limite && !est && antes !== null;
+        el.classList.toggle('con-antes', conAntes);
+        if (antes) setAttributeIfChanged(el, 'aria-label', `${m.label}, ${antes}. Información y medición`);
         put(
           el.querySelector('.numeric-age'),
           motivoCorto ||
             limite ||
+            (conAntes ? antes : '') ||
             (est
               ? `Est. ${f(est.guess, m.decimals)}`
               : m.source === 'hold' && h && h.quality === 'valid' && metricSample(fr, m.key)?.value !== null

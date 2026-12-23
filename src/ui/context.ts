@@ -9,6 +9,7 @@ import type { Command } from '../domain/commands';
 import type { ProfileSpec } from '../domain/profile';
 import type { EngineFrame } from '../engine/simulator';
 import type { Scenario } from '../scenarios';
+import type { CifrasAntes } from './cifrasAntes';
 import type { Pantalla } from './prefs';
 
 export type ViewId = 'waves' | 'basic' | 'loops' | 'data' | 'trends' | 'log' | 'teaching';
@@ -79,6 +80,8 @@ export interface AppContext {
   setExamMode(on: boolean): void;
   /** La medición `key` está oculta en examen porque aún no se estimó (todas las vistas la consultan igual). */
   examMasked(key: string): boolean;
+  /** Lo que marcaba el monitor antes del último cambio, mientras la curva «Antes» esté a la vista (si no, null). */
+  readonly cifrasAntes: CifrasAntes | null;
   /** Sólo quita el bloqueo visual (carga de escenario), sin tocar el editor: mismo comportamiento que la versión monolítica. */
   clearLock(): void;
   /** Pide un redibujado de las curvas en el próximo cuadro de animación. */

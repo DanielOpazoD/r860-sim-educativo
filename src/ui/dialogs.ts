@@ -16,6 +16,7 @@ export const MENU_ENTRIES: [string, string, string, string][] = [
   ['alarmSetup', 'bell', 'Alarmas', 'Límites y condiciones activas'],
   ['tools', 'lung', 'Mecánica y procedimientos', 'Bloqueos y mediciones'],
   ['patient', 'person', 'Adulto virtual', 'Perfil sintético'],
+  ['standby', 'hand', 'En espera', 'Detiene la ventilación virtual; el reloj sigue'],
 ];
 export const menuHTML = (): string =>
   `<div class="menu-grid">${MENU_ENTRIES.map(

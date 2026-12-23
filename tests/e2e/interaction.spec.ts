@@ -58,11 +58,11 @@ test.describe('NAV · opciones de cabecera y diálogos del equipo', () => {
     await expect(page.locator('#dialog-title')).toHaveText('Guía del simulador');
   });
 
-  test('el Menú del equipo conserva sólo sus cuatro entradas funcionales', async ({ page }) => {
+  test('el Menú del equipo conserva sólo sus cinco entradas funcionales', async ({ page }) => {
     await open(page, { instructor: 0 });
     await page.locator('#monitor [data-action="menu"]').click();
     const entries = page.locator('#dialog-content .menu-entry');
-    await expect(entries).toHaveCount(4);
+    await expect(entries).toHaveCount(5);
     for (const action of ['session', 'scenarios', 'help']) {
       await expect(page.locator(`#dialog-content .menu-entry[data-action="${action}"]`)).toHaveCount(0);
     }

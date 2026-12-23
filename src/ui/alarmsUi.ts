@@ -117,6 +117,8 @@ export function createAlarmsUi(ctx: AppContext): AlarmsUi {
     // a la izquierda azul mientras dura la pausa de audio (URM SW10 8-6, D).
     const luz = bar.color === 'blue' ? 'low' : lev === 'previous' ? '' : lev;
     $('#bezel-light').className = `bezel-light ${luz}${muteLeft > 0 ? ' pausa' : ''}`;
+    // Curvas grandes sólo enseña la tecla de silenciar cuando hay algo que silenciar (o ya está en pausa).
+    $('#alarm-band').classList.toggle('silenciable', bar.activeCount > 0 || muteLeft > 0);
     pintarEtiqueta(alarmBandLabel(bar));
     put('#alarm-detail', alarmDetailText(fr));
     put('#mute-time', muteLeft > 0 ? clock(Math.ceil(muteLeft / 1000)) : '');

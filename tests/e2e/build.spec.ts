@@ -49,8 +49,9 @@ test('una carga fallida deja el simulador operativo y permite recuperar los Fund
   await expect.poll(() => page.evaluate(() => window.__ventila.running)).toBe(true);
   fail = false;
   await goToAula(page);
-  await status.getByRole('button', { name: 'Recargar página' }).click();
-  await page.waitForFunction(() => window.__ventila?.frame !== null);
+  // Hasta que cargue la página nueva: con la máquina ocupada, la paleta se abría en la vieja y la recarga la cerraba.
+  await Promise.all([page.waitForEvent('load'), status.getByRole('button', { name: 'Recargar página' }).click()]);
+  await page.waitForFunction(() => !!window.__ventila?.frame);
   await goToAula(page);
   await expect(page.locator('#teaching-body svg').first()).toBeVisible();
 });

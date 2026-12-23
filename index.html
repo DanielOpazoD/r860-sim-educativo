@@ -51,7 +51,7 @@
 </defs></svg>
 <a class="skip-link" href="#monitor">Ir al ventilador</a>
 <header class="app-top">
-  <a class="wordmark" href="#" data-action="home" aria-label="Ventila Lab inicio"><svg class="icon"><use href="#i-wave"/></svg><strong>Ventila<span>LAB</span></strong></a>
+  <span class="wordmark" role="img" aria-label="Ventila Lab"><svg class="icon"><use href="#i-wave"/></svg><strong>Ventila<span>LAB</span></strong></span>
   
   <button class="app-context" data-action="scenarios" title="Elegir caso clínico"><span class="live-dot" id="live-dot"></span><span class="app-context-copy"><span id="scenario-name">Exploración libre</span><span class="app-context-separator" aria-hidden="true">·</span><span class="stage-sub" id="scenario-sub">Adulto virtual · A/C VC</span></span><span class="sr-only">. Elegir caso clínico</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
   <div class="top-actions">
@@ -83,7 +83,7 @@
     <section class="instructor-pane active" id="instructor-patient">
       <p class="case-note" id="case-lock-note" hidden>Caso en curso: cambiar el paciente altera el caso. <button class="case-link" data-action="freeExplore">Salir del caso</button></p>
       <p class="case-note" id="mech-hidden-note" hidden><span id="mech-hidden-text"></span> <button class="case-link" id="show-values" data-action="showValues" title="Muestra la mecánica del paciente; el caso contará como resuelto con ayuda">Mostrar valores</button></p>
-      <div class="pane-head"><h3 class="small-section-title">Perfil del paciente</h3><span class="pane-actions"><button class="pane-action" data-action="undoEvent" id="undo-event" title="Deshace el último perfil aplicado"><svg class="icon"><use href="#i-history"/></svg>Deshacer perfil</button><button class="pane-action" data-action="resetPatient" title="Vuelve a la mecánica, el esfuerzo y el sensor del escenario (no cambia la programación)"><svg class="icon"><use href="#i-reset"/></svg>Restablecer</button></span></div>
+      <div class="pane-head"><h3 class="small-section-title">Perfil del paciente</h3><span class="pane-actions"><button class="pane-action" data-action="undoEvent" id="undo-event" title="Deshace el último perfil aplicado"><svg class="icon"><use href="#i-history"/></svg>Deshacer perfil</button><button class="pane-action" data-action="resetPatient" id="reset-patient" hidden title="Vuelve a la mecánica, el esfuerzo y el sensor del escenario (no cambia la programación)"><svg class="icon"><use href="#i-reset"/></svg>Restablecer</button></span></div>
       <div id="patient-profiles"></div>
       <div id="patient-controls"></div>
       <div class="flyout-launchers">
@@ -93,7 +93,7 @@
     </section>
     <section class="instructor-pane" id="instructor-case"></section>
     
-    <div class="instructor-about"><span class="version" id="version-tag">v%ENGINE_VERSION% · Offline</span><button data-action="model">Acerca del simulador</button></div>
+    <div class="instructor-about"><span class="version" id="version-tag">v%ENGINE_VERSION% · Offline</span></div>
   </aside>
   <section class="flyout" id="flyout-advanced" role="dialog" aria-labelledby="flyout-advanced-title" hidden>
     <header class="flyout-head"><h2 id="flyout-advanced-title" tabindex="-1">Mecánica avanzada</h2><button class="button icon-only flyout-close" data-flyout-close aria-label="Cerrar mecánica avanzada"><svg class="icon"><use href="#i-close"/></svg></button></header>
@@ -119,7 +119,7 @@
             <button class="device-key top-key" data-action="patient"><span>Adulto</span><svg class="icon"><use href="#i-person"/></svg></button>
             <div class="alarm-band" id="alarm-band">
               <button class="alarm-silence" data-action="mute" title="Pausa de audio: 120 s de simulación" aria-label="Silenciar alarma durante 120 segundos"><small id="mute-time"></small><svg class="icon"><use href="#i-bell"/></svg></button>
-              <button class="alarm-message" data-action="alarms"><span id="alarm-label" role="alert" aria-live="assertive">Cargando…</span><small id="alarm-detail" role="status" aria-live="polite">Simulación educativa</small></button>
+              <button class="alarm-message" data-action="alarms" title="Alarmas: verlas, silenciarlas y cambiar sus límites"><span id="alarm-label" role="alert" aria-live="assertive">Cargando…</span><small id="alarm-detail" role="status" aria-live="polite">Simulación educativa</small></button>
               <button class="alarm-setup" data-action="alarmSetup"><span>Config. de alarmas</span><svg class="icon"><use href="#i-gear"/></svg></button>
             </div>
             <button class="device-key top-key compact" id="o2-key" data-action="oxygen" title="Oxígeno temporal: 100% por 120 s"><svg class="icon"><use href="#i-oxygen"/></svg><small id="o2-time"></small></button>
