@@ -27,7 +27,8 @@ test('meseta estable con esfuerzo: el equipo muestra lo que mide y el Aula avisa
   page.on('pageerror', (e) => errors.push(e.message));
   const session = await syntheticSession(page);
   session.init.patient = { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0, expValveOpenMs: 0 };
-  session.init.effort = { enabled: true, amplitude: 4, ratePerMin: 3, tiS: 3, phaseS: 0, shape: 'riseRelax' };
+  // La Pmus se impone (isometrico): lo juzgado es la lectura del equipo, no lo que el músculo pierde al acortarse (E-148).
+  session.init.effort = { enabled: true, amplitude: 4, ratePerMin: 3, tiS: 3, phaseS: 0, shape: 'riseRelax', isometrico: true };
   Object.assign(session.init.settings, { vt: 0.5, rr: 15, ie: 1 / 3, peep: 5, pausePct: 0, assistControl: false });
   session.commands = [{ simTimeMs: 0, actor: 'learner', command: { type: 'requestHold', kind: 'inspHold', durationS: 2 } }];
   session.finalSimTimeMs = 3004;
@@ -78,6 +79,7 @@ test('pausa de ciclo: el equipo publica la meseta estable con o sin esfuerzo, si
       tiS: kind === 'early' ? 0.02 : 1,
       phaseS: kind === 'early' ? 0.8 : 0,
       shape: kind === 'early' ? 'halfSine' : 'riseRelax',
+      isometrico: true, // Pmus impuesta: la meseta esperada es exacta
     };
     await importSyntheticSession(page, session);
     await expect
