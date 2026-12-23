@@ -276,7 +276,7 @@ const EPOC_PS = { crs: 0.06, rInsp: 15, rExp: 25, r2: 0, p0: 0, gas: EPOC_GAS };
 const VARIABILIDAD_DESTETE = { amplitudeFrac: 0.12, periodFrac: 0 };
 const ESFUERZO_EPOC: EffortParams = {
   enabled: true,
-  amplitude: 7,
+  amplitude: 7.35,
   ratePerMin: 22,
   tiS: 0.8,
   phaseS: 0.3,
@@ -292,7 +292,7 @@ const ESFUERZO_EPOC: EffortParams = {
  */
 const ESFUERZO_THILLE: EffortParams = {
   enabled: true,
-  amplitude: 8.25,
+  amplitude: 8.65,
   ratePerMin: 26,
   tiS: 1,
   phaseS: 0.3,

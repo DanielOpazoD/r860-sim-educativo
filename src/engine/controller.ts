@@ -370,6 +370,7 @@ export class VcController {
   /** Contabilidad exacta del sub-paso integrado sobre la fase y la respiración vigentes. */
   private account(used: number): void {
     this.simT += used;
+    this.effort.muscleStep(used, this.simT, this.patient.vTotal);
     this.tPhase += used;
     if (INSP_PHASES.has(this.phase)) this.tBreath += used;
     const b = this.breath;
