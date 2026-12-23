@@ -46,16 +46,17 @@ export const PLATEAU_TAIL_S = 0.5;
 export const PLATEAU_REVERSAL_CMH2O = 0.3;
 /**
  * Bondad mínima del ajuste de la rama espiratoria para dar por buena una constante de tiempo (P). Medido sobre los
- * escenarios, con la ventana del 5 % al 95 % de lo espirado: un compartimento lineal y el obstructivo de SC-03 dan
- * 1,0000; la espiración estrangulada de SC-16 da 0,9838 y el tejido viscoelástico de SC-14, 0,9840. 0,99 separa el
- * vaciamiento que sí es una exponencial de los dos que no lo son.
+ * escenarios desde el pico del flujo hasta el 95 % de lo espirado (E-147): los vaciamientos de un compartimento dan de
+ * 0,9984 a 1,0000; la espiración estrangulada de SC-16, 0,9905; la curva P-V sigmoide de SC-15, 0,9858, y el tejido
+ * viscoelástico de SC-14, 0,9850. 0,995 los separa.
  */
-export const TAU_EXP_MIN_R2 = 0.99;
+export const TAU_EXP_MIN_R2 = 0.995;
 /**
  * Tramo del vaciado sobre el que se ajusta la recta, en fracción de lo espirado. Ancho a propósito: la curvatura que
  * delata un vaciamiento que no es una sola exponencial vive en los extremos, y un tramo central estrecho la esconde
  * —con el 25-75 % la espiración estrangulada de SC-16 ajustaba a 0,9987 y pasaba por buena—. Se recortan las puntas
- * porque el principio lo ensucia la apertura de la válvula y el final, una señal que tiende a cero.
+ * porque el principio lo ensucia el latido y el final, una señal que tiende a cero; además, la recta empieza en el
+ * pico del flujo espiratorio, cuando la válvula ya está abierta.
  */
 export const TAU_EXP_FIT_FROM = 0.05;
 export const TAU_EXP_FIT_TO = 0.95;
@@ -67,8 +68,7 @@ export const TAU_EXP_FIT_TO = 0.95;
  * salir: Q = −(V − V∞)/tau. Es decir, la rama espiratoria del bucle flujo-volumen es una RECTA cuya pendiente es
  * −1/tau. No hace falta ninguna oclusión: el número está en la curva que ya se dibuja.
  *
- * Se ajusta sobre el grueso del vaciado, recortando las puntas: el principio lo ensucia la apertura de la válvula y
- * el final, una señal que tiende a cero.
+ * Se ajusta sobre el grueso del vaciado, desde el pico del flujo —antes la válvula aún abre— y sin las puntas.
  *
  * Devuelve también la bondad del ajuste. Es lo más docente del asunto: cuando el pulmón NO se vacía como una sola
  * exponencial —un tejido que sigue relajando, o una vía aérea que se estrangula al bajar la presión— la recta deja de
@@ -88,9 +88,12 @@ export function expiratoryTimeConstant(
   const vFinal = (muestras[muestras.length - 1] as { vAbsL: number }).vAbsL;
   const espirado = vInicio - vFinal;
   if (!(espirado > 0.02)) return null; // menos de 20 mL: no hay vaciamiento del que sacar una pendiente
-  const tramo = muestras.filter((m) => {
+  // Desde el pico del flujo: antes la válvula aún abre y es ella la que limita, no el pulmón.
+  let pico = 0;
+  for (let i = 1; i < muestras.length; i++) if (muestras[i]!.qLps < muestras[pico]!.qLps) pico = i;
+  const tramo = muestras.filter((m, i) => {
     const f = (vInicio - m.vAbsL) / espirado;
-    return f >= TAU_EXP_FIT_FROM && f <= TAU_EXP_FIT_TO && m.qLps < 0;
+    return i >= pico && f >= TAU_EXP_FIT_FROM && f <= TAU_EXP_FIT_TO && m.qLps < 0;
   });
   if (tramo.length < 6) return null;
   // Regresión de Q sobre el volumen que queda: Q = pendiente · restante (+ latido), con pendiente = −1/tau.
@@ -278,10 +281,10 @@ export function indiceDeEstres(b: BreathAccum, omegaCardiaca = 0): { stressIndex
 /**
  * La constante de tiempo espiratoria de una respiración y, si no la hay, por qué.
  *
- * El umbral de bondad del ajuste es P y es el corazón del asunto: por debajo de 0,98 la rama espiratoria ya no es una
- * recta, y eso significa que el pulmón no se vacía como un solo compartimento. Medido sobre los escenarios: un
- * compartimento lineal da 1,000; el obstructivo SC-03 da 1,000 con tau larga; dos unidades dispares y la espiración
- * estrangulada de SC-16 caen por debajo, que es exactamente lo que esos escenarios enseñan.
+ * El umbral de bondad del ajuste (TAU_EXP_MIN_R2) es P y es el corazón del asunto: por debajo la rama espiratoria ya no
+ * es una recta, y eso significa que el pulmón no se vacía como un solo compartimento. Medido sobre los escenarios: un
+ * compartimento lineal da 1,000; el obstructivo SC-03 da 1,000 con tau larga; la espiración estrangulada de SC-16 cae por
+ * debajo, que es exactamente lo que ese escenario enseña.
  */
 export function constanteEspiratoria(b: BreathAccum, omegaCardiaca = 0): { tauExpS: number | null; tauExpReason: string | null } {
   if (b.effortInExp) return { tauExpS: null, tauExpReason: 'esfuerzoDuranteLaEspiracion' };

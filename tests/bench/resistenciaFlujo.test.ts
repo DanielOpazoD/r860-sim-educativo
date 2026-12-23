@@ -270,16 +270,20 @@ describe('BM-RF · estabilidad, identidad con K2 = 0 y coste', () => {
     const hoy = traza(e.patient, e.settings, e.effort);
     const a = conCandidato(() => traza(conRohrer(e.patient), e.settings, e.effort));
     const insp = (f: string | undefined): boolean => f === 'inspSupport' || f === 'inspPressure' || f === 'inspFlow';
-    // Cambios de sentido de la pendiente del flujo dentro de la inspiración (el pico y el latido los dan siempre): el
-    // término no lineal no debe añadir ninguno, que sería un diente de sierra del integrador.
-    const giros = (t: typeof a): number => {
-      let n = 0;
+    // Dientes: dos cambios de sentido de la pendiente del flujo a menos de 20 ms dentro de la inspiración. El pico y el
+    // latido dan giros sueltos, y su número depende de dónde caiga cada esfuerzo; un diente sólo lo da el integrador.
+    const dientes = (t: typeof a): number => {
+      let n = 0,
+        previo = -Infinity;
       for (let i = 2; i < t.q.length; i++)
-        if (insp(t.fase[i]) && insp(t.fase[i - 1]) && insp(t.fase[i - 2]) && (t.q[i]! - t.q[i - 1]!) * (t.q[i - 1]! - t.q[i - 2]!) < 0) n++;
+        if (insp(t.fase[i]) && insp(t.fase[i - 1]) && insp(t.fase[i - 2]) && (t.q[i]! - t.q[i - 1]!) * (t.q[i - 1]! - t.q[i - 2]!) < 0) {
+          if (t.t[i]! - previo < 0.02) n++;
+          previo = t.t[i]!;
+        }
       return n;
     };
-    informe('BM-RF giros', { hoy: giros(hoy), k2: giros(a) });
-    expect(giros(a)).toBeLessThanOrEqual(giros(hoy));
+    informe('BM-RF dientes', { hoy: dientes(hoy), k2: dientes(a) });
+    expect(dientes(a)).toBeLessThanOrEqual(dientes(hoy));
   });
 
   /**

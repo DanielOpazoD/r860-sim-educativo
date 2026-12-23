@@ -600,7 +600,7 @@ export const SCENARIOS: Scenario[] = [
     perturbations: [{ atSimTimeMs: 40_000, effort: { reverse: { amplitude: 8, delayS: 0.8 } }, note: 'latencia evocada 0,5 → 0,8 s' }],
     observe: 'Pmus fase-bloqueada tras cada insuflación; tras la perturbación, respiraciones asistidas apiladas.',
     caution:
-      'Latencias y Pmus de Baedorf Kassis (2021): 0,47 s y 6,7 cmH₂O sin apilamiento, 0,68 s y 7,4 con apilamiento. El umbral entre ambos sale de la mecánica del modelo, no se programa: con la rama espiratoria del equipo cae entre 0,7 y 0,8 s con Pmus 8, algo más tarde que en el estudio. Pulso evocado de forma fija y acoplamiento 1:1.',
+      'Latencias y Pmus de Baedorf Kassis (2021): 0,47 s y 6,7 cmH₂O sin apilamiento, 0,68 s y 7,4 con apilamiento. El umbral entre ambos sale de la mecánica del modelo, no se programa: cae en 0,68 s con Pmus 9, 0,75 con 8 y 0,8 con 7, como en el estudio o algo más tarde. Pulso evocado de forma fija y acoplamiento 1:1.',
   },
 ];
 

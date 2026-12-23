@@ -271,10 +271,13 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
   } as const;
   /** PaCO₂ de los pacientes (resumen): 53 ± 19 mmHg; el ciclaje no cambió el intercambio de gases. */
   const PACO2 = [53, 19] as const;
+  // Con soporte 15 y 5 % el patrón de esfuerzos perdidos deriva despacio: la media no converge hasta ≈ 480 s (PEEPi 3,03
+  // con 60 s, 3,47 con 240, 3,73 con 480 y 3,81 con 960). Las otras tres condiciones son 1:1 y dan lo mismo con 60 s.
+  const VENTANA_LARGA_S = 480;
   const cuatro = (factorPmus = 1) =>
     ({
       5: [asincronia(epoc(5, 0.05, factorPmus)), asincronia(epoc(5, 0.4, factorPmus))],
-      15: [asincronia(epoc(15, 0.05, factorPmus)), asincronia(epoc(15, 0.4, factorPmus))],
+      15: [asincronia(epoc(15, 0.05, factorPmus), VENTANA_LARGA_S), asincronia(epoc(15, 0.4, factorPmus))],
     }) as const;
   const m = cuatro();
 
@@ -312,28 +315,35 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
     for (const x of m[5]) expect(Math.abs(veredictoDE(x.paco2, ...PACO2).z)).toBeLessThanOrEqual(2);
   });
 
-  it('VAL-08 · retraso del ciclado (fin del flujo − Pes mínima) con soporte 5 y 15, ciclaje 5 y 40 %', () => {
+  const z08 = (ps: 5 | 15, j: 0 | 1): number =>
+    veredictoDE(m[ps][j].retrasoPes, PUB.retraso[ps][j === 0 ? 0 : 2], PUB.retraso[ps][j === 0 ? 1 : 3]).z;
+  it('VAL-08 · retraso del ciclado (fin del flujo − Pes mínima): dentro con soporte 5 y con soporte 15 al 40 %, y baja del 5 al 40 %', () => {
     for (const ps of [5, 15] as const) {
-      const [m5, s5, m40, s40] = PUB.retraso[ps];
-      const a = veredictoDE(m[ps][0].retrasoPes, m5, s5),
-        b = veredictoDE(m[ps][1].retrasoPes, m40, s40);
-      informe(`VAL-08 PS${ps}`, { ets5: m[ps][0].retrasoPes, z5: a.z, ets40: m[ps][1].retrasoPes, z40: b.z });
-      expect(Math.abs(a.z), `PS ${ps}, 5 %`).toBeLessThanOrEqual(2);
-      expect(Math.abs(b.z), `PS ${ps}, 40 %`).toBeLessThanOrEqual(2);
+      informe(`VAL-08 PS${ps}`, { ets5: m[ps][0].retrasoPes, z5: z08(ps, 0), ets40: m[ps][1].retrasoPes, z40: z08(ps, 1) });
+      expect(Math.abs(z08(ps, 1)), `PS ${ps}, 40 %`).toBeLessThanOrEqual(2);
       expect(m[ps][1].retrasoPes).toBeLessThan(m[ps][0].retrasoPes);
     }
+    expect(Math.abs(z08(5, 0)), 'PS 5, 5 %').toBeLessThanOrEqual(2);
+  });
+  // Fuera: 2,14 s frente a 0,93 ± 0,50. Con la ventana de 60 s que se usaba hasta el motor 0.9.6 pasaba por centésimas (z
+  // +1,99); con el 0.9.5 y 480 s ya era z +2,11. Con Pmus × 1,25 entra (z +1,26): también lo decide el esfuerzo (U-61).
+  it.fails('VAL-08 · con soporte 15 y 5 % el retraso queda en ±2 DE del de los pacientes', () => {
+    expect(Math.abs(z08(15, 0))).toBeLessThanOrEqual(2);
+  });
+  it('VAL-08 · guarda: con soporte 15 y 5 % el retraso del modelo está entre 1,9 y 2,4 s', () => {
+    expect(m[15][0].retrasoPes).toBeGreaterThan(1.9);
+    expect(m[15][0].retrasoPes).toBeLessThan(2.4);
   });
 
   // VAL-09a: las cuatro magnitudes dentro de ±2 DE y la caída con soporte 5, en un `it`. VAL-09b, el sentido con soporte
   // 15, es INDETERMINADO (U-61; docs/11 §2, la regla de VAL-01): lo deciden condiciones del paciente que el resumen no
-  // publica. Con el paciente de CC-08 (Pmus 7 a 22/min) la PEEPi SUBE del 5 al 40 % (+0,58): con el 5 % la inspiración
-  // (2,24 s) casi llena el período neural (2,73 s), el patrón es 1:1 estricto y cada esfuerzo perdido cae con el pulmón
-  // 0,6 L por encima, donde el retroceso elástico supera su Pmus (banco BM-PS, E-144; no es el disparo del motor). Con un
-  // esfuerzo algo mayor (Pmus × 1,25, 8,75 cmH₂O), con la compliance ÷ 2, con 15/min o con Rinsp 5 BAJA, como en los
-  // pacientes. Por eso no hay `it` de dentro ni `it.fails`: una guarda por candidata. La de CC-08 acota la cifra de hoy;
-  // la de Pmus × 1,25 (−1,5 a −0,35) exige además que con ella las ocho cifras de VAL-08 y VAL-09 queden en ±2 DE (|z|
-  // máximo 1,59; el retraso con soporte 15 y 5 % pasa de 1,91 a 1,48 s). Tampoco esta candidata reproduce las condiciones
-  // con soporte 5: su PaCO₂ es 121,2 y 125,0 mmHg (z +3,6 y +3,8).
+  // publica. Con el paciente de CC-08 (Pmus 7 a 22/min) casi no cambia del 5 al 40 % (−0,17 en 480 s; +0,53 en los 60 s que
+  // mide BM-PS): con el 5 % la inspiración (2,24 s) casi llena el período neural (2,73 s) y cada esfuerzo perdido cae con el
+  // pulmón 0,6 L por encima, donde el retroceso elástico supera su Pmus (E-144; no es el disparo del motor). Con un esfuerzo
+  // algo mayor (Pmus × 1,25, 8,75 cmH₂O), con la compliance ÷ 2, con 15/min o con menos Rinsp BAJA, como en los pacientes.
+  // Por eso no hay `it` de dentro ni `it.fails`: una guarda por candidata. La de CC-08 acota la cifra de hoy; la de Pmus ×
+  // 1,25 (−1,5 a −0,35) exige además que con ella las ocho cifras de VAL-08 y VAL-09 queden en ±2 DE. Tampoco esta
+  // candidata reproduce las condiciones con soporte 5: su PaCO₂ es 122,5 y 127,9 mmHg (z +3,7 y +3,9).
   const subidaPs15 = m[15][1].peepiDin - m[15][0].peepiDin;
   it('VAL-09 · PEEPi dinámica dentro de ±2 DE en las cuatro condiciones, y baja del 5 al 40 % con soporte 5', () => {
     for (const ps of [5, 15] as const) {
@@ -352,9 +362,9 @@ describe('VAL · ciclado en la EPOC (Chiumello 2007)', () => {
     }
     expect(m[5][1].peepiDin).toBeLessThan(m[5][0].peepiDin);
   });
-  it('VAL-09 · guarda, candidata CC-08 (Pmus 7): con soporte 15 la PEEPi dinámica sube entre 0,2 y 1 cmH₂O del 5 al 40 %', () => {
-    expect(subidaPs15).toBeGreaterThan(0.2);
-    expect(subidaPs15).toBeLessThan(1);
+  it('VAL-09 · guarda, candidata CC-08 (Pmus 7): con soporte 15 la PEEPi dinámica cambia menos de 0,5 cmH₂O del 5 al 40 %', () => {
+    informe('VAL-09 CC-08', { subida: subidaPs15 });
+    expect(Math.abs(subidaPs15)).toBeLessThan(0.5);
   });
   // «Baja» exige la mitad de la caída publicada (0,7): una caída de centésimas no cuenta como sentido publicado.
   it(

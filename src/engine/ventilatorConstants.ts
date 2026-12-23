@@ -73,8 +73,11 @@ export const DEFAULT_EXP_VALVE_OPEN_MS = 110;
  */
 export const DEFAULT_EXP_BRANCH_R_CMH2O_S_L = 3;
 
-/** Resistencia equivalente de la válvula cerrada (cmH2O·s/L): el flujo arranca casi en cero al abrirse. */
-export const VALVE_CLOSED_R = 200;
+/**
+ * Resistencia del orificio de la válvula espiratoria abierta del todo (cmH2O·s/L), P: la de la rama por omisión. Al abrir,
+ * el área crece de 0 a 1 frenando al llegar al tope (1 − (1 − t/T)²) y la resistencia vale ésta entre el área (E-147).
+ */
+export const EXP_VALVE_OPEN_R_CMH2O_S_L = DEFAULT_EXP_BRANCH_R_CMH2O_S_L;
 /** La PEEPe se lee este tiempo antes del disparo detectado (s), P: la muestra aún no lleva la caída del esfuerzo. */
 export const PEEPE_PRE_TRIGGER_S = 0.15;
 /** Ventana de Paw espiratoria conservada para buscar la PEEPe pre-disparo (s). */

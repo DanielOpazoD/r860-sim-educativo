@@ -747,16 +747,16 @@ describe('CAS-10 · SDRA reclutable: la PEEP por la Cstat máxima de la decremen
   };
   const ok = (k: Caso) => Object.fromEntries(k.resultado().criteria.map((c) => [c.id, c.ok]));
   const pf = (k: Caso): number => k.sim.frame().truth.oxy!.pafiTarget!;
-  it('la viñeta: a PEEP 8, Cstat ≈ 32, presión motriz ≈ 13, PaO₂/FiO₂ ≈ 130 y < 1 cmH₂O de PEEP intrínseca; sin tocar nada no se resuelve', () => {
+  it('la viñeta: a PEEP 8, Cstat ≈ 32, presión motriz ≈ 12, PaO₂/FiO₂ ≈ 130 y < 1 cmH₂O de PEEP intrínseca; sin tocar nada no se resuelve', () => {
     const k = caso('CC-10');
     k.bloqueo('expHold');
-    expect(k.sim.procedures.last.expHold!.values.peepTot!.value!).toBeCloseTo(8.8, 1);
+    expect(k.sim.procedures.last.expHold!.values.peepTot!.value!).toBeCloseTo(8.7, 1);
     expect(k.sim.frame().truth.peepiEndExp).toBeLessThan(1);
     k.bloqueo('inspHold');
     const v = k.sim.procedures.last.inspHold!.values;
     expect(Math.abs(v.cstat!.value! * 1000 - 31)).toBeLessThan(1.5);
-    expect(Math.abs(v.driving!.value! - 13)).toBeLessThan(0.5);
-    expect(Math.abs(v.pplat!.value! - 21)).toBeLessThan(0.5);
+    expect(Math.abs(v.driving!.value! - 12)).toBeLessThan(0.5);
+    expect(Math.abs(v.pplat!.value! - 20.5)).toBeLessThan(0.5);
     expect(Math.abs(pf(k) - 130)).toBeLessThan(3);
     expect(k.sim.frame().settings.fio2).toBe(0.6);
     expect(k.resultado().passed).toBe(false);
@@ -921,7 +921,7 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     expect(sim.gas.paco2).toBeGreaterThan(39); // antes: ≈ 22,5, el equilibrio de un soporte alto con la Pmus programada
     expect(sim.effort.chemoPaco2!).toBeCloseTo(40, 1);
   });
-  it('desde el respaldo: volver a CPAP/PS con 18 lo repite; con 14, 15 o 16 oscila; con 13 o menos respira sin pausas', () => {
+  it('desde el respaldo: volver a CPAP/PS con 18 lo repite; con 16 a veces; con 14 o 15 oscila; con 13 o menos respira sin pausas', () => {
     const d18 = desdeRespaldo({ psupport: 18 });
     const s18 = seguir(d18, 180_000);
     expect(s18.respaldoS).not.toBeNull();
@@ -929,6 +929,7 @@ describe('CAS-11 · sobreasistencia en el destete: el soporte apaga el impulso q
     for (const ps of [14, 15, 16]) {
       const d = desdeRespaldo({ psupport: ps });
       const s = seguir(d, 300_000);
+      if (ps < 16) expect(s.respaldoS, `PS ${ps}`).toBeNull();
       expect(s.fMin, `PS ${ps}`).toBeLessThan(0.1); // en los valles del vaivén el impulso casi se apaga
     }
     for (const ps of [13, 12, 8]) {
@@ -1313,10 +1314,10 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
   it('CC-10: tras abrir, la Cstat a PEEP 24 cae a ≈ 24 (la sobredistensión está arriba) y la de PEEP 8 es mayor que antes; la PEEP intrínseca es < 1', () => {
     const op = findScenario('CC-10')!.clinical!.options!;
     expect(op.find((o) => o.id === 'sobredistension')!.why).toMatch(/con PEEP 24 la Cstat cae a ≈ 24/);
-    expect(op.find((o) => o.id === 'atrapamiento')!.why).toMatch(/≈ 8,8/);
+    expect(op.find((o) => o.id === 'atrapamiento')!.why).toMatch(/≈ 8,7/);
     const k = caso('CC-10');
     k.bloqueo('expHold');
-    expect(k.sim.procedures.last.expHold!.values.peepTot!.value!).toBeCloseTo(8.8, 1);
+    expect(k.sim.procedures.last.expHold!.values.peepTot!.value!).toBeCloseTo(8.7, 1);
     k.bloqueo('inspHold');
     const antes = k.sim.procedures.last.inspHold!.values.cstat!.value! * 1000;
     k.ajustar({ peep: 26 });

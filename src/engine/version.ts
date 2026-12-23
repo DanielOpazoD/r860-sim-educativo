@@ -15,7 +15,9 @@
 // de antes, aritmética incluida: los 34 escenarios anteriores conservan su huella exacta. Lo usa el caso CC-11.
 // 0.9.6: respuesta del disparo de 65 ms (antes 40; E-146), calibrada con los tres bancos publicados. Cambia toda
 // respiración disparada por el paciente; las mandatorias por tiempo son las de antes.
-export const ENGINE_VERSION = '0.9.6';
+// 0.9.7: la válvula espiratoria abre como un orificio cuya área crece (E-147), no como una resistencia que decae desde
+// 200. Cambia los primeros 110 ms de toda espiración, y con ellos todas las huellas.
+export const ENGINE_VERSION = '0.9.7';
 /**
  * Versiones cuyas sesiones se aceptan con aviso: se reproducen con la física de hoy, que puede diferir de la que las
  * grabó; los ajustes que faltan toman el valor por omisión.
@@ -33,5 +35,6 @@ export const ACCEPTED_ENGINE_VERSIONS = [
   '0.9.4',
   '0.9.5',
   '0.9.6',
+  '0.9.7',
 ];
 export const SESSION_SCHEMA_VERSION = '1.0.0';

@@ -158,31 +158,29 @@ import {
  * Engström en ese banco. Se abandona, y se dice por qué: era una sola de las tres cifras publicadas de equipos de GE, y
  * las otras dos no la acompañan (el mismo Engström, 91 ms con Garnier; el R860, ≈ 148 con Marjanovic). El criterio nuevo,
  * escrito tras ver los barridos (no es una predicción): el retardo que menos se aparta a la vez de los tres bancos en
- * el tiempo hasta presurizar (Thille 58 ms, Garnier 79, Marjanovic 93), sin sacar de rango ninguna comparación de docs/11.
+ * el tiempo hasta presurizar (Thille 58 ms, Garnier 79, Marjanovic 93).
  *
  * Barrido de la respuesta con el lazo de hoy (medido; cuarto de seno en Garnier, C 70/R 5, y en Marjanovic, normal, con
  * la rampa de fábrica de 50 ms; error, suma de los cuadrados de las tres diferencias del tiempo hasta presurizar):
  *
- * | Respuesta | Thille ΔT · ID · peor | Garnier ΔT · PD · ID | Marjanovic DT · DI · ΔP | VAL-08, PS 15 y 5 % | Error |
+ * | Respuesta | Thille ΔT · ID · peor | Garnier ΔT · PD · ID | Marjanovic DT · DI · ΔP | VAL-08, PS 15 y 5 %, 480 s | Error |
  * | --- | --- | --- | --- | --- | --- |
- * | 40 ms (0.9.5) | 59 · 64 · 84 | 46 · 11 · 57 | 48 · 64 · 0,84 | z +1,96 | 3115 |
- * | 55 | 71 · 83 · 100 | 61 · 15 · 76 | 64 · 80 · 1,14 | +1,98 | 1334 |
- * | 60 | 76 · 88 · 104 | 66 · 16 · 82 | 68 · 84 · 1,23 | +1,98 | 1118 |
- * | **65** | 81 · 93 · 108 | 71 · 17 · 88 | 72 · 92 · 1,30 | +1,99 | 1034 |
- * | 70 | 87 · 97 · 112 | 76 · 17 · 93 | 80 · 96 · 1,41 | +2,00 | 1019 |
- * | 75 | 92 · 103 · 116 | 81 · 19 · 100 | 84 · 100 · 1,52 | +2,01, fuera | 1241 |
+ * | 40 ms | 59 · 62 · 84 | 46 · 11 · 57 | 48 · 64 · 0,84 | z +2,11 | 3115 |
+ * | 55 | 73 · 80 · 100 | 61 · 15 · 76 | 63 · 80 · 1,14 | +2,31 | 1443 |
+ * | 60 | 78 · 85 · 104 | 66 · 16 · 82 | 68 · 84 · 1,23 | +2,42 | 1191 |
+ * | **65** | 83 · 89 · 108 | 71 · 17 · 88 | 73 · 92 · 1,30 | +2,43 | **1086** |
+ * | 70 | 88 · 93 · 112 | 76 · 17 · 93 | 78 · 96 · 1,41 | +2,54 | 1130 |
+ * | 75 | 93 · 99 · 116 | 81 · 19 · 100 | 83 · 100 · 1,52 | +2,53 | 1357 |
  *
- * 65 y 70 empatan; se toma 65, que deja margen con el más lento de Thille (88) y con VAL-08. Con ella la media de Thille
- * es la de los trece (94), el ID de Garnier, la del Engström (91) más o menos 3, y entra en el rango con las tres formas.
+ * Medida con el motor 0.9.7 y `TRIGGER_DELAY_S` cambiado en un paquete aparte. El mínimo depende de la forma del esfuerzo
+ * (U-59): 65 también con la rampa; 55 con (1 − cos)/2 (995 frente a 1278). Con 65 la media de Thille queda cerca de la de
+ * los trece (94), el ID de Garnier en la del Engström (91) más o menos 3, y entra en el rango con las tres formas.
  *
  * Lo que no se consigue: el DI del R860 (≈ 148). Se probó una válvula con inercia (la orden del lazo filtrada con τ 10–70
- * ms) y menos ganancia: 75 combinaciones. Las que llegan a 128 ms (70 ms, G 2,5–4 y τ 30–60) llevan el banco de Garnier
- * a 118–141 ms, lejos del Engström (91) y de la media (100), y VAL-08 a z +2,2 a +2,6. Los seis equipos de Marjanovic
- * tardan ≈ 150 cuando equipos de la misma clase tardan ≈ 95–100 en los otros dos bancos: seguirlo entero sería copiar
- * el sesgo de un banco. VAL-15 sigue fuera por el DI (U-60).
- *
- * VAL-08 con soporte 15 y 5 % promedia sólo ≈ 10 respiraciones: con 240 s en vez de 60, 1,96 s con 40 ms (z +2,06) y
- * 2,0 con 65–70. Está en el límite antes y después; el cambio lo empeora en centésimas.
+ * ms) y menos ganancia: 75 combinaciones, en un barrido de trabajo sin guion en el repositorio. Las que llegan a 128 ms
+ * (70 ms, G 2,5–4 y τ 30–60) llevan el banco de Garnier a 118–141 ms, lejos del Engström (91) y de la media (100), y
+ * alejan más VAL-08. Los seis equipos de Marjanovic tardan ≈ 150 cuando equipos de la misma clase tardan ≈ 95–100 en los
+ * otros dos bancos: seguirlo entero sería copiar el sesgo de un banco. VAL-15 sigue fuera por el DI (U-60).
  */
 
 /** Pulmones «normales» candidatos para el banco de Garnier (P): el de Marjanovic en el ASL 5000, SC-01 y el de Thille. */

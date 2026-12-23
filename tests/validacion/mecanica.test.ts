@@ -151,7 +151,8 @@ describe('VAL · resistencia por oclusión a flujo constante', () => {
  * sólo en los tramos sin limitación al flujo, y aquí se restan siempre; la Ceff es la verdad del modelo (P).
  */
 function tramos(peep: number | 'off'): { rrs: number[]; tauRs: number[] } {
-  const p = sinLatido('CC-03');
+  // Válvula abierta desde el principio: mientras abre, su resistencia no es del paciente y taparía el primer quinto.
+  const p = { ...sinLatido('CC-03'), expValveOpenMs: 0 };
   const sim = simular({
     patient: p,
     settings: { mode: 'AC_VC', vt: 0.55, rr: 10, ie: 1 / 3, peep, pmax: 100, plimit: 100, pausePct: 0, assistControl: false },

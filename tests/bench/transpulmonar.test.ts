@@ -106,11 +106,11 @@ describe('BM-PL-03 · CC-03 con VT 600: la misma Pplat, otra PL según la pared'
       expect(Math.abs(valor(b, 'deltaPl') - valor(b, 'driving') * (1 - cstat / ccw))).toBeLessThan(1e-6);
       expect(Math.abs(valor(b, 'plPlat') - valor(b, 'pplat') * (1 - cstat / ccw))).toBeLessThan(1e-6);
     });
-  it('la Pplat y la ΔP no cambian con la pared; la PL sí: ≈ 29 con la pared normal y ≈ 20,4 con la rígida', () => {
+  it('la Pplat y la ΔP no cambian con la pared; la PL sí: ≈ 29 con la pared normal y ≈ 20 con la rígida', () => {
     expect(valor(rigida, 'pplat')).toBe(valor(normal, 'pplat'));
-    expect(valor(normal, 'pplat')).toBeCloseTo(33.3, 1);
-    expect(valor(normal, 'plPlat')).toBeCloseTo(29.0, 1);
-    expect(valor(rigida, 'plPlat')).toBeCloseTo(20.4, 1);
+    expect(valor(normal, 'pplat')).toBeCloseTo(33.1, 1);
+    expect(valor(normal, 'plPlat')).toBeCloseTo(28.8, 1);
+    expect(valor(rigida, 'plPlat')).toBeCloseTo(20.3, 1);
     expect(valor(rigida, 'deltaPl')).toBeLessThan(valor(normal, 'deltaPl'));
   });
 });
@@ -184,8 +184,8 @@ describe('BM-PL-06 · la transmisión pleural de la circulación no cambia', () 
   // Gasto de CC-04 a los 90 s medido ANTES de este cambio (motor 0.9.1, mismo código de circulación): la circulación
   // lee la misma pared que la Pes y sus números no se mueven.
   for (const [ccw, gasto, transmision] of [
-    [undefined, 5.1363314716, 0.15],
-    [0.067, 4.44643963596, 0.44776119403],
+    [undefined, 5.14532755179, 0.15],
+    [0.067, 4.47329360669, 0.44776119403],
   ] as const)
     it(`CC-04 ${ccw ? 'con pared rígida' : 'con la pared por omisión'}: GC ${gasto} L/min`, () => {
       const sc = findScenario('CC-04')!;
@@ -303,7 +303,7 @@ describe('BM-PL-09 · PL,ee + ΔPL es la PL de meseta directa; la de cociente de
       // La curva al final de la oclusión es la directa salvo el latido (CC-03 late con 0,45 cmH₂O).
       expect(Math.abs(sim.frame().truth.pl - directa)).toBeLessThan(0.5);
       // Las cifras que citan la ayuda de la PL de meseta y docs/03 §8.
-      const [plEe, dPl, dir, coc] = ccw === 0.2 ? [11.6, 20.0, 31.6, 29.2] : [7.5, 14.0, 21.5, 20.4];
+      const [plEe, dPl, dir, coc] = ccw === 0.2 ? [11.5, 19.9, 31.5, 29.1] : [7.4, 13.9, 21.4, 20.3];
       expect(valor(esp, 'plEe')).toBeCloseTo(plEe, 1);
       expect(valor(ins, 'deltaPl')).toBeCloseTo(dPl, 1);
       expect(directa).toBeCloseTo(dir, 1);

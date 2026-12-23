@@ -397,7 +397,7 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
         expect(m.retrasoPes).toBeCloseTo(a.retrasoPes, 9);
         expect(m.perdidosMin).toBeCloseTo(a.sinDisparoMin, 9);
       }
-    expect(subida(base, 15)).toBeCloseTo(0.552, 2); // 0,584 con el motor 0.9.5
+    expect(subida(base, 15)).toBeCloseTo(0.525, 2); // en 60 s; 0,584 con el motor 0.9.5
   });
 
   it('BM-PS · H1 descartada: con impulso químico la PEEPi sube aún más con soporte 15 y el 40 % no baja VT ni Pmus con soporte 5', () => {
@@ -517,12 +517,10 @@ describe('BM-PS · PEEPi dinámica con soporte 15 y ciclaje 5 → 40 % (VAL-09b)
     }
   });
 
-  // Con el motor 0.9.5 Rinsp 5 corregía el sentido (−0,40); con el disparo de 65 ms (E-146) ya no (+0,04). El retraso, igual.
-  it('BM-PS · H7 (sólo sensibilidad): con Rinsp 5 el retraso cae a 0,89 s, pero el sentido no se corrige; con Rinsp 10, tampoco', () => {
+  // La subida con Rinsp 5 · 10 cambió con cada motor: −0,40 · −0,11 (0.9.5), +0,04 · −0,32 (0.9.6), −0,51 · −0,44 (0.9.7).
+  it('BM-PS · H7 (sólo sensibilidad): con menos resistencia inspiratoria la PEEPi baja del 5 al 40 % y con Rinsp 5 el retraso cae a 0,87 s', () => {
     for (const [r, m] of Object.entries(v.h7)) informe(`BM-PS H7 Rinsp ${r}`, { ...resumen(m), s5: subida(m, 5), s15: subida(m, 15) });
-    expect(subida(v.h7[10], 15)).toBeGreaterThan(BAJA);
-    expect(subida(v.h7[5], 15)).toBeGreaterThan(BAJA);
-    expect(subida(v.h7[5], 15)).toBeLessThan(subida(base, 15) - 0.35);
+    for (const r of [5, 10] as const) expect(subida(v.h7[r], 15)).toBeLessThan(BAJA);
     expect(Math.abs(v.h7[5][15][0].retrasoPes - RETRASO_PS15_5)).toBeLessThan(0.1);
   });
 
