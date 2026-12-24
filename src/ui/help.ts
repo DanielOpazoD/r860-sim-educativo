@@ -451,7 +451,7 @@ export const HELP: Record<string, HelpEntry> = {
     text: [
       'Presión transpulmonar al final de la inspiración: la parte de la meseta que distiende el pulmón, sin la que se gasta en la pared torácica. Sale de una presión esofágica SIMULADA por el modelo; el ventilador no la mide.',
       'Se calcula por cociente de elastancias en el bloqueo inspiratorio: la misma Pplat pesa menos sobre el pulmón si la pared es rígida (abdomen a tensión). Pared lineal, sin gradiente gravitatorio: una sola presión pleural para todo el pulmón.',
-      'No es la misma cifra que el método directo, Pplat − Pes,plat, que es la PL teleespiratoria más la ΔPL y la que dibuja la curva Pes/PL al final de la meseta. En CC-03 con VT 600 y la pared normal: 11,5 + 19,9 = 31,5 por el método directo y 29,1 por cociente. La ΔPL es la misma por los dos métodos; la PL de meseta difiere en PEEPtot·ΔPes/ΔP − Pes,ee.',
+      'No es la misma cifra que el método directo, Pplat − Pes,plat, que es la PL teleespiratoria más la ΔPL y la que dibuja la curva Pes/PL al final de la meseta. En CC-03 con VT 600 y la pared normal: unos 11,6 + 19,7 = 31,3 por el método directo y 29 por cociente. La ΔPL es la misma por los dos métodos; la PL de meseta difiere en PEEPtot·ΔPes/ΔP − Pes,ee.',
     ],
     equation: 'PL,plat = Pplat · (1 − ΔPes / ΔP)',
   },

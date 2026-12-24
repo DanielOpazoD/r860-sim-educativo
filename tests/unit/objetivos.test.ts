@@ -70,6 +70,26 @@ function bloqueo(sim: Simulator, durationS: number): EngineFrame {
 }
 
 describe('OBJ · las lecciones se pueden terminar', () => {
+  it('SC-15 · la Cstat pasa por un máximo: a PEEP 18 ya no llega a 70 y a PEEP 15 sí; los tres objetivos se cumplen', () => {
+    const esc = SCENARIOS.find((s) => s.id === 'SC-15')!;
+    const sim = simular('SC-15');
+    const a = new Alumno('SC-15', esc.lesson!.tasks);
+    const cstat = (peep: number): number => {
+      sim.command({ type: 'confirmSettings', changes: { peep } });
+      sim.run(30_000);
+      sim.procedures.last.inspHold = null;
+      const frame = bloqueo(sim, 3);
+      a.mirar(frame);
+      expect(frame.procedure.last.inspHold!.quality, `PEEP ${peep}`).toBe('valid');
+      return frame.procedure.last.inspHold!.values.cstat!.value! * 1000;
+    };
+    expect(cstat(5)).toBeCloseTo(43.4, 0);
+    expect([...a.hechos]).toEqual(['medir']);
+    expect(cstat(18)).toBeLessThan(70);
+    expect([...a.hechos]).toEqual(['medir', 'subir']);
+    expect(cstat(15)).toBeGreaterThan(74);
+    expect([...a.hechos]).toEqual(['medir', 'subir', 'mejor']);
+  });
   it('SC-04 · Plimit recorta la entrega: los tres objetivos se cumplen', () => {
     const esc = SCENARIOS.find((s) => s.id === 'SC-04')!;
     const sim = simular('SC-04');

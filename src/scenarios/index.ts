@@ -1,5 +1,5 @@
 import type { AlarmLimits, EffortParams, PatientParams, SensorParams, VcSettings } from '../domain/types';
-import { CLINICAL_CASES } from './cases';
+import { CLINICAL_CASES, EPOC_VQ, SDRA_POCO_RECLUTABLE, SDRA_RECLUTABLE } from './cases';
 
 /**
  * Escenarios SINTÉTICOS (P · dossier §25). Son casos de prueba y de docencia, no pacientes ni configuraciones de tratamiento.
@@ -211,7 +211,7 @@ export const SCENARIOS: Scenario[] = [
     answer:
       'Con τ = Rexp·C larga y Texp corto, el pulmón no llega al equilibrio: queda volumen atrapado y su presión elástica se suma a la PEEP externa.',
     description: 'Rexp = 30 y tiempo espiratorio corto (FR 25, I:E 1:1): vaciamiento incompleto y auto-PEEP emergente.',
-    patient: { crs: 0.05, rInsp: 10, rExp: 30, r2: 0, p0: 0 },
+    patient: { crs: 0.05, rInsp: 10, rExp: 30, r2: 0, p0: 0, gas: { alveolarDeadspaceFrac: 0.4 } },
     effort: passive,
     sensors: idealSensors,
     settings: { vt: 0.5, rr: 25, ie: 1, peep: 5, pmax: 45, plimit: 100, pausePct: 0 },
@@ -338,7 +338,14 @@ export const SCENARIOS: Scenario[] = [
       'Porque el disparo compara el flujo que genera el esfuerzo, y ese flujo depende de la mecánica. Al principio el pulmón se vacía bien, así que el esfuerzo que sobrevive al ciclado dispara otra respiración encima: eso apila volumen y, por sí solo, ya genera PEEP intrínseca. Cuando además sube la resistencia espiratoria, el esfuerzo se gasta primero en vencer la presión atrapada y deja de generar flujo suficiente para disparar.',
     description:
       'Ti neural 2 s frente a Ti mecánico 1 s: doble disparo. A los 40 s la resistencia espiratoria pasa a 75 y los esfuerzos se vuelven inefectivos.',
-    patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
+    patient: {
+      crs: 0.05,
+      rInsp: 10,
+      rExp: 10,
+      r2: 0,
+      p0: 0,
+      gas: { alveolarDeadspaceFrac: 0.5 },
+    },
     effort: { enabled: true, amplitude: 14, ratePerMin: 12, tiS: 2, phaseS: 0, shape: 'riseRelax' },
     sensors: idealSensors,
     settings: {
@@ -409,16 +416,16 @@ export const SCENARIOS: Scenario[] = [
     },
     question: '¿Qué gana el paciente si se sube la PEEP hasta el punto de colapso?',
     answer:
-      'El atrapamiento no lo fija la PEEP sino el colapso: el pulmón se vacía hasta que su retroceso iguala la presión crítica. Al subir la PEEP de 3 a 8 la vía aérea deja de estrangularse; la PEEP total apenas cambia (de unos 9 a unos 11 cmH₂O) pero el escalón que el paciente debe vencer para disparar cae de 6 a menos de 3 cmH₂O.',
+      'El atrapamiento no lo fija la PEEP sino el colapso: el pulmón se vacía hasta que su retroceso iguala la presión crítica. Al subir la PEEP de 3 a 8 la PEEP total apenas cambia (sigue entre 9 y 10 cmH₂O), pero el escalón que el paciente debe vencer para disparar cae de 6 a menos de 2 cmH₂O.',
     description:
       'Colapso por debajo de 8 cmH₂O y resistencia que se triplica al vaciarse: bucle excavado y auto-PEEP que no depende de la PEEP programada.',
     patient: {
       crs: 0.06,
       rInsp: 15,
-      rExp: 25,
+      rExp: 15,
       r2: 0,
       p0: 0,
-      efl: { pcrit: 8, rusFraction: 0.5 },
+      efl: { pcrit: 8, rusFraction: 1 },
       rExpVolumeDep: { gain: 3, vRefL: 1 },
     },
     effort: passive,
@@ -449,10 +456,18 @@ export const SCENARIOS: Scenario[] = [
       'Porque el pulmón entra en la parte plana superior de la curva: el mismo volumen exige mucha más presión. La compliance máxima está cerca del punto medio de la sigmoide, entre los dos codos.',
     description:
       'Curva sigmoide con capacidad 1,6 L, máxima compliance en 18 cmH₂O y codos en 11 y 25: la Cstat medida depende de la PEEP.',
-    patient: { crs: 0.05, rInsp: 10, rExp: 10, r2: 0, p0: 0, sigmoid: { b: 1.6, c: 18, d: 5 } },
+    patient: {
+      crs: 0.05,
+      rInsp: 10,
+      rExp: 10,
+      r2: 0,
+      p0: 0,
+      sigmoid: { b: 1.6, c: 18, d: 5 },
+      gas: { vco2MlMin: 180, vo2MlMin: 225 },
+    },
     effort: passive,
     sensors: idealSensors,
-    settings: { fio2: 0.4, vt: 0.3, rr: 15, ie: 1 / 3, peep: 5, pmax: 60, plimit: 100, pausePct: 0 },
+    settings: { fio2: 0.4, vt: 0.4, rr: 15, ie: 1 / 3, peep: 5, pmax: 60, plimit: 100, pausePct: 0 },
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Compliance medida frente a PEEP; codo inferior y sobredistensión.',
@@ -576,7 +591,7 @@ export const SCENARIOS: Scenario[] = [
     description:
       'SDRA sedado con contracción evocada por cada respiración mandatoria (Pmus 8, latencia 0,5 s). A los 40 s la latencia pasa a 0,8 s y aparecen respiraciones apiladas.',
     // Mecánica y programación de la mediana de Baedorf Kassis (2021): elastancia 29 cmH₂O/L, VT 450, FR 30, PEEP 14.
-    patient: { crs: 0.034, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
+    patient: { crs: 0.034, rInsp: 10, rExp: 10, r2: 0, p0: 0, gas: { alveolarDeadspaceFrac: 0.4, ...SDRA_POCO_RECLUTABLE } },
     effort: {
       enabled: true,
       amplitude: 0,
@@ -589,6 +604,7 @@ export const SCENARIOS: Scenario[] = [
     },
     sensors: idealSensors,
     settings: {
+      fio2: 0.5,
       vt: 0.45,
       rr: 30,
       ie: 1 / 2,
@@ -710,7 +726,7 @@ SCENARIOS.push({
   level: 3,
   description:
     'CPAP/PS con PS 12 y ciclado al 25 % en un pulmón obstructivo (R 30, τ = 1,5 s). El esfuerzo dura 0,6 s pero el flujo tarda ~1 s en caer al umbral: el soporte sigue cuando el paciente ya espira.',
-  patient: { crs: 0.05, rInsp: 30, rExp: 30, r2: 0, p0: 0 },
+  patient: { crs: 0.05, rInsp: 30, rExp: 30, r2: 0, p0: 0, gas: { vco2MlMin: 180, vo2MlMin: 225, hco3: 34, paco2Basal: 65, ...EPOC_VQ } },
   effort: {
     enabled: true,
     amplitude: 8,
@@ -768,7 +784,7 @@ SCENARIOS.push({
   level: 2,
   description:
     'Pulmón rígido (C 25 mL/cmH2O) en A/C VC con VT 500 a 20/min y PEEP 8: la ΔP estática pasa de 15 y la potencia mecánica ronda los 23 J/min. Qué cambia al bajar el VT, y qué no.',
-  patient: { crs: 0.025, rInsp: 10, rExp: 10, r2: 0, p0: 0 },
+  patient: { crs: 0.025, rInsp: 10, rExp: 10, r2: 0, p0: 0, gas: { alveolarDeadspaceFrac: 0.25 } },
   effort: passive,
   sensors: idealSensors,
   settings: { vt: 0.5, rr: 20, ie: 1 / 2, peep: 8, pmax: 45, plimit: 100, pausePct: 0.1 },
@@ -892,10 +908,18 @@ SCENARIOS.push({
   level: 3,
   description:
     'Pulmón tipo SDRA con un 60 % de capacidad ganable: las unidades cerradas abren sólo por encima de 28 cmH₂O de distensión y no se cierran hasta bajar de 9. Entre ambas presiones el estado se conserva — eso es la histéresis.',
-  patient: { crs: 0.03, rInsp: 10, rExp: 12, r2: 0, p0: 0, recruit: { frac: 0.6, pOpen: 28, pClose: 9, tauOpenS: 0.6, tauCloseS: 8 } },
+  patient: {
+    crs: 0.03,
+    rInsp: 10,
+    rExp: 12,
+    r2: 0,
+    p0: 0,
+    recruit: { frac: 0.6, pOpen: 28, pClose: 9, tauOpenS: 0.6, tauCloseS: 8 },
+    gas: SDRA_RECLUTABLE,
+  },
   effort: passive,
   sensors: idealSensors,
-  settings: { vt: 0.5, rr: 15, ie: 1 / 2, peep: 5, pmax: 60, plimit: 100, pausePct: 0 },
+  settings: { fio2: 0.5, vt: 0.5, rr: 15, ie: 1 / 2, peep: 5, pmax: 60, plimit: 100, pausePct: 0 },
   initialV: 'equilibrium',
   perturbations: [],
   observe:
@@ -1053,7 +1077,7 @@ export const SCENARIO_WAVEFORM_CONTRACTS: Record<string, ScenarioWaveformContrac
   'SC-18': { atSimTimeMs: 60_000, ranges: { ppeak: [20, 35], peakExpFlow: [-30, -10], minVolume: [-30, 10] } },
   'SC-17': { atSimTimeMs: 18_000, ranges: { ppeak: [18, 22], peakExpFlow: [-100, -76], maxVolume: [490, 510] } },
   'SC-16': { atSimTimeMs: 18_000, ranges: { ppeak: [22, 27], peakExpFlow: [-45, -25], maxVolume: [490, 510] } },
-  'SC-15': { atSimTimeMs: 18_000, ranges: { ppeak: [14, 18], maxVolume: [290, 310] } },
+  'SC-15': { atSimTimeMs: 18_000, ranges: { ppeak: [16, 20], maxVolume: [390, 410] } },
   'SC-14': { atSimTimeMs: 18_000, ranges: { ppeak: [26, 30], peakExpFlow: [-83, -63], maxVolume: [490, 510] } },
   'SC-10': { atSimTimeMs: 18_000, ranges: { ppeak: [11, 14], minPressure: [-2, 1], maxVolume: [490, 510] } },
   'SC-12': { atSimTimeMs: 22_000, ranges: { ppeak: [19, 21], peakExpFlow: [-50, -38], maxVolume: [490, 510] } },

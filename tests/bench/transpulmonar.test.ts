@@ -108,9 +108,10 @@ describe('BM-PL-03 · CC-03 con VT 600: la misma Pplat, otra PL según la pared'
     });
   it('la Pplat y la ΔP no cambian con la pared; la PL sí: ≈ 29 con la pared normal y ≈ 20 con la rígida', () => {
     expect(valor(rigida, 'pplat')).toBe(valor(normal, 'pplat'));
-    expect(valor(normal, 'pplat')).toBeCloseTo(33.1, 1);
-    expect(valor(normal, 'plPlat')).toBeCloseTo(28.8, 1);
-    expect(valor(rigida, 'plPlat')).toBeCloseTo(20.3, 1);
+    // ± 0,3: el latido llega a cada bloqueo en otra fase (E-155).
+    expect(Math.abs(valor(normal, 'pplat') - 33.3)).toBeLessThan(0.3);
+    expect(Math.abs(valor(normal, 'plPlat') - 29)).toBeLessThan(0.3);
+    expect(Math.abs(valor(rigida, 'plPlat') - 20.2)).toBeLessThan(0.3);
     expect(valor(rigida, 'deltaPl')).toBeLessThan(valor(normal, 'deltaPl'));
   });
 });
@@ -302,12 +303,13 @@ describe('BM-PL-09 · PL,ee + ΔPL es la PL de meseta directa; la de cociente de
       expect(valor(ins, 'plPlat')).toBeLessThan(directa - 0.5);
       // La curva al final de la oclusión es la directa salvo el latido (CC-03 late con 0,45 cmH₂O).
       expect(Math.abs(sim.frame().truth.pl - directa)).toBeLessThan(0.5);
-      // Las cifras que citan la ayuda de la PL de meseta y docs/03 §8.
-      const [plEe, dPl, dir, coc] = ccw === 0.2 ? [11.5, 19.9, 31.5, 29.1] : [7.4, 13.9, 21.4, 20.3];
-      expect(valor(esp, 'plEe')).toBeCloseTo(plEe, 1);
-      expect(valor(ins, 'deltaPl')).toBeCloseTo(dPl, 1);
-      expect(directa).toBeCloseTo(dir, 1);
-      expect(valor(ins, 'plPlat')).toBeCloseTo(coc, 1);
+      // Las cifras que citan la ayuda de la PL de meseta y docs/03 §8: la media de 24 bloqueos en momentos distintos.
+      // Cada uno se aparta hasta 0,3 por la fase del latido (E-155).
+      const [plEe, dPl, dir, coc] = ccw === 0.2 ? [11.6, 19.7, 31.3, 29] : [7.5, 13.7, 21.2, 20.2];
+      expect(Math.abs(valor(esp, 'plEe') - plEe)).toBeLessThan(0.3);
+      expect(Math.abs(valor(ins, 'deltaPl') - dPl)).toBeLessThan(0.3);
+      expect(Math.abs(directa - dir)).toBeLessThan(0.3);
+      expect(Math.abs(valor(ins, 'plPlat') - coc)).toBeLessThan(0.3);
     });
 });
 

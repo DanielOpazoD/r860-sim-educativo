@@ -100,6 +100,17 @@ describe('LAT · oscilación cardiogénica', () => {
     expect(Math.max(...ic) - Math.min(...ic)).toBeLessThan(0.02);
   });
 
+  it('al abrir CC-01, 02, 03, 05 y 09 el latido cae en otro punto de cada respiración; CC-10 no, a propósito', () => {
+    // Con 80/min y FR 10, 16 o 20 la fase se repetía en todas: su onda parecía la forma del pulmón (E-155).
+    for (const id of ['CC-01', 'CC-02', 'CC-03', 'CC-05', 'CC-09']) {
+      const sc = findScenario(id)!;
+      const latidos = (sc.patient.cardiac!.hz * 60) / sc.settings!.rr!;
+      expect(Math.abs(latidos - Math.round(latidos)), id).toBeGreaterThan(0.2);
+    }
+    // El máximo de su decremental gana a los vecinos por menos de 1 mL/cmH₂O: con otra fase en cada bloqueo se movería.
+    expect(findScenario('CC-10')!.patient.cardiac).toEqual(CARDIAC_REFERENCE);
+  });
+
   it('rechaza frecuencias y amplitudes fuera de rango', () => {
     expect(validatePatientParams({ ...BENCH_PATIENT, cardiac: CARDIAC_REFERENCE })).toEqual([]);
     expect(validatePatientParams({ ...BENCH_PATIENT, cardiac: { hz: 5, amplitude: 0.4 } }).join()).toMatch(/Frecuencia cardíaca/);

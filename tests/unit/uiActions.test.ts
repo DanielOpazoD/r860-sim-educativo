@@ -175,7 +175,7 @@ it('PRF-01 · «Esfuerzo normal» baja la FR de A/C para llevar el ritmo, se des
   vi.mocked(ctx.send).mockClear();
   await instructor.applyProfile('weak');
   expect(vi.mocked(ctx.send).mock.calls.some(([cmd]) => cmd.type === 'confirmSettings')).toBe(false);
-  expect(ctx.toast).toHaveBeenLastCalledWith('Perfil aplicado: Esfuerzo débil. La programación del ventilador no cambia.');
+  expect(ctx.toast).toHaveBeenLastCalledWith('Perfil aplicado: Esfuerzo inefectivo. La programación del ventilador no cambia.');
 
   // En un caso la FR es del alumno: el perfil cambia el paciente y nada más.
   ctx.scenario = structuredClone(CLINICAL_CASES[0]!);

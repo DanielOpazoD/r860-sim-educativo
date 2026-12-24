@@ -321,6 +321,13 @@ const tejido = (id: string) => {
  */
 const INTUBADO_H = { r2: k2('id80'), ...tejido('healthy'), cardiac: CARDIAC_REFERENCE };
 const INTUBADA_M = { r2: k2('id75'), ...tejido('healthy'), cardiac: CARDIAC_REFERENCE };
+/**
+ * Latido de los casos pasivos con FR 10, 16 o 20: 85/min. Con los 80 de los demás caía en todas las respiraciones en el
+ * mismo punto, y su onda, repetida idéntica, se leía en la rampa como mecánica del pulmón. CC-10 sigue a 80: su lección es
+ * un máximo de la decremental que gana a sus vecinos por menos de 1 mL/cmH₂O, y con 85 salía en otra PEEP en 30 de 200
+ * titulaciones con esperas al azar (con 80, en 4). Frecuencia P (E-155).
+ */
+const LATIDO_SIN_FASE = { ...CARDIAC_REFERENCE, hz: 85 / 60 };
 const SDRA_TEJIDO = { eVisc: 2 * tejido('healthy').eVisc, tauViscS: 1.0, cardiac: CARDIAC_REFERENCE };
 /**
  * SDRA focal por neumonía, poco reclutable (Grasso 2007): curva presión-volumen sigmoidea (Venegas) sin codo inferior
@@ -357,8 +364,16 @@ const RECLUTAMIENTO_DISPERSO = {
   tauCloseS: 8,
   dist: { n: 9, pOpenSd: 10, pCloseSd: 4 },
 };
-const SDRA_POCO_RECLUTABLE = { shuntBase: 0.25, lowVqFrac: 0.05, lowVqRatio: 0.1 };
-const SDRA_RECLUTABLE = { shuntBase: 0.15, shuntRecruitable: 0.15, lowVqFrac: 0.05, lowVqRatio: 0.1 };
+export const SDRA_POCO_RECLUTABLE = { shuntBase: 0.25, lowVqFrac: 0.05, lowVqRatio: 0.1 };
+export const SDRA_RECLUTABLE = { shuntBase: 0.15, shuntRecruitable: 0.15, lowVqFrac: 0.05, lowVqRatio: 0.1 };
+/**
+ * Oxigenación de la EPOC. Con el 3 % de V/Q baja del sano, una exacerbación grave oxigenaba como él (SaO₂ 97 % con aire
+ * ambiente). Un 30 % del gasto a V/Q 0,1 da una PaO₂/FiO₂ de 210–218 con FiO₂ 0,3: Barberà (1997) midió 245 ± 58 en la
+ * exacerbación, con un shunt casi nulo, y por eso aquí el shunt es el del sano y la hipoxemia cede con poco oxígeno. Es una
+ * fracción efectiva (P): el modelo tiene una sola clase de V/Q baja, y Torres (1989) encontró un 9,4 ± 4,4 % del gasto en
+ * V/Q baja en la EPOC ventilada, repartido en un continuo (E-154).
+ */
+export const EPOC_VQ = { lowVqFrac: 0.3, lowVqRatio: 0.1 };
 /**
  * Limitación al flujo espiratorio de CC-06 (resistor de Starling): Armaganidis (Crit Care Med 2000) la encontró en 11 de
  * 13 pacientes ventilados por una insuficiencia de origen pulmonar, con PEEPi estática 7,1 ± 2,8 frente a 1,2 sin
@@ -374,7 +389,7 @@ const EPOC_EFL = { pcrit: 9, rusFraction: 0.5 };
  * normal mostraría una alcalosis respiratoria pura que no corresponde a su enfermedad.
  */
 // HCO₃⁻ 32 a su PaCO₂ habitual de 60 mmHg: la compensación renal crónica de +4 mEq/L por cada 10 mmHg (reglas de Boston).
-const EPOC_GAS = { alveolarDeadspaceFrac: 0.3, hco3: 32, paco2Basal: 60 };
+const EPOC_GAS = { alveolarDeadspaceFrac: 0.3, hco3: 32, paco2Basal: 60, ...EPOC_VQ };
 /**
  * Mecánica de una EPOC exacerbada, intubada y pasiva (CC-02, CC-08), ajustada a la que midió Malliotakis (Crit Care 2008)
  * en diez pacientes con tubo 8,0, VT 0,52 L a 0,72 L/s y sin PEEP: compliance 54 mL/cmH₂O, Rint 17,6 y ΔR 7,7
@@ -525,7 +540,7 @@ export const CLINICAL_CASES: Scenario[] = [
     },
     question: '¿Por qué un bloqueo inspiratorio separa la causa resistiva de la elástica?',
     answer: 'Porque con flujo cero desaparece el término R·Q: la presión que queda (Pplat) es sólo elástica.',
-    patient: { crs: 0.05, rInsp: 25, rExp: 20, p0: 0, ...INTUBADO_H },
+    patient: { crs: 0.05, rInsp: 25, rExp: 20, p0: 0, ...INTUBADO_H, cardiac: LATIDO_SIN_FASE },
     effort: passive,
     sensors: idealSensors,
     settings: { vt: 0.45, rr: 16, ie: 1 / 3, peep: 5, pmax: 50, plimit: 100, pausePct: 0 },
@@ -622,10 +637,10 @@ export const CLINICAL_CASES: Scenario[] = [
     question: '¿Por qué bajar la frecuencia reduce el atrapamiento más que alargar sólo el I:E?',
     answer:
       'Porque el tiempo espiratorio depende de la duración del ciclo: a menor frecuencia, más segundos para vaciar el pulmón con la misma constante de tiempo.',
-    patient: { rExp: 40, p0: 0, ...INTUBADA_M, ...EPOC_MEDIDA, gas: EPOC_GAS },
+    patient: { rExp: 40, p0: 0, ...INTUBADA_M, ...EPOC_MEDIDA, cardiac: LATIDO_SIN_FASE, gas: EPOC_GAS },
     effort: passive,
     sensors: idealSensors,
-    settings: { vt: 0.5, rr: 20, ie: 1 / 2, peep: 5, pmax: 60, plimit: 100, pausePct: 0 },
+    settings: { fio2: 0.3, vt: 0.5, rr: 20, ie: 1 / 2, peep: 5, pmax: 60, plimit: 100, pausePct: 0 },
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Flujo espiratorio que no llega a cero y PEEP total mayor que la programada.',
@@ -708,6 +723,7 @@ export const CLINICAL_CASES: Scenario[] = [
       p0: 0,
       r2: INTUBADO_H.r2,
       ...SDRA_TEJIDO,
+      cardiac: LATIDO_SIN_FASE,
       sigmoid: SDRA_FOCAL,
       gas: { alveolarDeadspaceFrac: 0.35, ...SDRA_POCO_RECLUTABLE },
     },
@@ -856,7 +872,7 @@ export const CLINICAL_CASES: Scenario[] = [
     answer:
       'Porque el espacio muerto se paga en cada respiración: con menos respiraciones de más volumen, la fracción desperdiciada (VD/VT) es menor.',
     // Sedado: VCO₂ algo menor que la de un adulto despierto en reposo (≈ 2,5 mL/kg/min, P).
-    patient: { crs: 0.05, rInsp: 10, rExp: 10, p0: 0, ...INTUBADO_H, gas: { deadspaceL: 0.2, vco2MlMin: 180 } },
+    patient: { crs: 0.05, rInsp: 10, rExp: 10, p0: 0, ...INTUBADO_H, cardiac: LATIDO_SIN_FASE, gas: { deadspaceL: 0.2, vco2MlMin: 180 } },
     effort: passive,
     sensors: idealSensors,
     settings: { fio2: 0.4, vt: 0.4, rr: 10, ie: 1 / 2, peep: 5, pmax: 40, plimit: 100, pausePct: 0 },
@@ -956,7 +972,7 @@ export const CLINICAL_CASES: Scenario[] = [
     patient: { crs: 0.06, rInsp: 15, rExp: 24, p0: 0, ...INTUBADO_H, efl: EPOC_EFL, gas: EPOC_GAS },
     effort: ESFUERZO_THILLE,
     sensors: idealSensors,
-    settings: { ...PS_BASE, psupport: 20, expTriggerPct: 0.25 },
+    settings: { ...PS_BASE, fio2: 0.3, psupport: 20, expTriggerPct: 0.25 },
     // Límite de VT alto programado para este paciente: ≈ 10 mL/kg de peso predicho (66 kg), no el 750 mL por omisión.
     alarmLimits: { vteHigh: 0.65 },
     initialV: 'equilibrium',
@@ -1235,7 +1251,17 @@ export const CLINICAL_CASES: Scenario[] = [
     question: '¿Por qué una Pplat de 40 puede ser segura en este paciente y una de 28 no?',
     answer:
       'Porque la Pplat es la presión de todo el sistema: en este paciente una parte grande distiende la pared y el abdomen. Lo que distiende el pulmón es la PL, y al final de la espiración puede ser negativa aunque la vía aérea esté a 14.',
-    patient: { crs: 0.022, rInsp: 10, rExp: 10, p0: 0, pesOffsetCmH2O: 11, ...INTUBADO_H, circulation: OBESO_PARED },
+    patient: {
+      crs: 0.022,
+      rInsp: 10,
+      rExp: 10,
+      p0: 0,
+      pesOffsetCmH2O: 11,
+      ...INTUBADO_H,
+      cardiac: LATIDO_SIN_FASE,
+      gas: { shuntBase: 0.15 },
+      circulation: OBESO_PARED,
+    },
     effort: passive,
     sensors: idealSensors,
     settings: { fio2: 0.4, vt: 0.4, rr: 20, ie: 1 / 2, peep: 14, pmax: 60, plimit: 100, pausePct: 0 },

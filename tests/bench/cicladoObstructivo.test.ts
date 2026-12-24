@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { EffortParams, PatientParams, VcSettings } from '../../src/domain/types';
-import { escenario, esfuerzoBancoTassaux, indice, informe, media, registrar, simular, type Condiciones } from '../validacion/banco';
+import {
+  escenario,
+  esfuerzoBancoTassaux,
+  indice,
+  informe,
+  media,
+  registrar,
+  simular,
+  type Condiciones,
+  sc16AntesE154,
+} from '../validacion/banco';
 
 /**
  * BM-CO · banco previo, AISLADO del motor: ¿por qué el pulmón obstructivo (SC-16) no ciclaba tarde en soporte de
@@ -140,7 +150,7 @@ function condicion(ps: number, amplitude: number, o: Opciones): Medida {
   const fin = o.fin ?? 1;
   const effort: EffortParams = { enabled: true, amplitude, ratePerMin: 15, tiS: 1, phaseS: 0.5, shape: 'halfSine', ...o.effort };
   const sim = simular({
-    patient: o.patient ?? escenario('SC-16').patient,
+    patient: o.patient ?? SC16(),
     effort,
     settings: { mode: 'CPAP_PS', psupport: ps, peep: 5, riseMs: 0, expTriggerPct: 0.25, minRate: 'off', pmax: 45, ...o.settings },
     formaEsfuerzo: o.forma,
@@ -209,7 +219,7 @@ function rejilla(o: Opciones): Rejilla {
   };
 }
 
-const SC16 = (): PatientParams => escenario('SC-16').patient;
+const SC16 = sc16AntesE154;
 
 describe('BM-CO · ciclado del obstructivo en el banco de Tassaux, hipótesis por separado', () => {
   const base = rejilla({ forma: medioSeno });

@@ -9,6 +9,8 @@ export const PATIENT_PROFILES: {
   id: string;
   label: string;
   scenarioId: string;
+  /** Otras palabras con las que se busca en la paleta de comandos. */
+  busca?: string;
   /** Sus esfuerzos disparan: en A/C el paciente debe llevar el ritmo, no competir con la FR programada (E-127). */
   lidera?: true;
   /** Cambios sobre el escenario de referencia, sólo para el perfil (el escenario y su lección no cambian). */
@@ -17,7 +19,17 @@ export const PATIENT_PROFILES: {
 }[] = [
   { id: 'healthy', label: 'Sano, sedado', scenarioId: 'SC-01' },
   { id: 'stiff', label: 'Restrictivo', scenarioId: 'SC-21' },
-  { id: 'obstructive', label: 'Obstructivo', scenarioId: 'SC-16' },
+  /**
+   * Lo que hace es lo que dicen sus cifras: el colapso y la resistencia que crece al vaciarse son la lección de SC-16 y
+   * aquí, sin su explicación, daban una auto-PEEP y un vaciamiento que R y C no explicaban. Rinsp 22, la mediana de la
+   * EPOC de Arnal (2018); Rexp 30 (P): con la rama del equipo da una τ de 1,98 s, en la parte alta de su 0,68–2,14.
+   */
+  {
+    id: 'obstructive',
+    label: 'Obstructivo',
+    scenarioId: 'SC-16',
+    patient: { rInsp: 22, rExp: 30, efl: undefined, rExpVolumeDep: undefined },
+  },
   { id: 'spontaneous', label: 'Esfuerzo normal', scenarioId: 'SC-19', lidera: true },
   /**
    * Esfuerzos inefectivos que se ven: con el 0,6 cmH₂O de SC-05 la curva parecía pasiva. 3 cmH₂O a 20/min no disparan
@@ -26,7 +38,14 @@ export const PATIENT_PROFILES: {
    * (PRF-02): ninguna respiración asistida con la FR 15 y el disparo de 2 L/min del banco, ni con FR 12 y 3 L/min;
    * muesca de ≈ 3 cmH₂O en la presión y ≈ 4 L/min en el flujo.
    */
-  { id: 'weak', label: 'Esfuerzo débil', scenarioId: 'SC-05', patient: { rExp: 35 }, effort: { amplitude: 3, ratePerMin: 20 } },
+  {
+    id: 'weak',
+    label: 'Esfuerzo inefectivo',
+    busca: 'débil',
+    scenarioId: 'SC-05',
+    patient: { rExp: 35 },
+    effort: { amplitude: 3, ratePerMin: 20 },
+  },
 ];
 
 export type PatientProfile = (typeof PATIENT_PROFILES)[number];
@@ -63,12 +82,18 @@ export function profileHint(profile: PatientProfile): string {
   return `C ${displayNumber(patient.crs * 1000)} · R ${displayNumber(patient.rInsp)}/${displayNumber(patient.rExp)} · ${drive}`;
 }
 
-/** Lo que define al perfil, en una línea breve bajo su nombre: el esfuerzo si respira, si no C y R. */
+/**
+ * Lo que define al perfil, en una línea breve bajo su nombre: C y R si es pasivo, el esfuerzo si respira; y si además
+ * respira contra una espiración lenta (Rexp > Rinsp), también la R, que es la que atrapa el aire que lo hace fallar.
+ */
 export function profileShort(profile: PatientProfile): string {
   const { patient, effort } = profileState(profile);
-  if (effort.enabled && effort.amplitude > 0) return `Pmus ${displayNumber(effort.amplitude)} · ${displayNumber(effort.ratePerMin)}/min`;
   const r =
     patient.rInsp === patient.rExp ? displayNumber(patient.rInsp) : `${displayNumber(patient.rInsp)}/${displayNumber(patient.rExp)}`;
+  if (effort.enabled && effort.amplitude > 0) {
+    const pmus = `Pmus ${displayNumber(effort.amplitude)}`;
+    return patient.rExp > patient.rInsp ? `R ${r} · ${pmus}` : `${pmus} · ${displayNumber(effort.ratePerMin)}/min`;
+  }
   return `C ${displayNumber(patient.crs * 1000)} · R ${r}`;
 }
 

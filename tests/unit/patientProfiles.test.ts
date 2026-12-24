@@ -11,7 +11,7 @@ describe('Perfiles del paciente', () => {
       'Restrictivo',
       'Obstructivo',
       'Esfuerzo normal',
-      'Esfuerzo débil',
+      'Esfuerzo inefectivo',
     ]);
     for (const profile of PATIENT_PROFILES) {
       const state = profileState(profile);
@@ -40,13 +40,13 @@ describe('Perfiles del paciente', () => {
   it('resume bajo el nombre lo que define al perfil: C y R si es pasivo, el esfuerzo si respira', () => {
     const corto = (id: string): string => profileShort(PATIENT_PROFILES.find((profile) => profile.id === id)!);
     expect(corto('healthy')).toBe('C 50 · R 10');
-    expect(corto('obstructive')).toBe('C 60 · R 15/25');
+    expect(corto('obstructive')).toBe('C 60 · R 22/30');
     expect(corto('spontaneous')).toBe('Pmus 8 · 15/min');
-    expect(corto('weak')).toBe('Pmus 3 · 20/min');
+    expect(corto('weak')).toBe('R 10/35 · Pmus 3');
   });
 });
 
-describe('PRF-02 · «Esfuerzo débil»: esfuerzos que se ven y no disparan', () => {
+describe('PRF-02 · «Esfuerzo inefectivo»: esfuerzos que se ven y no disparan', () => {
   const { patient, effort } = profileState(PATIENT_PROFILES.find((profile) => profile.id === 'weak')!);
   // Con y sin músculo, la misma programación: la diferencia de las curvas es lo que el alumno ve del esfuerzo.
   function medir(settings: { rr: number; flowTrigger: number }) {
