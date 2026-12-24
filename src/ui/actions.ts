@@ -52,9 +52,16 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
     result: (ctx.lesson.flags.caseCheck as CaseResult | undefined) ?? null,
     solutionSeen: ctx.lesson.flags.caseSolutionSeen === true,
   });
-  /** Espacio educativo bajo el equipo. En móvil el panel es una hoja que lo taparía: se cierra antes de desplazarse. */
+  const closeHold = async (): Promise<void> => {
+    if (ctx.frame?.procedure.hold) await ctx.send({ type: 'cancelProcedure' });
+    hold.closeHoldPanel();
+  };
+  /** Espacio educativo bajo el equipo. En móvil el panel y el bloqueo son hojas fijas que lo taparían: se cierran antes. */
   const learn = (block: LearnBlock): void => {
-    if (isMobile() && instructor.teacherVisible) instructor.toggleTeacher();
+    if (isMobile()) {
+      if (instructor.teacherVisible) instructor.toggleTeacher();
+      if (hold.isOpen) void closeHold();
+    }
     fx.cases.scrollTo(block);
   };
   /** Casos en el panel lateral: lo abre en la pestaña Caso y muestra la lista. */
@@ -114,7 +121,10 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
       ctx.switchView('waves');
     },
     menu: () => ctx.dialog.open('menu', 'Menú', menuHTML()),
-    modes: () => modes.openModes(),
+    modes: () => {
+      quick.descartarQuick();
+      modes.openModes();
+    },
     confirmModes: () => modes.confirmModes(),
     // Los casos se eligen en el panel lateral; los escenarios guiados antiguos quedan como datos para futuros casos.
     scenarios: () => chooseCase(),
@@ -155,10 +165,7 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
     inspiratory: () => hold.openHold('inspHold'),
     expiratory: () => hold.openHold('expHold'),
     p01: () => hold.openHold('p01'),
-    closeHold: async () => {
-      if (ctx.frame?.procedure.hold) await ctx.send({ type: 'cancelProcedure' });
-      hold.closeHoldPanel();
-    },
+    closeHold,
     runHold: () => hold.runHold(),
     measureNow: () => hold.measureNow(),
     cancelHold: () => hold.cancelHold(),
@@ -466,6 +473,7 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
         // sin Worker, el cuadro reproducido que ya había llegado, y como la sesión queda en pausa no llegaba otro: las
         // tres curvas quedaban planas (auditoría).
         ctx.clearFixture();
+        ctx.clearLock();
         ctx.dialog.close();
         ctx.toast('Sesión importada y reproducida en pausa. Pulsa Reanudar.');
         // El aviso de una reproducción que puede no ser idéntica (otro motor, ajustes completados) no cabe en un toast de

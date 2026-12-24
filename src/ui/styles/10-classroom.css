@@ -1,11 +1,19 @@
 /* ---- Una sola pantalla: el panel lateral izquierdo lleva el caso y el paciente; bajo el equipo, el espacio educativo. ---- */
-/* Tableta: no caben dos columnas (el monitor se quedaba en 280 px). El equipo arriba, a todo lo ancho, y el panel debajo. */
+/* Tableta: no caben dos columnas (el monitor se quedaba en 280 px). El equipo arriba, a todo lo ancho, el panel debajo y,
+   al final, el espacio educativo: entre los dos, dejaba el caso casi dos pantallas más abajo. */
 @media (min-width: 701px) and (max-width: 1020px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }
   .stage {
+    display: contents;
+  }
+  .stage > * {
     order: -1;
+  }
+  .stage > .learn {
+    order: 1;
+    width: 100%;
   }
 }
 @media (min-width: 1021px) {
@@ -290,7 +298,7 @@
   margin: 0;
 }
 .case-goal {
-  margin: 10px 0;
+  margin: 8px 0;
   padding: 8px 10px;
   border-radius: var(--radius-md);
   background: var(--shell-accent-soft);
@@ -310,18 +318,7 @@
   gap: 4px;
   margin-bottom: 10px;
 }
-/* Comprobado el caso, el objetivo se pliega en una línea (se despliega a voluntad) y las respuestas se compactan: la
-   lista de criterios con sus pistas ocupa ese sitio. */
-.case-goal.folded {
-  margin: 8px 0;
-  padding: 4px 10px;
-}
-.case-goal-more summary {
-  cursor: pointer;
-}
-.case-goal-more[open] summary {
-  margin-bottom: 2px;
-}
+/* Comprobado el caso, las respuestas se compactan: la lista de criterios con sus pistas ocupa ese sitio. */
 .case-options.compact .case-option {
   padding: 3px 10px;
 }
@@ -332,7 +329,7 @@
   line-height: 1.4;
   color: var(--shell-muted);
 }
-/* Las ocho respuestas de la práctica en dos columnas: la pregunta, la lista y el botón caben a la vez en el panel. */
+/* Las ocho respuestas de la práctica en dos columnas: en escritorio la pregunta, la lista y el botón caben en el panel. */
 .case-options.curvas-opciones {
   grid-template-columns: 1fr 1fr;
 }
@@ -366,6 +363,13 @@
   cursor: default;
   opacity: 1;
 }
+/* Con el dedo, tocar la respuesta vecina cuenta como fallo del alumno: 44 px, como los demás objetivos táctiles. Ya
+   respondido no se tocan, y sin esa altura «Siguiente» asoma en la hoja. */
+@media (max-width: 700px), (pointer: coarse) {
+  .case-option:not(:disabled) {
+    min-height: 44px;
+  }
+}
 /* Entregado: la correcta con ✓ y, si el alumno eligió otra, la suya con ×. */
 .case-option:disabled.correct::before {
   content: '✓ ';
@@ -382,18 +386,22 @@
   color: var(--shell-warning);
 }
 .case-criteria {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
-/* El veredicto y, si aún falta, «Ver solución» en la misma línea: la ayuda no cuesta una línea más. */
+/* El veredicto y, si aún falta, «Reiniciar» y «Ver solución» en la misma línea: la ayuda no cuesta una línea más.
+   «Reiniciar» borra el caso sin preguntar: junto al veredicto, lejos de «Ver solución». */
 .case-verdict-row {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 14px;
   margin: 0 0 4px;
+}
+.case-verdict-row [data-action='restartCase'] {
+  margin-right: auto;
 }
 .case-verdict-row .case-link {
   padding: 0;
+  white-space: nowrap;
 }
 .case-criteria .case-verdict {
   margin: 0;
@@ -429,7 +437,7 @@
 .case-checks li.no .case-check {
   color: var(--shell-warning);
 }
-/* Una respuesta de diagnóstico sin medir aún no se juzga: ni ✓ ni ×. */
+/* Lo que aún no se puede juzgar (sin medir, o recién ajustado): ni ✓ ni ×. */
 .case-checks li.pendiente .case-check {
   color: var(--shell-muted);
 }
@@ -668,6 +676,7 @@
   font-size: var(--type-md);
   line-height: 1.6;
   margin: 10px 0;
+  max-width: 65ch;
 }
 .case-verdict {
   font-weight: 600;
@@ -685,7 +694,14 @@
   font-size: var(--type-lg);
   line-height: 1.7;
   margin: 18px 0;
-  max-width: 72ch;
+  /* Unos 70 caracteres por línea: «ch» es el ancho del cero, mayor que el de la letra media. */
+  max-width: 56ch;
+}
+.case-reveal p {
+  margin: 0;
+}
+.case-reveal p + p {
+  margin-top: 0.9em;
 }
 /* Concepto que el caso pide medir: esquema y puntos breves, a la vista desde el inicio. */
 .case-concept {
@@ -919,8 +935,15 @@
 .classroom .edu-bloque {
   background: var(--shell-surface);
   padding: 20px;
-  border-color: var(--shell-line);
   border-radius: var(--radius-lg);
+}
+.classroom .edu-bloque {
+  border-color: var(--shell-line);
+}
+/* El borde izquierdo de la tarjeta conserva su color: dice si el valor cae dentro o fuera de su referencia. */
+.classroom .edu-card {
+  border-block-color: var(--shell-line);
+  border-right-color: var(--shell-line);
 }
 .classroom .edu-card h3,
 .classroom .edu-card header b,
@@ -961,14 +984,6 @@
 .classroom .edu-titulacion {
   background: var(--mon-pantalla);
   border-radius: var(--radius-lg);
-}
-@media (max-width: 1000px) {
-  .app-top {
-    flex-wrap: wrap;
-  }
-  .app-context {
-    flex-basis: 30%;
-  }
 }
 @media (max-width: 700px) {
   /* Objetivos táctiles de 44 px, como el resto del panel en móvil. */
@@ -1043,12 +1058,8 @@
   }
 }
 
-/* La práctica «Reconocer curvas» en el teléfono: la pregunta es sobre la curva, y la hoja del panel la tapaba entera. Sin la
-   gasometría y con la hoja a media altura, la curva queda sobre la hoja; la práctica se lee desplazando la hoja. */
+/* La práctica «Reconocer curvas» en el teléfono: la gasometría no hace falta para nombrar la curva y ocupa sitio en la hoja. */
 @media (max-width: 700px) {
-  .workspace:not(.teacher-hidden) .instructor.curvas-activa {
-    max-height: 46dvh;
-  }
   .instructor.curvas-activa #case-gas {
     display: none;
   }

@@ -281,6 +281,26 @@ a {
   margin: auto;
   align-items: start;
 }
+/* Mientras carga (la clase la pone y la quita el arranque, en index.html): se reserva el sitio, sin enseñar nada a medio montar. */
+.arrancando .workspace {
+  visibility: hidden;
+}
+/* Con una red lenta, un segundo de blanco ya pide explicación. Aparece de golpe, sin movimiento que haya que reducir. */
+.arrancando body::after {
+  content: 'Cargando…';
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--shell-muted);
+  font-size: var(--type-lg);
+  animation: espera-carga 1s step-end;
+}
+@keyframes espera-carga {
+  from {
+    visibility: hidden;
+  }
+}
 .workspace.teacher-hidden {
   grid-template-columns: minmax(0, 1fr);
   max-width: 1480px;
@@ -1287,13 +1307,13 @@ a {
   font-weight: 500;
   color: var(--shell-accent);
 }
+/* El alto sale de la proporción del lienzo: a un alto fijo, el bucle se estiraba y su pendiente engañaba. */
 .mini-muscle canvas {
   width: 100%;
-  height: 58px;
+  height: auto;
   display: block;
 }
 .mini-muscle canvas#muscle-loop-canvas {
-  height: 150px;
   margin-top: 8px;
 }
 .reflection {

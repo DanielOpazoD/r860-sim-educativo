@@ -106,6 +106,24 @@ test.describe('Vista por omisión: ventana de 12 s y velocidad 2× en todos los 
   });
 });
 
+test('con una red lenta, el hueco del equipo dice «Cargando…» tras un segundo y lo quita al montarse', async ({ page }) => {
+  await page.route('**/assets/*.js', async (ruta) => {
+    await new Promise((listo) => setTimeout(listo, 3000));
+    await ruta.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  // El rótulo está desde el primer cuadro, sin verse: en una carga normal no llega a parpadear.
+  const alPrincipio = await page.waitForFunction(() => {
+    const rotulo = getComputedStyle(document.body, '::after');
+    return rotulo.content === '"Cargando…"' && rotulo.visibility;
+  });
+  expect(await alPrincipio.jsonValue()).toBe('hidden');
+  await page.waitForFunction(() => getComputedStyle(document.body, '::after').visibility === 'visible');
+  expect(await page.evaluate(() => !!window.__ventila)).toBe(false);
+  await page.waitForFunction(() => window.__ventila);
+  expect(await page.evaluate(() => getComputedStyle(document.body, '::after').content)).toBe('none');
+});
+
 test.describe('VIS-10 móvil · bisel y vistas sin desbordamiento', () => {
   test.skip(({ isMobile }) => !isMobile, 'sólo proyecto móvil');
 
@@ -176,7 +194,7 @@ test.describe('VIS-10 móvil · bisel y vistas sin desbordamiento', () => {
     }
   });
 
-  test('elimina la barra redundante y arranca con el panel cerrado y compacto', async ({ page }) => {
+  test('sin caso arranca con el panel cerrado; al entrar a un caso, su hoja se abre sola', async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 915 });
     await open(page, { scenario: 'SC-02' });
     await expect(page.locator('.mobile-toolbar')).toHaveCount(0);
@@ -186,9 +204,66 @@ test.describe('VIS-10 móvil · bisel y vistas sin desbordamiento', () => {
     await expect(page.locator('#learn')).toBeHidden();
     // En un caso empieza bajo el equipo: nada se interpone entre la cabecera y el ventilador.
     await open(page, { scenario: 'CC-01' });
-    await expect(page.locator('#instructor')).toBeHidden();
     const [equipo, aula] = await Promise.all([page.locator('#device-shell').boundingBox(), page.locator('#learn').boundingBox()]);
     expect(aula!.y).toBeGreaterThan(equipo!.y + equipo!.height);
+    // Quien entra por el enlace de un caso ve qué se le pide sin buscar el panel…
+    await expect(page.locator('.case-vignette')).toBeInViewport();
+    // …salvo que el enlace o su propia elección digan lo contrario.
+    await open(page, { scenario: 'CC-01', instructor: 0 });
+    await expect(page.locator('#instructor')).toBeHidden();
+    await page.evaluate(() => localStorage.setItem('ventila.prefs', JSON.stringify({ v: 1, welcomed: true, instructorVisible: false })));
+    await open(page, { scenario: 'CC-01' });
+    await expect(page.locator('#instructor')).toBeHidden();
+  });
+
+  test('con la hoja abierta se ven Pva y Flujo; las respuestas miden 44 px y «Comprobar» se alcanza', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, { scenario: 'CC-06' });
+    const [curvas, hoja] = await Promise.all(['#waves-canvas', '#instructor'].map((s) => page.locator(s).boundingBox()));
+    expect(hoja!.y).toBeGreaterThanOrEqual(curvas!.y + (curvas!.height * 2) / 3);
+    const altos = await page.locator('.case-option').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    expect(altos.length).toBeGreaterThan(1);
+    expect(Math.min(...altos)).toBeGreaterThanOrEqual(44);
+    await page.locator('[data-action="checkCase"]').tap();
+    await expect(page.locator('.case-verdict')).toBeVisible();
+  });
+
+  // La hoja del caso se abre sola y tapaba «Confirmar» e «Iniciar»: con un caso no se podía aplicar un ajuste ni medir.
+  test('con la hoja del caso abierta, el editor y el bloqueo quedan encima: se confirma un ajuste y se inicia', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, { scenario: 'CC-06' });
+    await expect(page.locator('#instructor')).toBeVisible();
+    await page.locator('[data-setting-quick="psupport"]').tap();
+    await page.locator('#quick-value').fill('14');
+    await page.locator('[data-action="confirmEdit"]').tap();
+    await expect.poll(async () => (await frame(page)).settings.psupport, { timeout: 15_000 }).toBe(14);
+    await page.locator('.monitor-top [data-action="expiratory"]').tap();
+    await page.locator('#hold-run').tap();
+    await expect(page.locator('#hold-cancel')).toBeVisible();
+    await expect(page.locator('#instructor')).toBeVisible();
+  });
+
+  // Medido, el panel seguía sobre la hoja y tapaba «Comprobar» y la lista.
+  test('medido el bloqueo, tocar la hoja del caso cierra su panel: «Comprobar» y su resultado quedan a la vista', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await open(page, { scenario: 'CC-02', speed: 4 });
+    const panel = page.locator('#hold-panel');
+    await page.locator('.monitor-top [data-action="expiratory"]').tap();
+    await page.locator('#hold-duration').selectOption('6'); // con 3 s, la meseta de este EPOC no se asienta
+    await page.locator('#hold-run').tap();
+    await expect(page.locator('#hold-cancel')).toBeVisible();
+    // Con el bloqueo en marcha, tocar la hoja no lo pierde de vista.
+    await page.locator('#instructor').dispatchEvent('pointerdown');
+    await expect(panel).toBeVisible();
+    await expect(page.locator('#hold-value')).toHaveText(/\d/, { timeout: 20_000 });
+    // La cabecera de la hoja asoma sobre el panel.
+    await page.locator('#instructor [data-instructor="case"]').tap();
+    await expect(panel).toBeHidden();
+    await page.locator('#instructor-case [data-action="checkCase"]').tap();
+    await expect(page.locator('#instructor-case .case-criteria')).toBeInViewport({ ratio: 1 });
+    // El aviso sale sobre la hoja, no encima de los criterios.
+    const aviso = (await page.locator('#toast-stack .toast').last().boundingBox())!;
+    expect(aviso.y + aviso.height).toBeLessThanOrEqual((await page.locator('#instructor').boundingBox())!.y + 0.5);
   });
 
   test('la hoja del panel docente abre, cierra con el botón o Escape y devuelve el foco', async ({ page }) => {
@@ -203,7 +278,7 @@ test.describe('VIS-10 móvil · bisel y vistas sin desbordamiento', () => {
     await expect(button).toHaveClass(/active/);
     await expect(panel).toBeVisible();
     await expect(page.locator('[data-instructor="patient"]')).toBeFocused();
-    expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(alto * 0.25);
+    expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(alto * 0.5);
     await page.locator('#instructor-close').click();
     await expect(button).toHaveAttribute('aria-pressed', 'false');
     await expect(button).not.toHaveClass(/active/);

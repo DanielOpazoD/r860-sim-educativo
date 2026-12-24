@@ -7,6 +7,8 @@ test.describe('A/C PC y edición', () => {
     await open(page, { speed: 4 });
     await page.locator('[data-action="modes"]').first().click();
     await page.click('.mode-option[data-mode="AC_PC"]');
+    // En presión control el flujo es resultado: la línea de tiempos no lo da como si se programara.
+    await expect(page.locator('#mode-timing')).toHaveText('Ti 1.00 s · Te 3.00 s · ciclo 4.00 s');
     await expect(page.locator('#mode-fields')).toContainText('controlado por presión');
     await page.click('[data-action="confirmModes"]');
     await expect(page.locator('#quick-mode')).toContainText('A/C PC');
@@ -76,15 +78,18 @@ test.describe('A/C PC y edición', () => {
     await expect.poll(() => page.evaluate(() => window.__ventila.edit.draftDisplay)).toBe(1);
   });
 
-  test('bloqueo inspiratorio rechazado por Pmáx: resultado no válido con motivo legible y aviso', async ({ page }) => {
+  test('bloqueo inspiratorio rechazado por Pmáx: resultado no válido con motivo legible en el panel, sin aviso que lo tape', async ({
+    page,
+  }) => {
     await open(page, { scenario: 'SC-09', speed: 4 });
     await expect.poll(async () => (await frame(page)).simTimeMs, { timeout: 20_000 }).toBeGreaterThan(14_000);
     await page.click('[data-action="inspiratory"]');
     await page.click('#hold-run');
     await expect.poll(async () => (await frame(page)).procedure.last.inspHold?.quality ?? null, { timeout: 20_000 }).toBe('invalid');
     await expect(page.locator('#hold-status')).toContainText('No válida');
+    // Sin reintentos: el aviso se va solo a los pocos segundos y una espera lo daría por ausente.
+    expect(await page.locator('.toast').count()).toBe(0);
     await expect(page.locator('#hold-status')).not.toContainText('pmaxEndedInspiration');
-    await expect(page.locator('.toast.warn').last()).toContainText('Bloqueo no válido');
   });
 
   test('▶ es idempotente mientras hay solicitud; «Cancelar» la anula y se anuncia', async ({ page }) => {

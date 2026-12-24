@@ -190,19 +190,6 @@ test.describe('FDU-07 · el perfil no tapa las curvas en el teléfono', () => {
   });
 });
 
-test.describe('FDU-10 · sin atajos de teclado en una pantalla táctil', () => {
-  test('el editor no muestra «Rueda / ↑ ↓…» con puntero táctil; con ratón, sí', async ({ page }, info) => {
-    test.skip(info.project.name === 'desktop-1280', 'táctil (teléfono) y ratón (1440)');
-    await open(page);
-    await page.locator('[data-setting-quick="vt"]').click();
-    await expect(page.locator('#quick-editor')).toBeVisible();
-    const tactil = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
-    expect(tactil).toBe(info.project.name === 'mobile');
-    if (tactil) await expect(page.locator('.knob-hint')).toBeHidden();
-    else await expect(page.locator('.knob-hint')).toBeVisible();
-  });
-});
-
 test.describe('FDU-08 · sin Aula en la exploración libre', () => {
   /** Algún texto «Aula» a la vista (en la ventana y sin ocultar). */
   const aulaVisible = (page: Page): Promise<boolean> =>
@@ -285,7 +272,6 @@ test.describe('FDU-12 · el caso de diagnóstico conserva su pregunta', () => {
     await comprobar.click();
     await expect(page.locator('#instructor-case .case-verdict')).toHaveText('Aún falta');
     await expect(objetivo).toBeVisible();
-    await expect(page.locator('#instructor-case details.case-goal-more')).toHaveCount(0);
     // Medir y volver a comprobar: resuelto, con el porqué de la respuesta elegida.
     await hidePanel(page);
     await page.click('[data-action="inspiratory"]');

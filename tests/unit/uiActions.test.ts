@@ -244,3 +244,172 @@ it('los perfiles mantienen sus etiquetas como texto y sus botones conservan ARIA
     profile.label = original;
   }
 });
+
+it('EDI-01 · un valor cambiado sin confirmar no se pierde en silencio al pasar a otra tecla, a Modo o a un bloqueo', () => {
+  const { ctx } = uiHarness();
+  const quick = createQuickEditor(ctx);
+  const hold = createHoldPanel(ctx, { quick });
+  quick.updateQuick();
+  quick.openQuick('vt');
+  quick.openQuick('rr');
+  expect(ctx.toast).not.toHaveBeenCalled(); // sin cambio no hay nada que avisar
+  quick.typedQuick('20');
+  quick.openQuick('vt');
+  expect(ctx.toast).toHaveBeenLastCalledWith('Frecuencia sin confirmar: sigue en 15 /min', true);
+  quick.typedQuick('600');
+  hold.openHold('inspHold');
+  expect(ctx.toast).toHaveBeenLastCalledWith('Volumen corriente sin confirmar: sigue en 500 mL', true);
+  quick.openQuick('peep');
+  quick.typedQuick('8');
+  quick.descartarQuick();
+  expect(ctx.toast).toHaveBeenLastCalledWith('PEEP sin confirmar: sigue en 5 cmH₂O', true);
+  // Cancelar es una decisión: no se avisa. Y nada de esto confirma por su cuenta.
+  vi.mocked(ctx.toast).mockClear();
+  quick.openQuick('peep');
+  quick.typedQuick('8');
+  quick.cancelQuick();
+  expect(ctx.toast).not.toHaveBeenCalled();
+  expect(ctx.send).not.toHaveBeenCalled();
+});
+
+it('EDI-02 · la I:E también se escribe: «4», «1:4» y «2:1» valen; lo que no está en la lista se explica', () => {
+  const { ctx } = uiHarness();
+  const quick = createQuickEditor(ctx);
+  quick.updateQuick();
+  quick.openQuick('ie');
+  expect($<HTMLInputElement>('#quick-value').readOnly).toBe(false);
+  const borrador = (texto: string): number | 'off' => {
+    quick.typedQuick(texto);
+    const e = quick.edit.state;
+    return e.kind === 'idle' ? 'off' : e.draftDisplay;
+  };
+  expect(borrador('4')).toBeCloseTo(1 / 4, 6);
+  expect(borrador('1:1,5')).toBeCloseTo(1 / 1.5, 6);
+  expect(borrador('2:1')).toBeCloseTo(2, 6);
+  borrador('1:12');
+  expect($('#quick-validation').textContent).toBe('1:12 no es un valor admitido; el más cercano es 1:9.');
+  // Escribir el valor en uso no cuenta como cambio.
+  borrador('1:3');
+  expect(quick.edit.preview().changed).toBe(false);
+  // «/» vale por «:», y el teclado del teléfono trae los dos sólo si no es el decimal.
+  expect(borrador('1/4')).toBeCloseTo(1 / 4, 6);
+  expect($<HTMLInputElement>('#quick-value').inputMode).toBe('text');
+  quick.openQuick('vt');
+  expect($<HTMLInputElement>('#quick-value').inputMode).toBe('decimal');
+});
+
+it('EDI-03 · con un valor no admitido, Enter no hace nada: queda lo escrito y el motivo, sin aviso ni «NaN»', () => {
+  const { ctx } = uiHarness();
+  const quick = createQuickEditor(ctx);
+  quick.updateQuick();
+  const campo = $<HTMLInputElement>('#quick-value');
+  const enter = (texto: string): string => {
+    campo.value = texto;
+    quick.typedQuick(texto);
+    quick.confirmQuick();
+    expect(campo.value).toBe(texto);
+    expect($('#quick-editor').hidden).toBe(false);
+    return $('#quick-validation').textContent;
+  };
+  quick.openQuick('ie');
+  for (const texto of ['', 'abc', '1:', '1:0', '0:4', '-4', '1:2:3', 'I:E 1:4', `1:${'9'.repeat(400)}`])
+    expect(enter(texto), texto).toBe('Escribe, por ejemplo, 1:2.');
+  expect(enter('1:12')).toBe('1:12 no es un valor admitido; el más cercano es 1:9.');
+  enter('');
+  quick.stepQuick(-1);
+  expect(campo.value).toBe('1:3.1'); // el vecino del valor en uso, 1:3
+  quick.openQuick('vt');
+  vi.mocked(ctx.toast).mockClear(); // el de la I:E, que se quedó sin confirmar
+  expect(enter('')).toBe('Escribe un valor.');
+  expect(enter('5000')).toBe('5000 no es un valor admitido; el más cercano es 2000 mL.');
+  expect(ctx.toast).not.toHaveBeenCalled();
+  expect(ctx.send).not.toHaveBeenCalled();
+});
+
+it('BLO-01 · el botón del bloqueo dice «Cancelar» en cola y en curso; qué cancela va en su nombre accesible', () => {
+  const { ctx, sim } = uiHarness();
+  const hold = createHoldPanel(ctx, { quick: createQuickEditor(ctx) });
+  const boton = $<HTMLButtonElement>('#hold-cancel');
+  const visto = (): (string | null)[] => {
+    ctx.frame = sim.frame();
+    hold.updateHold();
+    return [boton.textContent.trim(), boton.getAttribute('aria-label')];
+  };
+  while (sim.simTimeMs < 8_000) sim.step();
+  sim.command({ type: 'requestHold', kind: 'inspHold', durationS: 3 });
+  hold.openHold('inspHold');
+  expect(visto()).toEqual(['Cancelar', 'Cancelar solicitud']);
+  for (let i = 0; i < 10_000 && sim.frame().procedure.hold?.phase !== 'running'; i++) sim.step();
+  expect(visto()).toEqual(['Cancelar', 'Cancelar bloqueo']);
+  expect(boton.hidden).toBe(false);
+});
+
+/** Banda de alarmas con el mensaje del motor que trae velocidad y motivo de la pausa. */
+function banda(): { ctx: ReturnType<typeof uiHarness>['ctx']; sim: ReturnType<typeof uiHarness>['sim']; detalle: (m: object) => string } {
+  const { ctx, sim } = uiHarness();
+  const oyente = vi.spyOn(ctx.client, 'onFrame');
+  const alarms = createAlarmsUi(ctx);
+  const detalle = (m: object): string => {
+    ctx.frame = sim.frame();
+    oyente.mock.calls[0]![0]({ speed: 1, pauseReason: null, ...m } as Parameters<(typeof oyente.mock.calls)[0][0]>[0]);
+    alarms.updateAlarm();
+    return $('#alarm-detail').textContent;
+  };
+  return { ctx, sim, detalle };
+}
+
+it('BAN-01 · la banda dice a qué velocidad va la simulación y si está parada', () => {
+  const { ctx, sim, detalle } = banda();
+  expect(detalle({ speed: 1 })).toBe('Audio apagado · Simulación');
+  expect(detalle({ speed: 2 })).toBe('Audio apagado · Simulación a 2×');
+  expect(detalle({ speed: 0.25 })).toBe('Audio apagado · Simulación a 0,25×');
+  ctx.running = false;
+  expect(detalle({ speed: 2, pauseReason: 'usuario' })).toBe('En pausa');
+  expect(detalle({ speed: 2, pauseReason: 'segundo plano' })).toBe('En pausa · pestaña oculta');
+  // Con alarma, sin perder la cuenta de activas.
+  while (sim.simTimeMs < 12_000) sim.step();
+  sim.command({ type: 'setAlarmLimits', changes: { vteLow: 0.6 } });
+  for (let i = 0; i < 4 * 1500 && !sim.alarms.get('vteLow')!.conditionActive; i++) sim.step();
+  expect(detalle({ speed: 2, pauseReason: 'usuario' })).toBe('En pausa · 1 activa');
+  ctx.running = true;
+  expect(detalle({ speed: 2 })).toBe('1 activa · audio apagado · simulación a 2×');
+  // La fotografía de referencia no tiene reloj.
+  ctx.running = false;
+  ctx.fixtureId = 'P1';
+  expect(detalle({ speed: 2 })).not.toContain('En pausa');
+});
+
+it('BAN-02 · la ventana de alarmas las ordena por prioridad, no por llegada', () => {
+  const { ctx, sim } = uiHarness();
+  const alarms = createAlarmsUi(ctx);
+  const base = structuredClone(sim.frame().alarms[0]!);
+  const activa = (message: string, priority: 'high' | 'medium' | 'informational'): typeof base => ({
+    ...base,
+    message,
+    priority,
+    conditionActive: true,
+    filteredBy: null,
+  });
+  ctx.frame = { ...sim.frame(), alarms: [activa('Aviso', 'informational'), activa('Media', 'medium'), activa('Alta', 'high')] };
+  alarms.alarms();
+  expect([...document.querySelectorAll('#live-alarms b')].map((b) => b.textContent)).toEqual(['Alta', 'Media', 'Aviso']);
+});
+
+it('APR-01 · en móvil, ir al espacio educativo cierra el panel de bloqueo, que es fijo y taparía el texto', async () => {
+  const { ctx } = uiHarness();
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener: vi.fn() }));
+  const quick = createQuickEditor(ctx);
+  const hold = createHoldPanel(ctx, { quick });
+  const metrics = createMetricsView(ctx);
+  const plots = createPlotsView(ctx, { teacherVisible: () => false });
+  const instructor = createInstructorPanel(ctx, { quick, hold, metrics, plots, initialVisible: false });
+  const cases = createCaseSpace(ctx, { loadScenario: instructor.loadScenario, switchTab: instructor.switchInstructor });
+  const modes = createModeDialog(ctx, { cancelQuick: quick.cancelQuick });
+  const alarms = createAlarmsUi(ctx);
+  const actions = createActions(ctx, { quick, hold, metrics, plots, instructor, cases, modes, alarms, openPalette: vi.fn() });
+  cases.init();
+  hold.openHold('inspHold');
+  expect(hold.isOpen).toBe(true);
+  await actions.action('classroom');
+  expect(hold.isOpen).toBe(false);
+});

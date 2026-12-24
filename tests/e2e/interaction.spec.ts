@@ -161,7 +161,7 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await page.waitForTimeout(2600);
     await expect(page.locator('#quick-editor')).toBeHidden();
     await expect(page.locator('[data-quick-val="rr"]')).toHaveText('15');
-    await expect(page.locator('.toast').last()).toContainText('inactividad');
+    await expect(page.locator('.toast').last()).toHaveText('Frecuencia sin confirmar: sigue en 15 /min');
     const f = await frame(page);
     expect(f.settings.rr).toBe(15);
     expect(f.pending).toBeNull();
@@ -224,25 +224,38 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     f = await frame(page);
     expect(f.settings).toEqual(before.settings);
   });
+  test('cargar un caso con los mandos protegidos los suelta del todo: las teclas de ajuste vuelven a abrir el editor', async ({ page }) => {
+    await open(page);
+    await page.click('#lock-key');
+    await expect(page.locator('#lock-overlay')).toBeVisible();
+    await showPanel(page, 'case');
+    await page.click('#instructor-case [data-case-id="CC-01"]');
+    await expect(page.locator('#lock-overlay')).toBeHidden();
+    await expect(page.locator('#lock-key')).toHaveAttribute('aria-pressed', 'false');
+    await page.click('[data-setting-quick="peep"]');
+    await expect(page.locator('#quick-editor')).toBeVisible();
+  });
   test('PRC-01 (UI) · bloqueo inspiratorio válido, con hora, que persiste al cerrar y reabrir el panel', async ({ page }) => {
     await open(page, { speed: 4, instructor: 0 });
     const pplat = page.locator('#numeric-grid [data-metric="pplat"]');
     await expect(pplat.locator('.numeric-value')).toHaveText('—');
     // Bajo el guion, el rótulo literal de la tecla que da el valor (FDU-03); el motivo completo, en su nombre accesible.
     await expect(pplat.locator('.numeric-age')).toHaveText('Bloqueo insp');
-    await expect(pplat).toHaveAttribute('aria-label', 'Pplat: requiere un bloqueo inspiratorio. Información y medición');
+    await expect(pplat).toHaveAttribute('aria-label', 'Pplat: requiere un bloqueo inspiratorio');
     await page.click('[data-action="inspiratory"]');
     await expect(page.locator('#hold-panel')).toBeVisible();
     await page.click('#hold-run');
     await expect(page.locator('#hold-status')).toContainText(/Esperando|Oclusión|Medido/);
     await expect(page.locator('#hold-value')).toHaveText('15', { timeout: 20_000 });
+    // El panel ya da la cifra: no la repite un aviso flotante, que en el teléfono caía encima. Sin reintentos: se va solo.
+    expect(await page.locator('.toast').count()).toBe(0);
     await expect(page.locator('#hold-second')).toHaveText('50');
     await expect(pplat.locator('.numeric-value')).not.toHaveText('—');
     // Sello relativo en tiempo de simulación («hace 3 s»), no una hora que se confunda con el reloj del monitor.
     await expect(pplat.locator('.numeric-age')).toHaveText(/^hace \d+ (s|min)$/);
     // Sin globo nativo (tapaba las casillas vecinas): la definición de una línea la pone la propia interfaz.
     await expect(pplat).not.toHaveAttribute('title', /./);
-    await expect(pplat).toHaveAttribute('aria-label', 'Pplat. Información y medición');
+    await expect(pplat).toHaveAttribute('aria-label', 'Pplat 15 cmH₂O');
     const status = await page.locator('#hold-status').textContent();
     const wallTimeMs = (await frame(page)).procedure.last.inspHold?.wallTimeMs as number;
     const expectedDate = await page.evaluate((ms) => {
@@ -350,6 +363,7 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     });
     await page.waitForFunction(() => window.__ventila.running === false);
     await expect(page.locator('#global-notice')).toBeHidden();
+    await expect(page.locator('#alarm-detail')).toHaveText('En pausa · pestaña oculta');
     await expect(page.locator('#sim-pause')).toHaveAccessibleName(/Reanudar simulación · segundo plano/);
     const t1 = (await frame(page)).simTimeMs;
     await page.waitForTimeout(1500);
@@ -695,6 +709,85 @@ test.describe('CUR · medir sobre la curva congelada', () => {
     await expect(page.locator('#inspector-label')).toContainText('Pva');
   });
 
+  /** La lectura del cursor A solo: con unidades y sin el instante de la sesión, que no está en el eje. */
+  const LECTURA = /^Pva -?[\d.]+ cmH₂O · Flujo -?[\d.]+ L\/min · V -?\d+ mL$/;
+
+  test('en pausa, tocar la curva basta para leerla; reanudar la suelta, salvo que la congelara la persona', async ({
+    page,
+    isMobile,
+  }, info) => {
+    await open(page, { speed: 4, instructor: 0, autopause: 30_000 });
+    await page.waitForFunction(() => !window.__ventila.running && window.__ventila.frame!.simTimeMs >= 30_000, null, {
+      timeout: 40_000,
+    });
+    const lienzo = page.locator('#waves-canvas');
+    const tocar = async (): Promise<void> => {
+      const caja = (await lienzo.boundingBox())!;
+      const donde = { x: caja.width * 0.5, y: caja.height * 0.8 };
+      if (info.project.use.hasTouch) await lienzo.tap({ position: donde });
+      else await lienzo.click({ position: donde });
+    };
+    const escala = (): Promise<unknown> => page.evaluate(() => window.__ventila.waveBounds!.bounds);
+    const antes = await escala();
+    // Pausar sola no congela ni cambia la imagen.
+    await expect(page.locator('#frozen-ribbon')).toBeHidden();
+    await tocar();
+    // En el teléfono la lectura va en la cinta (prueba siguiente); en escritorio, bajo el equipo y a la vista.
+    if (!isMobile) {
+      await expect(page.locator('#frozen-ribbon')).toHaveText('Simulación en pausa');
+      await expect(page.locator('#inspector-label')).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.locator('#inspector-label')).toHaveText(LECTURA);
+    expect(await escala()).toEqual(antes);
+    await page.click('#sim-pause');
+    await expect(page.locator('#frozen-ribbon')).toBeHidden();
+    // Lo congelado a propósito sigue congelado al reanudar.
+    await page.keyboard.press('c');
+    await expect(page.locator('#frozen-ribbon')).toContainText('La ventilación continúa');
+    await page.click('#sim-pause');
+    await tocar();
+    await expect(page.locator('#frozen-ribbon')).toHaveText('Curvas congeladas · Simulación en pausa');
+    await page.click('#sim-pause');
+    await expect(page.locator('#frozen-ribbon')).toContainText('La ventilación continúa');
+  });
+
+  test('en el teléfono, con la hoja de un caso abierta, la lectura sale sobre la curva sin mover la página', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'sólo teléfono');
+    for (const [width, height] of [
+      [390, 844],
+      [360, 640],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await open(page, { scenario: 'CC-06', speed: 4, autopause: 20_000 });
+      await page.waitForFunction(() => !window.__ventila.running && window.__ventila.frame!.simTimeMs >= 20_000, null, { timeout: 40_000 });
+      await expect(page.locator('#instructor-case')).toBeInViewport();
+      const lienzo = page.locator('#waves-canvas');
+      const caja = (await lienzo.boundingBox())!;
+      await lienzo.tap({ position: { x: caja.width * 0.45, y: caja.height * 0.15 } });
+      const cinta = page.locator('#frozen-ribbon');
+      await expect(cinta).toHaveText(LECTURA);
+      await expect(cinta).toBeInViewport({ ratio: 0.99 });
+      expect((await lienzo.boundingBox())!.y).toBe(caja.y);
+      // Letra de 11 px o más en pantalla, en la línea del título: entre «Pva» y «cmH₂O», sin llegar al trazo.
+      const k = caja.width / 608;
+      const letra = await cinta.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+      expect(letra * k).toBeGreaterThanOrEqual(10.99);
+      const c = (await cinta.boundingBox())!;
+      expect(c.x).toBeGreaterThan(caja.x + 76 * k);
+      expect(c.x + c.width).toBeLessThan(caja.x + 566 * k);
+      expect(c.y + c.height).toBeLessThanOrEqual(caja.y + 21 * k);
+      // Con la página bajada, la cabecera fija taparía la cinta: baja con ella.
+      await page.evaluate(() => scrollTo(0, 140));
+      await expect
+        .poll(async () => (await cinta.boundingBox())!.y - (await page.locator('.app-top').boundingBox())!.height)
+        .toBeGreaterThanOrEqual(-0.5);
+      // Pasada la curva, no la sigue: ahí están las cifras.
+      await page.evaluate(() => scrollBy(0, document.querySelector('#waves-canvas')!.getBoundingClientRect().bottom - 80));
+      await expect.poll(async () => (await lienzo.boundingBox())!.y + (await lienzo.boundingBox())!.height).toBeLessThan(90);
+      await expect(cinta).not.toBeInViewport();
+    }
+  });
+
   test('recorrer la historia desplaza la ventana en el tiempo', async ({ page }) => {
     await congelar(page);
     const tiempoA = async (): Promise<number> => {
@@ -744,9 +837,13 @@ test.describe('IMP · sesión importada', () => {
     const ruta = info.outputPath('sesion.json');
     await descarga.saveAs(ruta);
     await page.keyboard.press('Escape');
+    // Bloqueada la pantalla, la sesión importada la deja abierta, como al cargar un caso.
+    await page.locator('#lock-key').dispatchEvent('click');
+    await expect(page.locator('#lock-overlay')).toBeVisible();
     await page.setInputFiles('#session-input', ruta);
     // La sesión no dice de qué caso es: el panel lo avisa y no ofrece comprobar.
     await showPanel(page, 'case');
+    await expect(page.locator('#lock-overlay')).toBeHidden();
     await expect(page.locator('#instructor-case')).toContainText('Sesión importada', { timeout: 15_000 });
     await expect(page.locator('#instructor-case [data-action="checkCase"]')).toHaveCount(0);
   });
@@ -984,7 +1081,7 @@ test.describe('CUR-07 · con la referencia a la vista, los ejes no se mueven sal
     await closePersonalization(page);
     await expect.poll(() => page.evaluate(() => window.__ventila.waveRef)).not.toBeNull();
     const antes = await escala(page);
-    expect(antes.bounds).toMatchObject({ pressure: 25, flow: 60, volume: 600 });
+    expect(antes.bounds).toMatchObject({ pressure: 30, flow: 60, volume: 600 });
     await page.click('[data-setting-quick="vt"]');
     for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowUp');
     await expect(page.locator('#quick-value')).toHaveValue('625');

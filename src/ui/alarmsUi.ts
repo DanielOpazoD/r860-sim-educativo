@@ -1,6 +1,6 @@
 /** Banda de alarmas, diálogo de alarmas, edición de límites y audio de alarmas (dueño de AlarmAudio). */
 import type { SettingRule } from '../domain/settingRules';
-import type { AlarmLimits, AlarmState, SettingsKey } from '../domain/types';
+import type { AlarmLimits, AlarmPriority, AlarmState, SettingsKey } from '../domain/types';
 import { gridValues, isOnGrid, nearestGridValue } from '../domain/validation';
 import type { EngineFrame } from '../engine/simulator';
 import { formatTexto } from '../domain/units';
@@ -30,11 +30,19 @@ const AJUSTE_DE_ALARMA: Partial<Record<string, SettingsKey>> = {
   vtNotDelivered: 'vt',
   apnea: 'apneaTimeS',
 };
+/** Orden de la ventana: primero la más urgente. */
+const ORDEN_PRIORIDAD: Record<AlarmPriority, number> = { high: 0, medium: 1, informational: 2 };
 
 export function createAlarmsUi(ctx: AppContext): AlarmsUi {
   const audio = new AlarmAudio();
   let alarmSignature = '';
   let limitsDraft: AlarmLimits | null = null;
+  let velocidad = 1,
+    motivoPausa: string | null = null;
+  ctx.client.onFrame((m) => {
+    velocidad = m.speed;
+    motivoPausa = m.pauseReason;
+  });
   ctx.dialog.onOpen(() => {
     alarmSignature = '';
   });
@@ -58,7 +66,9 @@ export function createAlarmsUi(ctx: AppContext): AlarmsUi {
   function alarmHTML(): string {
     const fr = ctx.frame as EngineFrame;
     // Las filtradas por otra activa no se listan, como en el equipo (URM SW10 8-25).
-    const active = fr.alarms.filter((a) => a.conditionActive && !a.filteredBy),
+    const active = fr.alarms
+        .filter((a) => a.conditionActive && !a.filteredBy)
+        .sort((a, b) => ORDEN_PRIORIDAD[a.priority] - ORDEN_PRIORIDAD[b.priority]),
       pending = fr.alarms.filter((a) => !a.conditionActive && a.latching && a.resolvedAtMs !== null && a.acknowledgedAtMs === null);
     const row = (a: AlarmState): string =>
       `<div class="alarm-row ${a.conditionActive ? (a.priority === 'high' ? 'high' : 'medium') : 'resolved'}"><span class="alarm-priority">${icon(a.conditionActive ? 'bell' : 'check')}</span><div><b>${esc(learnerText(a.message))}</b><p>${esc(CHANNEL[a.source] ?? a.source)}${a.rawValueAtOnset !== null ? ` · valor al inicio ${valorAlarma(a.id, a.rawValueAtOnset)}` : ''}${a.threshold !== null ? ` · umbral ${valorAlarma(a.id, a.threshold)}` : ''}</p><small>${a.conditionActive ? 'ACTIVA' : 'RESUELTA · PENDIENTE DE RECONOCER'} · ${clock((a.onsetAtMs ?? 0) / 1000)}${a.acknowledgedAtMs !== null ? ' · reconocida' : ''} · prioridad ${PRIORITY[a.priority] ?? a.priority}</small></div></div>`;
@@ -67,21 +77,31 @@ export function createAlarmsUi(ctx: AppContext): AlarmsUi {
       ? items.map(row).join('')
       : '<p class="empty-note">No hay alarmas activas ni eventos pendientes de reconocimiento.</p>';
   }
-  /** Segunda línea de la banda: cuenta de activas y, si ya se reconocieron, lo dice sin ocultar que la condición sigue. */
+  /**
+   * Segunda línea de la banda: cuenta de activas y, si ya se reconocieron, lo dice sin ocultar que la condición sigue.
+   * También dice si el reloj está parado y si no va a 1×: quien cuente respiraciones con su reloj no debe creer que la
+   * FR está mal.
+   */
   function alarmDetailText(fr: EngineFrame): string {
     const bar = fr.alarmBar;
     const audioTxt = audio.enabled ? 'audio habilitado' : 'audio apagado';
-    if (fr.ventilation === 'standby') return 'En espera';
+    // La fotografía de referencia no tiene reloj: ni pausa ni velocidad que contar.
+    const pausa = ctx.running || ctx.fixtureId ? '' : `En pausa${motivoPausa === 'segundo plano' ? ' · pestaña oculta' : ''}`;
+    const ritmo = ctx.running && velocidad !== 1 ? ` a ${String(velocidad).replace('.', ',')}×` : '';
+    // En pausa no suena nada: el sitio del audio es para decir que está parada.
+    const conReloj = (texto: string): string =>
+      [pausa, texto, !pausa && audioTxt, ritmo && `simulación${ritmo}`].filter(Boolean).join(' · ');
+    if (fr.ventilation === 'standby') return pausa || 'En espera';
     if (bar.activeCount) {
       const acked = fr.alarms.filter((a) => a.conditionActive && !a.filteredBy && a.acknowledgedAtMs !== null).length;
       const n = bar.activeCount;
       if (acked === n)
-        return `${n} reconocida${n === 1 ? '' : 's'} · ${n === 1 ? 'condición sigue activa' : 'condiciones siguen activas'} · ${audioTxt}`;
+        return conReloj(`${n} reconocida${n === 1 ? '' : 's'} · ${n === 1 ? 'condición sigue activa' : 'condiciones siguen activas'}`);
       const ack = acked ? ` · ${acked} reconocida${acked === 1 ? '' : 's'}` : '';
-      return `${n} activa${n === 1 ? '' : 's'}${ack} · ${audioTxt}`;
+      return conReloj(`${n} activa${n === 1 ? '' : 's'}${ack}`);
     }
-    if (bar.pendingAckCount) return 'Reconocer eventos anteriores';
-    return `${audioTxt[0]!.toUpperCase() + audioTxt.slice(1)} · Simulación`;
+    if (bar.pendingAckCount) return [pausa, 'Reconocer eventos anteriores', ritmo && `simulación${ritmo}`].filter(Boolean).join(' · ');
+    return pausa || `${audioTxt[0]!.toUpperCase() + audioTxt.slice(1)} · Simulación${ritmo}`;
   }
   /**
    * Como en la banda del equipo (capturas del manual SW10, 8-8): la prioridad arriba, pequeña, y el mensaje debajo, en

@@ -150,8 +150,8 @@ export function startApp(opts: AppOptions): void {
     locked = on;
     $('#lock-overlay').hidden = !on;
     $('#lock-key').setAttribute('aria-pressed', String(on));
+    if (on) quick.descartarQuick(); // antes de bloquear, que cancela el borrador sin decirlo
     quick.edit.setLocked(on);
-    if (on) quick.cancelQuick();
   }
 
   // ---------- contexto y rasgos (los accesores se resuelven en uso, nunca durante la construcción) ----------
@@ -248,10 +248,7 @@ export function startApp(opts: AppOptions): void {
     get cifrasAntes() {
       return plots.cifrasAntes;
     },
-    clearLock() {
-      locked = false;
-      $('#lock-overlay').hidden = true;
-    },
+    clearLock: () => setLocked(false),
     markDirty: () => plots.markDirty(),
     updateUI,
   };
@@ -281,8 +278,11 @@ export function startApp(opts: AppOptions): void {
     hold,
     metrics,
     plots,
-    // Desplegado por omisión en escritorio; en móvil taparía el equipo. Una preferencia guardada manda.
-    initialVisible: params.has('instructor') ? params.get('instructor') !== '0' : isMobile() ? false : (prefs?.instructorVisible ?? true),
+    // Desplegado por omisión en escritorio; en móvil, donde es una hoja sobre el equipo, sólo con un caso: sin ella, quien
+    // abre su enlace encuentra un ventilador sin enunciado. Una preferencia guardada manda.
+    initialVisible: params.has('instructor')
+      ? params.get('instructor') !== '0'
+      : (prefs?.instructorVisible ?? true) && (!isMobile() || !!scenario.clinical),
   });
   const cases = createCaseSpace(ctx, {
     loadScenario: (id, carga) => instructor.loadScenario(id, carga),
@@ -660,4 +660,5 @@ export function startApp(opts: AppOptions): void {
     /** Eventos súbitos (apnea, oclusión, fuga, desconexión) sin botón en el panel: sólo para las pruebas. */
     fault: (kind: string) => instructor.fault(kind),
   };
+  document.documentElement.classList.remove('arrancando');
 }

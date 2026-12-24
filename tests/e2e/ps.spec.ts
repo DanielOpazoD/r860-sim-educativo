@@ -21,6 +21,8 @@ test.describe('CPAP/PS', () => {
     await expect(page.locator('#mode-fields')).toContainText('Respaldo');
     // Tiempo de apnea de fábrica del equipo en adultos: 30 s (URM SW10 11-10).
     await expect(page.locator('#mode-timing')).toContainText('apnea a los 30 s');
+    // A la vista al elegir el modo: bajo los campos quedaba fuera, y es lo que avisa de que sin esfuerzo no se respira.
+    await expect(page.locator('#mode-timing')).toBeInViewport({ ratio: 1 });
     await page.click('[data-action="confirmModes"]');
     await expect(page.locator('#quick-mode')).toContainText('CPAP/PS');
     await expect.poll(async () => (await frame(page)).settings.mode, { timeout: 15_000 }).toBe('CPAP_PS');
@@ -83,5 +85,15 @@ test.describe('CPAP/PS', () => {
     await expect.poll(async () => (await frame(page)).live.respaldo, { timeout: 15_000 }).toBeNull();
     await expect(page.locator('#quick-mode')).toHaveText('CPAP/PS');
     await expect(page.locator('#alarm-label')).toHaveText('Alarmas resueltas');
+  });
+
+  test('proteger los mandos con un ajuste cambiado sin confirmar dice que no se aplicó', async ({ page }) => {
+    await open(page, { scenario: 'SC-19', instructor: 0 });
+    await page.locator('[data-setting-quick="psupport"]').click();
+    const vigente = await page.inputValue('#quick-value');
+    await page.locator('[data-action="editPlus"]').click();
+    await page.locator('#lock-key').click();
+    await expect(page.locator('.toast')).toHaveText(`Presión de soporte sin confirmar: sigue en ${vigente} cmH₂O`);
+    await expect(page.locator('#lock-overlay')).toBeVisible();
   });
 });

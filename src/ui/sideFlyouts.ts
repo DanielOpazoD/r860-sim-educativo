@@ -44,7 +44,9 @@ export function createSideFlyouts(ctx: AppContext): SideFlyouts {
     // Arranca a la altura de la barra y usa todo el alto disponible: su contenido no depende de lo larga que sea la barra.
     const caja = $('#instructor').getBoundingClientRect();
     const top = Math.max(caja.top, GAP_PX);
-    el.style.left = `${Math.round(caja.right + GAP_PX)}px`;
+    // Con el panel del caso bajo el equipo (701–1020 px) no queda sitio a su derecha: se queda dentro de la pantalla.
+    const maxLeft = innerWidth - el.offsetWidth - GAP_PX;
+    el.style.left = `${Math.round(Math.max(GAP_PX, Math.min(caja.right + GAP_PX, maxLeft)))}px`;
     el.style.top = `${Math.round(top)}px`;
     el.style.height = `${Math.round(innerHeight - top - GAP_PX)}px`;
   }

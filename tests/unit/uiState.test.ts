@@ -81,6 +81,21 @@ describe('INT · seleccionar/editar/confirmar/cancelar como transacciones', () =
     expect((aplicado as { key: string }).key).toBe('peep');
     expect((aplicado as { changes: Record<string, unknown> }).changes.peep).toBe('off');
   });
+  it('con el campo vacío o ilegible, un paso parte del valor vigente: antes saltaba al máximo (VT 2000, FR 120)', () => {
+    const { ec } = make();
+    const paso = (key: 'vt' | 'rr' | 'peep' | 'fio2' | 'ie', dir: 1 | -1, vacio: boolean): number | 'off' => {
+      ec.select(key, 0);
+      if (vacio) ec.setDraftDisplay(Number.NaN, 1);
+      ec.adjust(dir, 2);
+      const d = ec.state.kind === 'editing' ? ec.state.draftDisplay : Number.NaN;
+      ec.cancel();
+      return d;
+    };
+    expect(paso('vt', 1, true)).toBe(525);
+    expect(paso('vt', -1, true)).toBe(475);
+    for (const key of ['rr', 'peep', 'fio2', 'ie'] as const)
+      for (const dir of [1, -1] as const) expect(paso(key, dir, true), `${key} ${dir}`).toBe(paso(key, dir, false));
+  });
   it('seleccionar otra tecla descarta el borrador anterior sin aplicarlo', () => {
     const { ec, events } = make();
     ec.select('vt', 0);

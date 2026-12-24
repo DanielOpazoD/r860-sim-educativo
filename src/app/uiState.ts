@@ -79,7 +79,8 @@ export class EditController {
     const key = this.state.key;
     const rule = this.rules[key];
     let next: number | 'off';
-    const cur = this.state.draftDisplay;
+    // Con el campo vacío o ilegible, el paso parte del valor vigente (desde NaN saltaba al máximo de la regla).
+    const cur = Number.isNaN(this.state.draftDisplay) ? this.state.originalDisplay : this.state.draftDisplay;
     if (rule.allowOff) {
       const min = rule.domain[0]?.min ?? 0;
       if (cur === 'off') next = direction > 0 ? min : 'off';

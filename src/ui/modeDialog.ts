@@ -69,7 +69,7 @@ export function createModeDialog(ctx: AppContext, deps: { cancelQuick: () => voi
     const respaldo = ps
       ? `<div class="settings-subtitle">Respaldo</div>${fieldHTML('minRate', s)}${fieldHTML('backupPinsp', s)}${fieldHTML('backupTinspS', s)}${fieldHTML('apneaTimeS', s)}`
       : '';
-    return `<details class="mode-explanation"><summary>${title}</summary><p>${desc}</p><p class="mode-other-note">Otros modos (PRVC, SIMV, BiLevel, APRV, VNI) no se simulan.</p></details><div class="settings-grid">${main.map((k) => fieldHTML(k, s)).join('')}<div class="settings-subtitle">Sincronización</div>${sync}${respaldo}</div><div id="mode-timing" class="mode-timing"></div><div id="mode-warning" class="mode-error warn" role="status"></div><div id="mode-error" class="mode-error" role="status"></div>`;
+    return `<details class="mode-explanation"><summary>${title}</summary><p>${desc}</p><p class="mode-other-note">Otros modos (PRVC, SIMV, BiLevel, APRV, VNI) no se simulan.</p></details><div id="mode-timing" class="mode-timing"></div><div class="settings-grid">${main.map((k) => fieldHTML(k, s)).join('')}<div class="settings-subtitle">Sincronización</div>${sync}${respaldo}</div><div id="mode-warning" class="mode-error warn" role="status"></div><div id="mode-error" class="mode-error" role="status"></div>`;
   }
   function openModes(): void {
     if (!ctx.frame) return;
@@ -107,7 +107,9 @@ export function createModeDialog(ctx: AppContext, deps: { cancelQuick: () => voi
         ? (ctx.frame?.live.respaldo
             ? 'Respaldo activo: el equipo ventila en A/C PC con los ajustes de respaldo hasta que confirmes el modo. '
             : '') + textoRespaldo(s)
-        : `Ti ${f(t.tInspS, 2)} s · Te ${f(t.tExpS, 2)} s · ciclo ${f(t.tCycleS, 2)} s · flujo ${f(t.qTargetLps * 60, 1)} L/min`,
+        : `Ti ${f(t.tInspS, 2)} s · Te ${f(t.tExpS, 2)} s · ciclo ${f(t.tCycleS, 2)} s` +
+            // En presión control el flujo es resultado, no ajuste.
+            (s.mode === 'AC_VC' ? ` · flujo ${f(t.qTargetLps * 60, 1)} L/min` : ''),
     );
     put('#mode-error', joinSentences(errors));
     put('#mode-warning', joinSentences(warnings));

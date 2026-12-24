@@ -1,5 +1,7 @@
 /* Pasada minimalista (desktop): el monitor manda; el panel de entrenamiento queda secundario y el cromo se adelgaza. */
 :root {
+  /* Alto máximo de la hoja del panel en el teléfono. */
+  --hoja-alto: 46dvh;
   --accent: #6dd8cb;
   --type-2xs: 10px;
   --type-xs: 11px;
@@ -270,14 +272,10 @@
   width: 16px;
   height: 16px;
 }
-.app-dialog .info-button,
-.instructor .info-button {
+:is(.app-dialog, .instructor, .flyout) .info-button {
   color: var(--shell-muted);
 }
-.app-dialog .info-button:hover,
-.app-dialog .info-button[aria-expanded='true'],
-.instructor .info-button:hover,
-.instructor .info-button[aria-expanded='true'] {
+:is(.app-dialog, .instructor, .flyout) .info-button:is(:hover, [aria-expanded='true']) {
   color: var(--shell-accent);
   background: var(--shell-accent-soft);
 }
@@ -295,8 +293,7 @@
 :is(.instructor, .flyout) .parameter-help p {
   color: var(--shell-muted);
 }
-.app-dialog .help-equation,
-.instructor .help-equation {
+:is(.app-dialog, .instructor, .flyout) .help-equation {
   border-color: var(--shell-line);
   color: var(--shell-accent);
 }
@@ -315,7 +312,7 @@
   }
 }
 .inspector-hint {
-  color: var(--shell-dim);
+  color: inherit;
   font-size: var(--type-2xs);
 }
 
@@ -562,6 +559,15 @@
   .bezel-top {
     height: 24px;
   }
+  /* En la línea del título de la Pva, sin tocar el trazo. El monitor va a media escala: con 20 px la letra sale a 11 o más. */
+  .frozen-ribbon {
+    left: 82px;
+    top: 0;
+    padding: 0 7px 3px;
+    font-size: var(--mon-fs-xl);
+    line-height: 19px;
+    white-space: nowrap;
+  }
   #instructor {
     margin-left: 0;
     margin-right: 0;
@@ -669,7 +675,8 @@
     right: 0;
     bottom: 0;
     left: 0;
-    max-height: 72dvh;
+    /* Media pantalla: la Pva y el flujo quedan a la vista mientras se mueve un deslizador; el resto se lee desplazando la hoja. */
+    max-height: var(--hoja-alto);
     margin: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -679,6 +686,10 @@
     border-radius: 16px 16px 0 0;
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
     box-shadow: var(--shell-shadow);
+  }
+  /* Los avisos, sobre la hoja abierta: encima de ella tapaban los criterios recién marcados. */
+  body:has(.workspace:not(.teacher-hidden)) .toast-stack {
+    bottom: calc(var(--hoja-alto) + 8px);
   }
   .instructor-tabs {
     position: sticky;

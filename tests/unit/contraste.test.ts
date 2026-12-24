@@ -169,6 +169,21 @@ describe('CTR-05 · los colores del equipo', () => {
     for (const t of ['text', 'muted', 'dim'])
       for (const f of ['surface', 'raised']) expect(contraste(tono(t), tono(f)), `${t} sobre ${f}`).toBeGreaterThanOrEqual(AA);
   });
+  it('las filas de la ventana de alarmas se leen: su caja es de la ventana, no la rosa o crema del exterior', () => {
+    const tokens = bloque('.app-dialog.device-dialog');
+    const tono = (t: string): string => new RegExp(`--shell-${t}: (#[0-9a-f]{6})`).exec(tokens)![1] as string;
+    for (const prioridad of ['danger', 'warning']) {
+      for (const t of ['text', 'muted', 'dim'])
+        expect(contraste(tono(t), tono(`${prioridad}-soft`)), `${t} · ${prioridad}`).toBeGreaterThanOrEqual(AA);
+      expect(contraste(tono(prioridad), tono(`${prioridad}-soft`)), `borde ${prioridad}`).toBeGreaterThanOrEqual(3);
+    }
+    // La resuelta se atenúa, pero no por debajo del mínimo AA.
+    const opacidad = Number(/opacity: ([\d.]+)/.exec(bloque('.alarm-row.resolved'))![1]);
+    const [texto, fondo] = [rgb(tono('dim')), rgb(tono('surface'))];
+    const visto = texto.map((c, i) => Math.round(c * opacidad + fondo[i]! * (1 - opacidad)));
+    const hex = `#${visto.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+    expect(contraste(hex, tono('surface')), 'resuelta').toBeGreaterThanOrEqual(AA);
+  });
   it('la X roja de una medición de bloqueo sin resultado se lee sobre la ventana (texto grande, ≥ 3:1)', () => {
     const fondos = degradado('.hold-panel');
     expect(fondos).toHaveLength(2);
