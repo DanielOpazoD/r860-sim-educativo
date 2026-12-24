@@ -450,11 +450,11 @@
     },
     {
       "id": "U-57",
-      "question": "El impulso respiratorio de los escenarios es fijo: la Pmus no responde a la PaCO₂, al oxígeno ni a la vigilia. El impulso químico (E-140) es opcional y sólo lo usan CC-11 y, con un piso de vigilia, CC-08 (E-150).",
-      "policy": "P: se conserva apagado por omisión para no cambiar la huella ni las lecciones que dependen de un esfuerzo fijo (CC-06 declara que su PaCO₂ sube más que en Thille por eso). El controlador de E-140 es mínimo: un solo receptor con retardo y τ, lineal con tope, sin hipoxia ni histéresis del umbral, con un impulso de vigilia reducido a un piso plano (E-150), y con la frecuencia neural fija (sólo cambia la amplitud). Su brecha de 6 mmHg es la del borde alto de lo medido porque, con los depósitos de CO₂ acelerados ≈ 10 veces (ACELERACION_TEJIDOS), una brecha de 3–4 da respiración periódica ya con PS 5–10; con los depósitos reales desaparece la oscilación amplia (con PS 14–16 queda un vaivén de 2–4 mmHg). Con los depósitos reales y la brecha de 6, el soporte de más da esfuerzos débiles y perdidos (PaCO₂ ≈ 32–39, medido con el motor 0.9.5), no 30 s de apnea: la apnea y el respaldo de CC-11 son de la cinética acelerada. CC-11 tiene oscilaciones sostenidas al alcance del alumno (PS 14–15; 16, que además puede volver al respaldo; 18 con apnea a los 60 s o con frecuencia mínima), declaradas en el caso; su ventana de 3 min no las aprueba. Cerrarlo pide receptores periférico y central, frecuencia y amplitud que respondan, el estado de vigilia, y depósitos sin acelerar (o un retardo y una ganancia recalibrados para ellos).",
+      "question": "El impulso respiratorio de los escenarios es fijo: la Pmus no responde a la PaCO₂, al oxígeno ni a la vigilia. El impulso químico (E-140) es opcional y sólo lo usan CC-11 y, con un piso de vigilia, CC-06 y CC-08 (E-150, E-151).",
+      "policy": "P: se conserva apagado por omisión para no cambiar la huella ni las lecciones calibradas con un esfuerzo fijo. En CC-06, cuya frecuencia no responde, la PaCO₂ sube al corregir más que en Thille. El controlador de E-140 es mínimo: un solo receptor con retardo y τ, lineal con tope, sin hipoxia ni histéresis del umbral, con un impulso de vigilia reducido a un piso plano (E-150), y con la frecuencia neural fija (sólo cambia la amplitud). Su brecha de 6 mmHg es la del borde alto de lo medido porque, con los depósitos de CO₂ acelerados ≈ 10 veces (ACELERACION_TEJIDOS), una brecha de 3–4 da respiración periódica ya con PS 5–10; con los depósitos reales desaparece la oscilación amplia (con PS 14–16 queda un vaivén de 2–4 mmHg). Con los depósitos reales y la brecha de 6, el soporte de más da esfuerzos débiles y perdidos (PaCO₂ ≈ 32–39, medido con el motor 0.9.5), no 30 s de apnea: la apnea y el respaldo de CC-11 son de la cinética acelerada. CC-11 tiene oscilaciones sostenidas al alcance del alumno (PS 14–15; 16, que además puede volver al respaldo; 18 con apnea a los 60 s o con frecuencia mínima), declaradas en el caso; su ventana de 3 min no las aprueba. Cerrarlo pide receptores periférico y central, frecuencia y amplitud que respondan, el estado de vigilia, y depósitos sin acelerar (o un retardo y una ganancia recalibrados para ellos).",
       "status": "nueva (2026-12-10)",
       "blocks": [
-        "impulso que responde al soporte en los escenarios y casos existentes",
+        "impulso que responde al soporte en los demás escenarios",
         "respiración periódica con parámetros fisiológicos sin acelerar",
         "respuesta de la frecuencia del paciente al CO₂",
         "apnea por sobreasistencia con la cinética del CO₂ de un adulto real"
@@ -499,11 +499,9 @@
     {
       "id": "U-62",
       "question": "Cómo darle a CC-06 un esfuerzo que responda a la PaCO₂, como el de CC-08 (E-150), sin que bajar demasiado el soporte lo apruebe mientras el esfuerzo se pasa de largo.",
-      "policy": "P: CC-08 ya responde (E-150). El esfuerzo de CC-06 sigue fijo: con soporte 6, 8 y 10 su PaCO₂ está en 186, 114 y 80 mmHg a los diez minutos, más que en un paciente, y el criterio de VT lo suspende. Con el impulso de CC-08 lo que está calibrado con Thille (soporte 20, 14 y 13) no cambia y esas PaCO₂ quedan en 68, 65 y 62, pero al bajar el soporte el esfuerzo sube de más durante unos dos minutos (la cinética del CO₂ está acelerada y el receptor no, U-57) y con 6 y 8 el VT medio aprueba unos 40 de los 421 segundos que van de 60 a 480 tras el ajuste. Cerrarlo pide una ventana más larga o un criterio de pH como el de CC-08, que ese caso no explica, o recalibrar el retardo del receptor para la cinética acelerada.",
-      "status": "revisada (2026-12-23, E-150: resuelta en CC-08; queda CC-06)",
-      "blocks": [
-        "que el esfuerzo del EPOC de CC-06 suba con la hipercapnia, como en un paciente"
-      ]
+      "policy": "P: cerrada con E-151. CC-06 lleva el impulso de CC-08 y pide un minuto sin acidemia en la gasometría: bajar a soporte 5 a 12 no lo aprueba (con 12, algún segundo suelto) y con 14 y 15 aprueba en todos. Lo que estorbaba no se ha quitado, sólo se ha frenado: al bajar el soporte el esfuerzo se pasa de largo unos dos minutos porque la cinética del CO₂ está acelerada y el receptor no (U-57).",
+      "status": "cerrada (2026-12-23, E-151)",
+      "blocks": []
     },
     {
       "id": "U-63",
@@ -520,6 +518,15 @@
       "policy": "P: se declara inválida. En CC-08 salen inválidas 24, 20, 53 y 67 de 80 con el ciclaje al 5, 25, 40 y 50 % (antes de E-149, ninguna con 5 y 25; medido): en ellas la base ocluida sube a 1,1–1,9 cmH₂O/s, y en las válidas, a 0,13–0,26. No es el umbral (0,5): son dos grupos separados. El equipo dice por qué; repetir suele bastar con 5 o 25 %, no con 40 o 50. Ocluir más tarde en la espiración, o esperar a que la base se asiente, tocaría la maniobra (E-136).",
       "status": "nueva (2026-12-23)",
       "blocks": ["que la P0.1 de CC-08 salga válida a la primera"]
+    },
+    {
+      "id": "U-65",
+      "question": "Si CC-06 debe darse por resuelto subiendo sólo el ciclaje al 50 %, con el soporte 20 sin tocar: el VT baja a 411 mL y disparan todos (pH 7,49), pero la inspiración del ventilador dura 0,57 s y la del paciente 1 s.",
+      "policy": "P: hoy lo aprueba, con esfuerzo fijo o con el que responde al CO₂; lo encontró la revisión de E-151. El criterio de ciclaje (≤ 50 %) rechaza el 80 % porque la inspiración duraba la mitad que la del paciente, y con el 50 % dura poco más. Acortar la insuflación también reduce los esfuerzos inefectivos, así que no es un error claro: decidirlo pide un criterio de ciclado precoz, o declararlo como segunda solución.",
+      "status": "nueva (2026-12-23)",
+      "blocks": [
+        "que CC-06 distinga corregir el soporte de cortar antes la inspiración"
+      ]
     }
   ],
   "disabledFeatures": [

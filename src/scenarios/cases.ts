@@ -313,7 +313,7 @@ const ESFUERZO_EPOC: EffortParams = {
  * equipo, con limitación al flujo y la variabilidad de un destete difícil): con soporte 20 no dispara ≈ 40 % de los
  * esfuerzos (45 % en el estudio, RIC 36–52) con VT ≈ 8,7 mL/kg (10,2; RIC 7,2–11,5); con 13, disparan todos con ≈ 5,0
  * mL/kg (5,9; 4,9–6,7), y con 14 con ≈ 5,2. La amplitud es la de la vía ocluida (E-148). Frecuencia neural 26/min (26,5 en el estudio).
- * Con Rexp 24 (sólo en este caso).
+ * Con Rexp 24 (sólo en este caso). El impulso no cambia nada de eso: tras el inicio, con 13 o más la PaCO₂ no pasa de 60 (E-151).
  */
 const ESFUERZO_THILLE: EffortParams = {
   enabled: true,
@@ -323,6 +323,7 @@ const ESFUERZO_THILLE: EffortParams = {
   phaseS: 0.3,
   shape: 'riseRelax',
   variability: VARIABILIDAD_DESTETE,
+  chemo: IMPULSO_EPOC,
 };
 const PS_BASE = { mode: 'CPAP_PS' as const, peep: 5, flowTrigger: 2 / 60, minRate: 'off' as const, pmax: 40 };
 /**
@@ -780,7 +781,7 @@ export const CLINICAL_CASES: Scenario[] = [
       theme: 'EPOC · destete',
       vignette:
         'Hombre de 66 años, 170 cm, con EPOC, en destete con presión de soporte 20 cmH₂O y PEEP 5. Respira con esfuerzo: cuentas 26 esfuerzos por minuto en el tórax, pero el ventilador marca una frecuencia menor y avisa de un volumen espirado alto.',
-      question: `Responde por qué hay menos respiraciones que esfuerzos y corrígelo, con un VT espirado medio ≥ 5 mL/kg de peso predicho (≥ ${Math.round(5 * pbwHombre(170))} mL). Comprueba un minuto después de tu último cambio.`,
+      question: `Responde por qué hay menos respiraciones que esfuerzos y corrígelo, con un VT espirado medio ≥ 5 mL/kg de peso predicho (≥ ${Math.round(5 * pbwHombre(170))} mL) y un pH ≥ 7,35. Comprueba un minuto después de tu último cambio.`,
       kind: 'mixto',
       options: [
         {
@@ -824,6 +825,15 @@ export const CLINICAL_CASES: Scenario[] = [
           params: { mlPerKg: 5, pbw: pbwHombre(170) },
           hint: 'VT espirado corto, o falta un minuto tras el ajuste.',
         },
+        // Con poco soporte la PaCO₂ sube y él hace más fuerza, de más durante un par de minutos: con soporte 5 a 8 ese VT
+        // pasaba de 5 mL/kg unos 40 segundos. Hace más fuerza sobre 60 mmHg, y desde ≈ 61 el pH que se lee ya baja
+        // de 7,35 (E-151).
+        {
+          id: 'ph',
+          text: 'pH ≥ 7,35 todo el último minuto',
+          test: 'sinAcidemia',
+          hint: 'Acidemia en el último minuto, o falta un minuto.',
+        },
         // Con soporte 20 y ciclaje del 80 % todos disparaban, pero la inspiración duraba la mitad que la del paciente.
         {
           id: 'ets',
@@ -834,13 +844,13 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'Con soporte 20 el volumen corriente es grande (≈ 575 mL, 8,7 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330 mL, 5,0 mL/kg); con 14 disparan todos con ≈ 345 mL (5,2 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min) porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 39 mmHg (pH 7,47); con 14, en ≈ 52 (pH 7,39), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
+        'Con soporte 20 el volumen corriente es grande (≈ 575 mL, 8,7 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330 mL, 5,0 mL/kg); con 14 disparan todos con ≈ 345 mL (5,2 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min) porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Bajar de más tampoco sirve: con soporte 8 disparan todos, pero el VT queda corto, la PaCO₂ sube y él tiene que hacer un 40 % más de fuerza. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 39 mmHg (pH 7,47); con 14, en ≈ 52 (pH 7,39), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
       solution: {
         steps: [
           { kind: 'ajuste', changes: { psupport: 14 }, waitS: 65, note: 'menos soporte: el VT baja y los esfuerzos vuelven a disparar' },
         ],
       },
-      references: [REF.thille2008, REF.thille2006, REF.blanch2015, REF.georgopoulos2006],
+      references: [REF.thille2008, REF.thille2006, REF.blanch2015, REF.georgopoulos2006, REF.rialp2015],
     },
     question: '¿Por qué más soporte puede significar peor sincronía?',
     answer:
@@ -855,7 +865,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Frecuencia del ventilador menor que la del paciente.',
     caution:
-      'Esfuerzo sintético periódico de frecuencia fija; limitación al flujo como resistor de Starling (presión crítica de 9 cmH₂O, propuesta por el simulador). En el estudio de referencia la PaCO₂ casi no cambió con la corrección; aquí sube algo más porque la frecuencia del esfuerzo no responde a la PaCO₂.',
+      'Esfuerzo sintético periódico de frecuencia fija; limitación al flujo como resistor de Starling (presión crítica de 9 cmH₂O, propuesta por el simulador). En el estudio de referencia la PaCO₂ casi no cambió con la corrección; aquí sube algo más porque la frecuencia del esfuerzo no responde a la PaCO₂. Su fuerza sí: aumenta cuando la PaCO₂ pasa de la habitual (60 mmHg), con una pendiente tomada de otros EPOC en destete (Rialp), pero no disminuye cuando baja de ella.',
   },
   {
     id: 'CC-07',
@@ -1007,6 +1017,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'ph',
           text: 'pH ≥ 7,35 todo el último minuto, y en el equilibrio',
           test: 'sinAcidemia',
+          params: { eqMin: 7.35 },
           hint: 'Acidemia reciente o en camino, o falta un minuto.',
         },
         {
