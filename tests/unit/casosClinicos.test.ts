@@ -531,7 +531,7 @@ describe('CAS-04 · PEEP decremental', () => {
 describe('CAS-05 · hipercapnia', () => {
   it('la viñeta: PaCO₂ 87 y pH 7,14 de equilibrio (con el bicarbonato de la hipercapnia aguda)', () => {
     const k = caso('CC-05');
-    expect(k.gas.paco2Target!).toBeCloseTo(88, -1);
+    expect(Math.abs(k.gas.paco2Target! - 87)).toBeLessThan(1.5);
     expect(phEq(k)).toBeCloseTo(7.14, 1);
     expect(k.resultado().passed).toBe(false);
   });
@@ -907,13 +907,13 @@ describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
     expect(m.k.sim.frame().truth.circ!.cardiacOutputLMin).toBeCloseTo(5.0, 1);
     expect(m.k.resultado().passed).toBe(true);
     // Con 20 la PL,ee apenas llega a 0.
-    expect(Math.abs(medir({ peep: 20 }).plEe - 0.36)).toBeLessThan(0.12);
+    expect(Math.abs(medir({ peep: 20 }).plEe - 0.33)).toBeLessThan(0.15);
   });
   it('bajar el VT sin tocar la PEEP no lo resuelve: la meseta baja de 30 pero la PL,ee sigue negativa, y sube la PaCO₂', () => {
     const m = medir({ vt: 0.3 });
     expect(m.pplat).toBeLessThan(30);
     expect(m.pplat).toBeCloseTo(27.9, 0);
-    expect(m.plEe).toBeCloseTo(-3.2, 0);
+    expect(Math.abs(m.plEe + 3.05)).toBeLessThan(0.15);
     expect(m.ok('plee')).toBe(false);
     expect(m.ok('vt')).toBe(false);
     expect(m.k.resultado().passed).toBe(false);
@@ -1539,7 +1539,7 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
     const k = caso('CC-09');
     k.bloqueo('expHold');
     expect(k.sim.procedures.last.expHold!.values.plEe!.value!).toBeLessThan(0);
-    expect(Math.abs(k.sim.procedures.last.expHold!.values.peepTot!.value! - 14.3)).toBeLessThan(0.2);
+    expect(Math.abs(k.sim.procedures.last.expHold!.values.peepTot!.value! - 14.25)).toBeLessThan(0.2);
     // El tope sube con la fase del latido: en 40 bloqueos la PEEP intrínseca va de 0,1 a 0,35.
     expect(k.sim.frame().truth.peepiEndExp).toBeLessThan(0.4);
     expect(k.sim.frame().truth.effort.enabled).toBe(false);
@@ -1547,7 +1547,8 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
     k.correr(30_000);
     k.bloqueo('expHold');
     expect(Math.abs(k.sim.procedures.last.expHold!.values.plEe!.value! + 5.26)).toBeLessThan(0.15);
-    // Cstat y presión motriz iguales con PEEP 10, 14, 22 y 28: el pulmón ni se cierra al espirar ni se recluta.
+    // Cstat y presión motriz iguales con PEEP 10, 14, 22 y 28: el pulmón ni se cierra al espirar ni se recluta. Según la
+    // fase del latido un bloqueo da de 17,9 a 18,6 y de 21,5 a 22,3 (E-155).
     for (const peep of [10, 14, 22, 28]) {
       const q = caso('CC-09');
       if (peep !== 14) {
@@ -1557,8 +1558,8 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
       q.bloqueo('expHold');
       q.bloqueo('inspHold');
       const v = q.sim.procedures.last.inspHold!.values;
-      expect(v.cstat!.value! * 1000).toBeCloseTo(21.9, 1);
-      expect(v.driving!.value!).toBeCloseTo(18.3, 1);
+      expect(Math.abs(v.cstat!.value! * 1000 - 21.9)).toBeLessThan(0.45);
+      expect(Math.abs(v.driving!.value! - 18.3)).toBeLessThan(0.4);
     }
   });
   it('CC-10: tras abrir, la Cstat a PEEP 24 cae a ≈ 24 (la sobredistensión está arriba) y la de PEEP 8 es mayor que antes; la PEEP intrínseca es < 1', () => {
@@ -1896,7 +1897,7 @@ describe('CAS-PIS · cada pista es cierta en el estado en que se muestra', () =>
     expect(phEq(k)).toBeGreaterThan(7.45);
     const p = pistas(k);
     expect(Object.keys(p).sort()).toEqual(['dp', 'ph']);
-    // Con FR 28 tampoco baja de 15 (≈ 15,3): lo decide el VT. La FR 35 la sube 1 más (≈ 16,4), de auto-PEEP.
+    // Con FR 28 tampoco baja de 15 (≈ 15,3): lo decide el VT. La FR 35 la sube 1 más (≈ 16,3), de auto-PEEP.
     expect(p.dp).toMatch(/\bFR\b/);
     expect(p.ph).toMatch(/\bFR\b/);
   });

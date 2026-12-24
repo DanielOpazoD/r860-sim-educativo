@@ -9,7 +9,7 @@ import { BENCH_PATIENT } from '../helpers';
 // LAT · oscilación cardiogénica de los pacientes de los casos (Imanaka, Crit Care Med 2000): el latido aparece en el
 // flujo y la presión de la vía aérea, la meseta se lee promediando un ciclo cardíaco y no cuenta como esfuerzo.
 
-/** El caso con su latido, o sin él. */
+/** El caso con el latido de referencia (80/min), o sin él. */
 function caso(id: string, conLatido: boolean): Simulator {
   const sc = findScenario(id)!;
   const base = defaultInit();
@@ -88,7 +88,7 @@ describe('LAT · oscilación cardiogénica', () => {
   });
 
   it('el índice de estrés se lee descontando el latido: el mismo número que sin latido, respiración a respiración', () => {
-    // CC-03 con FR 16: cinco latidos por respiración, siempre en la misma fase. Sin descontarlo, el índice quedaba
+    // CC-03 con FR 16 y 80/min, el peor caso: cinco latidos por respiración, siempre en la misma fase. Sin descontarlo, el índice quedaba
     // desplazado de forma fija (0,96 → 1,02 con el pulmón lineal); con FR no múltiplo saltaba entre 0,93 y 1,10.
     const con = caso('CC-03', true),
       sin = caso('CC-03', false);

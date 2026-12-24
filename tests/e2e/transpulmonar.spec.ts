@@ -76,10 +76,11 @@ test('PLU-E2E-03 · CC-09 abre con la curva Pes/PL encendida, sin guardarla, y l
   await page.locator('#waves-canvas').screenshot({ path: info.outputPath('cc09-curva-pes-pl.png') });
   await page.click('[data-view="data"]');
   const fila = (k: string) => page.locator(`#view-data tr[data-row="${k}"]`);
-  // Pplat ≈ 32 con la PL de meseta < 20 y la teleespiratoria negativa (CAS-09: 32,4; 18,2; −3,1).
-  await expect(fila('pplat')).toContainText(/Pplat\s*3[12]\D/);
-  await expect(fila('plPlat')).toContainText(/1[78]\.\d/);
-  await expect(fila('plEe')).toContainText(/[−-]3\.\d/);
+  // Lo que se ve según la fase del latido, en 100 bloqueos: Pplat 32,3–32,7 (32 o 33, como dice la viñeta), PL de meseta
+  // 18,2–18,4 y PL teleespiratoria de −3,1 a −2,9 (CAS-09).
+  await expect(fila('pplat')).toContainText(/Pplat\s*3[23]\D/);
+  await expect(fila('plPlat')).toContainText(/18\.[1-4]/);
+  await expect(fila('plEe')).toContainText(/[−-](2\.9|3\.[01])/);
   await page.screenshot({ path: info.outputPath('cc09-tabla-pl.png') });
   // Otro escenario vuelve a la curva elegida (apagada): el caso no la guardó.
   await showPanel(page, 'patient');
