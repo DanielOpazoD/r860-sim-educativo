@@ -367,6 +367,11 @@ const RECLUTAMIENTO_DISPERSO = {
 export const SDRA_POCO_RECLUTABLE = { shuntBase: 0.25, lowVqFrac: 0.05, lowVqRatio: 0.1 };
 export const SDRA_RECLUTABLE = { shuntBase: 0.15, shuntRecruitable: 0.15, lowVqFrac: 0.05, lowVqRatio: 0.1 };
 /**
+ * Oxigenación de CC-01, intubado por neumonía: lo que midió Gea (1991) en diez neumonías ventiladas, un shunt del 22 % y un
+ * 11 % del gasto a V/Q menor de 0,1. Con los pulmones de un sano daba PaO₂/FiO₂ 409 con aire ambiente (E-154).
+ */
+const NEUMONIA_GAS = { shuntBase: 0.22, lowVqFrac: 0.11, lowVqRatio: 0.1 };
+/**
  * Oxigenación de la EPOC. Con el 3 % de V/Q baja del sano, una exacerbación grave oxigenaba como él (SaO₂ 97 % con aire
  * ambiente). Un 30 % del gasto a V/Q 0,1 da una PaO₂/FiO₂ de 210–218 con FiO₂ 0,3: Barberà (1997) midió 245 ± 58 en la
  * exacerbación, con un shunt casi nulo, y por eso aquí el shunt es el del sano y la hipoxemia cede con poco oxígeno. Es una
@@ -540,10 +545,10 @@ export const CLINICAL_CASES: Scenario[] = [
     },
     question: '¿Por qué un bloqueo inspiratorio separa la causa resistiva de la elástica?',
     answer: 'Porque con flujo cero desaparece el término R·Q: la presión que queda (Pplat) es sólo elástica.',
-    patient: { crs: 0.05, rInsp: 25, rExp: 20, p0: 0, ...INTUBADO_H, cardiac: LATIDO_SIN_FASE },
+    patient: { crs: 0.05, rInsp: 25, rExp: 20, p0: 0, ...INTUBADO_H, cardiac: LATIDO_SIN_FASE, gas: NEUMONIA_GAS },
     effort: passive,
     sensors: idealSensors,
-    settings: { vt: 0.45, rr: 16, ie: 1 / 3, peep: 5, pmax: 50, plimit: 100, pausePct: 0 },
+    settings: { fio2: 0.4, vt: 0.45, rr: 16, ie: 1 / 3, peep: 5, pmax: 50, plimit: 100, pausePct: 0 },
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Ppico alta con Pplat normal: diferencia resistiva grande.',

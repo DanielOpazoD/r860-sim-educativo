@@ -431,7 +431,9 @@ export const SCENARIOS: Scenario[] = [
     effort: passive,
     sensors: idealSensors,
     settings: { vt: 0.5, rr: 14, ie: 1 / 3, peep: 3, pmax: 45, plimit: 100, pausePct: 0 },
-    initialV: 'equilibrium',
+    // Parte con el aire ya atrapado (PEEP total 9,3 × C 60): desde el equilibrio, las primeras respiraciones sólo lo llenaban y
+    // la gasometría abría con SaO₂ 62 %.
+    initialV: 0.56,
     perturbations: [],
     observe: 'Rama espiratoria excavada, flujo que no vuelve a cero y PEEP total fijada por el colapso.',
     caution: 'El punto de colapso es del modelo; no es una recomendación de PEEP.',
