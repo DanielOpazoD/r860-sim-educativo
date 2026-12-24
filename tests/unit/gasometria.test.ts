@@ -306,7 +306,7 @@ describe('GAS-04 · validación y reproducción', () => {
 // después, aproximación lineal por tramos de una curva logarítmica; Kobayashi 1994 (PMID 7933492): +9,8 ± 1,9 el
 // primer minuto y 3,4–4,4 mmHg/min después—, la hipocapnia aguda previa (Gentz 1998, PMID 9603587) y la respuesta a
 // un cambio de ventilación de ±10 % (Taskar 1995, PMID 7606958). Se comprueban sobre el adulto real (aceleración 1):
-// el simulador recorre el mismo camino ≈ 10 veces más deprisa (GAS-09).
+// el simulador llega al mismo equilibrio ≈ 10 veces más deprisa (GAS-09); su apnea también sube más rápido.
 describe('GAS-08 · cinética de dos compartimentos (adulto real)', () => {
   it('apnea: el primer minuto sube rápido y después 3,4–4,4 mmHg/min, como en los anestesiados con el tubo ocluido', () => {
     const { g } = enEquilibrio();

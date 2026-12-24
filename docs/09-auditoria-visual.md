@@ -89,7 +89,7 @@ La réplica del equipo reparte la pantalla como el equipo: curvas, trece cifras,
 - **Un control por parámetro (23-12-2026).** El panel Paciente enseñaba cuatro maneras de mover cada valor (−, +, casilla y deslizador). Ahora se lee el valor y se mueve el deslizador; el resto aparece al llegar a la fila. También salen de la vista las teclas que repetían otra: «En espera» (Menú), «Config. de alarmas» (la banda) y silenciar cuando nada suena.
 - **La cifra de antes, del color de la curva de antes** (`--mon-antes`, sobre el azul pizarra). Sólo la dice la cifra que cambió.
 - **Medir no tapa.** Con la ventana de bloqueo abierta la columna de cifras se ensancha y las curvas se estrechan (26 % de la ventana), en vez de quedar debajo.
-- **Entre 701 y 1020 px** el monitor se quedaba en 280 px de ancho, porque una regla posterior deshacía el apilado. Ahora va a todo lo ancho, con el panel debajo.
+- **Entre 701 y 1020 px** el monitor se quedaba en 280 px de ancho, porque una regla posterior deshacía el apilado. Ahora va a todo lo ancho, con el panel debajo y el espacio educativo después del panel.
 
 ## Una barra y menos cosas (23-12-2026)
 
@@ -107,7 +107,7 @@ Había dos barras: la de arriba y otra bajo el equipo. Ahora hay una, y su sitio
 - **La banda «Sin alarmas» de Curvas grandes deja de ser verde**: cuando no pasa nada, no pide atención. Queda el punto verde y el texto; al sonar, la banda vuelve a su color. El equipo completo conserva la verde del manual.
 - **La cifra manda.** En Curvas grandes el nombre y la unidad comparten línea y el número crece; igual en las teclas de los ajustes.
 - **Lista de casos sin cajas**: los once a la vista a 900 px de alto.
-- **Los rótulos de la curva**: la lectura en vivo busca una línea libre y su punto baja con ella; las fases (inicio, ciclado, fin) ceden el sitio a lo que se lee; «Fin esp.» va dentro de la espiración que termina, y ninguno se escribe a medias sobre el hueco del barrido.
+- **Los rótulos de la curva**: la lectura en vivo busca una línea libre y su punto baja con ella; las fases (inicio, ciclado, fin) ceden el sitio a lo que se lee; «Fin esp.» va dentro de la espiración que termina, y ninguno se escribe a medias sobre el hueco del barrido, fuera del borde ni encima de la marca de PEEP. La leyenda «Antes · Después» no se mueve de su esquina: los demás rótulos bajan una línea o, si es «Inicio», se omite.
 - **Datos grandes**: el eje de tiempo salía cortado, porque el lienzo medía 491 y su hueco 488. Ahora mide lo que el hueco.
 
 ## Pendiente con las fotografías originales

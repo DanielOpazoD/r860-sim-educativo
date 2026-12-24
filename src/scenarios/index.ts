@@ -788,7 +788,7 @@ SCENARIOS.push({
       },
       {
         id: 'mp',
-        text: 'Comprueba en la tabla de mediciones que la potencia mecánica bajó de 15 J/min, y piensa qué le pasaría si subieras la frecuencia para recuperar el volumen minuto.',
+        text: 'Comprueba en la tabla de mediciones que la potencia mecánica bajó de 15 J/min, umbral elegido para el ejercicio, y piensa qué le pasaría si subieras la frecuencia para recuperar el volumen minuto.',
         test: 'mpBelow',
       },
     ],

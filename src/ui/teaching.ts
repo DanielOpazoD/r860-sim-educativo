@@ -6,19 +6,18 @@
  *
  * Sobre los rangos: son referencias de LITERATURA CLÍNICA, no del fabricante, y no son ajustes sugeridos para ningún
  * paciente. Valen para un paciente **pasivo** en ventilación controlada; con esfuerzo espontáneo la Pplat y la ΔP
- * dejan de medir lo que se cree que miden. La Ppico no lleva rango a propósito: no tiene uno.
+ * dejan de medir lo que se cree que miden. La Ppico no lleva rango a propósito: no tiene uno. La Cstat lleva lo medido en
+ * intubados, sin veredicto: es un rango intercuartílico, y usarlo de corte dejaría fuera a la mitad de los normales.
  */
 import type { EngineFrame } from '../engine/simulator';
 import { formatTexto } from '../domain/units';
 
 export interface Referencia {
-  /** Extremo inferior del rango, o null si sólo hay techo. */
-  min: number | null;
-  /** Extremo superior, o null si sólo hay suelo. */
+  /** El techo que juzga el valor, o null si la referencia sólo informa. */
   max: number | null;
   maxExclusive?: boolean;
+  /** La cifra y, junto a ella, su fuente como «Autor año»: la vista la enlaza. */
   texto: string;
-  fuente: string;
 }
 
 export interface Tarjeta {
@@ -34,7 +33,7 @@ export interface Tarjeta {
   unidad: string;
   decimales: number;
   referencia: Referencia | null;
-  /** `dentro` / `fuera` sólo cuando hay valor Y hay rango; `sinDato` cuando falta la medición. */
+  /** `dentro` / `fuera` sólo cuando hay valor Y hay techo; `sinDato` cuando falta la medición. */
   estado: 'dentro' | 'fuera' | 'sinRango' | 'sinDato';
   /** Qué significa, o qué hay que hacer para medirlo. */
   nota: string;
@@ -45,25 +44,9 @@ export interface Tarjeta {
   aviso?: string | null;
 }
 
-const REF_PPLAT: Referencia = {
-  min: null,
-  max: 30,
-  texto: '≤ 30 cmH₂O',
-  fuente: 'ARDS Network, NEJM 2000',
-};
-const REF_DRIVING: Referencia = {
-  min: null,
-  max: 15,
-  maxExclusive: true,
-  texto: '< 15 cmH₂O',
-  fuente: 'Amato, NEJM 2015',
-};
-const REF_CSTAT: Referencia = {
-  min: 50,
-  max: 100,
-  texto: '50–100 mL/cmH₂O',
-  fuente: 'orientativo, adulto pasivo intubado',
-};
+const REF_PPLAT: Referencia = { max: 30, texto: '≤ 30 cmH₂O · ARDSNet 2000' };
+const REF_DRIVING: Referencia = { max: 15, maxExclusive: true, texto: '< 15 cmH₂O, corte del simulador · en el SDRA, ≤ 14 (Hohmann 2026)' };
+const REF_CSTAT: Referencia = { max: null, texto: 'Normal en intubados ≈ 54 (44–64) · Arnal 2018' };
 
 /** Presión medida más reciente, o null si no hay dato válido. */
 function metrica(fr: EngineFrame, clave: string): number | null {
@@ -85,17 +68,15 @@ function delBloqueo(fr: EngineFrame, clave: string): { valor: number | null; mot
 }
 
 /**
- * El veredicto se decide sobre el valor REDONDEADO como se muestra. Comparar el valor crudo hacía que una Cstat de
- * 49,86 apareciera como «50» y a la vez marcada fuera del rango 50–100: la tarjeta se contradecía a sí misma.
+ * El veredicto se decide sobre el valor REDONDEADO como se muestra: con el crudo, una meseta de 30,04 saldría como «30,0»
+ * y a la vez marcada fuera de «≤ 30», y la tarjeta se contradiría a sí misma.
  */
 function estado(valor: number | null, decimales: number, ref: Referencia | null): Tarjeta['estado'] {
   if (valor === null) return 'sinDato';
-  if (!ref) return 'sinRango';
+  if (!ref || ref.max === null) return 'sinRango';
   const factor = 10 ** decimales;
   const v = Math.round(valor * factor) / factor;
-  if (ref.max !== null && (ref.maxExclusive ? v >= ref.max : v > ref.max)) return 'fuera';
-  if (ref.min !== null && v < ref.min) return 'fuera';
-  return 'dentro';
+  return (ref.maxExclusive ? v >= ref.max : v > ref.max) ? 'fuera' : 'dentro';
 }
 
 const n = (v: number | null, d = 0): string => formatTexto(v, d);
@@ -179,7 +160,9 @@ export function tarjetas(fr: EngineFrame): Tarjeta[] {
     referencia: REF_DRIVING,
     estado: estado(driving.valor, 1, REF_DRIVING),
     faltaPara: 'Necesita la meseta: bloqueo inspiratorio.',
-    nota: 'El VT normalizado por la compliance: ΔP = VT / Cstat. ' + denominador(cstat.motivo),
+    nota:
+      'El VT normalizado por la compliance: ΔP = VT / Cstat. Amato 2015 la asoció a la mortalidad sin fijar un corte. ' +
+      denominador(cstat.motivo),
     aviso: driving.aviso,
   };
 
@@ -196,7 +179,7 @@ export function tarjetas(fr: EngineFrame): Tarjeta[] {
     referencia: REF_CSTAT,
     estado: estado(cstatMl, 0, REF_CSTAT),
     faltaPara: 'Necesita la meseta: bloqueo inspiratorio.',
-    nota: 'Volumen admitido por cmH₂O elástico. Sólo vale con el paciente pasivo.',
+    nota: 'Volumen admitido por cmH₂O elástico. Sólo vale con el paciente pasivo. El rango es el de la mitad central de los medidos, no un límite.',
     aviso: cstat.aviso,
   };
 
@@ -244,7 +227,7 @@ export interface Estres {
 }
 
 /**
- * Bandas del índice de estrés. Por debajo de 0,9 la compliance mejora mientras entra el volumen; por encima de
+ * Bandas del índice de estrés (Grasso 2004). Por debajo de 0,9 la compliance mejora mientras entra el volumen; por encima de
  * 1,1 empeora. Entre medias la forma global es aproximadamente recta; no excluye procesos regionales simultáneos.
  */
 const ESTRES_BAJO = 0.9;

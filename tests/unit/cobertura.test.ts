@@ -207,6 +207,30 @@ describe('Los ejes de las curvas tienen que caber los datos', () => {
     expect(b.minPressure).toBeLessThan(0);
   });
 
+  it('ningún rótulo del eje es un número redondeado: el tope y su mitad son enteros', () => {
+    // Con el tope 25 la línea de 12,5 se rotulaba 13, y era la pantalla de inicio.
+    for (let v = 1; v <= 200; v++) {
+      const b = getBounds([[0, Math.min(v, 105), v, v * 20, 0, 0]], 5, 500);
+      expect(
+        [b.pressure / 2, b.flow / 2, b.volume / 2].filter((x) => !Number.isInteger(x)),
+        `señal ${v}`,
+      ).toEqual([]);
+    }
+  });
+
+  it('un flujo pequeño usa la escala de ±40, y bajar 33 mL no cuesta 300 de panel', () => {
+    const b = getBounds(
+      [
+        [0, 10, 30, 0, 0, 0],
+        [0.02, 10, -30, -33, 0, 0],
+      ],
+      5,
+      500,
+    );
+    expect(b.flow).toBe(40);
+    expect(b.minVolume).toBe(-100);
+  });
+
   it('los demás ejes siguen cabiendo sus extremos', () => {
     const pts: [number, number, number, number, number, number][] = [
       [0, 45, 150, 100, 0, 0],
