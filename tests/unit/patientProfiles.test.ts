@@ -46,6 +46,29 @@ describe('Perfiles del paciente', () => {
   });
 });
 
+describe('PRF-03 · «Obstructivo» es sólo lo que dicen sus cifras: compliance y resistencias, sin colapso', () => {
+  const { patient, effort } = profileState(PATIENT_PROFILES.find((profile) => profile.id === 'obstructive')!);
+  it('no hereda el colapso de SC-16 ni una resistencia que crece al vaciarse', () => {
+    expect(patient.efl).toBeUndefined();
+    expect(patient.rExpVolumeDep).toBeUndefined();
+  });
+  // Con el colapso daba 6,6 y 8,7, y la constante de tiempo no se publicaba (E-154).
+  it.each([
+    [15, 2.4, 0.2],
+    [25, 5.7, 0.3],
+  ])('con FR %i la PEEP intrínseca es ≈ %f, y la constante de tiempo, los 1,98 s de (30 + 3)·0,060', (rr, peepi, margen) => {
+    const sim = new Simulator(
+      defaultInit({ patient: { ...patient }, effort: { ...effort }, settings: { ...defaultInit().settings, rr } }),
+      REFERENCE_PROFILE,
+    );
+    sim.run(60_000);
+    const f = sim.frame();
+    expect(Math.abs(f.truth.peepiEndExp - peepi)).toBeLessThan(margen);
+    expect(f.metrics.tauExp!.quality).toBe('valid');
+    expect(f.metrics.tauExp!.value!).toBeCloseTo(1.98, 1);
+  });
+});
+
 describe('PRF-02 · «Esfuerzo inefectivo»: esfuerzos que se ven y no disparan', () => {
   const { patient, effort } = profileState(PATIENT_PROFILES.find((profile) => profile.id === 'weak')!);
   // Con y sin músculo, la misma programación: la diferencia de las curvas es lo que el alumno ve del esfuerzo.

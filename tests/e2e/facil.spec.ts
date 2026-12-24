@@ -164,6 +164,9 @@ test.describe('FDU-06 · empezar de nuevo a la vista', () => {
     await page.keyboard.press('Control+k');
     await page.locator('#palette-input').fill('empezar');
     await expect(page.getByRole('option', { name: 'Exploración libre · desde cero' })).toBeVisible();
+    // Y «Esfuerzo inefectivo», con el nombre que tenía antes.
+    await page.locator('#palette-input').fill('débil');
+    await expect(page.getByRole('option', { name: 'Esfuerzo inefectivo' })).toBeVisible();
   });
 });
 

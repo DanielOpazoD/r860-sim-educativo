@@ -26,7 +26,7 @@
 // partida CC-08 está por debajo de la habitual.
 // 0.9.11: datos de los pacientes, sin cambio de ecuaciones (E-154). La neumonía de CC-01, la EPOC, el SDRA de SC-24 y SC-25 y
 // la obesidad de CC-09 oxigenan como su diagnóstico y ninguna lección parte con un pH fuera de 7,30–7,50. SC-15 a VT 400, SC-16
-// con el tramo que colapsa más resistente y el aire ya atrapado. El latido de CC-01, 02, 03, 05 y 09 pasa a 85/min (E-155). El
+// con el tramo que colapsa más resistente y el aire ya atrapado. El latido de CC-01, 02, 03, 05 y 09 pasa a 75/min (E-155). El
 // perfil «Obstructivo» ya no colapsa.
 export const ENGINE_VERSION = '0.9.11';
 /**

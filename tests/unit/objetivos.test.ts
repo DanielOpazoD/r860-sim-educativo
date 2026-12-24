@@ -90,6 +90,28 @@ describe('OBJ · las lecciones se pueden terminar', () => {
     expect(cstat(15)).toBeGreaterThan(74);
     expect([...a.hechos]).toEqual(['medir', 'subir', 'mejor']);
   });
+  it('SC-16 · la PEEP total la fija el colapso: con PEEP 3 y con 8 queda entre 9 y 10, y la intrínseca cae de ≈ 6 a menos de 2', () => {
+    // Antes de E-154, con la vía aérea más resistente que el tramo que colapsa, subía de 9,1 a 11,0.
+    const total = (peep: number): number => {
+      const sim = simular('SC-16');
+      sim.command({ type: 'confirmSettings', changes: { peep } });
+      sim.run(90_000);
+      sim.command({ type: 'requestHold', kind: 'expHold', durationS: 3 });
+      for (let i = 0; i < 80_000 && !sim.frame().procedure.last.expHold; i++) sim.step();
+      const { quality, values } = sim.frame().procedure.last.expHold!;
+      expect(quality, `PEEP ${peep}`).toBe('valid');
+      return values.peepTot!.value!;
+    };
+    const con3 = total(3),
+      con8 = total(8);
+    for (const t of [con3, con8]) {
+      expect(t).toBeGreaterThan(9);
+      expect(t).toBeLessThan(10);
+    }
+    expect(Math.abs(con8 - con3)).toBeLessThan(0.6);
+    expect(con3 - 3).toBeGreaterThan(5.5);
+    expect(con8 - 8).toBeLessThan(2);
+  });
   it('SC-04 · Plimit recorta la entrega: los tres objetivos se cumplen', () => {
     const esc = SCENARIOS.find((s) => s.id === 'SC-04')!;
     const sim = simular('SC-04');

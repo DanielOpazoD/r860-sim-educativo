@@ -239,6 +239,21 @@ describe('OXI-11 · ningún escenario arranca con un paciente que nadie dejaría
         expect(sim.frame().truth.oxy!.sao2, `${sim.simTimeMs / 1000} s`).toBeGreaterThanOrEqual(0.9);
       }
     });
+  // SC-21 abría en 7,50, en el borde de la ventana: sin su espacio muerto la prueba de arriba no lo vería.
+  it('SC-21 parte con pH 7,45 ± 0,02', () => {
+    const sc = findScenario('SC-21')!;
+    const sim = new Simulator(
+      defaultInit({
+        patient: sc.patient,
+        effort: sc.effort,
+        sensors: sc.sensors,
+        settings: { ...defaultInit().settings, ...sc.settings },
+      }),
+      REFERENCE_PROFILE,
+    );
+    sim.run(30_000);
+    expect(Math.abs(sim.frame().truth.gas!.ph - 7.45)).toBeLessThan(0.02);
+  });
   // La FiO₂ no tenía consecuencia y todos venían con 0,21: con la oxigenación, una PaCO₂ de 88 daba SaO₂ 48 %.
   for (const sc of SCENARIOS)
     it(`${sc.id}: SaO₂ ≥ 90 % a los 30 s, con su FiO₂`, () => {
@@ -282,10 +297,8 @@ describe('OXI-12 · la oxigenación de cada paciente es la de su diagnóstico (E
       expect(sao2).toBeGreaterThanOrEqual(0.88);
       expect(sao2).toBeLessThanOrEqual(0.94);
     });
-  it('la EPOC con FiO₂ 0,23 da una PaO₂ dentro de lo que midió Díaz (1997): 50 ± 6 a 57 ± 9 mmHg', () => {
-    const { pao2 } = partida('CC-06', { fio2: 0.23 });
-    expect(pao2).toBeGreaterThan(44);
-    expect(pao2).toBeLessThan(66);
+  it('la EPOC con FiO₂ 0,23 da una PaO₂ dentro de lo que midió Díaz (1997) con ventilación no invasiva: 57 ± 9 mmHg', () => {
+    for (const id of ['CC-02', 'CC-06']) expect(Math.abs(partida(id, { fio2: 0.23 }).pao2 - 57), id).toBeLessThan(9);
   });
   it('la EPOC queda dentro de lo que midió Barberà (1997) en la exacerbación: PaO₂/FiO₂ 245 ± 58, sin más shunt que un sano', () => {
     for (const id of ['CC-02', 'CC-06', 'CC-08', 'SC-20']) {

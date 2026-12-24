@@ -434,11 +434,11 @@ Seis revisores sin contexto previo auditaron el motor, la gasometría, la fiabil
 
 Las ecuaciones no cambian; cambian los pacientes que contradecían su propio diagnóstico (E-154, E-155).
 
-- **La EPOC ya no oxigena como un pulmón sano**: SaO₂ 97 % con aire ambiente → 92 % con FiO₂ 0,3 (PaO₂/FiO₂ ≈ 430 → ≈ 215), dentro de lo que midió Barberà en la exacerbación (1997: 245 ± 58, con el shunt casi nulo). SC-20, que también es obstructivo, igual.
+- **La EPOC ya no oxigena como un pulmón sano**: SaO₂ 97 % con aire ambiente → 92 % con FiO₂ 0,3 (PaO₂/FiO₂ ≈ 430 → ≈ 215), dentro de lo que midió Barberà en la exacerbación (1997: 245 ± 58, con el shunt casi nulo). SC-20, que también es obstructivo y ya llevaba FiO₂ 0,3, pasa de 348 a 225 (SaO₂ 98 → 93 %).
 - **SC-24 y SC-25 son SDRA también en la gasometría**: PaO₂/FiO₂ 482 y 428 → 137 y 127, con FiO₂ 0,5. CC-09, 478 → 246.
 - **CC-01 está intubado por neumonía y ahora se nota**: PaO₂/FiO₂ 409 con aire ambiente → 160 con FiO₂ 0,4 (SaO₂ 92 %), con el shunt y la V/Q baja que midió Gea en neumonías ventiladas (1991).
-- **Ninguna lección parte con un pH fuera de 7,30–7,50** (iban de 7,11 a 7,68). SC-15 pasa a VT 400 con la VCO₂ de un sedado; las demás cambian el espacio muerto o el CO₂ que producen o retienen.
+- **Ninguna lección parte con un pH fuera de 7,30–7,50** (iban de 7,11 a 7,68). SC-15 pasa a VT 400 con la VCO₂ de un sedado; las demás cambian el espacio muerto o el CO₂ que producen o retienen. SC-03 lleva FiO₂ 0,3 y su respuesta avisa de que dar más tiempo espiratorio bajando la FR sube la PaCO₂.
 - **SC-16 cumple lo que enseña**: al subir la PEEP de 3 a 8 la PEEP total queda en 9,3–9,6 (antes subía a ≈ 11) y la intrínseca cae de 6,3 a 1,6. Parte con el aire ya atrapado: la primera gasometría daba SaO₂ 62 % mientras el pulmón se llenaba.
 - **El perfil «Obstructivo»** es sólo lo que dicen sus cifras (C 60, R 22/30): sin el colapso de SC-16, que nadie había pedido. «Esfuerzo débil» se llama «Esfuerzo inefectivo» y muestra la resistencia espiratoria que lo causa.
-- **El latido de CC-01, 02, 03, 05 y 09 pasa a 85/min** para no caer siempre en el mismo punto de la respiración. CC-10 sigue a 80: su máximo de la decremental es estrecho y con 85 cambiaba de PEEP en 30 de 200 titulaciones (con 80, en 4).
+- **El latido de CC-01, 02, 03, 05 y 09 pasa a 75/min** para no caer siempre en el mismo punto de la respiración, ni al abrir ni con los ajustes de la solución. CC-10 sigue a 80: su máximo de la decremental es estrecho y con 85 cambiaba de PEEP en 30 de 200 titulaciones (con 80, en 4).
 - **El motor pasa a 0.9.11.**

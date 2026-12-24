@@ -529,7 +529,7 @@ describe('CAS-04 · PEEP decremental', () => {
 });
 
 describe('CAS-05 · hipercapnia', () => {
-  it('la viñeta: PaCO₂ 88 y pH 7,14 de equilibrio (con el bicarbonato de la hipercapnia aguda)', () => {
+  it('la viñeta: PaCO₂ 87 y pH 7,14 de equilibrio (con el bicarbonato de la hipercapnia aguda)', () => {
     const k = caso('CC-05');
     expect(k.gas.paco2Target!).toBeCloseTo(88, -1);
     expect(phEq(k)).toBeCloseTo(7.14, 1);
@@ -846,23 +846,24 @@ describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
       ok: (id: string) => k.resultado().criteria.find((c) => c.id === id)!.ok,
     };
   };
-  it('la viñeta: Pplat ≈ 32 con PL de meseta < 20 y PL teleespiratoria < 0 (Pes,ee ≈ 17); sin tocar nada no se resuelve', () => {
+  it('la viñeta: Pplat 32–33 con PL de meseta < 20 y PL teleespiratoria < 0 (Pes,ee ≈ 17); sin tocar nada no se resuelve', () => {
     const m = medir();
     expect(m.pplat).toBeGreaterThan(30.5);
     expect(m.pplat).toBeLessThan(33.5);
-    expect(m.pplat).toBeCloseTo(32.4, 0);
+    expect(m.pplat).toBeCloseTo(32.5, 0);
     expect(m.plPlat).toBeLessThan(20);
-    expect(m.plPlat).toBeCloseTo(18.2, 0);
+    expect(m.plPlat).toBeCloseTo(18.3, 0);
     expect(m.plEe).toBeLessThan(0);
-    expect(m.plEe).toBeCloseTo(-3.1, 1);
-    expect(m.pesEe).toBeCloseTo(17.2, 1);
+    // Un bloqueo suelto se aparta hasta 0,12 de la media de 40 por la fase del latido (E-155).
+    expect(Math.abs(m.plEe + 3)).toBeLessThan(0.15);
+    expect(Math.abs(m.pesEe - 17.3)).toBeLessThan(0.15);
     expect(m.dPl).toBeCloseTo(10.3, 0);
     expect(m.dp).toBeCloseTo(18.3, 0);
     expect(m.cstat).toBeCloseTo(22, 0);
     // La pared se lleva el 44 % de la presión motriz: ΔPes/ΔP = Crs/Ccw.
     expect((m.pesPlat - m.pesEe) / m.dp).toBeCloseTo(0.44, 2);
     // Con la pleura de reposo alta la PL de meseta directa (Pplat − Pes de la meseta = PL,ee + ΔPL) es mucho menor.
-    expect(m.pplat - m.pesPlat).toBeCloseTo(7.15, 1);
+    expect(Math.abs(m.pplat - m.pesPlat - 7.25)).toBeLessThan(0.15);
     expect(m.pplat - m.pesPlat).toBeCloseTo(m.plEe + m.dPl, 6);
     expect(phEq(m.k)).toBeCloseTo(7.39, 2);
     const r = m.k.resultado();
@@ -893,31 +894,30 @@ describe('CAS-09 · obesidad mórbida: la meseta no es la del pulmón', () => {
     // Los demás escenarios conservan la del adulto.
     for (const sc of SCENARIOS.filter((x) => x.id !== 'CC-09')) expect(pesOffset(sc.patient)).toBe(PES_OFFSET_CMH2O);
   });
-  it('subir la PEEP a 22 lo resuelve: PL,ee ≈ +1,4 y PL de meseta ≈ 22,7 (11,6 la directa) con Pplat ≈ 40; la mecánica no cambia', () => {
+  it('subir la PEEP a 22 lo resuelve: PL,ee ≈ +1,5 y PL de meseta ≈ 22,8 (11,7 la directa) con Pplat ≈ 40,5; la mecánica no cambia', () => {
     const m = medir({ peep: 22 });
     expect(m.plEe).toBeGreaterThan(0);
-    expect(Math.abs(m.plEe - 1.4)).toBeLessThan(0.12);
+    expect(Math.abs(m.plEe - 1.45)).toBeLessThan(0.12);
     expect(Math.abs(m.pplat - m.pesPlat - 11.7)).toBeLessThan(0.12);
-    expect(m.plPlat).toBeCloseTo(22.7, 0);
+    expect(m.plPlat).toBeCloseTo(22.8, 0);
     expect(m.plPlat).toBeLessThan(25);
-    expect(m.pplat).toBeCloseTo(40.4, 0);
+    expect(m.pplat).toBeCloseTo(40.5, 0);
     expect(m.cstat).toBeCloseTo(22, 0);
     expect(m.dp).toBeCloseTo(18.3, 0);
     expect(m.k.sim.frame().truth.circ!.cardiacOutputLMin).toBeCloseTo(5.0, 1);
     expect(m.k.resultado().passed).toBe(true);
     // Con 20 la PL,ee apenas llega a 0.
-    expect(Math.abs(medir({ peep: 20 }).plEe - 0.3)).toBeLessThan(0.12);
+    expect(Math.abs(medir({ peep: 20 }).plEe - 0.36)).toBeLessThan(0.12);
   });
   it('bajar el VT sin tocar la PEEP no lo resuelve: la meseta baja de 30 pero la PL,ee sigue negativa, y sube la PaCO₂', () => {
     const m = medir({ vt: 0.3 });
     expect(m.pplat).toBeLessThan(30);
-    expect(m.pplat).toBeCloseTo(27.7, 0);
+    expect(m.pplat).toBeCloseTo(27.9, 0);
     expect(m.plEe).toBeCloseTo(-3.2, 0);
     expect(m.ok('plee')).toBe(false);
     expect(m.ok('vt')).toBe(false);
     expect(m.k.resultado().passed).toBe(false);
-    expect(m.k.gas.paco2Target!).toBeGreaterThan(71);
-    expect(m.k.gas.paco2Target!).toBeLessThan(75);
+    expect(Math.abs(m.k.gas.paco2Target! - 71)).toBeLessThan(1.5);
     expect(phEq(m.k)).toBeCloseTo(7.2, 1);
     // Con la PEEP bien puesta, bajar el VT tampoco: el criterio pide no bajar de 6 mL/kg.
     const ambos = medir({ vt: 0.3, peep: 22 });
@@ -1539,13 +1539,14 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
     const k = caso('CC-09');
     k.bloqueo('expHold');
     expect(k.sim.procedures.last.expHold!.values.plEe!.value!).toBeLessThan(0);
-    expect(Math.abs(k.sim.procedures.last.expHold!.values.peepTot!.value! - 14.2)).toBeLessThan(0.2);
-    expect(k.sim.frame().truth.peepiEndExp).toBeLessThan(0.3);
+    expect(Math.abs(k.sim.procedures.last.expHold!.values.peepTot!.value! - 14.3)).toBeLessThan(0.2);
+    // El tope sube con la fase del latido: en 40 bloqueos la PEEP intrínseca va de 0,1 a 0,35.
+    expect(k.sim.frame().truth.peepiEndExp).toBeLessThan(0.4);
     expect(k.sim.frame().truth.effort.enabled).toBe(false);
     k.ajustar({ peep: 10 });
     k.correr(30_000);
     k.bloqueo('expHold');
-    expect(Math.abs(k.sim.procedures.last.expHold!.values.plEe!.value! + 5.3)).toBeLessThan(0.12);
+    expect(Math.abs(k.sim.procedures.last.expHold!.values.plEe!.value! + 5.26)).toBeLessThan(0.15);
     // Cstat y presión motriz iguales con PEEP 10, 14, 22 y 28: el pulmón ni se cierra al espirar ni se recluta.
     for (const peep of [10, 14, 22, 28]) {
       const q = caso('CC-09');
@@ -1887,7 +1888,7 @@ describe('CAS-PIS · cada pista es cierta en el estado en que se muestra', () =>
     }
   });
 
-  it('CC-03 con VT 425 y FR 35: el pH sale alto y la presión motriz falla por la FR; las pistas lo nombran', () => {
+  it('CC-03 con VT 425 y FR 35: el pH sale alto y la presión motriz no baja de 15 por el VT, y la FR la empeora; las pistas lo nombran', () => {
     const k = caso('CC-03');
     k.ajustar({ vt: 0.425, rr: 35 });
     k.correr(90_000);
@@ -1895,7 +1896,7 @@ describe('CAS-PIS · cada pista es cierta en el estado en que se muestra', () =>
     expect(phEq(k)).toBeGreaterThan(7.45);
     const p = pistas(k);
     expect(Object.keys(p).sort()).toEqual(['dp', 'ph']);
-    // Con el mismo VT y FR 28 la presión motriz es 1 cmH₂O menor: lo que la sube aquí es la FR (auto-PEEP).
+    // Con FR 28 tampoco baja de 15 (≈ 15,3): lo decide el VT. La FR 35 la sube 1 más (≈ 16,4), de auto-PEEP.
     expect(p.dp).toMatch(/\bFR\b/);
     expect(p.ph).toMatch(/\bFR\b/);
   });

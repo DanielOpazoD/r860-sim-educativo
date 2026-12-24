@@ -44,6 +44,6 @@ export const TUBE_PRESETS: TubePreset[] = [
  * típica (C 50 mL/cmH₂O, R 10 más la rama) mueve ≈ ±1,7 L/min de flujo en la vía aérea al final de la espiración.
  * Imanaka (Crit Care Med 2000) midió tras cirugía cardíaca una fluctuación del flujo inspiratorio de 2,0 ± 0,9 L/min en
  * los que no se autodisparaban con 1 L/min y de 4,7 ± 1,3 en los que sí. P la forma sinusoidal y la frecuencia. CC-01, 02,
- * 03, 05 y 09 laten a 85/min (`LATIDO_SIN_FASE`, src/scenarios/cases.ts, E-155).
+ * 03, 05 y 09 laten a 75/min (`LATIDO_SIN_FASE`, src/scenarios/cases.ts, E-155).
  */
 export const CARDIAC_REFERENCE = { hz: 80 / 60, amplitude: 0.45 };

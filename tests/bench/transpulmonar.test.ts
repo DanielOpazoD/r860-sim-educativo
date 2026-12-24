@@ -13,6 +13,7 @@ import {
 import { Simulator } from '../../src/engine/simulator';
 import { REFERENCE_PROFILE, defaultInit } from '../../src/profiles';
 import { findScenario } from '../../src/scenarios';
+import { HELP } from '../../src/ui/help';
 import { BENCH_PATIENT, BENCH_SETTINGS, benchSim } from '../helpers';
 
 // BM-PL · pulmón y pared torácica por separado. La presión esofágica y la transpulmonar son un canal DERIVADO: se leen
@@ -108,10 +109,10 @@ describe('BM-PL-03 · CC-03 con VT 600: la misma Pplat, otra PL según la pared'
     });
   it('la Pplat y la ΔP no cambian con la pared; la PL sí: ≈ 29 con la pared normal y ≈ 20 con la rígida', () => {
     expect(valor(rigida, 'pplat')).toBe(valor(normal, 'pplat'));
-    // ± 0,3: el latido llega a cada bloqueo en otra fase (E-155).
-    expect(Math.abs(valor(normal, 'pplat') - 33.3)).toBeLessThan(0.3);
-    expect(Math.abs(valor(normal, 'plPlat') - 29)).toBeLessThan(0.3);
-    expect(Math.abs(valor(rigida, 'plPlat') - 20.2)).toBeLessThan(0.3);
+    // Un bloqueo suelto: el latido llega a cada uno en otra fase (E-155). La media la fija BM-PL-09.
+    expect(Math.abs(valor(normal, 'pplat') - 33.4)).toBeLessThan(0.3);
+    expect(Math.abs(valor(normal, 'plPlat') - 29.1)).toBeLessThan(0.3);
+    expect(Math.abs(valor(rigida, 'plPlat') - 20.4)).toBeLessThan(0.3);
     expect(valor(rigida, 'deltaPl')).toBeLessThan(valor(normal, 'deltaPl'));
   });
 });
@@ -303,13 +304,30 @@ describe('BM-PL-09 · PL,ee + ΔPL es la PL de meseta directa; la de cociente de
       expect(valor(ins, 'plPlat')).toBeLessThan(directa - 0.5);
       // La curva al final de la oclusión es la directa salvo el latido (CC-03 late con 0,45 cmH₂O).
       expect(Math.abs(sim.frame().truth.pl - directa)).toBeLessThan(0.5);
-      // Las cifras que citan la ayuda de la PL de meseta y docs/03 §8: la media de 24 bloqueos en momentos distintos.
-      // Cada uno se aparta hasta 0,3 por la fase del latido (E-155).
-      const [plEe, dPl, dir, coc] = ccw === 0.2 ? [11.6, 19.7, 31.3, 29] : [7.5, 13.7, 21.2, 20.2];
-      expect(Math.abs(valor(esp, 'plEe') - plEe)).toBeLessThan(0.3);
-      expect(Math.abs(valor(ins, 'deltaPl') - dPl)).toBeLessThan(0.3);
-      expect(Math.abs(directa - dir)).toBeLessThan(0.3);
-      expect(Math.abs(valor(ins, 'plPlat') - coc)).toBeLessThan(0.3);
+    });
+  // Las cifras que citan la ayuda de la PL de meseta y docs/03 §8: la media de 24 pares de bloqueos en momentos distintos.
+  // Cada uno se aparta hasta 0,3 por la fase del latido (E-155).
+  for (const [ccw, ...cifras] of [
+    [0.2, 11.6, 19.7, 31.3, 29],
+    [0.067, 7.5, 13.8, 21.3, 20.3],
+  ] as const)
+    it(`CC-03, VT 600, Ccw ${Math.round(ccw * 1000)}: la media de 24 bloqueos es la de los textos, ${cifras.join(' · ')}`, () => {
+      const suma = [0, 0, 0, 0];
+      for (let i = 0; i < 24; i++) {
+        const sim = cc03(ccw);
+        sim.run(20_000 + i * 1_132);
+        const esp = bloqueo(sim, 'expHold', 4);
+        // La pausa entre los dos cambia, como las del alumno: con una fija, sus fases quedarían atadas.
+        sim.run(2_000 + ((i * 7) % 24) * 332);
+        const ins = bloqueo(sim, 'inspHold', 3);
+        const directa = valor(ins, 'pplat') - valor(ins, 'pesPlat');
+        [valor(esp, 'plEe'), valor(ins, 'deltaPl'), directa, valor(ins, 'plPlat')].forEach((x, k) => (suma[k]! += x / 24));
+      }
+      cifras.forEach((c, k) => expect(Math.abs(suma[k]! - c), `cifra ${k}: ${suma[k]!.toFixed(2)}`).toBeLessThan(0.1));
+      if (ccw === 0.2) {
+        const es = (x: number): string => String(x).replace('.', ',');
+        expect(JSON.stringify(HELP)).toContain(`${es(cifras[0])} + ${es(cifras[1])} = ${es(cifras[2])}`);
+      }
     });
 });
 
