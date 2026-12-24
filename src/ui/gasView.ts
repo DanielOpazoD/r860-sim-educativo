@@ -1,6 +1,7 @@
 /**
- * Gasometría del modelo en el panel lateral, en una línea: PaCO₂, pH y SaO₂. El valor al inicio y la trayectoria de la
- * PaCO₂ aparecen después de un cambio (ajuste o paciente), que es cuando dicen algo. PaO₂ y P/F, y gasto, PAM y entrega de
+ * Gasometría del modelo en el panel lateral: su título y, debajo, una línea con PaCO₂, pH y SaO₂. El valor al inicio («88 →
+ * 84») y la trayectoria de la PaCO₂ aparecen después de un cambio (ajuste o paciente), que es cuando dicen algo, en sitio que
+ * ya tenían: el panel no se mueve bajo el cursor. PaO₂ y P/F, y gasto, PAM y entrega de
  * O₂, viven en «Datos del modelo», junto a la salvedad de que el modelo llega a su equilibrio ≈ 10 veces más deprisa que
  * un paciente; en el panel sólo salen cuando el caso abierto las juzga (`cifrasDelCaso`). El equipo no la mide: se rotula
  * «modelo» y nunca va al monitor.
@@ -68,26 +69,35 @@ function tendencia(puntos: Punto[], cambioS: number | null, resumen: string): SV
 
 export function createGasView(ctx: AppContext): { render(): void } {
   let inicio: { paco2: number; ph: number; pao2: number } | null = null;
+  /** El modelo ya fijó el equilibrio inicial: el valor del inicio no se mueve más. */
+  let fijado = false;
+  /** Cifras que enseñan ahora su valor del inicio. */
+  const conInicio = new Set<string>();
   let puntos: Punto[] = [];
-  let ultimoMs = -1;
-  let scenarioId = '';
   let firma = '';
 
   function registrar(): void {
     const fr = ctx.frame;
     const g = fr?.truth.gas;
     if (!fr || !g) return;
-    // Otro escenario o una sesión que vuelve a empezar (reinicio, sesión importada): la historia es de otra sesión.
-    if (fr.simTimeMs < ultimoMs || ctx.scenario.id !== scenarioId) {
+    // Las banderas de la lección se borran al llegar el primer cuadro de una sesión nueva: sin la suya, la historia es de otra.
+    // El nombre del escenario no sirve: cambia antes que el cuadro, y el del paciente anterior dibujaba una subida falsa.
+    if (ctx.lesson.flags.gasometria !== true) {
+      ctx.lesson.flags.gasometria = true;
       inicio = null;
+      fijado = false;
+      conInicio.clear();
       puntos = [];
-      scenarioId = ctx.scenario.id;
     }
-    ultimoMs = fr.simTimeMs;
     const t = fr.simTimeMs / 1000;
-    // Mientras el modelo fija el equilibrio inicial con las primeras respiraciones, lo de ahora es lo basal.
+    // Mientras el modelo fija el equilibrio inicial, lo de ahora es lo basal. Lo cierra la primera respiración que termina
+    // pasado ese plazo, no el reloj: con él, CC-05 empezaba con un escalón de 88 a 86 que nadie había causado.
     const o = fr.truth.oxy;
-    if (o && (!inicio || t <= EQUILIBRIUM_WINDOW_S)) inicio = { paco2: g.paco2, ph: g.ph, pao2: o.pao2 };
+    if (o && !fijado) {
+      inicio = { paco2: g.paco2, ph: g.ph, pao2: o.pao2 };
+      puntos = [];
+      fijado = (fr.trends.at(-1)?.tMs ?? 0) >= EQUILIBRIUM_WINDOW_S * 1000;
+    }
     const ultimo = puntos.at(-1);
     if (!ultimo || t - ultimo.t >= PASO_S) {
       puntos.push({ t, paco2: g.paco2 });
@@ -117,6 +127,15 @@ export function createGasView(ctx: AppContext): { render(): void } {
     const contexto = ctx.lesson.context();
     const cambioMs = contexto ? Math.max(contexto.patientChangeMs, contexto.settingsChangeMs) : -1;
     const cambioS = cambioMs >= 0 ? cambioMs / 1000 : null;
+    // El valor del inicio sale con un cambio de verdad y se queda hasta deshacerse la mitad: la PaCO₂ oscila unas décimas en cada
+    // respiración y, decidido por la cifra redondeada, «42 → 41» aparecía y desaparecía moviendo la fila.
+    for (const [nombre, d, minimo] of [
+      ['PaCO₂', g.paco2 - inicio.paco2, 1],
+      ['pH', g.ph - inicio.ph, 0.02],
+      ['PaO₂', o.pao2 - inicio.pao2, 2],
+    ] as const)
+      if (cambioS === null || Math.abs(d) < minimo / 2) conInicio.delete(nombre);
+      else if (Math.abs(d) >= minimo) conInicio.add(nombre);
     const cifras = cifrasDelCaso(ctx.scenario);
     const pct = (s: number): string => f(s * 100, 0);
     const nueva = JSON.stringify([
@@ -125,6 +144,7 @@ export function createGasView(ctx: AppContext): { render(): void } {
       f(g.paco2, 0),
       f(g.ph, 2),
       pct(o.sao2),
+      [...conInicio],
       cifras.has('pf') ? [f(inicio.pao2, 0), f(o.pao2, 0), f(o.pafi, 0)] : null,
       cifras.has('hemo') && h ? [f(h.cardiacOutputLMin, 1), f(h.mapMmHg, 0), f(h.do2MlMin, 0)] : null,
       cambioS !== null ? puntos.length : 0,
@@ -137,45 +157,39 @@ export function createGasView(ctx: AppContext): { render(): void } {
       el.title = titulo;
       return el;
     };
-    const cifra = (nombre: string, ahora: string, unidad: string): HTMLElement =>
+    // «88 → 84»: el valor al inicio y el de ahora.
+    const cifra = (nombre: string, ahora: string, unidad: string, alInicio = ''): HTMLElement =>
       element(
         'span',
         'gas-now',
         element('small', '', nombre),
         ' ',
+        ...(conInicio.has(nombre) ? [conTitulo(element('small', 'gas-start', `${alInicio} →`), 'Al inicio'), ' '] : []),
         element('b', '', ahora),
         unidad ? element('small', '', ` ${unidad}`) : '',
       );
-    // El valor al inicio sólo tras un cambio: antes es el mismo número dos veces.
-    const valor = (nombre: string, ahora: string, unidad: string, alInicio: string): HTMLElement =>
-      element(
-        'span',
-        'gas-item',
-        cifra(nombre, ahora, unidad),
-        ...(cambioS !== null ? [element('small', 'gas-start', `inicio ${alInicio}`)] : []),
-      );
     const cabeza = element('span', 'gas-head', element('span', 'gas-title', 'Gasometría'), element('small', 'gas-tag', 'modelo'));
-    const nodos: (HTMLElement | SVGSVGElement)[] = [
+    if (cambioS !== null && puntos.length > 1)
+      cabeza.append(tendencia(puntos, cambioS, `PaCO₂ de ${f(inicio.paco2, 0)} al inicio a ${f(g.paco2, 0)} mmHg ahora.`));
+    const nodos: HTMLElement[] = [
       cabeza,
       // Sin «mmHg»: con la unidad, la línea no cabía en el panel (346 px) y la SaO₂ bajaba a otra. Es la de siempre.
-      valor('PaCO₂', f(g.paco2, 0), '', f(inicio.paco2, 0)),
-      valor('pH', f(g.ph, 2), '', f(inicio.ph, 2)),
-      element('span', 'gas-item', cifra('SaO₂', pct(o.sao2), '%')),
+      cifra('PaCO₂', f(g.paco2, 0), '', f(inicio.paco2, 0)),
+      cifra('pH', f(g.ph, 2), '', f(inicio.ph, 2)),
+      cifra('SaO₂', pct(o.sao2), '%'),
     ];
-    if (cambioS !== null && puntos.length > 1)
-      nodos.push(tendencia(puntos, cambioS, `PaCO₂ de ${f(inicio.paco2, 0)} al inicio a ${f(g.paco2, 0)} mmHg ahora.`));
     if (cifras.has('pf')) {
       // «P/F», la abreviatura de la cabecera: con «PaO₂/FiO₂» la fila se parte en dos en el panel estrecho.
       const abreviatura = element('abbr', 'gas-abbr', 'P/F');
       abreviatura.title = 'PaO₂/FiO₂ (mmHg)';
       const pf = element('span', 'gas-now', element('small', '', abreviatura), ' ', element('b', '', f(o.pafi, 0)));
-      nodos.push(element('span', 'gas-item gas-fila', valor('PaO₂', f(o.pao2, 0), 'mmHg', f(inicio.pao2, 0)), pf));
+      nodos.push(element('span', 'gas-fila', cifra('PaO₂', f(o.pao2, 0), 'mmHg', f(inicio.pao2, 0)), pf));
     }
     if (cifras.has('hemo') && h)
       nodos.push(
         element(
           'span',
-          'gas-item gas-fila gas-hemo',
+          'gas-fila gas-hemo',
           conTitulo(cifra('GC', f(h.cardiacOutputLMin, 1), 'L/min'), 'Gasto cardíaco del modelo'),
           conTitulo(cifra('PAM', f(h.mapMmHg, 0), 'mmHg'), 'Presión arterial media del modelo'),
           conTitulo(cifra('DO₂', f(h.do2MlMin, 0), 'mL/min'), 'Entrega de O₂: gasto × contenido arterial de O₂'),

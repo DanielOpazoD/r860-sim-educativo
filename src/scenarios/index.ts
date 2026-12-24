@@ -102,6 +102,8 @@ export interface ClinicalCase {
    * cargar otro escenario vuelve a lo que el alumno tenga elegido en «Personalizar vista».
    */
   pesPlCurve?: true;
+  /** Pestaña en que abre el Aula durante el caso, si no es «Presiones»: la que trata de lo que el caso enseña. */
+  aula?: 'proteccion' | 'ventilacion';
 }
 
 export interface Scenario {

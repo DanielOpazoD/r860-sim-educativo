@@ -48,10 +48,11 @@ import { $, element, icon, put } from './dom';
 import {
   flujoAtrapado,
   HISTORIAL_LECTURA,
-  lecturaAutoPeep,
+  lecturaAtrapamiento,
   lecturaFinEspiracion,
   lecturaSinEsfuerzo,
   lecturaSinNombre,
+  peepMedida,
   lecturasDeLaLinea,
   lecturasDeRespiracion,
   type ContextoLectura,
@@ -294,7 +295,7 @@ export function createPlotsView(
     if (!caja) return;
     const anonimas = sinNombre();
     const recientes = lecturasDeLaLinea(lecturas, ctx.simS(), 2 * waveWindow).map((l) => (anonimas ? lecturaSinNombre(l) : l));
-    const atrapado = anonimas ? lecturaFinEspiracion(flujoFinEsp) : lecturaAutoPeep(flujoFinEsp);
+    const atrapado = anonimas ? lecturaFinEspiracion(flujoFinEsp) : lecturaAtrapamiento(flujoFinEsp, ctx.frame && peepMedida(ctx.frame));
     const quieto = sinEsfuerzo();
     const visible = lecturaEncendida() && (recientes.length > 0 || atrapado !== null || quieto !== null);
     const clave = visible

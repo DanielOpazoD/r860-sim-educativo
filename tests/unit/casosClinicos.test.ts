@@ -735,6 +735,80 @@ describe(`CAS-EQ · un valor de equilibrio no se juzga hasta ${RESPIRACIONES_EQU
     const c = k.resultado().criteria.find((x) => x.id === 'paco2')!;
     expect(c.cifra).toMatch(/^PaCO₂ de equilibrio 4\d mmHg \(ahora 7\d, bajando\)$/);
   });
+  it('fuera de rango dice también adónde va: la PaCO₂ de ahora puede estar de paso por el objetivo', () => {
+    // CC-05 con 500 × 18 acaba en 33; de camino pasa por 35–45, y el × «fuera de rango» contradecía a la pantalla.
+    const k = caso('CC-05');
+    k.ajustar({ vt: 0.5, rr: 18 });
+    const frases = new Set<string>();
+    let dePaso = 0;
+    for (let t = 0; t < 150_000; t += 2_000) {
+      k.correr(2_000);
+      const c = k.resultado().criteria.find((x) => x.id === 'paco2')!;
+      if (c.espera) continue;
+      expect(c).toMatchObject({
+        ok: false,
+        hint: expect.stringMatching(/^PaCO₂ de equilibrio 3[234] mmHg, fuera de 35–45 \(ahora \d\d\)\. Cuenta la ventilación alveolar\.$/),
+      });
+      frases.add(c.hint);
+      if (k.gas.paco2 >= 35 && k.gas.paco2 <= 45) dePaso++;
+    }
+    expect(dePaso, 'la PaCO₂ pasa por el objetivo').toBeGreaterThan(5);
+    expect(frases.size).toBeGreaterThan(5);
+    const ph = caso('CC-02');
+    ph.ajustar({ rr: 10 });
+    ph.correr(75_000);
+    expect(ph.resultado().criteria.find((x) => x.id === 'ph')!.hint).toMatch(
+      /^pH de equilibrio 7,28, fuera de 7,30–7,45 \(ahora 7,\d\d\)\. Revisa cuánto ventilas\.$/,
+    );
+  });
+  it('un valor que al redondear parecería dentro del rango lleva un decimal más; sin equilibrio que leer queda la pista', () => {
+    const k = caso('CC-05');
+    k.ajustar({ vt: 0.5, rr: 14 });
+    k.correr(30_000);
+    const c: CaseContext = {
+      frame: k.sim.frame(),
+      scenarioId: 'CC-05',
+      lessonStartMs: 0,
+      patientChangeMs: -1,
+      settingsChangeMs: k.settingsChangeMs,
+      flags: k.flags,
+    };
+    const con = (paco2Target: number | null, paco2: number): string => {
+      const gas = { ...c.frame.truth.gas!, paco2Target, paco2 };
+      const r = evaluateCase(k.sc.clinical!, { ...c, frame: { ...c.frame, truth: { ...c.frame.truth, gas } } }, null);
+      return r.criteria.find((x) => x.id === 'paco2')!.hint;
+    };
+    expect(con(34.8, 40)).toBe('PaCO₂ de equilibrio 34,8 mmHg, fuera de 35–45 (ahora 40). Cuenta la ventilación alveolar.');
+    expect(con(45.3, 45.3)).toBe('PaCO₂ de equilibrio 45,3 mmHg, fuera de 35–45 (ahora 45). Cuenta la ventilación alveolar.');
+    expect(con(33.1, 33.2)).toBe('PaCO₂ de equilibrio 33 mmHg, fuera de 35–45. Cuenta la ventilación alveolar.');
+    // Pegado al límite, se redondea hacia fuera: con un decimal, 34,97 volvía a ser 35,0.
+    expect(con(34.97, 40)).toContain('34,9 mmHg, fuera de 35–45');
+    expect(con(45.04, 40)).toContain('45,1 mmHg, fuera de 35–45');
+    expect(con(null, 90)).toBe(k.sc.clinical!.criteria.find((x) => x.id === 'paco2')!.hint);
+  });
+  it('en espera no da cifra: la de «equilibrio» crece sin ventilación, y dentro del rango salía «fuera de 35–45»', () => {
+    const k = caso('CC-05');
+    k.ajustar({ vt: 0.5, rr: 14 });
+    k.correr(45_000);
+    const paco2 = () => k.resultado().criteria.find((x) => x.id === 'paco2')!;
+    expect(paco2().ok).toBe(true);
+    expect(k.sim.command({ type: 'enterStandby' }).accepted).toBe(true);
+    for (const ms of [500, 5_000, 20_000]) {
+      k.correr(ms);
+      expect(paco2()).toMatchObject({ ok: false, hint: k.sc.clinical!.criteria.find((x) => x.id === 'paco2')!.hint });
+    }
+  });
+  it('P/F y DO₂ no dicen su cifra al fallar: la PEEP se buscaría a base de comprobar', () => {
+    const k = caso('CC-04');
+    k.correr(60_000);
+    const c = k.sc.clinical!.criteria.filter((x) => ['pafiEqMin', 'do2EqMin'].includes(x.test));
+    expect(c).toHaveLength(2);
+    for (const { id, hint } of c)
+      expect(
+        k.resultado().criteria.find((x) => x.id === id),
+        id,
+      ).toMatchObject({ ok: false, hint });
+  });
 });
 
 describe('CAS-07 · autodisparo por fuga', () => {

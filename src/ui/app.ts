@@ -18,7 +18,7 @@ import { createActions } from './actions';
 import { createCaseSpace } from './caseSpace';
 import { createAlarmsUi } from './alarmsUi';
 import { createCommandPalette, type PaletteCommand } from './commandPalette';
-import { PALETTE_COMMANDS, shortcutLabel } from './commands';
+import { EN_EL_EQUIPO, PALETTE_COMMANDS, shortcutLabel } from './commands';
 import type { Actor, AppContext, CommandResult, FixtureId } from './context';
 import { createDialogHost } from './dialogHost';
 import { $, icon, put } from './dom';
@@ -301,25 +301,38 @@ export function startApp(opts: AppOptions): void {
     cases,
     openPalette: () => openPalette(),
   });
+  /** Desde el Aula, «meseta» y Enter abría el bloqueo por encima del borde de la ventana: no se veía que pasara nada. */
+  function verEquipo(): void {
+    if ($('#screen-window').getBoundingClientRect().top >= 0) return;
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' });
+  }
   const palette = createCommandPalette(() => {
     const commands: PaletteCommand[] = [
       ...PALETTE_COMMANDS.map((item) => ({
         ...item,
         group: 'Acciones' as const,
         shortcut: shortcutLabel(item.id),
-        run: () => actions.action(item.id).catch((error: Error) => ctx.notice(error.message)),
+        run: async () => {
+          await actions.action(item.id).catch((error: Error) => ctx.notice(error.message));
+          if (EN_EL_EQUIPO.has(item.id)) verEquipo();
+        },
       })),
       ...VIEWS.map((id) => ({
         id: `view-${id}`,
         group: 'Vistas' as const,
         label: VIEW_LABELS[id] ?? id,
-        run: () => ctx.switchView(id),
+        run: () => {
+          ctx.switchView(id);
+          verEquipo();
+        },
       })),
       ...SCENARIOS.filter((s) => s.clinical).map((scenarioItem) => ({
         id: `scenario-${scenarioItem.id}`,
         group: 'Casos clínicos' as const,
         label: scenarioItem.name,
-        keywords: `${scenarioItem.id} ${scenarioItem.clinical?.theme ?? ''}`,
+        // El número suelto: «caso 5», «cc 05».
+        keywords: `${scenarioItem.id} ${scenarioItem.id.slice(3)} ${Number(scenarioItem.id.slice(3))} ${scenarioItem.clinical?.theme ?? ''}`,
         run: () => {
           instructor.loadScenario(scenarioItem.id);
           instructor.showPanel('case');

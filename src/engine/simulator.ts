@@ -213,6 +213,11 @@ export class Simulator {
   private diverged = false;
   private breathVStart = 0;
   private breathV2Start = 0;
+  /** Gas del pulmón y del circuito al empezar la respiración en curso (L). */
+  private gasInicial = 0;
+  private get gasDentro(): number {
+    return this.patient.vTotal + this.controller.vCirc;
+  }
   /** Pausa de audio (D 120 s) como estado del motor para que el replay la reproduzca; el audio sólo la lee. */
   audioPauseUntilMs: number | null = null;
 
@@ -289,6 +294,7 @@ export class Simulator {
     this.ring = new SampleRing(Math.ceil(30_000 / init.dtMs));
     this.breathVStart = v0;
     this.breathV2Start = this.patient.v2;
+    this.gasInicial = this.gasDentro;
     this.lungVPrev = this.patient.vTotal;
     if (init.startVentilating) {
       this.ventilation = 'ventilating';
@@ -394,6 +400,7 @@ export class Simulator {
       case 'breathStart':
         this.breathVStart = ev.vStartL;
         this.breathV2Start = ev.v2StartL ?? 0;
+        this.gasInicial = this.gasDentro;
         break;
       case 'stepGuardExhausted':
         this.logEvent('discontinuity', 'system', { reason: 'límite de sub-pasos agotado', phase: ev.phase, simTimeS: ev.simTimeS });
@@ -412,7 +419,7 @@ export class Simulator {
           this.breathHoldS,
         );
         this.breathHoldS = 0;
-        this.metrics.onBreath(ev.record);
+        this.metrics.onBreath(ev.record, ev.record.vtInsp - ev.vtExpNetoL - (this.gasDentro - this.gasInicial));
         this.lastMetrics = this.metrics.compute(this.metricContext());
         this.trends.push({
           tMs: ev.record.endSimTimeMs,

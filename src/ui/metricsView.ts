@@ -80,8 +80,6 @@ function celdaValor(texto: string, unidad: string): (Node | string)[] {
   return [texto, ...(unidad ? [element('small', '', unidad)] : [])];
 }
 
-const RESPIRACIONES_CON_FUGA = 4;
-
 export function createMetricsView(ctx: AppContext): MetricsView {
   let logSignature = '';
   /** Estimaciones del alumno en modo examen: la medición tapada se revela sólo tras escribir una cifra. */
@@ -90,9 +88,6 @@ export function createMetricsView(ctx: AppContext): MetricsView {
   // el alumno piensa su respuesta (auditoría).
   let examPending: { key: string; actual: number } | null = null;
   const cambioDeModo = seguirCambioDeModo();
-  /** Fuga (%) de las últimas respiraciones, para distinguir una fuga de una respiración a medias. */
-  let fugas: number[] = [];
-  let fugaVista = -1;
   /** La cifra ya no describe lo que pasa: el motor la da por antigua, o es del modo anterior. Se atenúa. */
   const desactualizada = (fr: EngineFrame, spec: MetricSpec): boolean =>
     metricSample(fr, spec.key)?.quality === 'stale' || cambioDeModo.delModoAnterior(fr, spec);
@@ -234,20 +229,12 @@ export function createMetricsView(ctx: AppContext): MetricsView {
     updateMetrics() {
       const fr = ctx.frame as EngineFrame;
       cambioDeModo.actualizar(fr);
-      // Fuga de la última respiración en enteros, como la muestra el equipo («Leak % 5»).
-      const fuga = fr.metrics.leakPct;
-      put(
-        document.querySelector('#numeric-leak b'),
-        fuga?.value === null || fuga?.value === undefined || fuga.quality === 'unavailable' ? '—' : String(Math.round(fuga.value * 100)),
-      );
-      // En curvas grandes la línea sólo se ve si hay fuga. Una respiración a medias (un esfuerzo que se apila) también da
-      // VTi − VTe > 0: se pide que las cuatro últimas la tengan.
-      if (fr.breathCount !== fugaVista) {
-        if (fr.breathCount < fugaVista) fugas = []; // otro escenario: empieza de cero
-        fugaVista = fr.breathCount;
-        fugas = [...fugas, Math.round((fuga?.value ?? 0) * 100)].slice(-RESPIRACIONES_CON_FUGA);
-      }
-      $('#numeric-leak').classList.toggle('con-fuga', fugas.length === RESPIRACIONES_CON_FUGA && fugas.every((x) => x > 0));
+      // Fuga en enteros, como la muestra el equipo («Leak % 5»). En curvas grandes la línea sólo se ve si la hay.
+      const medida = fr.metrics.leakPct;
+      const fuga = typeof medida?.value === 'number' && medida.quality !== 'unavailable' ? Math.round(medida.value * 100) : null;
+      const tapadaFuga = fuga !== null && oculto('leakPct');
+      put(document.querySelector('#numeric-leak b'), fuga === null ? '—' : tapadaFuga ? '?' : String(fuga));
+      $('#numeric-leak').classList.toggle('con-fuga', !!fuga && !tapadaFuga);
       for (const m of METRICS) {
         const el = $(`#numeric-grid [data-metric="${m.key}"]`);
         const valor = el.querySelector('.numeric-value > span') as HTMLElement;

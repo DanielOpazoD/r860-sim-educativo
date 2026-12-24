@@ -14,6 +14,7 @@ test.describe('VIS/DAT · fixtures fotográficas (transcripción, no motor)', ()
     await expect(page.locator('[data-quick-val="pmax"]')).toHaveText('50');
     await expect(page.locator('#numeric-grid [data-metric="ppeak"] .numeric-value')).toHaveText('38');
     await expect(page.locator('#numeric-grid [data-metric="pplat"] .numeric-value')).toHaveText('32');
+    await expect(page.locator('#numeric-leak')).toHaveText('Fuga % 0');
     await expect(page.locator('#hold-value')).toHaveText('32');
     await expect(page.locator('#hold-second')).toHaveText('19');
     await expect(page.locator('#hold-status')).toContainText('18-Ago-2026 21:04:05');

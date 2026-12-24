@@ -12,7 +12,7 @@
 import { SCENARIOS } from '../scenarios';
 import { checkWaitMs, diagnosticoPendiente, equilibrioLegible, evaluateCase, respuestaJuzgada, type CaseResult } from './caseEvaluation';
 import { loadCaseProgress, loadCurvasProgress, recordCaseCheck, recordSolutionSeen, recordValuesShown } from './caseProgress';
-import { caseBriefNodes, caseDevelopmentNodes, caseListNodes, updateCheckButton, verdad } from './caseView';
+import { caseBriefNodes, caseDevelopmentNodes, caseListNodes, hayDesarrollo, updateCheckButton, verdad } from './caseView';
 import type { AppContext } from './context';
 import { $ } from './dom';
 import { createGasView } from './gasView';
@@ -166,7 +166,17 @@ export function createCaseSpace(
         ? curvas.nodes()
         : listing || !clinical
           ? caseListNodes(cases, ctx.scenario.id, loadCaseProgress(), loadCurvasProgress())
-          : caseBriefNodes(ctx.scenario, { answer, check, solutionSeen: visto, waitS }, ctx.lesson.sessionImported),
+          : caseBriefNodes(
+              ctx.scenario,
+              {
+                answer,
+                check,
+                solutionSeen: visto,
+                desarrollo: hayDesarrollo(clinical, !!reveal, diagnosticoPendiente(clinical, ctx.lesson.flags)),
+                waitS,
+              },
+              ctx.lesson.sessionImported,
+            ),
     );
     $('#learn-case').hidden = !clinical;
     if (clinical) {
@@ -218,14 +228,16 @@ export function createCaseSpace(
   function scrollTo(block: LearnBlock): void {
     aulaPedida = true;
     $('#learn').hidden = false;
+    const target = $(`#learn-${block}`);
+    const quieto = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ir = (): void => target.scrollIntoView?.({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
     if (block === 'theory') {
       ctx.lesson.flags.teaching = true;
       learnInView = true;
-      void theory.open();
+      // Los fundamentos llegan aparte: hasta entonces la página es más corta y el primer salto se quedaba a media pantalla.
+      void theory.open().then(ir);
     }
-    const target = $(`#learn-${block}`);
-    const quieto = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView?.({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
+    ir();
     target.focus({ preventScroll: true });
   }
 

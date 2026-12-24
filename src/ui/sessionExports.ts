@@ -80,6 +80,7 @@ export function createSessionExports(ctx: AppContext, deps: { plots: PlotsView; 
       waveCanvas: $<HTMLCanvasElement>(view === 'basic' ? '#basic-wave-canvas' : '#waves-canvas'),
       gaugeCanvas: $<HTMLCanvasElement>('#gauge-canvas'),
       holdVisible: hold.isOpen,
+      fuga: $('#numeric-leak b').textContent ?? '—',
       scenarioName: ctx.scenario.name,
       quickItems,
     };

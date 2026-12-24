@@ -626,7 +626,7 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'El pH de equilibrio con tu ventilación queda entre 7,30 y 7,45',
           test: 'phEqRange',
           params: { min: 7.3, max: 7.45 },
-          hint: 'pH fuera de rango: revisa cuánto ventilas.',
+          hint: 'Revisa cuánto ventilas.',
         },
       ],
       reveal:
@@ -698,7 +698,7 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'pH de equilibrio entre 7,30 y 7,45',
           test: 'phEqRange',
           params: { min: 7.3, max: 7.45 },
-          hint: 'pH de equilibrio fuera de rango: ajusta VT y FR.',
+          hint: 'Ajusta VT y FR.',
         },
         { id: 'fr', text: 'FR de 35 o menos', test: 'rrMax', params: { max: 35 }, hint: 'La frecuencia pasa del máximo del protocolo.' },
         {
@@ -750,6 +750,7 @@ export const CLINICAL_CASES: Scenario[] = [
     description: 'La misma PEEP da distinta compliance según la historia. Mide antes y después de abrir.',
     clinical: {
       theme: 'SDRA · reclutamiento y PEEP',
+      aula: 'proteccion',
       vignette:
         'Mujer de 45 años con SDRA moderado. En volumen control: VT 400 mL, FR 18, PEEP 5, FiO₂ 0,5, con PaO₂/FiO₂ ≈ 125. El equipo decide probar una maniobra de reclutamiento seguida de una PEEP decremental guiada por la Cstat.',
       question:
@@ -838,6 +839,7 @@ export const CLINICAL_CASES: Scenario[] = [
     description: 'PaCO₂ 87 con pulmones sanos. El volumen minuto no lo es todo.',
     clinical: {
       theme: 'CO₂ · espacio muerto',
+      aula: 'ventilacion',
       vignette:
         'Hombre de 58 años, 175 cm, sin enfermedad pulmonar, en el posoperatorio de una cirugía abdominal y aún sedado. Programa: VT 400 mL, FR 10, FiO₂ 0,4. Lleva un intercambiador de calor y humedad y un alargador en la pieza en Y. Suena la alarma de volumen minuto bajo. Gasometría: pH 7,14, PaCO₂ 87 mmHg, HCO₃⁻ 29 mEq/L.',
       question: 'Normaliza la PaCO₂ de equilibrio (35–45 mmHg) sin superar 8 mL/kg de peso predicho y sin provocar atrapamiento.',
@@ -848,7 +850,7 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'La PaCO₂ de equilibrio queda entre 35 y 45 mmHg',
           test: 'paco2EqRange',
           params: { min: 35, max: 45 },
-          hint: 'PaCO₂ fuera de rango: cuenta la ventilación alveolar.',
+          hint: 'Cuenta la ventilación alveolar.',
         },
         {
           id: 'vt',
@@ -1285,6 +1287,7 @@ export const CLINICAL_CASES: Scenario[] = [
     description: 'Un SDRA con la PEEP de la tabla. Mide la Cstat a varias PEEP antes de elegir.',
     clinical: {
       theme: 'SDRA · titulación de la PEEP',
+      aula: 'proteccion',
       vignette: `Hombre de 52 años, 170 cm, con un SDRA por neumonía bilateral, sedado y sin esfuerzo. Volumen control: VT 400 mL (6 mL/kg de peso predicho), FR 20, PEEP 8, FiO₂ 0,6. PaO₂/FiO₂ ≈ 130.`,
       question: 'Mide la Cstat con bloqueos a varias PEEP, di qué le pasa a este pulmón y deja la PEEP que elijas, con FiO₂ 0,6.',
       kind: 'mixto',
@@ -1406,6 +1409,7 @@ export const CLINICAL_CASES: Scenario[] = [
     description: 'Un posoperado en presión de soporte hace alarmas de apnea una y otra vez.',
     clinical: {
       theme: 'Destete · control respiratorio',
+      aula: 'ventilacion',
       vignette: `Hombre de 58 años, 175 cm, segundo día tras una cirugía abdominal, poco sedado. Con soporte 18 cmH₂O y PEEP 5 respira volúmenes grandes; en uno o dos minutos salta la alarma de apnea y el equipo pasa a su respaldo. Al volver al soporte, se repite.`,
       question: `Responde por qué deja de respirar y corrígelo: en CPAP/PS, sin respaldo, con al menos el 95 % de sus esfuerzos disparados y cada respiración pedida por él. Comprueba 3 minutos después de tu último cambio.`,
       kind: 'mixto',

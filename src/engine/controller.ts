@@ -1387,6 +1387,6 @@ export class VcController {
       truthVStartL: b.vStart,
       effortDuringPause: b.effortDuringPause,
     };
-    this.events.push({ type: 'breathEnd', record });
+    this.events.push({ type: 'breathEnd', record, vtExpNetoL: b.vtExp });
   }
 }

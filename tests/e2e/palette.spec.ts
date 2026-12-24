@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { open, showPanel } from './helpers';
+import { hidePanel, open, showPanel } from './helpers';
 
 test.describe('Paleta de comandos', () => {
   test('Ctrl+K abre la paleta y permite aplicar un perfil', async ({ page, isMobile }) => {
@@ -38,6 +38,8 @@ test.describe('Paleta de comandos', () => {
     await open(page);
     const trigger = page.locator('.palette-trigger');
     await trigger.click();
+    // Con texto escrito, el navegador gasta el primer Esc en borrarlo: hacían falta dos.
+    await page.locator('#palette-input').fill('tabla');
     await page.locator('#palette-input').press('Escape');
     await expect(page.locator('#command-palette')).not.toBeVisible();
     await expect(trigger).toBeFocused();
@@ -64,6 +66,39 @@ test.describe('Paleta de comandos', () => {
     await expect(page.locator('#command-palette')).not.toBeVisible();
     await expect(page.locator('#scenario-name')).toHaveText('Hipercapnia con pulmones sanos');
     await expect(page.locator('#instructor-case .case-title')).toHaveText('Hipercapnia con pulmones sanos');
+  });
+
+  test('Enter abre lo que se busca: «auto-PEEP», «velocidad», «P/F» y «caso 5»', async ({ page }) => {
+    await open(page);
+    const buscar = async (texto: string): Promise<void> => {
+      await page.locator('.palette-trigger').click();
+      await page.locator('#palette-input').fill(texto);
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#command-palette')).not.toBeVisible();
+    };
+    await buscar('auto-PEEP');
+    await expect(page.locator('#hold-title')).toHaveText('Bloqueo espiratorio');
+    await buscar('velocidad');
+    await expect(page.locator('#wave-options')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await buscar('P/F');
+    await expect(page.locator('#flyout-model')).toBeVisible();
+    await expect(page.locator('#truth-pafi')).toHaveText(/\d/);
+    await page.locator('#flyout-model [data-flyout-close]').click();
+    await hidePanel(page);
+    await buscar('caso 5');
+    await expect(page.locator('#scenario-name')).toHaveText('Hipercapnia con pulmones sanos');
+  });
+
+  test('desde el Aula, lo que sale en el equipo se trae a la vista: el bloqueo no se abre por encima del borde', async ({ page }) => {
+    await open(page, { scenario: 'CC-05', instructor: 0 });
+    await page.locator('#learn-theory').evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await expect.poll(() => page.locator('#screen-window').evaluate((e) => e.getBoundingClientRect().top)).toBeLessThan(-100);
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.locator('#palette-input').fill('meseta');
+    await page.locator('#palette-input').press('Enter');
+    await expect(page.locator('#hold-panel')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#waves-canvas')).toBeInViewport();
   });
 
   test('la cabecera no desborda horizontalmente', async ({ page }) => {

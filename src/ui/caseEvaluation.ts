@@ -2,8 +2,9 @@
  * Evaluación de casos clínicos: funciones puras sobre el cuadro, como las pruebas de lección, pero sobre RESULTADOS
  * (varias soluciones válidas) y con umbrales por caso. La verdad del modelo (esfuerzo, auto-PEEP verdadera, gasometría)
  * puede usarse para evaluar: no se muestra hasta aprobar o pedir la solución, salvo la cifra de un equilibrio que ya se
- * cumple. Evaluar no tiene efectos: no marca el caso como intentado ni revela nada; eso lo decide quien llama
- * (`caseSpace.ts`).
+ * cumple y la de la PaCO₂ y el pH de equilibrio cuando quedan fuera de su rango (el Aula, en Ventilación, ya enseña la
+ * primera durante el caso). Evaluar no tiene efectos: no marca el caso como intentado ni revela nada; eso lo decide quien
+ * llama (`caseSpace.ts`).
  */
 import type { ProcedureResult, VcSettings } from '../domain/types';
 import { formatTexto as f } from '../domain/units';
@@ -13,8 +14,11 @@ import { ESFUERZO_MIN_CMH2O } from './lecturaEnVivo';
 
 export type CaseContext = LessonContext;
 type Params = Record<string, number>;
-/** Se cumple o no; se cumple con esta cifra; o falta tiempo tras el último ajuste para juzgarlo, y qué hay que esperar. */
-type Juicio = boolean | { cifra: string } | { espera: string };
+/**
+ * Se cumple o no; se cumple con esta cifra; no se cumple, y esto es lo que falla (delante de la pista del criterio); o falta
+ * tiempo tras el último ajuste para juzgarlo, y qué hay que esperar.
+ */
+type Juicio = boolean | { cifra: string } | { falla: string } | { espera: string };
 type CaseTest = (c: CaseContext, p: Params) => Juicio;
 
 /** Ventana con que se juzga la sincronía (s): un minuto de respiraciones posteriores al último ajuste. */
@@ -22,7 +26,7 @@ export const SYNC_WINDOW_S = 60;
 
 const despues = (r: ProcedureResult | null, desde: number): boolean => !!r && (r.completedAtMs ?? -1) >= desde;
 /** Bloqueo útil como mecánica pasiva, medido después del último ajuste (o del inicio del caso). */
-function bloqueo(c: CaseContext, kind: 'inspHold' | 'expHold'): ProcedureResult | null {
+export function bloqueo(c: CaseContext, kind: 'inspHold' | 'expHold'): ProcedureResult | null {
   const h = c.frame.procedure.last[kind];
   const desde = Math.max(c.lessonStartMs, c.settingsChangeMs);
   return h && h.quality === 'valid' && h.passiveMechanicsValid !== false && despues(h, desde) ? h : null;
@@ -60,21 +64,43 @@ export const equilibrioLegible = (c: CaseContext): boolean =>
 /** Lo que aún no tiene bastantes respiraciones. Con el ventilador en espera no llegará ninguna más: no se cumple. */
 const faltanRespiraciones = (c: CaseContext, que: string): Juicio =>
   c.frame.ventilation === 'standby' ? false : { espera: `${que}: espera unas respiraciones.` };
+interface ValorDeEquilibrio {
+  que: string;
+  unidad?: string;
+  decimales?: number;
+  meta: number | null | undefined;
+  ahora: number | undefined;
+}
 /**
  * Juicio de un valor de equilibrio. Al cumplirse dice la cifra y la de ahora: la sangre tarda minutos en llegar, y un ✓ junto
  * a una PaCO₂ de 86 parecía un error.
  */
-function equilibrio(
-  c: CaseContext,
-  v: { que: string; unidad?: string; decimales?: number; meta: number | null | undefined; ahora: number | undefined },
-  cumple: (meta: number) => boolean,
-): Juicio {
+function equilibrio(c: CaseContext, v: ValorDeEquilibrio, cumple: (meta: number) => boolean): Juicio {
   if (!equilibrioLegible(c)) return faltanRespiraciones(c, `${v.que} de equilibrio`);
   const { meta, ahora } = v;
   if (typeof meta !== 'number' || typeof ahora !== 'number' || !cumple(meta)) return false;
   const [m, a] = [f(meta, v.decimales ?? 0), f(ahora, v.decimales ?? 0)];
   return {
     cifra: `${v.que} de equilibrio ${m}${v.unidad ?? ''}${m === a ? '' : ` (ahora ${a}, ${ahora > meta ? 'bajando' : 'subiendo'})`}`,
+  };
+}
+/**
+ * Lo mismo para un rango (PaCO₂ y pH), que también al fallar dice la cifra: con la PaCO₂ de paso por 43 mmHg hacia 33, un ×
+ * «fuera de 35–45» contradecía a la pantalla. No lo hacen P/F ni DO₂: con su cifra en el × la PEEP se buscaría a base de
+ * comprobar. En espera la cifra no es un equilibrio, sin ventilación que la sostenga: queda la pista. Si al redondear parece
+ * dentro del rango (34,97 → 35), lleva un decimal más y se redondea hacia fuera (34,9).
+ */
+function equilibrioEnRango(c: CaseContext, v: ValorDeEquilibrio, min: number, max: number): Juicio {
+  const dentro = (x: number): boolean => x >= min && x <= max;
+  const j = equilibrio(c, v, dentro);
+  const { meta, ahora } = v;
+  if (j !== false || !equilibrioLegible(c) || typeof meta !== 'number' || typeof ahora !== 'number' || dentro(meta)) return j;
+  const d = v.decimales ?? 0;
+  const paso = 10 ** (d + 1);
+  const haciaFuera = (meta < min ? Math.floor(meta * paso) : Math.ceil(meta * paso)) / paso;
+  const [m, a] = [dentro(Number(meta.toFixed(d))) ? f(haciaFuera, d + 1) : f(meta, d), f(ahora, d)];
+  return {
+    falla: `${v.que} de equilibrio ${m}${v.unidad ?? ''}, fuera de ${f(min, d)}–${f(max, d)}${m === a ? '' : ` (ahora ${a})`}.`,
   };
 }
 type Punto = { peep: number; cstat: number; t?: number };
@@ -156,7 +182,7 @@ export const CASE_TESTS: Record<string, CaseTest> = {
   },
   /** pH de equilibrio con la ventilación actual en [p.min, p.max]. */
   phEqRange: (c, p) =>
-    equilibrio(c, { que: 'pH', decimales: 2, meta: phEquilibrio(c), ahora: c.frame.truth.gas?.ph }, (ph) => ph >= p.min! && ph <= p.max!),
+    equilibrioEnRango(c, { que: 'pH', decimales: 2, meta: phEquilibrio(c), ahora: c.frame.truth.gas?.ph }, p.min!, p.max!),
   /**
    * El último minuto entero, posterior al último ajuste, sin acidemia en la gasometría (CC-06, CC-08). Un instante no
    * basta: al volver a subir el soporte la sangre se normaliza antes que el esfuerzo del paciente, y durante ese rato su
@@ -173,7 +199,7 @@ export const CASE_TESTS: Record<string, CaseTest> = {
   /** PaCO₂ de equilibrio con la ventilación actual en [p.min, p.max]. */
   paco2EqRange: (c, p) => {
     const g = c.frame.truth.gas;
-    return equilibrio(c, { que: 'PaCO₂', unidad: ' mmHg', meta: g?.paco2Target, ahora: g?.paco2 }, (v) => v >= p.min! && v <= p.max!);
+    return equilibrioEnRango(c, { que: 'PaCO₂', unidad: ' mmHg', meta: g?.paco2Target, ahora: g?.paco2 }, p.min!, p.max!);
   },
   /**
    * Hay una Cstat medida (bloqueo pasivo, anotado en la titulación) antes de la primera apertura completa. Se lee de la
@@ -324,7 +350,8 @@ export interface CriterionResult {
   id: string;
   text: string;
   ok: boolean;
-  /** Qué falta, sin la cifra de la solución: se muestra en lugar del texto si no se cumple. */
+  /** Qué falta, sin la cifra de la solución: se muestra en lugar del texto si no se cumple. Es la del criterio o, en un rango
+   * de equilibrio, a qué valor va a llegar. */
   hint: string;
   /** Al cumplirse, la cifra que lo dice; se muestra en lugar del texto. */
   cifra?: string;
@@ -359,7 +386,8 @@ export function evaluateCase(spec: ClinicalCase, c: CaseContext, answerId: strin
   const criteria = spec.criteria.map((cr): CriterionResult => {
     const j = juzgar(cr, c);
     const base = { id: cr.id, text: cr.text, hint: cr.hint };
-    return typeof j === 'boolean' ? { ...base, ok: j } : { ...base, ok: 'cifra' in j, ...j };
+    if (typeof j === 'boolean') return { ...base, ok: j };
+    return 'falla' in j ? { ...base, hint: `${j.falla} ${cr.hint}`, ok: false } : { ...base, ok: 'cifra' in j, ...j };
   });
   const option = spec.kind === 'ajuste' ? undefined : spec.options?.find((o) => o.id === answerId);
   const answer = option ? { id: option.id, ok: option.correct } : null;

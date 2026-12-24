@@ -71,8 +71,9 @@
   z-index: 2;
   background: var(--shell-surface);
 }
-/* Gasometría del modelo en una línea: PaCO₂, pH y SaO₂; tras un cambio, el valor al inicio y la trayectoria. Rotulada
-   «modelo»: el equipo no la mide. P/F y la circulación sólo si el caso las juzga, cada una en su fila. */
+/* Gasometría del modelo: el título y, debajo, PaCO₂, pH y SaO₂ en una línea; tras un cambio, «88 → 84» y la
+   trayectoria a la derecha del título, sin que el panel cambie de alto. Rotulada «modelo»: el equipo no la mide. P/F y la
+   circulación sólo si el caso las juzga, cada una en su fila. */
 .case-gas-host {
   padding: 6px 16px;
   border-bottom: 1px solid var(--shell-line);
@@ -86,9 +87,11 @@
   font-variant-numeric: tabular-nums;
 }
 .gas-head {
-  display: inline-flex;
+  display: flex;
+  flex-basis: 100%;
   align-items: baseline;
   gap: 6px;
+  min-height: 19px; /* la de la trayectoria, que llega tras el primer cambio */
 }
 .gas-title {
   font-size: var(--type-2xs);
@@ -127,12 +130,6 @@
   stroke-width: 1;
   stroke-dasharray: 2 2;
 }
-.gas-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 6px;
-}
 .gas-now {
   color: var(--shell-text);
   white-space: nowrap;
@@ -142,7 +139,10 @@
   color: var(--shell-muted);
 }
 .gas-fila {
+  display: flex;
   flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
   gap: 0 12px;
 }
 .gas-abbr {
@@ -1058,9 +1058,10 @@
   }
 }
 
-/* La práctica «Reconocer curvas» en el teléfono: la gasometría no hace falta para nombrar la curva y ocupa sitio en la hoja. */
+/* La práctica «Reconocer curvas» en el teléfono: la gasometría no hace falta para nombrar la curva y ocupa sitio en la hoja. En
+   la pestaña Paciente sí está: es donde la lleva «Buscar». */
 @media (max-width: 700px) {
-  .instructor.curvas-activa #case-gas {
+  .instructor.curvas-activa:has(#instructor-case.active) #case-gas {
     display: none;
   }
 }

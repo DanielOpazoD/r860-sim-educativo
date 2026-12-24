@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { validatePatientParams } from '../../src/domain/validation';
+import { Simulator } from '../../src/engine/simulator';
+import { defaultInit, REFERENCE_PROFILE } from '../../src/profiles';
+import { SCENARIOS } from '../../src/scenarios';
 import { BENCH_PATIENT, BENCH_SETTINGS, benchSim, runUntilBreath } from '../helpers';
 
 // Fuga en la pieza en Y (E-088): un orificio, Q = Q10·(Py/10)^0,56 (E-104). Lo que entrega el ventilador no es lo que
@@ -219,5 +222,123 @@ describe('LEAK-05 · desconexión: sin presión, sin volumen, alarma alta que se
     expect(validatePatientParams({ ...BENCH_PATIENT, leakLpmAt10: 70 }).join(' ')).toMatch(/Fuga/);
     expect(validatePatientParams({ ...BENCH_PATIENT, leakLpmAt10: 6 })).toEqual([]);
     expect(benchSim().command({ type: 'setPatient', params: { disconnected: 'sí' as unknown as boolean } }).accepted).toBe(false);
+  });
+});
+
+describe('LEAK-08 · la fuga medida es la que escapa: un pulmón que se llena no la finge', () => {
+  /** Cifra del monitor y gas que escapa de verdad (%), respiración a respiración, en las seis últimas juntas. */
+  function medir(
+    id: string,
+    o: { fuga?: number; peep?: number; soporte?: boolean; espera?: boolean } = {},
+  ): { vista: (number | null)[]; real: number[] } {
+    const e = SCENARIOS.find((s) => s.id === id)!;
+    const base = defaultInit();
+    const sim = new Simulator(
+      defaultInit({
+        patient: { ...e.patient, ...(o.fuga ? { leakLpmAt10: o.fuga } : {}) },
+        effort: e.effort,
+        sensors: e.sensors,
+        settings: { ...base.settings, ...e.settings },
+        initialV: e.initialV ?? 'equilibrium',
+      }),
+      REFERENCE_PROFILE,
+    );
+    const vista: (number | null)[] = [],
+      real: number[] = [],
+      ultimas: [number, number][] = [];
+    let n = 0,
+      escapa = 0,
+      cambiado = false,
+      esperado = false;
+    while (sim.simTimeMs < 100_000) {
+      sim.step();
+      escapa += sim.patient.leakFlow(sim.controller.paw) * 0.004;
+      if (!cambiado && o.peep && sim.simTimeMs >= 40_000) {
+        cambiado = true;
+        const peep = (sim.frame().settings.peep as number) + o.peep;
+        expect(sim.command({ type: 'confirmSettings', changes: { peep } }).accepted, id).toBe(true);
+      }
+      if (!cambiado && o.soporte && sim.simTimeMs >= 40_000) {
+        cambiado = true;
+        expect(sim.command({ type: 'confirmSettings', changes: { mode: 'CPAP_PS' } }).accepted, id).toBe(true);
+      }
+      if (!esperado && o.espera && sim.simTimeMs >= 70_000) {
+        esperado = true;
+        sim.command({ type: 'enterStandby' });
+        sim.run(10_000);
+        sim.command({ type: 'startVentilation' });
+      }
+      if (sim.breaths.length === n) continue;
+      n = sim.breaths.length;
+      ultimas.push([escapa, sim.breaths.at(-1)!.vtInsp]);
+      escapa = 0;
+      const [sale, entra] = ultimas.slice(-6).reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]);
+      const v = sim.frame().metrics.leakPct!.value;
+      vista.push(v === null ? null : 100 * v);
+      real.push((100 * sale) / entra);
+    }
+    return { vista, real };
+  }
+
+  it('sin fuga es 0 con esfuerzos que se apilan, al subir la PEEP y al volver de la espera', () => {
+    // VTi − VTe de la última respiración daba hasta 53 % en CC-06, 100 % en SC-18 y en CC-04 al subir la PEEP.
+    for (const [id, peep] of [
+      ['CC-06', 5],
+      ['CC-08', 5],
+      ['SC-18', 5],
+      ['CC-02', 10],
+      ['CC-04', 15],
+      ['CC-10', 10],
+    ] as const) {
+      const { vista } = medir(id, { peep, espera: true });
+      const dichas = vista.filter((v) => v !== null);
+      expect(dichas.length, id).toBeGreaterThan(10);
+      expect(Math.max(...dichas), id).toBeLessThan(0.5); // se escribe en enteros
+    }
+  });
+
+  it('en apnea el pulmón se vacía sin que ninguna respiración lo cuente, y al entrar el respaldo tampoco es una fuga', () => {
+    // CC-02 pasado a CPAP/PS sin esfuerzo: 328 mL salen en los 30 s sin respiraciones, y daban un 23 %.
+    for (const id of ['CC-02', 'SC-03']) {
+      const { vista } = medir(id, { soporte: true });
+      expect(vista.length, id).toBeGreaterThan(15);
+      expect(Math.max(...vista.map((v) => v ?? 0)), id).toBeLessThan(0.5);
+    }
+  });
+
+  it('la cifra declara las respiraciones que junta', () => {
+    const sim = benchSim({ patient: FUGA });
+    for (const [n, juntas] of [
+      [1, 1],
+      [4, 4],
+      [9, 6],
+    ] as const) {
+      runUntilBreath(sim, n);
+      const rs = sim.breaths.slice(-juntas);
+      const { quality, windowMs } = sim.frame().metrics.leakPct!;
+      expect(quality).toBe('valid');
+      expect(windowMs).toBeCloseTo(
+        rs.reduce((s, r) => s + r.endSimTimeMs - r.startSimTimeMs, 0),
+        6,
+      );
+    }
+  });
+
+  it('con fuga es el gas que escapa, también con esfuerzos y cuando en la espiración entra más del que sale', () => {
+    // Al subir 10 la PEEP con 6 L/min el VTe de CC-05 es negativo: recortado a 0, la cifra decía 77 % y escapaba un 94 %.
+    for (const [id, fuga, peep] of [
+      ['SC-22', 4.4, 5],
+      ['CC-06', 2, 5],
+      ['CC-04', 6, 5],
+      ['SC-18', 4.4, 5],
+      ['CC-02', 0.5, 5],
+      ['CC-05', 6, 10],
+      ['SC-26', 4.4, 10],
+    ] as const) {
+      const { vista, real } = medir(id, { fuga, peep });
+      expect(vista, id).not.toContain(null);
+      const desvio = vista.map((v, i) => (i > 5 ? Math.abs(v! - Math.min(100, real[i]!)) : 0));
+      expect(Math.max(...desvio), id).toBeLessThan(0.1);
+    }
   });
 });

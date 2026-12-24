@@ -73,6 +73,8 @@ export interface SnapshotInput {
   waveCanvas: HTMLCanvasElement;
   gaugeCanvas: HTMLCanvasElement;
   holdVisible: boolean;
+  /** «Fuga %» tal como está en el monitor. */
+  fuga: string;
   scenarioName: string;
   /** Teclas rápidas: [etiqueta, valor con unidad]. */
   quickItems: [string, string][];
@@ -144,10 +146,7 @@ export function paintSnapshot(c: HTMLCanvasElement, input: SnapshotInput): HTMLC
   // como en el monitor. Con siete filas a paso fijo la última quedaba debajo de la fila de vistas.
   const FUGA = 16;
   const paso = Math.min(77, Math.floor((470 - FUGA) / Math.ceil(METRICS.length / 2)));
-  const fuga = fr.metrics.leakPct;
-  const textoFuga =
-    fuga?.value === null || fuga?.value === undefined || fuga.quality === 'unavailable' ? '—' : String(Math.round(fuga.value * 100));
-  txt(`Fuga % ${textoFuga}`, 645 + 143, 110 + 2 * paso, 'xs', C.texto, 'center', '700');
+  txt(`Fuga % ${input.fuga}`, 645 + 143, 110 + 2 * paso, 'xs', C.texto, 'center', '700');
   METRICS.forEach((m, i) => {
     const fila = Math.floor(i / 2);
     const x = 645 + (i % 2) * 147,

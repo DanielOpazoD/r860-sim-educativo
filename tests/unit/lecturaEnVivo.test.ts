@@ -9,12 +9,14 @@ import { benchSim } from '../helpers';
 import {
   flujoAtrapado,
   HISTORIAL_LECTURA,
+  lecturaAtrapamiento,
   lecturaAutoPeep,
   lecturaFinEspiracion,
   lecturaSinEsfuerzo,
   lecturaSinNombre,
   lecturasDeLaLinea,
   lecturasDeRespiracion,
+  peepMedida,
   type ContextoLectura,
   type Lectura,
   SIN_RESPIRACION_S,
@@ -191,9 +193,59 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     const q = r.atrapado.at(-1)!;
     expect(q).toBeLessThan(-3);
     expect(lecturaAutoPeep(q)).toMatch(/aire atrapado.*bloqueo espiratorio/);
+    // La línea bajo el equipo pide el bloqueo; medido, dice lo que dio en vez de volver a pedirlo.
+    expect(lecturaAtrapamiento(q, null)).toMatch(/no vuelve a 0 .*\. Mide la PEEP total con un bloqueo espiratorio\.$/);
+    expect(lecturaAtrapamiento(q, { total: 7.2, intrinseca: 2.14 })).toMatch(
+      /no vuelve a 0 .*\. Medido: PEEP total 7 y PEEPi 2,1 cmH₂O\.$/,
+    );
+    expect(lecturaAtrapamiento(q, 'otra')).toMatch(/no vuelve a 0 .*\. Repite el bloqueo espiratorio: .* ya no es el que mediste\.$/);
+    expect(lecturaAtrapamiento(null, { total: 7, intrinseca: 2 })).toBeNull();
     // Con FR 14 sigue habiéndolo (auto-PEEP 5): se dice en todas las respiraciones, con cualquier fase del latido.
     const menos = leer(escenario('CC-02', { rr: 14 }), 60_000);
     expect(menos.atrapado.slice(3).every((x) => x !== null)).toBe(true);
+  });
+
+  it('lo medido vale mientras la PEEP total siga siendo ésa: caduca por lo que la mueve, no por un ajuste cualquiera', () => {
+    const medir = (sim: Simulator): void => {
+      expect(sim.command({ type: 'requestHold', kind: 'expHold', durationS: 3 }).accepted).toBe(true);
+      sim.run(10_000);
+      expect(sim.frame().procedure.last.expHold!.quality).toBe('valid');
+    };
+    const ajustar = (sim: Simulator, changes: Parameters<typeof escenario>[1]): void => {
+      expect(sim.command({ type: 'confirmSettings', changes: changes! }).accepted).toBe(true);
+      sim.run(15_000);
+    };
+    const sim = escenario('SC-03');
+    sim.run(30_000);
+    expect(peepMedida(sim.frame())).toBeNull();
+    medir(sim);
+    const { total, intrinseca } = peepMedida(sim.frame()) as { total: number; intrinseca: number };
+    expect(total).toBeCloseTo(14.5, 1);
+    expect(intrinseca).toBeCloseTo(8.6, 1);
+    // La FiO₂ no la mueve; tampoco el tiempo, aunque el cuadro ya no guarde las respiraciones de entonces.
+    ajustar(sim, { fio2: 0.4 });
+    sim.run(20 * 60_000);
+    expect(peepMedida(sim.frame())).toEqual({ total, intrinseca });
+    // Otra FR sí; medida enseguida, a medio asentar, tampoco vale.
+    ajustar(sim, { rr: 15 });
+    expect(peepMedida(sim.frame())).toBe('otra');
+    medir(sim);
+    expect((peepMedida(sim.frame()) as { intrinseca: number }).intrinseca).toBeCloseTo(3.9, 1);
+    expect(sim.command({ type: 'confirmSettings', changes: { rr: 35 } }).accepted).toBe(true);
+    sim.run(3_000);
+    medir(sim);
+    sim.run(20_000);
+    expect(peepMedida(sim.frame())).toBe('otra');
+    // Tras la espera el pulmón vuelve a llenarse: lo medido a la segunda respiración se queda corto.
+    medir(sim);
+    expect(peepMedida(sim.frame())).not.toBe('otra');
+    sim.command({ type: 'enterStandby' });
+    sim.run(10_000);
+    sim.command({ type: 'startVentilation' });
+    sim.run(2_000);
+    medir(sim);
+    sim.run(20_000);
+    expect(peepMedida(sim.frame())).toBe('otra');
   });
 
   it('resuelto, el latido no hace pasar por aire atrapado lo que el caso da por bueno', () => {

@@ -61,7 +61,8 @@ export interface HoldOutcome {
 export type ControllerEvent =
   | { type: 'breathStart'; breathId: string; breathType: BreathType; simTimeS: number; vStartL: number; v2StartL: number }
   | { type: 'stepGuardExhausted'; simTimeS: number; phase: ControllerPhase }
-  | { type: 'breathEnd'; record: BreathRecord }
+  /** `vtExpNetoL` es el VTe sin recortar: negativo si en la espiración entró más gas del que salió (fuga grande). */
+  | { type: 'breathEnd'; record: BreathRecord; vtExpNetoL: number }
   | { type: 'plimitReached'; breathId: string; simTimeS: number; paw: number }
   | { type: 'pmaxReached'; breathId: string; simTimeS: number; paw: number }
   | { type: 'trigger'; breathId: string; simTimeS: number; qLps: number }

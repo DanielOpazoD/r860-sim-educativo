@@ -55,7 +55,7 @@ Los contrastes se recalcularon sobre el extremo más claro del nuevo fondo (#3b4
 
 ## «Fuga %» vuelve a la columna numérica (13-10-2026)
 
-La foto P1 (E-025, O) y las pantallas del manual (Advanced Waveform y Flow-Volume: «Leak % 5») muestran la fuga como una línea centrada sobre el grupo de VMesp y FR. La interfaz la tuvo hasta v0.1 y se perdió al pasar a la de R860 Lab en v0.2: la medición siguió en la tabla, pero no en el monitor. Vuelve en su sitio, en enteros de la última respiración (`aud-07-fuga.png`). En la vista de seis casillas no aparece, y en móvil va al pie de la rejilla para no dejar una fila a medias.
+La foto P1 (E-025, O) y las pantallas del manual (Advanced Waveform y Flow-Volume: «Leak % 5») muestran la fuga como una línea centrada sobre el grupo de VMesp y FR. La interfaz la tuvo hasta v0.1 y se perdió al pasar a la de R860 Lab en v0.2: la medición siguió en la tabla, pero no en el monitor. Vuelve en su sitio, en enteros (`aud-07-fuga.png`). Desde el 24-12-2026 descuenta lo que se queda en el pulmón y junta seis respiraciones. Antes comparaba VTinsp con VTesp en la última, y un pulmón que se llena parecía una fuga: CC-06, sin ninguna, saltaba entre 0 y 53 %, y subir 15 cmH₂O la PEEP en CC-04 daba un 100 % en una respiración y un 34 % en la siguiente. Medido con el motor: 0 en todos los escenarios sin fuga, también al subir 10 la PEEP, al pasar a CPAP/PS y al volver de la espera; con fuga, la cifra es el gas que escapa en esas seis respiraciones. La tabla de mediciones da el mismo dato con un decimal. Cuántas respiraciones junta el equipo no consta (P, E-088). En la vista de seis casillas no aparece, y en móvil va al pie de la rejilla para no dejar una fila a medias.
 
 ## Medición de bloqueo sin resultado: X roja (13-10-2026)
 

@@ -4,6 +4,7 @@
  */
 import { ACELERACION_EQUILIBRIO, DEFAULT_GAS } from '../engine/gasExchange';
 import type { EngineFrame } from '../engine/simulator';
+import { diagnosticoPendiente } from './caseEvaluation';
 import type { AppContext } from './context';
 import { $, $$, esc } from './dom';
 import { formatTexto as f } from '../domain/units';
@@ -380,8 +381,10 @@ function ventilacionHTML(fr: EngineFrame): string {
 
 export function createTeachingView(ctx: AppContext): TeachingView {
   let firma = '';
-  let pantalla: 'presiones' | 'proteccion' | 'ventilacion' = 'presiones';
   let montado = false;
+  /** La pestaña elegida desde que se cargó el escenario; si no se eligió ninguna, la del tema del caso. */
+  const pestana = (): 'presiones' | 'proteccion' | 'ventilacion' =>
+    (ctx.lesson.flags.aulaPestana as 'presiones' | 'proteccion' | 'ventilacion' | undefined) ?? ctx.scenario.clinical?.aula ?? 'presiones';
 
   /** Pantallas breves en vez de una larga: el resumen tiene que caber de un vistazo. */
   function montarNav(): void {
@@ -390,10 +393,8 @@ export function createTeachingView(ctx: AppContext): TeachingView {
     $('#teaching-tabs').addEventListener('click', (ev) => {
       const b = (ev.target as HTMLElement).closest('[data-edu-tab]') as HTMLElement | null;
       if (!b) return;
-      const tab = b.dataset.eduTab;
-      pantalla = tab === 'proteccion' || tab === 'ventilacion' ? tab : 'presiones';
+      ctx.lesson.flags.aulaPestana = b.dataset.eduTab;
       firma = '';
-      ctx.lesson.flags[`edu-${pantalla}`] = true;
       render();
     });
   }
@@ -402,6 +403,7 @@ export function createTeachingView(ctx: AppContext): TeachingView {
     const fr = ctx.frame;
     if (!fr) return;
     montarNav();
+    const pantalla = pestana();
     for (const b of $$('[data-edu-tab]')) {
       const activa = b.dataset.eduTab === pantalla;
       b.classList.toggle('chosen', activa);
@@ -419,9 +421,11 @@ export function createTeachingView(ctx: AppContext): TeachingView {
     const g = fr.truth.gas;
     const gases =
       g && pantalla === 'ventilacion' ? [g.paco2, g.ph, g.paco2Target, g.vaLMin, g.tauMin].map((x) => (x === null ? null : f(x, 2))) : null;
+    // El alcance de un caso nombra su problema («Fuga en la pieza en Y…»): espera a que el alumno responda.
+    const alcance = diagnosticoPendiente(ctx.scenario.clinical, ctx.lesson.flags) ? '' : ctx.scenario.caution;
     const nueva = JSON.stringify([
       ctx.scenario.id,
-      ctx.scenario.caution,
+      alcance,
       pantalla,
       t.map((x) => [x.valor, x.estado, x.sustituida, x.aviso]),
       niveles(fr),
@@ -443,10 +447,11 @@ export function createTeachingView(ctx: AppContext): TeachingView {
           : ventilacionHTML(fr);
     // Sin rótulo, la advertencia del escenario se leía como una frase suelta sobre las tarjetas («No se denomina
     // "paciente normal"…»): dice de qué escenario es, para que se entienda a qué se refiere.
-    $('#teaching-body').insertAdjacentHTML(
-      'afterbegin',
-      `<p class="notice-box"><b>Alcance de «${esc(ctx.scenario.name)}»:</b> ${esc(ctx.scenario.caution)}</p>`,
-    );
+    if (alcance)
+      $('#teaching-body').insertAdjacentHTML(
+        'afterbegin',
+        `<p class="notice-box"><b>Alcance de «${esc(ctx.scenario.name)}»:</b> ${esc(alcance)}</p>`,
+      );
     reponer();
   }
 

@@ -474,10 +474,10 @@ export const HELP: Record<string, HelpEntry> = {
   'metric.leak': {
     title: 'Fuga volumétrica estimada',
     text: [
-      'Porcentaje del volumen inspirado que no vuelve por el sensor en el ciclo medido.',
-      'Una diferencia transitoria también puede reflejar cambios del volumen retenido, no necesariamente una fuga. Se interpreta junto con la señal y el estado del circuito.',
+      'Porcentaje de lo inspirado que se pierde, en las últimas seis respiraciones juntas. Se descuenta lo que se queda en el pulmón: cuando se llena, al subir la PEEP o con atrapamiento, VTesp es menor que VTinsp sin que haya fuga.',
+      'Un equipo real estima esa parte; aquí sale del modelo. Se interpreta junto con la señal y el estado del circuito.',
     ],
-    equation: 'Fuga (%) = 100 × (VTinsp − VTesp) / VTinsp',
+    equation: 'Fuga (%) = 100 × (VTinsp − VTesp − ΔV retenido) / VTinsp',
   },
   'metric.rinsp': {
     title: 'Resistencia inspiratoria aparente',

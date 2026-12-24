@@ -60,6 +60,7 @@ function pintar(fr: EngineFrame) {
     waveCanvas: lienzo,
     gaugeCanvas: lienzo,
     holdVisible: false,
+    fuga: '46',
     scenarioName: 'prueba',
     quickItems: [['Modo actual', 'A/C VC']],
   });
@@ -85,6 +86,7 @@ describe('CAP-01 · la captura exportada dice lo mismo que el monitor', () => {
     expect(textos).toContain('Sin alarmas');
     expect(bordes).not.toContain(MON_CSS.alta);
     expect(bordes).not.toContain(MON_CSS.media);
-    expect(textos.find((t) => t.startsWith('Fuga % '))).toMatch(/^Fuga % \d+$/);
+    // La del monitor, no la de la última respiración: en CC-06, sin fuga, una daba 34 y la otra 0.
+    expect(textos).toContain('Fuga % 46');
   });
 });
