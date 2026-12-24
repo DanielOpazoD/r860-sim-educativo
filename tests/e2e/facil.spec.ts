@@ -87,7 +87,7 @@ test.describe('FDU-03 · Pplat dice cómo obtenerla', () => {
 });
 
 test.describe('FDU-04 · gasometría corta', () => {
-  test('al abrir, una línea de tres cifras; «inicio» tras cambiar el VT; P/F en un caso que la juzga; el resto en «Datos del modelo»', async ({
+  test('al abrir, una línea de tres cifras; «de → a» tras cambiar el VT; P/F en un caso que la juzga; el resto en «Datos del modelo»', async ({
     page,
   }) => {
     await open(page, { speed: 2 });
@@ -95,19 +95,22 @@ test.describe('FDU-04 · gasometría corta', () => {
     const gas = page.locator('#case-gas');
     await expect(gas.locator('.gas-now b')).toHaveCount(3);
     for (const t of ['PaCO₂', 'pH', 'SaO₂']) await expect(gas).toContainText(t);
-    for (const t of ['GC', 'PAM', 'DO₂', 'P/F', 'inicio']) await expect(gas).not.toContainText(t);
+    for (const t of ['GC', 'PAM', 'DO₂', 'P/F', '→']) await expect(gas).not.toContainText(t);
     // Las cifras que salen de la línea y la salvedad de la aceleración, en «Datos del modelo».
     await openModelData(page);
     await expect(page.locator('#flyout-model')).toContainText('PaCO₂ ≈ 10× más rápida');
     for (const id of ['#truth-pafi', '#truth-gasto', '#truth-do2']) await expect(page.locator(id)).toHaveText(/\d/);
     await page.locator('#flyout-model [data-flyout-close]').click();
-    // Cambiar el VT: aparece el valor al inicio.
+    // Cambiar el VT: aparece el valor al inicio, y el panel no se mueve.
+    const alto = (await gas.boundingBox())!.height;
     await hidePanel(page);
     await page.locator('[data-setting-quick="vt"]').click();
-    await page.locator('[data-action="editPlus"]').click();
+    await page.fill('#quick-value', '300');
     await page.locator('[data-action="confirmEdit"]').click();
     await showPanel(page);
-    await expect(gas).toContainText('inicio');
+    await expect(gas).toContainText(/PaCO₂ \d\d → \d\d/, { timeout: 20_000 });
+    await expect(gas.locator('.gas-trend')).toBeVisible();
+    expect((await gas.boundingBox())!.height).toBe(alto);
     // CC-10 juzga la P/F de equilibrio: se ve.
     await open(page, { scenario: 'CC-10', speed: 2 });
     await showPanel(page);

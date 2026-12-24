@@ -30,6 +30,7 @@ export const COMMAND_IDS = [
   'pause',
   'freeze',
   'pantalla',
+  'vista',
   'sound',
   'fullscreen',
   // alarmas
@@ -65,6 +66,8 @@ export const COMMAND_IDS = [
   'powerInfo',
   // paciente y curvas
   'patient',
+  'panelPaciente',
+  'datosModelo',
   'resetPatient',
   'undoEvent',
   'loopReference',
@@ -104,6 +107,9 @@ export interface PaletteEntry {
   keywords: string;
 }
 
+/** Los de la paleta cuyo resultado sale en el equipo: hay que llevarlo a la vista si se piden desde más abajo. */
+export const EN_EL_EQUIPO: ReadonlySet<CommandId> = new Set(['freeze', 'waveAids', 'pantalla', 'home', 'inspiratory', 'expiratory', 'p01']);
+
 /** Comandos que ofrece la paleta, en el orden en que se listan sin consulta. */
 export const PALETTE_COMMANDS: readonly PaletteEntry[] = [
   { id: 'pause', label: 'Pausar o reanudar', keywords: 'detener parar play pausa continuar' },
@@ -111,28 +117,59 @@ export const PALETTE_COMMANDS: readonly PaletteEntry[] = [
   {
     id: 'waveAids',
     label: 'Ayudas sobre las curvas',
-    keywords: 'referencia antes después previo marcas inicio ciclado ppico peep pmáx anotaciones',
+    keywords: 'referencia antes después previo marcas inicio ciclado ppico pico anotaciones',
   },
   {
     id: 'pantalla',
     label: 'Curvas grandes o equipo completo',
     keywords: 'pantalla vista ampliar agrandar ondas monitor ventilador simple minimalista',
   },
+  {
+    id: 'vista',
+    label: 'Vista: ventana, trazado, escala y velocidad',
+    keywords: 'personalizar rapidez acelerar tiempo segundos barrido color pes pl transpulmonar cifras',
+  },
   { id: 'snapshot', label: 'Captura del monitor', keywords: 'foto png imagen captura pantalla' },
   { id: 'alarms', label: 'Alarmas activas', keywords: 'alarmas alertas límites' },
   { id: 'home', label: 'Volver a Curvas y datos', keywords: 'inicio casa principal vista' },
   { id: 'help', label: 'Guía y alcance', keywords: 'ayuda información instrucciones' },
   { id: 'fullscreen', label: 'Pantalla completa', keywords: 'completa maximizar' },
-  { id: 'modes', label: 'Modo y ajustes del ventilador', keywords: 'modo ventilación parámetros configuración' },
+  {
+    id: 'modes',
+    label: 'Modo y ajustes del ventilador',
+    keywords:
+      'modo ventilación asistida controlada parámetros configuración ac vc pc cpap ps presión control soporte volumen corriente vt tidal frecuencia respiratoria fr peep fio2 oxígeno flujo i:e relación tiempo inspiratorio ti tinsp disparo trigger sensibilidad plimit pmáx rampa ciclado',
+  },
+  {
+    id: 'panelPaciente',
+    label: 'Paciente: gasometría, mecánica y esfuerzo',
+    keywords:
+      'gases co2 paco2 pco2 ph sao2 saturación compliance complacencia distensibilidad elastancia crs resistencia raw pmus músculo pulmón pulmonar perfil',
+  },
+  {
+    id: 'datosModelo',
+    label: 'Datos del modelo',
+    keywords: 'gasometría pao2 pafi p/f shunt oxigenación gasto cardíaco pam do2 hemodinamia',
+  },
   { id: 'scenarios', label: 'Elegir caso clínico', keywords: 'casos clínicos práctica simulación escenario catálogo' },
   {
     id: 'curves',
     label: 'Práctica: reconocer curvas',
-    keywords: 'asincronía doble disparo esfuerzo inefectivo autodisparo aire atrapado hambre flujo ciclado precoz tardío reverso lectura',
+    keywords:
+      'asincronía sincronía doble disparo esfuerzo inefectivo autodisparo aire atrapado hambre flujo ciclado precoz tardío reverso lectura',
   },
-  { id: 'inspiratory', label: 'Bloqueo inspiratorio', keywords: 'pausa pplat meseta' },
-  { id: 'expiratory', label: 'Bloqueo espiratorio', keywords: 'autopeep peep intrinseca' },
-  { id: 'p01', label: 'P0.1 · presión de oclusión', keywords: 'p01 impulso drive oclusión esfuerzo pocc' },
+  {
+    id: 'inspiratory',
+    label: 'Bloqueo inspiratorio',
+    keywords:
+      'pausa inspiratoria oclusión pplat meseta plateau presión pico motriz driving pressure cstat compliance distensibilidad estática medir',
+  },
+  {
+    id: 'expiratory',
+    label: 'Bloqueo espiratorio',
+    keywords: 'pausa espiratoria oclusión auto-peep peep total intrínseca peepi atrapamiento aire atrapado medir',
+  },
+  { id: 'p01', label: 'P0.1 · presión de oclusión', keywords: 'p01 0.1 0,1 impulso drive oclusión esfuerzo pocc' },
   { id: 'exam', label: 'Modo examen', keywords: 'evaluación estimaciones' },
   { id: 'standby', label: 'Pasar a espera o volver a ventilar', keywords: 'standby detener ventilación iniciar en espera' },
   { id: 'model', label: 'Acerca del simulador: modelo y límites', keywords: 'versión alcance limitaciones física motor' },

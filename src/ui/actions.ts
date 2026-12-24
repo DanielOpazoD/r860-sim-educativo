@@ -92,9 +92,9 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
 
   const handlers: Record<CommandId, () => void | Promise<unknown>> = {
     classroom: () => learn('theory'),
-    // Desde la meseta anotada: el Aula, en la pestaña Presiones (si la vista aún no cargó, ya abre en ella).
+    // Desde la meseta anotada: el Aula, en la pestaña Presiones aunque el caso tenga otra.
     classroomPressures: () => {
-      document.querySelector<HTMLButtonElement>('#teaching-tabs [data-edu-tab="presiones"]')?.click();
+      ctx.lesson.flags.aulaPestana = 'presiones';
       learn('theory');
     },
     caseDevelopment: () => learn('case'),
@@ -148,6 +148,7 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
       ctx.setPantalla(grandes ? 'curvas' : 'equipo');
       if (grandes && ctx.view !== 'waves') ctx.switchView('waves');
     },
+    vista: () => $('#wave-options-button').click(),
     sound: () => alarms.toggleAudio(),
     fullscreen: async () => {
       try {
@@ -202,6 +203,12 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
       ctx.dialog.close();
     },
     powerInfo: () => ctx.dialog.open('power', 'Entorno de simulación', powerHTML(), '', 'compact'),
+    // Desde «Buscar»: el panel Paciente y, en él, «Datos del modelo».
+    panelPaciente: () => instructor.showPanel('patient'),
+    datosModelo: () => {
+      instructor.showPanel('patient');
+      if (instructor.flyouts.openId !== 'model') instructor.flyouts.toggle('model');
+    },
     patient: () => ctx.dialog.open('patient', 'Paciente virtual · adulto', patientHTML(), CLOSE_BTN, 'compact'),
     resetPatient: () => instructor.resetPatient(),
     undoEvent: () => instructor.undoEvent(),

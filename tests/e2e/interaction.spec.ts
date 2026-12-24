@@ -1232,6 +1232,42 @@ test.describe('LEC-E · lectura en vivo', () => {
   });
 });
 
+test.describe('LEC-F · lo medido no se vuelve a pedir', () => {
+  test('la línea pide la PEEP total; tras el bloqueo dice cuánto dio, y otro ajuste la vuelve a pedir', async ({ page }) => {
+    await open(page, { speed: 4 });
+    await showPanel(page, 'patient');
+    await page.locator('#patient-profiles [data-profile="obstructive"]').click();
+    const lectura = page.locator('#live-reading');
+    await expect(lectura).toContainText('Mide la PEEP total con un bloqueo espiratorio', { timeout: 20_000 });
+    // Unas respiraciones para que el pulmón se asiente tras el cambio de paciente.
+    const asentado = async (): Promise<void> => {
+      const n = (await frame(page)).breathCount;
+      await expect.poll(async () => (await frame(page)).breathCount, { timeout: 30_000 }).toBeGreaterThan(n + 8);
+    };
+    await asentado();
+    await page.click('[data-action="expiratory"]');
+    await page.selectOption('#hold-duration', '6');
+    await page.click('#hold-run');
+    await expect.poll(async () => (await frame(page)).procedure.last.expHold?.quality ?? null, { timeout: 20_000 }).toBe('valid');
+    await expect(lectura).toContainText(/Medido: PEEP total \d+ y PEEPi \d+,\d cmH₂O/, { timeout: 20_000 });
+    await expect(lectura).not.toContainText('Mide la PEEP');
+    // Las cifras son las del panel del bloqueo.
+    const [total, intrinseca] = [await page.locator('#hold-value').innerText(), await page.locator('#hold-second').innerText()];
+    await expect(lectura).toContainText(`PEEP total ${total} y PEEPi ${intrinseca.replace('.', ',')} cmH₂O`);
+    // Con otra FR ya no es ésa: pide repetirla, y tras medirla con el pulmón asentado dice la nueva.
+    await page.click('[data-action="closeHold"]');
+    await page.locator('[data-setting-quick="rr"]').click();
+    await page.fill('#quick-value', '28');
+    await page.locator('[data-action="confirmEdit"]').click();
+    await expect(lectura).toContainText('Repite el bloqueo espiratorio: el aire atrapado ya no es el que mediste', { timeout: 20_000 });
+    await asentado();
+    await page.click('[data-action="expiratory"]');
+    await page.click('#hold-run');
+    await expect(lectura).toContainText(/Medido: PEEP total \d+/, { timeout: 30_000 });
+    expect(Number(await page.locator('#hold-value').innerText())).toBeGreaterThan(Number(total));
+  });
+});
+
 /** Elige una respuesta del caso en curso y comprueba: la respuesta queda juzgada (en un mixto, siempre). */
 async function responderCaso(page: Page, opcion: string): Promise<void> {
   await showPanel(page, 'case');

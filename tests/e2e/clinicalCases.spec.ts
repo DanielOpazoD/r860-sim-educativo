@@ -27,7 +27,7 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
       await expect(page.locator('#case-gas .gas-tag')).toHaveText('modelo');
       // Una línea al abrir: el valor al inicio llega con el primer cambio (FDU-04).
       await expect(page.locator('#case-gas')).toContainText('PaCO₂');
-      await expect(page.locator('#case-gas')).not.toContainText('inicio');
+      await expect(page.locator('#case-gas')).not.toContainText('→');
       await expect(page.locator('#case-gas')).not.toContainText('Tiende');
       await page.click('[data-instructor="case"]');
       await expect(page.locator('#instructor-case [data-case-id]')).toHaveCount(11);

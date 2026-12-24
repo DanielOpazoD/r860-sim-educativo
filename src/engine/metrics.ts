@@ -9,6 +9,8 @@ import { MS_PER_S, S_PER_MIN, sToMs } from '../domain/units';
 export const MINUTE_WINDOW_MS = 60_000;
 /** Respiraciones guardadas: un minuto a la FR más alta que mide el equipo (120 /min) y una más. */
 const MAX_RECORDS = 130;
+/** Respiraciones que junta la fuga (P): un esfuerzo que se apila deja una con mucho y la siguiente con nada. */
+export const VENTANA_FUGA = 6;
 function ventanaDeUnMinuto(records: readonly BreathRecord[]): BreathRecord[] {
   const out: BreathRecord[] = [];
   let duracion = 0;
@@ -73,7 +75,7 @@ export function guardFiniteness(
 
 /**
  * Motor de métricas (P · dossier §15). Todo estimador publica su ventana y su calidad.
- * - Ppico, PEEPe, Pmedia, VTesp, VTinsp, Fuga %: última respiración completa.
+ * - Ppico, PEEPe, Pmedia, VTesp, VTinsp: última respiración completa. Fuga %: las seis últimas juntas.
  * - FR y VMesp: el último minuto más una respiración, como el equipo (Σ VTesp / Σ periodo × 60); no VT × FR programados.
  * - Pplat de ciclo: sólo con pausa válida; null con motivo.
  * - Espontáneas: las respiraciones de soporte de CPAP/PS. FR espont y VMesp espont se cuentan sobre la MISMA ventana que
@@ -83,15 +85,36 @@ export function guardFiniteness(
 export class MetricEngine {
   private records: BreathRecord[] = [];
   private lastEndMs: number | null = null;
+  /** Gas perdido en cada respiración (L), la última al final. */
+  private perdido: number[] = [];
 
-  onBreath(record: BreathRecord): void {
+  /** `perdidoL`: lo que entró, menos lo que volvió, menos lo que se quedó en el pulmón y el circuito. */
+  onBreath(record: BreathRecord, perdidoL: number): void {
+    this.perdido = [...this.perdido, perdidoL].slice(-VENTANA_FUGA);
     this.records.push(record);
     if (this.records.length > MAX_RECORDS) this.records.shift();
     this.lastEndMs = record.endSimTimeMs;
   }
 
+  /**
+   * Fracción de lo inspirado que se pierde en las últimas respiraciones. VTi − VTe a secas llama fuga a todo pulmón que se
+   * llena: sin ninguna, subir 15 la PEEP en CC-04 daba un 100 % y CC-06, con esfuerzos que se apilan, hasta un 53 %. Lo que se
+   * queda lo sabe el modelo; un equipo real lo estima (P, E-088). Se cuenta respiración a respiración: entre dos puede salir
+   * gas que ninguna mide (la apnea antes del respaldo) y no es fuga.
+   */
+  private fuga(): { fraccion: number | null; windowMs: number } {
+    const rs = this.records.slice(-this.perdido.length);
+    const entra = rs.reduce((s, r) => s + r.vtInsp, 0);
+    const sale = this.perdido.reduce((s, v) => s + v, 0);
+    return {
+      fraccion: entra > 1e-6 ? Math.min(1, Math.max(0, sale / entra)) : null,
+      windowMs: rs.reduce((s, r) => s + r.endSimTimeMs - r.startSimTimeMs, 0),
+    };
+  }
+
   reset(): void {
     this.records = [];
+    this.perdido = [];
     this.lastEndMs = null;
   }
 
@@ -144,10 +167,11 @@ export class MetricEngine {
     out.vte = sample('vte', last ? (last.vtExpMeasured ?? last.vtExp) : null, 'L', base);
     out.vti = sample('vti', last ? (last.vtInspMeasured ?? last.vtInsp) : null, 'L', base);
     if (last) {
-      const vtiM = last.vtInspMeasured ?? last.vtInsp;
-      const leak = vtiM > 1e-6 ? Math.max(0, (vtiM - (last.vtExpMeasured ?? last.vtExp)) / vtiM) : null;
+      const { fraccion, windowMs } = this.fuga();
+      const leak = last.vtInsp > 1e-6 ? fraccion : null;
       out.leakPct = sample('leakPct', leak, 'fraction', {
         ...base,
+        windowMs,
         source: 'derivedModel',
         ...(leak === null ? { quality: 'unavailable' as const, reason: 'volumenInspiradoInsuficiente' } : {}),
       });

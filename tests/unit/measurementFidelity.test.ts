@@ -146,7 +146,7 @@ describe('fidelidad de medición: señal, validez y canales', () => {
     const sim = benchSim();
     runUntilBreath(sim, 1);
     const record = { ...sim.breaths[0]!, vtInsp: 0, vtExp: 0, vtInspMeasured: 0, vtExpMeasured: 0 };
-    sim.metrics.onBreath(record);
+    sim.metrics.onBreath(record, 0);
     const frame = sim.frame();
     expect(frame.metrics.leakPct).toMatchObject({ value: null, quality: 'unavailable', reason: 'volumenInspiradoInsuficiente' });
     const spec = ALL_METRICS.find((m) => m.key === 'leakPct')!;

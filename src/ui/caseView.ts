@@ -111,6 +111,8 @@ export interface CaseBriefState {
   check: CaseResult | null;
   /** Se pidió «Ver solución»: cuenta como ayuda y el desarrollo ya está a la vista. */
   solutionSeen: boolean;
+  /** El desarrollo tiene algo que leer: el concepto del caso o la solución. */
+  desarrollo: boolean;
   /** Segundos simulados que faltan para poder volver a comprobar (0: ya se puede). */
   waitS: number;
 }
@@ -169,7 +171,7 @@ function respuesta(c: ClinicalCase, check: CaseResult): HTMLElement {
  */
 export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = false): HTMLElement[] {
   const c = sc.clinical!;
-  const { answer, check, solutionSeen, waitS } = estado;
+  const { answer, check, solutionSeen, desarrollo, waitS } = estado;
   const resuelto = !!check?.passed;
   const volver = boton('case-back', '←', 'scenarios');
   volver.setAttribute('aria-label', 'Todos los casos');
@@ -238,10 +240,9 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
     updateCheckButton(comprobar, waitS);
     acciones.append(comprobar);
   } else acciones.append(boton('button secondary-button', 'Repetir', 'restartCase'));
-  acciones.append(
-    boton('case-link', resuelto || solutionSeen ? 'Ver desarrollo ↓' : 'Desarrollo ↓', 'caseDevelopment'),
-    boton('case-link', 'Aula ↓', 'classroom'),
-  );
+  // El enlace al desarrollo, sólo cuando hay algo que leer: antes bajaba 900 px para decir que aún no se podía ver.
+  if (desarrollo) acciones.append(boton('case-link', 'Desarrollo ↓', 'caseDevelopment'));
+  acciones.append(boton('case-link', 'Aula ↓', 'classroom'));
   nodos.push(acciones, referencias(c));
   return nodos;
 }
@@ -406,6 +407,9 @@ function solucion(c: ClinicalCase, result: CaseResult, inicial: VcSettings, rule
 }
 
 const FIGURAS = { autoPeep: autoPeepFigure } as const;
+
+/** El desarrollo ya tiene algo que leer: lo que se reveló o el concepto del caso, que espera a que se nombre el problema. */
+export const hayDesarrollo = (c: ClinicalCase, revelado: boolean, pendiente: boolean): boolean => revelado || (!!c.concept && !pendiente);
 
 /** El concepto del caso con su esquema: qué buscar y cómo medirlo, a la vista antes y después de la solución. */
 function concepto(c: ClinicalCase): HTMLElement | null {

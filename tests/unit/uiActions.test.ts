@@ -76,6 +76,17 @@ it('despacha acciones delegadas, preferencias y atajos sin activarlos al escribi
     await actions.action('classroom');
     expect(ctx.lesson.flags.teaching).toBe(true);
     expect($('#learn-theory').scrollIntoView).toHaveBeenCalled();
+    // La meseta anotada lleva al Aula en Presiones aunque el caso abra en otra pestaña.
+    await actions.action('classroomPressures');
+    expect(ctx.lesson.flags.aulaPestana).toBe('presiones');
+    // Desde «Buscar»: los datos del modelo y la hoja de la vista.
+    await actions.action('datosModelo');
+    expect($('#flyout-model').hidden).toBe(false);
+    await actions.action('datosModelo');
+    expect($('#flyout-model').hidden).toBe(false);
+    await actions.action('vista');
+    expect($<HTMLDialogElement>('#wave-options').open).toBe(true);
+    $<HTMLDialogElement>('#wave-options').close();
 
     $('#wave-options-button').click();
     expect($<HTMLDialogElement>('#wave-options').open).toBe(true);

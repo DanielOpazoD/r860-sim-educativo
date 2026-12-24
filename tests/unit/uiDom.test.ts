@@ -258,7 +258,7 @@ describe('Casos, Aula y texto recibido', () => {
           atSimMs: 0,
           settings: harness.ctx.frame!.settings,
         };
-        return element('div', '', ...caseBriefNodes(sc, { answer, check, solutionSeen: false, waitS: 0 }));
+        return element('div', '', ...caseBriefNodes(sc, { answer, check, solutionSeen: false, desarrollo: passed, waitS: 0 }));
       };
       for (const resuelto of [false, true]) expect(panel(resuelto).querySelector('.case-goal > p')?.textContent, sc.id).toBe(c.question);
       expect(panel(true).querySelectorAll('.case-why'), sc.id).toHaveLength(c.kind === 'diagnostico' ? 1 : 0);
@@ -296,18 +296,36 @@ describe('Casos, Aula y texto recibido', () => {
     const { ctx } = harness;
     const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
     cases.init();
-    // Una línea: PaCO₂, pH y SaO₂ de ahora, rotulados como del modelo; sin «inicio» hasta un cambio, sin circulación ni P/F
+    // Bajo el título, una línea: PaCO₂, pH y SaO₂ de ahora, rotulados como del modelo; sin «inicio» hasta un cambio, sin circulación ni P/F
     // fuera de los casos que las juzgan, sin columna de equilibrio ni avisos. La salvedad de la aceleración docente
     // (E-128) está en «Datos del modelo» (FDU-04, e2e).
     const gas = (): string => $('#case-gas').textContent ?? '';
     expect($('#case-gas').querySelectorAll('.gas-now b')).toHaveLength(3);
     for (const t of ['PaCO₂', 'pH', 'SaO₂']) expect(gas()).toContain(t);
-    for (const t of ['GC', 'PAM', 'DO₂', 'P/F', 'inicio', 'Tiende', 'rápida']) expect(gas()).not.toContain(t);
+    for (const t of ['GC', 'PAM', 'DO₂', 'P/F', '→', 'Tiende', 'rápida']) expect(gas()).not.toContain(t);
     expect($('#case-gas .gas-tag').textContent).toBe('modelo');
-    // Tras un cambio, el valor al inicio.
+    // Tras un cambio, de cuánto a cuánto; mientras no se mueva, la cifra sola.
     ctx.lesson.noteSettingsChange();
     cases.render();
-    expect(gas()).toContain('inicio');
+    expect(gas()).not.toContain('→');
+    const fr = ctx.frame!;
+    const inicio = fr.truth.gas!.paco2;
+    /** El cuadro con la PaCO₂ `d` mmHg por encima de la del inicio y la última respiración terminada a los `s` segundos. */
+    const con = (d: number, s = 60): string => {
+      const trends = [{ tMs: s * 1000 }] as typeof fr.trends;
+      ctx.frame = { ...fr, trends, truth: { ...fr.truth, gas: { ...fr.truth.gas!, paco2: inicio + d } } };
+      cases.render();
+      return gas();
+    };
+    // El modelo fija el equilibrio con la primera respiración que termina a los 20 s o después: hasta entonces, nada cambió.
+    expect(con(-2, 19)).not.toContain('→');
+    expect(con(0, 23)).not.toContain('→');
+    expect(con(7)).toContain(`PaCO₂ ${Math.round(inicio)} → ${Math.round(inicio + 7)}`);
+    // De vuelta casi al inicio se queda mientras oscila, y se quita al deshacerse el cambio: decidido por la cifra redondeada,
+    // «42 → 41» parpadeaba con cada respiración.
+    for (const d of [0.9, 0.6, 0.9]) expect(con(d), `${d}`).toContain('→');
+    for (const d of [0.4, 0.9, 0.4]) expect(con(d), `${d}`).not.toContain('→');
+    ctx.frame = fr;
     // CC-04 juzga la P/F y la DO₂: las muestra.
     const scenarioAntes = ctx.scenario;
     ctx.scenario = SCENARIOS.find((s) => s.id === 'CC-04')!;
@@ -531,7 +549,7 @@ describe('edición, medición y navegación de diálogos', () => {
     expect(alarms.readLimits()).toEqual([]);
   });
 
-  it('«Fuga % N» encabeza el grupo de volumen como en el equipo: entero de la última respiración, «—» sin dato', () => {
+  it('«Fuga % N» encabeza el grupo de volumen como en el equipo: un entero, «—» sin dato', () => {
     const { ctx, sim } = harness;
     ctx.frame = sim.frame();
     const metrics = createMetricsView(ctx);
@@ -545,8 +563,22 @@ describe('edición, medición y navegación de diálogos', () => {
     while (sim.simTimeMs < 12_000) sim.step();
     ctx.frame = sim.frame();
     metrics.updateMetrics();
-    const fuga = ctx.frame.metrics.leakPct!.value!;
-    expect($('#numeric-leak b').textContent).toBe(String(Math.round(fuga * 100)));
+    expect($('#numeric-leak b').textContent).toBe('0');
+    expect($('#numeric-leak').classList.contains('con-fuga')).toBe(false);
+    // Añadida la fuga, el monitor la dice en enteros y la línea se ve en curvas grandes.
+    expect(sim.command({ type: 'setPatient', params: { leakLpmAt10: 4.4 } }).accepted).toBe(true);
+    while (sim.simTimeMs < 60_000) sim.step();
+    ctx.frame = sim.frame();
+    metrics.updateMetrics();
+    const medida = 100 * ctx.frame.metrics.leakPct!.value!;
+    expect(medida).toBeGreaterThan(30);
+    expect($('#numeric-leak b').textContent).toBe(String(Math.round(medida)));
+    expect($('#numeric-leak').classList.contains('con-fuga')).toBe(true);
+    // En examen no la revela: ni la cifra ni que la línea aparezca.
+    ctx.examMasked = () => true;
+    metrics.updateMetrics();
+    expect($('#numeric-leak b').textContent).toBe('?');
+    expect($('#numeric-leak').classList.contains('con-fuga')).toBe(false);
   });
 
   it('actualiza métricas, enmascara examen y fija la referencia al abrir la estimación', () => {
@@ -600,12 +632,105 @@ describe('edición, medición y navegación de diálogos', () => {
     expect($('#aula-theory-host').contains($('#view-teaching'))).toBe(true);
     await vi.waitFor(() => expect($('#teaching-body').querySelector('svg')).not.toBeNull());
     $<HTMLButtonElement>('[data-edu-tab="proteccion"]').click();
-    expect(ctx.lesson.flags['edu-proteccion']).toBe(true);
+    expect($('[data-edu-tab="proteccion"]').getAttribute('aria-pressed')).toBe('true');
     expect($('#teaching-body').textContent).toContain('Potencia mecánica');
     ctx.examMode = true;
     ctx.examMasked = () => true;
     cases.render();
     expect($('#teaching-body').textContent).toContain('?');
+  });
+
+  it('el Aula abre en la pestaña del tema del caso; la que se elige se respeta hasta cargar otro', async () => {
+    const { ctx } = harness;
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    cases.init();
+    cases.scrollTo('theory');
+    const abierta = (): string | undefined => $$('[data-edu-tab]').find((b) => b.getAttribute('aria-pressed') === 'true')?.dataset.eduTab;
+    await vi.waitFor(() => expect($('#teaching-body').querySelector('svg')).not.toBeNull());
+    expect(abierta()).toBe('presiones');
+    const cargar = (id: string): void => {
+      ctx.scenario = SCENARIOS.find((s) => s.id === id)!;
+      ctx.lesson.reset();
+      cases.render();
+    };
+    // CC-05 trata del CO₂; antes abría en Presiones, que pide un bloqueo inspiratorio.
+    cargar('CC-05');
+    expect(abierta()).toBe('ventilacion');
+    expect($('#teaching-body').textContent).toContain('Ventilación alveolar');
+    expect($('#teaching-body').textContent).toContain('Alcance de');
+    $<HTMLButtonElement>('[data-edu-tab="presiones"]').click();
+    cases.render();
+    expect(abierta()).toBe('presiones');
+    cargar('CC-10');
+    expect(abierta()).toBe('proteccion');
+    // El alcance de un caso nombra su problema («Fuga en la pieza en Y…»): no está hasta que se responde.
+    cargar('CC-07');
+    expect(abierta()).toBe('presiones');
+    expect($('#teaching-body').textContent).not.toMatch(/Alcance|[Ff]uga/);
+    ctx.lesson.flags.caseAnswerJudged = true;
+    cases.render();
+    expect($('#teaching-body').textContent).toContain('Fuga en la pieza en Y');
+  });
+
+  it('«Desarrollo ↓» sólo está cuando hay algo que leer', () => {
+    const { ctx } = harness;
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    const enlace = (): Element | null => document.querySelector('#instructor-case .case-actions [data-action="caseDevelopment"]');
+    const cargar = (id: string): void => {
+      ctx.scenario = SCENARIOS.find((s) => s.id === id)!;
+      ctx.lesson.reset();
+      cases.render();
+    };
+    cases.init();
+    // Al abrir, el desarrollo sólo dice que aún no se ve: sin enlace. Con la solución, sí.
+    cargar('CC-05');
+    expect(enlace()).toBeNull();
+    cases.checkCase();
+    expect(enlace()).toBeNull();
+    cases.showSolution();
+    expect(enlace()?.textContent).toBe('Desarrollo ↓');
+    // CC-02 guarda ahí el concepto, que aparece al juzgarse la respuesta.
+    cargar('CC-02');
+    expect(enlace()).toBeNull();
+    $<HTMLButtonElement>('#instructor-case [data-case-option]').click();
+    cases.checkCase();
+    expect(document.querySelector('#learn-case-body .case-concept')).not.toBeNull();
+    expect(enlace()).not.toBeNull();
+  });
+
+  it('la trayectoria de la PaCO₂ empieza con el paciente nuevo: el cuadro del anterior no deja un punto', () => {
+    const { ctx } = harness;
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    cases.init();
+    const cuadro = (simTimeMs: number, paco2: number): void => {
+      const fr = ctx.frame!;
+      const trends = [{ tMs: simTimeMs - 500 }] as typeof fr.trends;
+      ctx.frame = { ...fr, simTimeMs, trends, truth: { ...fr.truth, gas: { ...fr.truth.gas!, paco2 } } };
+    };
+    cuadro(5_000, 40);
+    cases.render();
+    // Al elegir el caso cambia el escenario, y el cuadro sigue siendo el del paciente anterior hasta que llega el suyo, que
+    // empieza más tarde: el reloj no retrocede y no avisa de que la historia es otra.
+    ctx.scenario = SCENARIOS.find((s) => s.id === 'CC-05')!;
+    cases.render();
+    cuadro(8_000, 40);
+    cases.render();
+    cuadro(21_000, 88);
+    ctx.lesson.reset();
+    cases.render();
+    cuadro(24_000, 88);
+    ctx.lesson.noteSettingsChange();
+    cases.render();
+    expect($('#case-gas').textContent).toContain('PaCO₂ 88');
+    const alturas = document
+      .querySelector('#case-gas .gas-trend-line')!
+      .getAttribute('points')!
+      .split(' ')
+      .map((p) => p.split(',')[1]);
+    expect(alturas).toHaveLength(2);
+    expect(new Set(alturas).size, 'una PaCO₂ que no ha cambiado es una línea plana').toBe(1);
+    // La trayectoria va en la línea del título: al llegar no empuja las cifras.
+    expect(document.querySelector('#case-gas .gas-head .gas-trend')).not.toBeNull();
   });
 });
 

@@ -526,8 +526,46 @@ export function lecturaSinEsfuerzo(fr: EngineFrame, sinRespirarS: number): strin
   return 'En presión de soporte cada respiración la dispara el paciente, y éste no hace fuerza.';
 }
 
-/** Estado de atrapamiento que se lee en la curva de flujo: no vuelve a cero antes de la inspiración siguiente. */
+/**
+ * Estado de atrapamiento que se lee en la curva de flujo: no vuelve a cero antes de la inspiración siguiente. Es la frase de la
+ * práctica «Reconocer curvas», donde va suelta.
+ */
 export function lecturaAutoPeep(flujoFinalLpm: number | null): string | null {
   if (flujoFinalLpm === null) return null;
   return `El flujo espiratorio no vuelve a 0 (${f(flujoFinalLpm, 0)} L/min al empezar la inspiración): queda aire atrapado. Mide la PEEP total con un bloqueo espiratorio.`;
+}
+
+/** PEEP total y PEEP intrínseca (cmH₂O) de un bloqueo espiratorio. */
+export interface PeepMedida {
+  total: number;
+  intrinseca: number;
+}
+/** Lo que puede apartarse la PEEP total medida de la de ahora (cmH₂O) y seguir valiendo: quieto, se aparta 0,06 o menos. */
+const MARGEN_PEEP_MEDIDA = 0.5;
+/**
+ * Lo que dio el último bloqueo espiratorio válido; «otra» si la PEEP total ya no es ésa, y null si no lo hay. Se compara con la
+ * presión atrapada de ahora, así que da igual por qué cambió: otro ajuste, otro paciente, la espera, o que se midió antes de que
+ * el pulmón se asentara (de FR 25 a 15 en SC-03, 8,6 de intrínseca en lugar de 3,9). La FiO₂ no la mueve y no la caduca.
+ */
+export function peepMedida(fr: EngineFrame): PeepMedida | 'otra' | null {
+  const h = fr.procedure.last.expHold;
+  const total = h?.values.peepTot?.value,
+    intrinseca = h?.values.peepi?.value;
+  if (h?.quality !== 'valid' || typeof total !== 'number' || typeof intrinseca !== 'number') return null;
+  const ahora = (fr.settings.peep === 'off' ? 0 : fr.settings.peep) + fr.truth.peepiEndExp;
+  return Math.abs(total - ahora) <= MARGEN_PEEP_MEDIDA ? { total, intrinseca } : 'otra';
+}
+/**
+ * El mismo atrapamiento en la línea bajo el equipo, tras su rótulo «Aire atrapado». Pide el bloqueo espiratorio hasta que se
+ * hace; después dice cuánto dio, en vez de volver a pedirlo.
+ */
+export function lecturaAtrapamiento(flujoFinalLpm: number | null, medida: PeepMedida | 'otra' | null): string | null {
+  if (flujoFinalLpm === null) return null;
+  const sigue =
+    medida === null
+      ? 'Mide la PEEP total con un bloqueo espiratorio.'
+      : medida === 'otra'
+        ? 'Repite el bloqueo espiratorio: el aire atrapado ya no es el que mediste.'
+        : `Medido: PEEP total ${f(medida.total, 0)} y PEEPi ${f(medida.intrinseca, 1)} cmH₂O.`;
+  return `${lecturaFinEspiracion(flujoFinalLpm)} ${sigue}`;
 }

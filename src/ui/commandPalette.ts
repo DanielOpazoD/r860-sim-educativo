@@ -7,21 +7,51 @@ export type PaletteCommand = {
   run: () => void | Promise<void>;
 };
 
+/** Sin mayúsculas, tildes, subíndices ni guiones: «auto-PEEP» encuentra «autoPEEP» y «co2», «PaCO₂». */
 export function normalize(s: string): string {
-  return s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+  return s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\p{M}-]/gu, '');
 }
 
+/** Sin los signos que rodean a una palabra: «Aula: fundamentos» son «aula» y «fundamentos»; «I:E» y «P0.1» quedan enteras. */
+const sinSignos = (s: string): string => s.replace(/[(«»)·]|[:,](?= )/g, ' ');
+
+/** Las palabras por las que se encuentra una entrada, también con el guion como espacio: «auto-PEEP», «asistida-controlada». */
+function palabrasDe({ label, keywords = '', group }: PaletteCommand): string {
+  const texto = `${label} ${keywords} ${group}`;
+  return sinSignos(` ${normalize(texto)} ${normalize(texto.replaceAll('-', ' '))} `);
+}
+
+/**
+ * Entradas en que cada palabra buscada es el principio de una suya: «talla» no encuentra «pantalla». Primero las que no cambian
+ * de paciente («meseta» y Enter es el bloqueo, no el caso de la meseta alta, que borraba la sesión); entre ellas, las que
+ * tienen la palabra entera («TI» es el tiempo inspiratorio, no «tiempo») y las que empiezan por lo escrito.
+ */
 export function filterCommands(list: PaletteCommand[], query: string): PaletteCommand[] {
-  const tokens = normalize(query).trim().split(/\s+/).filter(Boolean);
+  const tokens = sinSignos(`${normalize(query)} `)
+    .split(/\s+/)
+    .filter(Boolean);
   if (!tokens.length) return [...list];
   const first = tokens[0] as string;
   return list
-    .map((command, index) => ({ command, index, prefix: normalize(command.label).startsWith(first) }))
-    .filter(({ command }) => {
-      const haystack = normalize(`${command.label} ${command.keywords ?? ''} ${command.group}`);
-      return tokens.every((token) => haystack.includes(token));
-    })
-    .sort((a, b) => Number(b.prefix) - Number(a.prefix) || a.index - b.index)
+    .map((command, index) => ({ command, index, palabras: palabrasDe(command) }))
+    .filter(({ palabras }) => tokens.every((token) => palabras.includes(` ${token}`)))
+    .map(({ command, index, palabras }) => ({
+      command,
+      index,
+      entera: tokens.every((token) => palabras.includes(` ${token} `)),
+      prefix: normalize(command.label).startsWith(first),
+      otroPaciente: command.group === 'Casos clínicos' || command.group === 'Perfiles',
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.otroPaciente) - Number(b.otroPaciente) ||
+        Number(b.entera) - Number(a.entera) ||
+        Number(b.prefix) - Number(a.prefix) ||
+        a.index - b.index,
+    )
     .map(({ command }) => command);
 }
 
@@ -137,6 +167,10 @@ export function createCommandPalette(commands: () => PaletteCommand[]): CommandP
     } else if (event.key === 'Enter') {
       event.preventDefault();
       runSelected();
+    } else if (event.key === 'Escape') {
+      // El navegador dedica el primer Esc de un campo de búsqueda a borrar lo escrito, y hacían falta dos para cerrar.
+      event.preventDefault();
+      close();
     }
   });
   list.addEventListener('click', (event) => {
