@@ -220,6 +220,8 @@ export const phLeido = (ph: number): number => Math.round(ph * 100) / 100;
 /** Banderas que se activan al observar el cuadro (sesgo del sensor, alarma activa vista). */
 export function updateLessonFlags(frame: EngineFrame, flags: Record<string, unknown>): void {
   if (frame.truth.sensors.fio2Bias !== 0) flags.biasWasSet = true;
+  // El último instante en espera: las respiraciones que siguen a una reanudación no son aún las del equilibrio.
+  if (frame.ventilation !== 'ventilating') flags.sinVentilarMs = frame.simTimeMs;
   if (frame.alarms.some((a) => a.conditionActive)) flags.alarmActiveSeen = true;
   // Una respiración asistida se cuenta cuando ocurre. Antes se deducía de que la FR MEDIA superara a la programada,
   // que es otra cosa: con la ventana móvil de un minuto hacen falta muchos disparos seguidos para moverla,

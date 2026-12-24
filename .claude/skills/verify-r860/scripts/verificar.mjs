@@ -203,7 +203,7 @@ try {
     timeout: 30_000,
   });
   const tAjuste = (await cuadro(caso)).tSimS;
-  await esperarSim(caso, tAjuste + 20); // el equilibrio objetivo se fija con las últimas respiraciones
+  await esperarSim(caso, tAjuste + 35); // lo que espera la solución: siete respiraciones para leer el equilibrio
   await caso.evaluate(() => document.querySelector('#instructor-case [data-action="checkCase"]').click());
   await caso.locator('#learn-case .case-solution').waitFor();
   const veredicto = (await caso.locator('#learn-case .case-verdict').first().textContent())?.trim();

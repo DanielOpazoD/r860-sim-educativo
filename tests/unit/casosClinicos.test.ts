@@ -7,8 +7,10 @@ import { SCENARIOS, findScenario, type Scenario } from '../../src/scenarios';
 import {
   CASE_TESTS,
   CHECK_INTERVAL_MS,
+  RESPIRACIONES_EQUILIBRIO,
   checkWaitMs,
   diagnosticoPendiente,
+  equilibrioLegible,
   evaluateCase,
   mecanicaOculta,
   pesPlAlAbrir,
@@ -25,7 +27,7 @@ import {
   recordSolutionSeen,
   recordValuesShown,
 } from '../../src/ui/caseProgress';
-import { caseDevelopmentNodes } from '../../src/ui/caseView';
+import { caseDevelopmentNodes, sinCortes } from '../../src/ui/caseView';
 import { displaySetting } from '../../src/ui/labels';
 import type { SettingsKey, VcSettings } from '../../src/domain/types';
 
@@ -59,7 +61,7 @@ describe('CAS-00 · formato', () => {
       expect(c.theme && c.vignette && c.question && c.reveal, sc.id).toBeTruthy();
       expect(c.references.length, sc.id).toBeGreaterThan(0);
       for (const r of c.references)
-        expect(r.url, sc.id).toMatch(/^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/$|^http:\/\/www\.ardsnet\.org\/files\/[\w.-]+\.pdf$/);
+        expect(r.url, sc.id).toMatch(/^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/$|^https:\/\/www\.ardsnet\.org\/files\/[\w.-]+\.pdf$/);
       for (const cr of c.criteria) expect(cr.test.startsWith('lesson:') || cr.test in CASE_TESTS, `${sc.id}/${cr.id}`).toBe(true);
       if (c.kind !== 'ajuste')
         expect(
@@ -317,6 +319,17 @@ class Caso {
 }
 const caso = (id: string): Caso => new Caso(findScenario(id)!);
 const phEq = (k: Caso): number => k.gas.phTarget!;
+/** Lo que dice un criterio cada medio segundo durante `ms`, sin repetir: «espera», «mal» o «bien». */
+function dichos(k: Caso, criterio: string, ms: number): string[] {
+  const todos: string[] = [];
+  for (let t = 0; t < ms; t += 500) {
+    k.correr(500);
+    const c = k.resultado().criteria.find((x) => x.id === criterio)!;
+    const dice = c.espera ? 'espera' : c.ok ? 'bien' : 'mal';
+    if (todos.at(-1) !== dice) todos.push(dice);
+  }
+  return todos;
+}
 
 describe('CAS-02 · EPOC: atrapamiento', () => {
   it('la viñeta: PEEP intrínseca ≈ 8 y pH de equilibrio ≈ 7,49 (hipocapnia aguda tamponada); no se resuelve sin tocar nada', () => {
@@ -327,6 +340,14 @@ describe('CAS-02 · EPOC: atrapamiento', () => {
     expect(phEq(k)).toBeCloseTo(7.49, 1);
     k.bloqueo('expHold');
     expect(k.resultado().passed).toBe(false);
+  });
+  it('recién abierto, el pH de equilibrio espera: no se da por bueno el de las primeras respiraciones', () => {
+    const k = new Caso(findScenario('CC-02')!);
+    const reciente = simular(findScenario('CC-02')!);
+    reciente.run(3_000);
+    const ph = evaluateCase(findScenario('CC-02')!.clinical!, contexto(reciente), null).criteria.find((c) => c.id === 'ph')!;
+    expect([ph.ok, ph.espera]).toEqual([false, 'pH de equilibrio: espera unas respiraciones.']);
+    expect(dichos(k, 'ph', 60_000).filter((d) => d !== 'espera')).toEqual(['mal']);
   });
   it('FR 12 e I:E 1:4 lo resuelve; alargar sólo el I:E o bajar el VT, no', () => {
     const bien = caso('CC-02');
@@ -487,6 +508,24 @@ describe('CAS-04 · PEEP decremental', () => {
     sinAbrir.bloqueo('inspHold');
     expect(sinAbrir.resultado().passed).toBe(false);
   });
+  it('el bloqueo que cierra la solución baja la DO₂ un momento: la línea espera, no dice que esté mal', () => {
+    for (const peep of [11, 12]) {
+      const k = caso('CC-04');
+      k.bloqueo('inspHold');
+      k.ajustar({ peep: 20 });
+      k.correr(30_000);
+      k.ajustar({ peep });
+      k.correr(30_000);
+      k.bloqueo('inspHold');
+      // Antes, «mal» entre los 2,3 y los 5,6 s tras el bloqueo.
+      expect(dichos(k, 'do2', 15_000), `PEEP ${peep}`).toEqual(['bien', 'espera', 'bien']);
+    }
+    // Sin haber tocado nada, esperar no resuelve nada: la DO₂ sigue mal.
+    const intacto = caso('CC-04');
+    intacto.correr(30_000);
+    intacto.bloqueo('inspHold');
+    expect(dichos(intacto, 'do2', 15_000)).toEqual(['mal']);
+  });
 });
 
 describe('CAS-05 · hipercapnia', () => {
@@ -586,11 +625,115 @@ describe('CAS-06 · esfuerzos inefectivos', () => {
     // Juzgada por la última respiración habría suspendido a veces: el VTe varía entre ciclos más que el margen.
     expect(Math.min(...ultimas)).toBeLessThan(umbral);
   });
-  it('antes de un minuto tras el último ajuste no se puede juzgar la sincronía', () => {
+  it('antes de un minuto tras el último ajuste no se puede juzgar la sincronía: pendiente, no mal', () => {
     const k = caso('CC-06');
-    k.ajustar({ psupport: 12 });
+    k.ajustar({ psupport: 14 });
     k.correr(30_000);
-    for (const id of ['disparo', 'vt', 'ph']) expect(k.resultado().criteria.find((c) => c.id === id)!.ok, id).toBe(false);
+    const pendientes = () => k.resultado().criteria.filter((c) => c.espera);
+    expect(pendientes().map((c) => [c.id, c.ok])).toEqual([
+      ['disparo', false],
+      ['vt', false],
+      ['ph', false],
+    ]);
+    for (const c of pendientes()) expect(c.espera).toMatch(/: falta que pase un minuto\.$/);
+    expect(k.resultado()).toMatchObject({ passed: false, soloEspera: true });
+    // Con la respuesta equivocada sí hay algo mal: no basta con esperar.
+    expect(k.resultado('doble').soloEspera).toBe(false);
+    k.correr(35_000);
+    expect(pendientes()).toEqual([]);
+    expect(k.resultado().passed).toBe(true);
+  });
+  it('sin haber tocado nada, la espera pide ajustar: el minuto solo no resuelve el caso', () => {
+    const esperas = (id: string) =>
+      caso(id)
+        .resultado()
+        .criteria.flatMap((c) => c.espera ?? []);
+    expect(esperas('CC-06')).toHaveLength(3);
+    for (const e of [...esperas('CC-06'), ...esperas('CC-08')]) expect(e).toMatch(/: ajusta y espera un minuto\.$/);
+    expect(esperas('CC-11')).toHaveLength(3);
+    for (const e of esperas('CC-11')) expect(e).toMatch(/: ajusta y espera 3 minutos\.$/);
+  });
+});
+
+describe(`CAS-EQ · un valor de equilibrio no se juzga hasta ${RESPIRACIONES_EQUILIBRIO} respiraciones después del ajuste`, () => {
+  const historia = (id: string, criterio: string, cambios: Record<string, unknown>, ms = 40_000): string[] => {
+    const k = caso(id);
+    k.ajustar(cambios);
+    return dichos(k, criterio, ms);
+  };
+  it('la solución no pasa por «mal» ni parpadea, y un ajuste malo no pasa por «bien»', () => {
+    // Antes: CC-05, mal hasta los 14–17 s; CC-02, bien a los 5 s, mal a los 6 y bien a los 11.
+    expect(historia('CC-05', 'paco2', { vt: 0.5, rr: 14 })).toEqual(['espera', 'bien']);
+    expect(historia('CC-02', 'ph', { rr: 12, ie: 1 / 4 })).toEqual(['espera', 'bien']);
+    // Bajar sólo el VT en CC-03 daba el pH por bueno los primeros 10 s.
+    expect(historia('CC-03', 'ph', { vt: 0.4 })).toEqual(['espera', 'mal']);
+    // Con FR 10 en CC-02 el aire atrapado que aún se vacía daba 7,36 de los 19 a los 31 s; el equilibrio es 7,28.
+    expect(historia('CC-02', 'ph', { rr: 10 }, 75_000)).toEqual(['espera', 'mal']);
+  });
+  it('CC-02 con FR 10 y la PEEP total medida no se resuelve en ningún momento', () => {
+    const k = caso('CC-02');
+    k.ajustar({ rr: 10 });
+    k.correr(7_000);
+    k.bloqueo('expHold');
+    expect(k.sim.procedures.last.expHold!.quality).toBe('valid');
+    for (let t = 0; t < 75_000; t += 1_000) {
+      k.correr(1_000);
+      expect(k.resultado().passed, `a los ${k.sim.simTimeMs - k.settingsChangeMs} ms`).toBe(false);
+    }
+    expect(phEq(k)).toBeCloseTo(7.28, 2);
+  });
+  it('con el ventilador en espera no llegará ninguna respiración: no se cumple, y no se pide esperar', () => {
+    for (const [id, cambios] of [
+      ['CC-05', { vt: 0.5, rr: 14 }],
+      ['CC-07', { flowTrigger: 6 / 60 }],
+    ] as const) {
+      const k = caso(id);
+      k.ajustar(cambios);
+      expect(k.resultado().soloEspera, id).toBe(true);
+      expect(k.sim.command({ type: 'enterStandby' }).accepted).toBe(true);
+      k.correr(90_000);
+      expect(k.resultado().criteria[0], id).toMatchObject({ ok: false });
+      expect(k.resultado().criteria[0]!.espera, id).toBeUndefined();
+    }
+  });
+  it('pasar por la espera no resuelve nada: las siete respiraciones se cuentan desde que se reanuda', () => {
+    // La V̇A de las primeras respiraciones tras un minuto de espera dejaba CC-05 aprobado sin tocar un ajuste.
+    const k = caso('CC-05');
+    k.correr(40_000);
+    expect(k.sim.command({ type: 'enterStandby' }).accepted).toBe(true);
+    k.correr(60_000);
+    expect(k.sim.command({ type: 'startVentilation' }).accepted).toBe(true);
+    const visto = new Set<string>();
+    for (let t = 0; t < 60_000; t += 500) {
+      k.correr(500);
+      const c = k.resultado().criteria.find((x) => x.id === 'paco2')!;
+      expect(k.resultado().passed, `a los ${t} ms de reanudar`).toBe(false);
+      visto.add(c.espera ? 'espera' : c.ok ? 'bien' : 'mal');
+    }
+    expect([...visto]).toEqual(['espera', 'mal']);
+  });
+  it('también se cuentan desde un cambio del paciente', () => {
+    const k = caso('CC-02');
+    k.correr(30_000);
+    const c: CaseContext = {
+      frame: k.sim.frame(),
+      scenarioId: 'CC-02',
+      lessonStartMs: 0,
+      patientChangeMs: -1,
+      settingsChangeMs: -1,
+      flags: k.flags,
+    };
+    expect(equilibrioLegible(c)).toBe(true);
+    expect(equilibrioLegible({ ...c, patientChangeMs: k.sim.simTimeMs - 5_000 })).toBe(false);
+  });
+  it('al cumplirse dice la cifra y la de ahora', () => {
+    const k = caso('CC-05');
+    k.ajustar({ vt: 0.5, rr: 14 });
+    k.correr(5_000);
+    expect(k.resultado()).toMatchObject({ passed: false, soloEspera: true });
+    k.correr(30_000);
+    const c = k.resultado().criteria.find((x) => x.id === 'paco2')!;
+    expect(c.cifra).toMatch(/^PaCO₂ de equilibrio 4\d mmHg \(ahora 7\d, bajando\)$/);
   });
 });
 
@@ -612,6 +755,16 @@ describe('CAS-07 · autodisparo por fuga', () => {
     const r = demas.resultado();
     expect(r.criteria.find((c) => c.id === 'auto')!.ok).toBe(true);
     expect(r.criteria.find((c) => c.id === 'trig')!.ok).toBe(false);
+  });
+  it('tras corregir el umbral, los disparos del anterior no dicen «Aún hay autodisparo»', () => {
+    const historia = (lpm: number): string[] => {
+      const k = caso('CC-07');
+      k.ajustar({ flowTrigger: lpm / 60 });
+      return dichos(k, 'auto', 60_000);
+    };
+    // Antes, con 6 L/min, «mal» de los 10 a los 20 s, cuando ya no quedaba ninguno.
+    expect(historia(6)).toEqual(['espera', 'bien']);
+    for (const lpm of [3, 5]) expect(historia(lpm), `${lpm} L/min`).toEqual(['espera', 'mal']);
   });
 });
 
@@ -882,6 +1035,20 @@ describe('CAS-10 · SDRA reclutable: la PEEP por la Cstat máxima de la decremen
     expect(ok(tras(12))).toMatchObject({ peep: false, abierto: false, oxigena: false });
     // 18 sostiene todo (P/F ≈ 191), pero sobredistiende (Cstat ≈ 33 en la decremental): fuera del margen.
     expect(ok(tras(18))).toMatchObject({ peep: false, abierto: true, oxigena: true });
+  });
+  it('la P/F de equilibrio no se da por buena antes de los tres minutos; si no llega, se dice enseguida', () => {
+    const historia = (peep: number): string[] => {
+      const q = hastaPaso(-1);
+      q.ajustar({ peep });
+      return dichos(q, 'oxigena', 200_000);
+    };
+    expect(historia(14)).toEqual(['espera', 'bien']);
+    // Con la PEEP del máximo, a los 9 s decía «✓ P/F de equilibrio 190» y acababa en 166.
+    expect(historia(12)).toEqual(['espera', 'mal']);
+    const sinReabrir = hastaPaso(-2);
+    sinReabrir.ajustar({ peep: 14 });
+    sinReabrir.correr(30_000);
+    expect(dichos(sinReabrir, 'oxigena', 500)).toEqual(['mal']);
   });
   it('sin volver a abrir, fijar 14 tras titular no lo resuelve: lo cerrado al bajar no se reabre (≈ 73 %, P/F ≈ 158)', () => {
     const k = hastaPaso(-2);
@@ -1423,6 +1590,27 @@ describe('CAS-OPC · lo que dicen las opciones de los mixtos es cierto en el mod
 });
 
 describe('CAS-SOL · el desarrollo muestra la solución en una tabla', () => {
+  it('la explicación, un párrafo por bloque separado por una línea en blanco, siempre como texto', () => {
+    const base = findScenario('CC-05')!;
+    const parrafos = (reveal: string): string[] => {
+      const raiz = document.createElement('div');
+      const sc = { ...base, clinical: { ...base.clinical!, reveal } };
+      raiz.append(...caseDevelopmentNodes(sc, null, entregar(sc, {}), inicial(sc), rules));
+      expect(raiz.querySelectorAll('.case-reveal')).toHaveLength(1);
+      return [...raiz.querySelectorAll('.case-reveal > p')].map((p) => p.textContent!);
+    };
+    expect(parrafos('Uno.')).toEqual(['Uno.']);
+    expect(parrafos('Uno.\n\n<b>Dos</b>.')).toEqual(['Uno.', '<b>Dos</b>.']);
+    expect(parrafos('Con 400 mL.')).toEqual(['Con 400\u00a0mL.']);
+  });
+  it('el renglón no parte un signo de su cifra ni una cifra de su unidad', () => {
+    // «_» en lugar del espacio duro, para verlo.
+    const visto = (t: string): string => sinCortes(t).replace(/\u00a0/g, '_');
+    expect(visto('V̇A = (VT − VD) × FR ≈ 2,3 s')).toBe('V̇A =_(VT − VD) × FR ≈_2,3_s');
+    expect(visto('6 mL/kg, 71 mmHg, 8 cmH₂O, 5 L/min, 30 % y ≤ 30')).toBe('6_mL/kg, 71_mmHg, 8_cmH₂O, 5_L/min, 30_% y ≤_30');
+    // Una palabra que empieza como una unidad no lo es.
+    expect(visto('de 10 sanos, 3 minutos, 5 mm')).toBe('de 10 sanos, 3 minutos, 5 mm');
+  });
   const rules = REFERENCE_PROFILE.rules;
   const inicial = (sc: Scenario): VcSettings => ({ ...REFERENCE_PROFILE.defaults.settings, ...sc.settings });
   const entregar = (sc: Scenario, cambios: Partial<VcSettings>): CaseResult => ({
@@ -1448,7 +1636,7 @@ describe('CAS-SOL · el desarrollo muestra la solución en una tabla', () => {
     expect(tabla.querySelector('tbody tr:nth-child(2) td.tuyo')!.classList.contains('cambia')).toBe(true);
     const pasos = [...raiz.querySelectorAll('.case-steps li')].map((li) => [...li.children].map((c) => c.textContent));
     expect(pasos).toEqual([
-      ['Volumen corriente 400 mL → 500 mL · Frecuencia 10 /min → 14 /min', 'más VT con casi el mismo volumen minuto · espera ≈ 30 s'],
+      ['Volumen corriente 400 mL → 500 mL · Frecuencia 10 /min → 14 /min', 'más VT con casi el mismo volumen minuto · espera ≈ 35 s'],
     ]);
     // La solución va antes de la explicación: es lo primero que se revisa.
     expect(raiz.querySelector('.case-solution')!.compareDocumentPosition(raiz.querySelector('.case-reveal')!)).toBe(

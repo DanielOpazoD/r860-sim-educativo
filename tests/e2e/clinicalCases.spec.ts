@@ -102,9 +102,11 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
 
   test('CC-03: «Comprobar» marca con × lo que falta y su pista sin revelar la solución; con VT 400, FR 28 y un bloqueo se resuelve y la revela', async ({
     page,
-  }) => {
+  }, info) => {
     await open(page, { scenario: 'CC-03', speed: 4 });
     await showPanel(page, 'case');
+    // El pH de equilibrio se juzga con siete respiraciones: 26 s con FR 16.
+    await page.waitForFunction(() => window.__ventila.frame!.simTimeMs > 30_000, null, { timeout: 20_000 });
     const comprobar = page.locator('#instructor-case [data-action="checkCase"]');
     await comprobar.click();
     await expect(page.locator('#instructor-case .case-verdict')).toHaveText('Aún falta');
@@ -118,6 +120,23 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     await expect(page.locator('#learn-case-body .case-reveal')).toHaveCount(0);
     await expect(page.locator('#learn-case-body .case-truth')).toHaveCount(0);
     await expect(page.locator('#instructor-case [data-action="showSolution"]')).toBeVisible();
+    // «Reiniciar» borra el caso sin preguntar: junto al veredicto y lejos de «Ver solución».
+    const fila = await page.locator('#instructor-case .case-verdict-row > *').evaluateAll((els) =>
+      els.map((e) => {
+        const { left, right } = e.getBoundingClientRect();
+        return { texto: e.textContent, left, right };
+      }),
+    );
+    expect(fila.map((x) => x.texto)).toEqual(['Aún falta', 'Reiniciar', 'Ver solución']);
+    expect(fila[2]!.left - fila[1]!.right).toBeGreaterThan(4 * (fila[1]!.left - fila[0]!.right));
+    // En el teléfono la hoja ocupa media pantalla: al comprobar se desplaza hasta la lista, entera y bajo la cabecera fija.
+    if (info.project.name === 'mobile') {
+      await expect(page.locator('#instructor-case .case-criteria')).toBeInViewport({ ratio: 1 });
+      const [cabecera, lista] = await Promise.all(
+        ['.instructor-head', '#instructor-case .case-criteria'].map((s) => page.locator(s).boundingBox()),
+      );
+      expect(lista!.y).toBeGreaterThanOrEqual(cabecera!.y + cabecera!.height - 1);
+    }
     // Entre dos comprobaciones hay una espera corta de tiempo simulado.
     await expect(comprobar).toHaveAttribute('aria-disabled', 'true');
     await expect(comprobar).toHaveText(/^Comprobar · \d s$/);
@@ -147,12 +166,20 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
 
     await expect(page.locator('#instructor-case .case-verdict')).toHaveText('Caso resuelto');
     await expect(page.locator('#instructor-case .case-checks li.no')).toHaveCount(0);
+    // El equilibrio dice su cifra: la gasometría de al lado todavía va de camino.
+    await expect(page.locator('#instructor-case .case-checks')).toContainText(/pH de equilibrio 7,\d\d/);
     await expect(page.locator('#instructor-case [data-action="restartCase"]')).toBeVisible();
     // Ahora sí, la solución: el veredicto, la tabla con «Tu entrega» y la explicación.
     await expect(page.locator('#learn-case .case-verdict')).toHaveText('Caso resuelto');
     await expect(page.locator('#learn-case .case-solution thead')).toContainText('Tu entrega');
     await expect(page.locator('#learn-case .case-solution tbody tr').first()).toContainText('400 mL');
     await expect(page.locator('#learn-case .case-reveal')).toHaveCount(1);
+    // En el Aula, el borde izquierdo de la meseta y la presión motriz lleva el color de su veredicto.
+    await page.locator('#instructor-case [data-action="classroom"]').click();
+    const tarjeta = page.locator('.classroom .edu-card.edu-dentro').first();
+    await expect(tarjeta).toBeVisible();
+    const bordes = await tarjeta.evaluate((e) => [getComputedStyle(e).borderLeftColor, getComputedStyle(e).borderTopColor]);
+    expect(bordes[0]).not.toBe(bordes[1]);
   });
 
   test('durante la espera entre comprobaciones el foco del teclado sigue en el enlace de la referencia', async ({ page }) => {
@@ -287,9 +314,12 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
         await page.locator('#instructor-case [data-action="checkCase"]').click();
         await expect(page.locator('#instructor-case .case-verdict')).toBeVisible();
         expect(await cabe(), `${id} comprobado a ${viewport.width}×${viewport.height}`).toEqual({ panel: true, titulo: true });
+        // El objetivo sigue a la vista con sus cifras, y hay cómo volver a empezar.
+        await expect(page.locator('#instructor-case .case-goal > p')).toBeInViewport();
+        await expect(page.locator('#instructor-case [data-action="restartCase"]')).toBeInViewport();
         // Cada pista en una línea: una que salta a dos se come el margen del panel (CC-04 tiene seis criterios).
         const enDosLineas = await page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>('#instructor-case .case-checks li.no')]
+          [...document.querySelectorAll<HTMLElement>('#instructor-case .case-checks li:not(.ok)')]
             .filter((li) => li.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(li).lineHeight))
             .map((li) => li.textContent),
         );
@@ -387,6 +417,16 @@ test.describe('LEC-RC-E2E · práctica «Reconocer curvas»', () => {
     await page.locator('#instructor-case [data-curva="doble"]').click();
     await page.locator('#instructor-case [data-action="curvesAnswer"]').click();
     await expect(page.locator('#instructor-case .curvas-frase')).toBeVisible();
+    // Se responde con la hoja bajada: el veredicto no puede quedar bajo su cabecera.
+    if (movil) {
+      const [cabecera, veredicto] = await Promise.all(
+        ['.instructor-head', '#instructor-case .case-verdict'].map((s) => page.locator(s).boundingBox()),
+      );
+      expect(veredicto!.y).toBeGreaterThanOrEqual(cabecera!.y + cabecera!.height - 1);
+    }
     expect(await cabe(), 'respuesta').toMatchObject(movil ? { ancho: true } : { alto: true, ancho: true });
+    // Respondido, las respuestas ya no se tocan y dejan los 44 px: «Siguiente» asoma sin desplazar la hoja.
+    if (movil) await page.locator('#instructor').evaluate((el) => el.scrollTo(0, 0));
+    await expect(page.locator('#instructor-case [data-action="curvesNext"]')).toBeInViewport();
   });
 });

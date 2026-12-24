@@ -4,18 +4,20 @@
  * con «Ver solución»), los Fundamentos y la reflexión.
  *
  * Entrega formativa. Antes, «Entregar» evaluaba y revelaba la solución a la vez: el primer intento gastaba el caso.
- * Ahora «Comprobar» evalúa sin revelar y marca cada criterio con ✓ o × y su pista; aprobar revela la solución, y
- * «Ver solución» la revela sin aprobar (cuenta como ayuda). «Entregar» desaparece: entregar sin aprobar sería «Ver
- * solución», y entregar aprobando, una comprobación que aprueba. Dos botones con la misma semántica confundirían.
+ * Ahora «Comprobar» evalúa sin revelar y marca cada criterio con ✓, × y su pista, o «–» si aún no se puede juzgar; aprobar
+ * revela la solución, y «Ver solución» la revela sin aprobar (cuenta como ayuda). «Entregar» desaparece: entregar sin
+ * aprobar sería «Ver solución», y entregar aprobando, una comprobación que aprueba. Dos botones con la misma semántica
+ * confundirían.
  */
 import { SCENARIOS } from '../scenarios';
-import { checkWaitMs, diagnosticoPendiente, evaluateCase, respuestaJuzgada, type CaseResult } from './caseEvaluation';
+import { checkWaitMs, diagnosticoPendiente, equilibrioLegible, evaluateCase, respuestaJuzgada, type CaseResult } from './caseEvaluation';
 import { loadCaseProgress, loadCurvasProgress, recordCaseCheck, recordSolutionSeen, recordValuesShown } from './caseProgress';
-import { caseBriefNodes, caseDevelopmentNodes, caseListNodes, updateCheckButton } from './caseView';
+import { caseBriefNodes, caseDevelopmentNodes, caseListNodes, updateCheckButton, verdad } from './caseView';
 import type { AppContext } from './context';
 import { $ } from './dom';
 import { createGasView } from './gasView';
 import type { CargaEscenario } from './instructorPanel';
+import { isMobile } from './labels';
 import { createLazyView } from './lazyView';
 import type { PlotsView } from './plotsView';
 import { createReconocerCurvas } from './reconocerCurvas';
@@ -26,6 +28,8 @@ export type LearnBlock = 'case' | 'theory' | 'reflection';
 interface CaseReveal {
   result: CaseResult;
   vista: 'comprobado' | 'solucion';
+  /** Los valores de equilibrio del desarrollo ya valen. Con la solución pedida nada más ajustar, se escriben al llegar. */
+  legible: boolean;
 }
 
 export interface CaseSpace {
@@ -88,19 +92,16 @@ export function createCaseSpace(
   const waitMs = (): number => checkWaitMs(caseCheck()?.atSimMs ?? null, ctx.frame?.simTimeMs ?? 0);
 
   /**
-   * Rehace el contenido de un contenedor sin perder lo que el alumno tenía: el objetivo desplegado y el foco del teclado,
-   * que vuelve al botón equivalente si sigue ahí. Sólo se rehace cuando cambia el estado del caso (comprobar, elegir una
-   * respuesta, ver la solución); la cuenta atrás de la espera no lo rehace (`updateCheckButton`).
+   * Rehace el contenido de un contenedor sin perder el foco del teclado, que vuelve al botón equivalente si sigue ahí. Sólo
+   * se rehace cuando cambia el estado del caso (comprobar, elegir una respuesta, ver la solución); la cuenta atrás de la
+   * espera no lo rehace (`updateCheckButton`).
    */
   function replaceKeepingFocus(host: HTMLElement, nodes: HTMLElement[]): void {
     const activo = document.activeElement as HTMLElement | null;
     const dentro = !!activo && host.contains(activo);
     const accion = dentro ? activo.dataset.action : undefined;
     const opcion = dentro ? (activo.dataset.caseOption ?? activo.dataset.curva) : undefined;
-    const desplegado = host.querySelector<HTMLDetailsElement>('details.case-goal-more')?.open ?? false;
     host.replaceChildren(...nodes);
-    const objetivo = host.querySelector<HTMLDetailsElement>('details.case-goal-more');
-    if (objetivo && desplegado) objetivo.open = true;
     if (!accion && !opcion) return;
     const nuevo = [...host.querySelectorAll<HTMLElement>('button')].find((b) =>
       accion ? b.dataset.action === accion : (b.dataset.caseOption ?? b.dataset.curva) === opcion,
@@ -127,6 +128,13 @@ export function createCaseSpace(
     const check = caseCheck();
     const reveal = caseReveal();
     const visto = solutionSeen();
+    if (reveal && !reveal.legible) {
+      const contexto = ctx.lesson.context();
+      reveal.legible = !!contexto && equilibrioLegible(contexto);
+      // Sólo cambian esas cifras: rehacer el panel y el desarrollo quitaría el foco de quien esté en una referencia.
+      const cifras = reveal.legible ? $('#learn-case-body').querySelector('.case-truth') : null;
+      cifras?.replaceWith(verdad(ctx.frame, true)!);
+    }
     const waitS = Math.ceil(waitMs() / 1000);
     // El panel Paciente queda siempre a mano; mientras el caso no esté resuelto, una línea recuerda que cambiarlo lo altera.
     $('#case-lock-note').hidden = !clinical || solved();
@@ -147,7 +155,8 @@ export function createCaseSpace(
     // La cuenta atrás cambia cada segundo: se escribe en el botón que ya está, sin rehacer el panel.
     const boton = $('#instructor-case').querySelector<HTMLElement>('[data-action="checkCase"]');
     if (boton) updateCheckButton(boton, waitS);
-    // En el teléfono el panel es una hoja sobre el equipo: durante la práctica se hace más baja (CSS) para dejar ver la curva.
+    // En el teléfono el panel es una hoja sobre el equipo: durante la práctica se quita la gasometría (CSS) para dejar sitio
+    // a las respuestas.
     $('#instructor').classList.toggle('curvas-activa', curvas.activa);
     if (firma === paneSignature) return;
     paneSignature = firma;
@@ -172,6 +181,7 @@ export function createCaseSpace(
           ctx.profile.rules,
           reveal?.vista,
           diagnosticoPendiente(clinical, ctx.lesson.flags),
+          reveal?.legible,
         ),
       );
     }
@@ -185,6 +195,17 @@ export function createCaseSpace(
     ctx.lesson.render();
     ctx.markDirty();
     ctx.updateUI();
+  }
+
+  /**
+   * En el teléfono la hoja ocupa media pantalla y el resultado quedaba fuera de su borde: se lleva a él, justo debajo de la
+   * cabecera fija (las pestañas y la gasometría, que ocupa de una a tres filas según el caso).
+   */
+  function aLaVista(selector: string): void {
+    const nodo = $('#instructor-case').querySelector<HTMLElement>(selector);
+    if (!nodo || !isMobile()) return;
+    nodo.style.scrollMarginTop = `${$('.instructor-head').offsetHeight}px`;
+    nodo.scrollIntoView({ block: 'start' });
   }
 
   function show(nextListing: boolean): void {
@@ -261,7 +282,8 @@ export function createCaseSpace(
       const result = evaluateCase(spec, contexto, caseAnswer());
       ctx.lesson.flags.caseCheck = result;
       ctx.lesson.flags.caseChecks = ((ctx.lesson.flags.caseChecks as number | undefined) ?? 0) + 1;
-      if (result.passed || solutionSeen()) ctx.lesson.flags.caseReveal = { result, vista: 'comprobado' } satisfies CaseReveal;
+      if (result.passed || solutionSeen())
+        ctx.lesson.flags.caseReveal = { result, vista: 'comprobado', legible: false } satisfies CaseReveal;
       // Una respuesta juzgada y fallada: acertar después cuenta como resuelto con ayuda, o probar las opciones una a una
       // resolvería el caso sin pensar. Juzgada (bien o mal), la lectura en vivo ya puede nombrar lo que marca.
       const juzgada = respuestaJuzgada(spec, result);
@@ -273,10 +295,13 @@ export function createCaseSpace(
           ? 'Caso resuelto.'
           : fallida
             ? 'Esa respuesta no es: si aciertas ahora, contará como resuelto con ayuda.'
-            : 'Aún falta: revisa los criterios marcados.',
+            : result.soloEspera
+              ? 'Falta esperar: el último ajuste aún no se puede juzgar.'
+              : 'Aún falta: revisa los criterios marcados.',
       );
       afterReveal();
       show(false);
+      aLaVista('.case-criteria');
     },
     showSolution() {
       const spec = ctx.scenario.clinical;
@@ -284,7 +309,8 @@ export function createCaseSpace(
       const contexto = ctx.lesson.context();
       if (!contexto) return;
       ctx.lesson.flags.caseSolutionSeen = true;
-      ctx.lesson.flags.caseReveal = { result: evaluateCase(spec, contexto, caseAnswer()), vista: 'solucion' } satisfies CaseReveal;
+      const result = evaluateCase(spec, contexto, caseAnswer());
+      ctx.lesson.flags.caseReveal = { result, vista: 'solucion', legible: false } satisfies CaseReveal;
       recordSolutionSeen(ctx.scenario.id);
       ctx.toast('Solución a la vista: si ahora lo resuelves, contará como resuelto con ayuda.');
       afterReveal();
@@ -303,6 +329,7 @@ export function createCaseSpace(
       else if (paso === 'responder') curvas.responder();
       else curvas.siguiente();
       render();
+      if (paso === 'responder') aLaVista('.case-verdict');
     },
   };
 }
