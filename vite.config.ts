@@ -26,8 +26,8 @@ export default defineConfig({
     reporters: ['default'],
     // Estas pruebas simulan minutos de ventilación paso a paso: varias tardan segundos por derecho propio. Con los 5 s
     // por omisión, agotar el plazo no señalaba ninguna regresión —sólo que la máquina estaba ocupada— y ya hizo fallar
-    // la integración continua dos veces sin que nada estuviera mal. El plazo sigue existiendo para atrapar un bucle
-    // infinito, que es lo único que tarda un minuto entero.
-    testTimeout: 60_000,
+    // la integración continua tres veces sin que nada estuviera mal. El plazo sólo existe para atrapar un bucle infinito:
+    // es el mismo para todas y dobla lo que tarda la más larga (111 s) en el servidor más lento que ha dado GitHub.
+    testTimeout: 240_000,
   },
 });

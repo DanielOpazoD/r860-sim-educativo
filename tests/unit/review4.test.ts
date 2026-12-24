@@ -239,5 +239,5 @@ describe('R4-07 · el solucionador del nodo no se dispara', () => {
     expect(pesado, `${pesado.toFixed(0)} evaluaciones por paso`).toBeLessThan(15000);
     // Plazo amplio y explícito: la aserción es determinista, así que el único riesgo es que un runner lento no
     // alcance a terminar el trabajo. El plazo por omisión de 5 s no le bastaba bajo instrumentación de cobertura.
-  }, 60_000);
+  });
 });

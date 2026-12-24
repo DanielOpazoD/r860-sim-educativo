@@ -2,8 +2,10 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+# Las unitarias y cada vista de Playwright corren a la vez, cada una en su máquina: en fila, con un servidor lento (los hay
+# que van a la mitad), pasaban de los 20 minutos. «verificar» reúne los resultados y es el único check que exige `main`.
 jobs:
-  verificar:
+  unidades:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -19,25 +21,70 @@ jobs:
       - run: npm run typecheck
       # vitest.config.ts fija umbrales de cobertura medidos (unidad + banco); falla ante regresiones.
       - run: npm run test:coverage
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
-      # Los números de README y docs/ salen de estos artefactos, no de la memoria de quien escribió la prosa:
-      # se comprueban al final, contra la cobertura y las salidas de prueba que este mismo trabajo acaba de producir.
-      - run: npm run results:doc
-      - run: npm run docs:facts -- --check
       # El resumen de cobertura lo produce el reporter json-summary de vitest.config.ts: si falta, CI debe fallar.
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: cobertura, path: coverage/coverage-summary.json, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: resultados, path: 'test-results/**/*.json', if-no-files-found: ignore }
-      # Regresión visual (VR-01): las referencias de Linux que falten se escriben en esta pasada (la prueba falla una vez
-      # a propósito) y se descargan de aquí para commitearlas; si una comparación falla, sus diferencias van al otro.
+        with: { name: vitest, path: test-results/vitest.json, if-no-files-found: ignore }
+
+  pantallas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # Los proyectos de playwright.config.ts. Si falta uno, «verificar» cuenta menos pruebas que el README y falla.
+      matrix: { vista: [desktop-1440, desktop-1280, mobile] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- --project=${{ matrix.vista }} --reporter=list,blob
+        env: { PLAYWRIGHT_BLOB_OUTPUT_FILE: 'test-results/blobs/${{ matrix.vista }}.zip' }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: capturas-linux, path: tests/e2e/capturas/linux, if-no-files-found: ignore }
+        with: { name: 'e2e-${{ matrix.vista }}', path: test-results/blobs, if-no-files-found: ignore }
+      # Regresión visual (VR-01): las referencias de Linux que falten se escriben en esta pasada (la prueba falla una vez
+      # a propósito); si una comparación falla, sus diferencias van al otro.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'capturas-linux-${{ matrix.vista }}', path: tests/e2e/capturas/linux, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: capturas-diferencias, path: 'test-results/e2e/**/*.png', if-no-files-found: ignore }
+        with: { name: 'capturas-diferencias-${{ matrix.vista }}', path: 'test-results/e2e/**/*.png', if-no-files-found: ignore }
+
+  verificar:
+    needs: [unidades, pantallas]
+    # Sin `always()`, un fallo anterior dejaría este trabajo omitido, y GitHub da por bueno un check omitido.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Las referencias nuevas de las tres vistas, juntas en el artefacto `capturas-linux`, de donde se commitean.
+      - uses: actions/upload-artifact/merge@v4
+        continue-on-error: true
+        with: { name: capturas-linux, pattern: 'capturas-linux-*', delete-merged: true }
+      - name: Todo lo anterior ha pasado
+        run: test "${{ needs.unidades.result }} ${{ needs.pantallas.result }}" = "success success"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      # Los números de README y docs/ salen de estos artefactos, no de la memoria de quien escribió la prosa:
+      # se comprueban al final, contra la cobertura y las salidas de prueba que esta misma pasada acaba de producir.
+      - uses: actions/download-artifact@v4
+        with: { name: cobertura, path: coverage }
+      - uses: actions/download-artifact@v4
+        with: { name: vitest, path: test-results }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'e2e-*', path: test-results/blobs, merge-multiple: true }
+      - run: npx playwright merge-reports --config=playwright.config.ts test-results/blobs
+      - run: npm run results:doc
+      - run: npm run docs:facts -- --check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: resultados, path: test-results/*.json, if-no-files-found: ignore }
