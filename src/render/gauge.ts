@@ -58,9 +58,10 @@ export function drawGauge(canvas: HTMLCanvasElement, s: GaugeState): void {
     ctx.fillRect(x + 1, yf(s.paw), bw - 2, bottom - yf(s.paw) + 13);
   }
   ctx.restore();
-  const tick = max / 3;
-  for (let i = 0; i <= 3; i++) {
-    const v = i * tick;
+  // 60 y 120 se parten en tres y 80 y 100 en cuatro: en tercios, 80 rotulaba 27 y 53 en marcas de 26,7 y 53,3.
+  const partes = max % 60 ? 4 : 3;
+  for (let i = 0; i <= partes; i++) {
+    const v = (i * max) / partes;
     line(ctx, x + 1, yf(v), x + bw - 1, yf(v), MON.tuboMarca, 1);
     text(ctx, format(v), x - 8, yf(v) + 4, 'sm', tinta, 'right', '700');
   }

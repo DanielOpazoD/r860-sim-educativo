@@ -247,20 +247,20 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'Latencia del disparo reverso',
     text: [
       'Tiempo desde que arranca la insuflación de la máquina hasta que empieza la contracción evocada. Con latencias cortas el pulso cae antes del ciclado; con latencias largas sobrevive y dispara una respiración apilada (en SC-24, a partir de ≈ 0,8 s).',
-      'Baedorf Kassis (2021) midió en el SDRA 0,34–0,47 s en los fenotipos tempranos y a mitad del ciclo, y 0,68 s en los que apilan respiraciones.',
+      'Baedorf Kassis 2021 midió en el SDRA 0,34–0,47 s en los fenotipos tempranos y a mitad del ciclo, y 0,68 s en los que apilan respiraciones.',
     ],
   },
   'patient.presetTissue': {
     title: 'Preset de tejido (E₂/τ₂)',
     text: [
-      'Valores de referencia de la relajación viscoelástica: «Adulto sano» usa E₂ ≈ 3 cmH₂O/L y τ₂ ≈ 1,1 s para el sistema respiratorio total anestesiado-paralizado (D’Angelo 1989/1991, método de oclusión rápida a flujo constante); «Restrictivo / SDRA» multiplica la viscoelasticidad por 2–3 (orden de magnitud de las series con oclusión en lesión pulmonar aguda).',
+      "Valores de referencia de la relajación viscoelástica: «Adulto sano» usa E₂ ≈ 3 cmH₂O/L y τ₂ ≈ 1,1 s para el sistema respiratorio total anestesiado-paralizado (D'Angelo 1989 y D'Angelo 1991, método de oclusión rápida a flujo constante); «Restrictivo / SDRA» multiplica la viscoelasticidad por 2–3 (orden de magnitud de las series con oclusión en lesión pulmonar aguda).",
       'Son valores aproximados de la literatura, no medidas del equipo. Al elegir un preset se rellenan los deslizadores E₂ y τ₂; ajustarlos a mano deja el preset en «Personalizado».',
     ],
   },
   'patient.presetTube': {
     title: 'Preset de tubo endotraqueal (K₂)',
     text: [
-      'K₂ inspiratorio del TET adulto por diámetro interno, medido con el método de oclusión (Anaesth Intensive Care 2011;39:410): de 2,4 cmH₂O/(L/s)² en 9,0 mm a 12,8 en 6,5 mm — a menor diámetro la componente turbulenta crece deprisa.',
+      'K₂ inspiratorio del TET adulto por diámetro interno, medido con el método de oclusión (Flevari 2011): de 2,4 cmH₂O/(L/s)² en 9,0 mm a 12,8 en 6,5 mm — a menor diámetro la componente turbulenta crece deprisa.',
       'El término lineal K₁ del tubo es un supuesto del simulador: va incluido en la resistencia del paciente. Al elegir un preset se rellena el deslizador K₂; ajustarlo a mano deja el preset en «Personalizado».',
     ],
     equation: 'R(Q) = K₁ + K₂·|Q|',
@@ -269,7 +269,7 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'Resistencia de la rama espiratoria',
     text: [
       'Resistencia del circuito y la válvula espiratoria, en serie con la vía aérea. Mientras sale gas, la presión medida en la pieza en Y queda algo por encima de la PEEP, proporcional al flujo.',
-      'Por omisión vale 3 cmH₂O·s/L: la que dejó un ventilador de UCI adulto en el banco de válvulas espiratorias de Pinède (2021). Las normas la limitan a unos 6 cmH₂O al flujo de referencia; 0 representa una válvula ideal.',
+      'Por omisión vale 3 cmH₂O·s/L, el extremo bajo de lo medido en siete ventiladores de UCI (de 3 a 34, Pinède 2021); 0 representa una válvula ideal.',
     ],
   },
   'patient.expResistance': {
@@ -320,7 +320,7 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'Compliance de la pared torácica',
     text: [
       'Fija qué fracción de la presión alveolar llega a la pleura: compliance del pulmón / (compliance del pulmón + la de la pared). Con un pulmón rígido llega menos, y la PEEP cuesta menos gasto.',
-      'Una pared rígida (obesidad, distensión abdominal) hace lo contrario: llega más presión a la pleura.',
+      'Una pared rígida (abdomen a tensión) hace lo contrario: llega más presión a la pleura.',
       'Es la misma pared de la presión esofágica simulada: endurecerla sube la Pes y baja la presión transpulmonar con la misma meseta.',
     ],
   },
@@ -450,7 +450,7 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'PL de meseta (cociente de elastancias) · esofágica simulada',
     text: [
       'Presión transpulmonar al final de la inspiración: la parte de la meseta que distiende el pulmón, sin la que se gasta en la pared torácica. Sale de una presión esofágica SIMULADA por el modelo; el ventilador no la mide.',
-      'Se calcula por cociente de elastancias en el bloqueo inspiratorio: la misma Pplat pesa menos sobre el pulmón si la pared es rígida (obesidad, abdomen distendido). Pared lineal, sin gradiente gravitatorio: una sola presión pleural para todo el pulmón.',
+      'Se calcula por cociente de elastancias en el bloqueo inspiratorio: la misma Pplat pesa menos sobre el pulmón si la pared es rígida (abdomen a tensión). Pared lineal, sin gradiente gravitatorio: una sola presión pleural para todo el pulmón.',
       'No es la misma cifra que el método directo, Pplat − Pes,plat, que es la PL teleespiratoria más la ΔPL y la que dibuja la curva Pes/PL al final de la meseta. En CC-03 con VT 600 y la pared normal: 11,5 + 19,9 = 31,5 por el método directo y 29,1 por cociente. La ΔPL es la misma por los dos métodos; la PL de meseta difiere en PEEPtot·ΔPes/ΔP − Pes,ee.',
     ],
     equation: 'PL,plat = Pplat · (1 − ΔPes / ΔP)',
@@ -503,7 +503,7 @@ export const HELP: Record<string, HelpEntry> = {
     title: 'Potencia mecánica',
     text: [
       'Energía que el ventilador entrega al sistema respiratorio por minuto: en cada inspiración, la presión de vía aérea por el volumen que entra (el área bajo la curva presión-volumen), multiplicada por la frecuencia. El simulador integra esa área en cada respiración; no usa una fórmula aproximada.',
-      'Reúne en un solo número lo que la lesión por ventilador tiene de presión, de volumen y de frecuencia: bajar el VT la reduce, pero subir la frecuencia para recuperar el volumen minuto la devuelve. En un pulmón lineal pasivo con flujo constante coincide con la fórmula de Gattinoni: 0,098 · FR · VT · [Ppico − ½ (Pplat − PEEP)].',
+      'Reúne en un solo número lo que la lesión por ventilador tiene de presión, de volumen y de frecuencia: bajar el VT la reduce, pero subir la frecuencia para mantener la PaCO₂ la devuelve. En un pulmón lineal pasivo con flujo constante coincide con la fórmula de Gattinoni 2016: 0,098 · FR · VT · [Ppico − ½ (Pplat − PEEP)].',
       'La PEEP forma parte de la energía entregada (se empuja el gas contra ella); en soporte de presión sólo se cuenta lo que pone el ventilador, no el trabajo del paciente.',
     ],
     equation: 'PM = FR · ∫ Pva · dV · 0,098 J/(cmH₂O·L)',

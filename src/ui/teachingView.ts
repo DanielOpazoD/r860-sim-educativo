@@ -8,8 +8,9 @@ import type { AppContext } from './context';
 import { $, $$, esc } from './dom';
 import { formatTexto as f } from '../domain/units';
 import { DOCENTE as D } from '../render/monitorPalette';
-import { estres, niveles, tarjetas, titulacion, type PuntoTitulacion, type Tarjeta } from './teaching';
+import { conCitas } from './helpPanels';
 import { humanReason } from './humanize';
+import { estres, niveles, tarjetas, titulacion, type PuntoTitulacion, type Tarjeta } from './teaching';
 
 export interface TeachingView {
   render(): void;
@@ -133,18 +134,38 @@ function tarjetaHTML(t: Tarjeta, oculto: (k: string) => boolean): string {
         ? `<p class="edu-falta">${esc(t.aviso)}</p>`
         : null;
   const ref = t.referencia
-    ? `<p class="edu-ref">Referencia <b>${esc(t.referencia.texto)}</b></p>`
+    ? `<p class="edu-ref">${conCitas(t.referencia.texto)}</p>`
     : '<p class="edu-ref edu-sinref">Sin rango de referencia</p>';
   return (
     `<article class="edu-card edu-${tapado ? 'sinDato' : t.estado}">` +
     `<header><h3>${esc(t.titulo)}</h3><b>${esc(valor)}<small>${esc(t.unidad)}</small></b></header>` +
     formula +
     (mensaje ?? ref) +
-    `<details class="edu-more"><summary>Por qué</summary><p class="edu-nota">${esc(t.nota.trim())}</p>` +
-    (t.referencia ? `<p class="edu-ref"><small>${esc(t.referencia.fuente)}</small></p>` : '') +
-    `</details>` +
+    `<details class="edu-more"><summary>Por qué</summary><p class="edu-nota">${conCitas(t.nota.trim())}</p></details>` +
     `</article>`
   );
+}
+
+/**
+ * Los «Por qué» abiertos, por el título de su tarjeta, para volver a abrirlos tras repintar: las cifras cambian en cada
+ * respiración, y lo que se estaba leyendo se cerraba solo. El foco del teclado vuelve también al suyo.
+ */
+function conservarPorQue(cuerpo: HTMLElement): () => void {
+  const todos = (): HTMLDetailsElement[] => [...cuerpo.querySelectorAll<HTMLDetailsElement>('details.edu-more')];
+  const clave = (d: HTMLDetailsElement): string => d.parentElement?.querySelector('h3')?.textContent ?? '';
+  const abiertos = new Set(
+    todos()
+      .filter((d) => d.open)
+      .map(clave),
+  );
+  const enfocado = todos().find((d) => d.contains(document.activeElement));
+  const foco = enfocado && clave(enfocado);
+  return () => {
+    for (const d of todos()) {
+      if (abiertos.has(clave(d))) d.open = true;
+      if (foco !== undefined && clave(d) === foco) d.querySelector('summary')?.focus({ preventScroll: true });
+    }
+  };
 }
 
 /** Silueta de la rampa de presión para un exponente dado: la forma que tiene el índice de estrés. */
@@ -247,8 +268,8 @@ function potenciaHTML(fr: EngineFrame, oculto: (k: string) => boolean): string {
     `<section class="edu-bloque">` +
     `<header><h3>Potencia mecánica</h3><b>${valor}</b></header>` +
     `<p class="edu-nota">${esc(partes)}</p>` +
-    `<details class="edu-more"><summary>Por qué</summary><p class="edu-ref">Es el área presión-volumen de cada inspiración por la frecuencia: presión, volumen y frecuencia en un solo número. ` +
-    `Bajar el VT la reduce; subir la frecuencia para recuperar el volumen minuto la devuelve.</p></details>` +
+    `<details class="edu-more"><summary>Por qué</summary><p class="edu-ref">Es el área presión-volumen de cada inspiración por la frecuencia: presión, volumen y frecuencia en un solo número (${conCitas('Gattinoni 2016')}). ` +
+    `Bajar el VT la reduce; subir la frecuencia para mantener la PaCO₂ la devuelve.</p></details>` +
     `</section>`
   );
 }
@@ -283,7 +304,7 @@ function proteccionHTML(fr: EngineFrame, puntos: PuntoTitulacion[], oculto: (k: 
     `</div>` +
     `<p class="edu-nota">${esc(lectura)}</p>` +
     `<details class="edu-more"><summary>Por qué</summary><p class="edu-ref">Es la forma de la rampa de presión con <b>flujo constante</b>: con el volumen creciendo a ritmo fijo, ` +
-    `esa forma es la de la curva presión-volumen dentro del volumen corriente. Sólo se lee con el paciente pasivo y sin techo de presión de por medio.</p>` +
+    `esa forma es la de la curva presión-volumen dentro del volumen corriente. Sólo se lee con el paciente pasivo y sin techo de presión de por medio. Las bandas de 0,9 y 1,1 se estudiaron en cerdos (${conCitas('Grasso 2004')}).</p>` +
     `</details>` +
     `</section>` +
     `<section class="edu-bloque">` +
@@ -335,9 +356,9 @@ function ventilacionHTML(fr: EngineFrame): string {
     `<details class="edu-more"><summary>Por qué</summary><p class="edu-ref">El CO₂ del cuerpo está en dos depósitos: el ` +
     `pulmón, pequeño, se pone al día en segundos; la sangre y los tejidos, grandes, en minutos (τ, más lenta cuanto menos ` +
     `se ventila). Por eso en un paciente la gasometría de control se pide a los 20–30 minutos y no tras la siguiente ` +
-    `respiración, y en apnea la PaCO₂ salta ≈ 8 mmHg el primer minuto y después sube ≈ 4 por minuto. Este modelo ` +
-    `recorre ese camino ≈ ${ACELERACION_EQUILIBRIO} veces más deprisa para que no haya que esperarlo: llega al mismo ` +
-    `equilibrio en unos minutos, la τ que se muestra es la suya y la apnea también sube más rápido. El bicarbonato se mueve ` +
+    `respiración, y en apnea la PaCO₂ sube ≈ 12 mmHg el primer minuto y ≈ 3,4 por minuto después ` +
+    `(${conCitas('Stock 1989')}, en anestesiados). Este modelo llega al mismo equilibrio ≈ ${ACELERACION_EQUILIBRIO} veces más ` +
+    `deprisa, en unos minutos; la apnea también sube más rápido, y la τ que se muestra es la suya. El bicarbonato se mueve ` +
     `poco y rápido por los tampones (+1 mEq/L por cada 10 mmHg al subir la PaCO₂, −2 al bajar); la compensación ` +
     `renal tarda días y aquí no ocurre.</p></details>` +
     `</section>` +
@@ -411,6 +432,7 @@ export function createTeachingView(ctx: AppContext): TeachingView {
     ]);
     if (nueva === firma) return;
     firma = nueva;
+    const reponer = conservarPorQue($('#teaching-body'));
     $('#teaching-body').innerHTML =
       pantalla === 'presiones'
         ? `<div class="edu-diagram">${esquema(fr, oculto)}</div><div class="edu-cards">${t.map((x) => tarjetaHTML(x, oculto)).join('')}</div>` +
@@ -425,6 +447,7 @@ export function createTeachingView(ctx: AppContext): TeachingView {
       'afterbegin',
       `<p class="notice-box"><b>Alcance de «${esc(ctx.scenario.name)}»:</b> ${esc(ctx.scenario.caution)}</p>`,
     );
+    reponer();
   }
 
   // Las pestañas están en el HTML desde el inicio: escucharlas al crear la vista, no al primer pintado. Si no, un clic

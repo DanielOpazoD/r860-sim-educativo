@@ -6,6 +6,30 @@
 <title>Ventila Lab — Simulador de ventilación</title>
 <!-- Icono de la pestaña en línea: la marca de la barra sobre el acento del exterior. Sin él, el navegador pide un favicon.ico que no existe. -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230f766e'/%3E%3Cpath d='M3 13h4l3-7 4 12 3-8h4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>
+  // Red de arranque: si el módulo no llega a montarse (no se descarga, un error al montar, un navegador anterior a ES2022), la
+  // pantalla no puede quedarse como un monitor sano con «Inicializando». Un error antes de que exista window.__ventila avisa en
+  // el acto; si a los 15 s aún no existe, también. La app retira este aviso si después arranca. Va antes que el módulo, y
+  // escucha en captura: el fallo de una descarga no burbujea hasta window.
+  (function () {
+    // La página a medio montar no se enseña: <main> espera oculto (01-base.css) y la app lo descubre al montarse. Lo pide este
+    // guion, y no la hoja, para que sin JavaScript no quede en blanco.
+    document.documentElement.classList.add('arrancando');
+    function avisar() {
+      if (window.__ventila) return;
+      if (document.readyState === 'loading') return document.addEventListener('DOMContentLoaded', avisar);
+      document.documentElement.classList.remove('arrancando');
+      var b = document.getElementById('engine-banner');
+      b.textContent = 'No se pudo iniciar el simulador en este navegador. Recarga la página o usa un navegador actualizado.';
+      b.dataset.arranque = '1';
+      b.hidden = false;
+      document.getElementById('phase-status').textContent = 'Sin iniciar';
+      document.getElementById('alarm-label').textContent = 'Sin iniciar';
+    }
+    window.addEventListener('error', function () { setTimeout(avisar, 0); }, true);
+    setTimeout(avisar, 15000);
+  })();
+</script>
 <link rel="stylesheet" href="./src/ui/styles.css">
 </head>
 <body>
@@ -111,7 +135,7 @@
     <div class="flyout-body">
       <p class="case-note" id="model-hidden-note" hidden></p>
       <div class="truth-grid"><div><span class="truth-label">PaO₂ · P/F</span><b id="truth-pafi">—</b></div><div><span class="truth-label">Gasto · PAM</span><b id="truth-gasto">—</b></div><div><span class="truth-label">Entrega de O₂ (DO₂)</span><b id="truth-do2">—<small>mL/min</small></b></div><div><span class="truth-label">Equilibrio de la PaCO₂</span><b id="truth-rapida">—</b></div><div><span class="truth-label">τ insp</span><b id="truth-tauin">—<small>s</small></b></div><div><span class="truth-label">τ esp<button type="button" class="info-button" data-help-key="teacher.tau" data-help-target="help-truth-tau" aria-controls="help-truth-tau" aria-expanded="false" aria-label="Información sobre constante de tiempo espiratoria" title="Información"><svg class="icon"><use href="#i-info"/></svg></button></span><b id="truth-tau">—<small>s</small></b></div><div><span class="truth-label">Shunt · V/Q bajo</span><b id="truth-shunt">—</b></div><div><span class="truth-label">PAO₂ / PvO₂</span><b id="truth-pao2">—</b></div><div><span class="truth-label">Pmsf / Pad</span><b id="truth-retorno">—</b></div><div><span class="truth-label">Presión que llega a la pleura</span><b id="truth-transmision">—</b></div><div><span class="truth-label">PEEPi del modelo<button type="button" class="info-button" data-help-key="teacher.auto" data-help-target="help-truth-auto" aria-controls="help-truth-auto" aria-expanded="false" aria-label="Información sobre PEEPi del modelo" title="Información"><svg class="icon"><use href="#i-info"/></svg></button></span><b id="truth-auto">—<small>cmH₂O</small></b></div><div><span class="truth-label">Volumen absoluto</span><b id="truth-vabs">—<small>mL</small></b></div><div><span class="truth-label">O₂ entregado / sensor</span><b id="truth-o2">—<small>%</small></b></div><div><span class="truth-label">Presión viscoelástica</span><b id="truth-pvisc">—<small>cmH₂O</small></b></div><div><span class="truth-label">Compliance local</span><b id="truth-clocal">—<small>mL/cmH₂O</small></b></div><div><span class="truth-label">Codos P-V</span><b id="truth-knees">—<small>cmH₂O</small></b></div><div id="truth-vcirc-cell" hidden><span class="truth-label">Vol. comprimido en circuito</span><b id="truth-vcirc">—<small>mL</small></b></div><div id="truth-recruit-cell" hidden><span class="truth-label">Reclutamiento</span><b id="truth-recruit">—<small>%</small></b></div><div class="truth-wide"><span class="truth-label">Opciones del modelo</span><b id="truth-opciones">—</b></div></div>
-      <div class="truth-help-panels"><div class="parameter-help" id="help-truth-tau" hidden></div><div class="parameter-help" id="help-truth-auto" hidden></div></div><div class="mini-muscle"><div><span>Esfuerzo muscular</span><b id="muscle-value">0,0 cmH₂O</b></div><canvas id="muscle-canvas" width="560" height="110" aria-label="Presión muscular del paciente virtual" role="img"></canvas><div><span>Bucle presión · volumen del pulmón</span><b id="muscle-loop-note"></b></div><canvas id="muscle-loop-canvas" width="280" height="170" aria-label="Bucle presión-volumen con presión muscular" role="img"></canvas></div>
+      <div class="truth-help-panels"><div class="parameter-help" id="help-truth-tau" hidden></div><div class="parameter-help" id="help-truth-auto" hidden></div></div><div class="mini-muscle"><div><span>Esfuerzo muscular</span><b id="muscle-value">0,0 cmH₂O</b></div><canvas id="muscle-canvas" width="560" height="110" aria-label="Presión muscular del paciente virtual" role="img"></canvas><div><span>Bucle presión · volumen del pulmón</span><b id="muscle-loop-note"></b></div><canvas id="muscle-loop-canvas" width="386" height="210" aria-label="Bucle presión-volumen con presión muscular" role="img"></canvas></div>
     </div>
   </section>
   <section class="stage" aria-label="Ventilador virtual">
@@ -161,7 +185,7 @@
             </div>
             <div class="standby-overlay" id="standby-overlay" hidden><svg class="icon"><use href="#i-hand"/></svg><h2>EN ESPERA</h2><p>Ventilación virtual detenida.<br>Los ajustes pueden modificarse antes de iniciar.</p><div><button class="primary-button" data-action="startVentilation">Iniciar ventilación</button></div><small>No conectar a equipos ni utilizar con pacientes reales.</small></div>
             <div class="lock-overlay" id="lock-overlay" hidden><svg class="icon"><use href="#i-lock"/></svg><span>Mandos protegidos</span><button class="device-small" data-action="unlock">Desproteger</button></div>
-            <div class="frozen-ribbon" id="frozen-ribbon" hidden>CURVAS CONGELADAS · La ventilación continúa</div>
+            <div class="frozen-ribbon" id="frozen-ribbon" hidden></div>
           </div>
           <nav class="monitor-nav" aria-label="Vistas del monitor">
             <button class="nav-key history-nav" data-view="trends" title="Tendencias" aria-label="Tendencias"><svg class="icon"><use href="#i-history"/></svg></button>
@@ -181,7 +205,6 @@
             <div class="editor-value"><button class="step-button" data-action="editMinus" aria-label="Disminuir"><svg class="icon"><use href="#i-minus"/></svg></button><input type="text" inputmode="decimal" autocomplete="off" id="quick-value" aria-label="Valor del ajuste"><span id="quick-unit">mL</span><button class="step-button" data-action="editPlus" aria-label="Aumentar"><svg class="icon"><use href="#i-plus"/></svg></button></div>
             <input type="range" id="quick-range" aria-label="Deslizador de ajuste"><div id="quick-explanation" class="parameter-help" hidden></div><div id="quick-validation" class="inline-validation" role="status" hidden></div>
             <div class="editor-actions"><span class="edit-countdown" id="quick-countdown"></span><span class="sr-only" id="quick-announce" role="status" aria-live="polite"></span><button class="secondary-button" data-action="cancelEdit">Cancelar</button><button class="primary-button" data-action="confirmEdit">Confirmar</button></div>
-            <small class="knob-hint">Rueda / ↑ ↓ para ajustar · Enter para confirmar · Esc para cancelar</small>
           </div>
         </section>
       </div>
@@ -243,25 +266,5 @@
 <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
 <input id="session-input" type="file" accept=".json,application/json" hidden>
 <noscript><div class="noscript">Este simulador necesita JavaScript. No usa internet ni requiere instalar paquetes.</div></noscript>
-<script>
-  // Red de arranque: si el módulo no llega a montarse (un error al montar, un navegador anterior a ES2022), la pantalla no
-  // puede quedarse como un monitor sano con «Inicializando». Un error antes de que exista window.__ventila avisa en el
-  // acto; si a los 15 s aún no existe, también. La app retira este aviso si después arranca.
-  (function () {
-    function avisar() {
-      if (window.__ventila) return;
-      var b = document.getElementById('engine-banner');
-      if (b) {
-        b.textContent = 'No se pudo iniciar el simulador en este navegador. Recarga la página o usa un navegador actualizado.';
-        b.dataset.arranque = '1';
-        b.hidden = false;
-      }
-      var f = document.getElementById('phase-status');
-      if (f) f.textContent = 'Sin iniciar';
-    }
-    window.addEventListener('error', function () { setTimeout(avisar, 0); });
-    setTimeout(avisar, 15000);
-  })();
-</script>
 <script type="module" src="./src/main.ts"></script>
 </body></html>

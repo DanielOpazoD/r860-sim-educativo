@@ -6,6 +6,7 @@ import {
   cursorMeasurements,
   cursorTimeAt,
   cyclePoints,
+  drawWave,
   expandBounds,
   getBounds,
   labelBaseline,
@@ -25,10 +26,12 @@ import {
   waveformFeatures,
   waveMarkers,
   type Bounds,
+  type LabelBox,
   type Point,
   type SampleBuffers,
   type ScaleState,
   type WaveBreath,
+  type WaveMarker,
 } from '../../src/render/plots';
 import { formatNumber } from '../../src/domain/units';
 import type { SessionEvent, VentMode } from '../../src/domain/types';
@@ -256,14 +259,14 @@ describe('Análisis educativo de curvas', () => {
     });
   });
 
-  it('marca inicio, ciclado, Ppico, fin espiratorio, esfuerzo y Pplat medida', () => {
+  it('marca inicio, ciclado, Ppico, fin espiratorio y Pplat medida; la Pmus del modelo no se marca', () => {
     const markers = waveMarkers(pts, breath, {
       breathId: 'b2',
       startedAtMs: 10_900,
       completedAtMs: 11_900,
       pplat: 15,
     });
-    expect(new Set(markers.map((m) => m.kind))).toEqual(new Set(['start', 'cycle', 'ppeak', 'end', 'effort', 'pplat']));
+    expect(new Set(markers.map((m) => m.kind))).toEqual(new Set(['start', 'cycle', 'ppeak', 'end', 'pplat']));
     expect(markers.find((m) => m.kind === 'ppeak')?.value).toBe(20);
   });
 
@@ -778,5 +781,77 @@ describe('CUR-07 · con la respiración de referencia a la vista, los ejes no se
     otro.command({ type: 'setEffort', params: { amplitude: 3 } }, 'instructor');
     otro.run(1_000);
     expect(patientChangesFromEvents(otro.frame().eventsTail, 0).changes).toEqual([10]);
+  });
+});
+
+describe('CUR-09 · lo que se dibuja en los bordes de la ventana', () => {
+  /** Lienzo falso de 600 × 400 que anota los puntos de cada trazo; cada letra mide 6 px. */
+  function lienzo() {
+    (globalThis as { window?: { devicePixelRatio: number } }).window ??= { devicePixelRatio: 1 };
+    const trazos: { x: number; y: number }[][] = [];
+    let camino: { x: number; y: number }[] = [];
+    const punto = (x: number, y: number): unknown => camino.push({ x, y });
+    const propias: Record<string, unknown> = {
+      beginPath: () => (camino = []),
+      moveTo: punto,
+      lineTo: punto,
+      stroke: () => trazos.push([...camino]),
+      createLinearGradient: () => ({ addColorStop: () => undefined }),
+      measureText: (s: string) => ({ width: s.length * 6 }),
+    };
+    const ctx = new Proxy(propias, { get: (t, p) => t[p as string] ?? (() => undefined), set: () => true });
+    const el = { getAttribute: (a: string) => (a === 'width' ? '600' : '400'), getContext: () => ctx };
+    return { el: el as unknown as HTMLCanvasElement, trazos };
+  }
+  // Flujo +30 en la primera pasada de 12 s y −30 en la segunda: se distinguen por su altura.
+  const puntos: Point[] = Array.from({ length: 1801 }, (_, i) => [i * 0.01, 10, i < 1200 ? 30 : -30, 100, 0, i < 1200 ? 1 : 2] as Point);
+
+  it('en barrido, la pasada anterior no asoma a la izquierda del cursor', () => {
+    const { el, trazos } = lienzo();
+    const { left, plotW } = drawWave(el, puntos, 18, 5, 500);
+    const cursor = left + plotW / 2;
+    const flujo = trazos.filter((t) => t.length > 3 && t[0]!.y > 133 && t[0]!.y < 267).flat();
+    const anterior = flujo.find((p) => p.x > cursor + 20)!.y;
+    expect(flujo.filter((p) => p.y === anterior && p.x < cursor - 0.01)).toEqual([]);
+  });
+
+  it('«Ciclado» junto al borde derecho pasa a la izquierda de su línea, entero y sin pisar «PEEP»', () => {
+    const { left, plotW, rotulos } = drawWave(lienzo().el, puntos, 18, 5, 500, {
+      style: 'scroll',
+      markers: [{ kind: 'cycle', t: 17.9, label: 'Ciclado' }],
+    });
+    const [ciclado, peep] = ['Ciclado', 'PEEP'].map((s) => rotulos.find((r) => r.texto === s)!);
+    expect(ciclado!.x1).toBeLessThanOrEqual(left + plotW);
+    expect(ciclado!.x1 < peep!.x0 || Math.abs(ciclado!.y - peep!.y) >= 10).toBe(true);
+  });
+
+  it('una respiración que empieza justo al volver el barrido se rotula a la izquierda, y la que acaba, a la derecha', () => {
+    for (const t of [12 - 1e-9, 12 + 1e-9]) {
+      const { left, plotW, rotulos } = drawWave(lienzo().el, puntos, 18, 5, 500, {
+        markers: [
+          { kind: 'start', t, label: 'Inicio' },
+          { kind: 'end', t, label: 'Fin esp.' },
+        ],
+      });
+      expect(rotulos.find((r) => r.texto === 'Inicio')!.x0, `t ${t}`).toBeLessThan(left + 10);
+      expect(rotulos.find((r) => r.texto === 'Fin esp.')!.x1, `t ${t}`).toBeGreaterThan(left + plotW - 10);
+    }
+  });
+
+  it('«Antes · Después» no se mueve de su esquina: «Inicio» se omite si cae en ella y «Ppico» baja', () => {
+    const markers: WaveMarker[] = [
+      { kind: 'ppeak', t: 13, label: 'Ppico 26', value: 26 },
+      { kind: 'start', t: 12, label: 'Inicio' },
+      { kind: 'start', t: 16, label: 'Inicio' },
+    ];
+    const bounds: Bounds = { pressure: 30, flow: 60, volume: 600, minPressure: 0, minVolume: 0 };
+    const dibujar = (reference: Point[] | null) => drawWave(lienzo().el, puntos, 18, 5, 500, { markers, bounds, reference }).rotulos;
+    const y = (rotulos: LabelBox[], texto: string): number[] => rotulos.filter((r) => r.texto === texto).map((r) => r.y);
+    const sola = dibujar(null),
+      comparando = dibujar(puntos.slice(0, 400));
+    expect(y(sola, 'Inicio')).toHaveLength(2);
+    expect(y(comparando, 'Antes · Después')).toEqual([32]);
+    expect(y(comparando, 'Inicio')).toHaveLength(1);
+    expect(y(comparando, 'Ppico 26')[0]! - y(sola, 'Ppico 26')[0]!).toBeGreaterThan(10);
   });
 });

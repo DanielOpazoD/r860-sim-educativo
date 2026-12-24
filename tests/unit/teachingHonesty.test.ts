@@ -23,6 +23,12 @@ for (const [value, expected] of [
     expect(tarjetas(frame).find((t) => t.id === 'driving')?.estado).toBe(expected);
   });
 }
+it('el corte de 15 de la ΔP se rotula como del simulador: Amato no fijó ninguno', () => {
+  const t = tarjetas(benchSim().frame()).find((x) => x.id === 'driving')!;
+  expect(t.referencia!.texto).toMatch(/^< 15 cmH₂O, corte del simulador/);
+  expect(t.referencia!.texto).not.toContain('Amato');
+  expect(t.nota).toContain('Amato 2015 la asoció a la mortalidad sin fijar un corte');
+});
 it('b≈1 describe la forma global sin excluir procesos regionales', () => {
   const sim = benchSim();
   runUntilBreath(sim, 3);

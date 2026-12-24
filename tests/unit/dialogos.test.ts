@@ -30,6 +30,23 @@ describe('resumen de práctica TXT', () => {
     expect(txt).not.toContain('"vt"');
     expect(txt).toContain(`ÚLTIMOS EVENTOS (${fr.eventsTail.length})`);
   });
+  it('lo que aún no se puede juzgar sale «Pendiente», no «No cumplido»', () => {
+    const scenario = CLINICAL_CASES.find((c) => c.id === 'CC-06')!;
+    const sim = benchSim();
+    runUntilBreath(sim, 2);
+    const fr = sim.frame();
+    const criteria = scenario.clinical!.criteria.map((cr, i) => ({
+      id: cr.id,
+      text: cr.text,
+      ok: false,
+      hint: cr.hint,
+      ...(i ? {} : { espera: 'Falta un minuto.' }),
+    }));
+    const result: CaseResult = { criteria, answer: null, passed: false, atSimMs: fr.simTimeMs, settings: { ...fr.settings } };
+    const txt = debriefText({ scenario, simS: 12, result }, fr, REFERENCE_PROFILE.rules);
+    expect(txt).toContain(`[Pendiente] ${criteria[0]!.text}`);
+    expect(txt).toContain(`[No cumplido] ${criteria[1]!.text}`);
+  });
 });
 
 describe('fuentes de la guía', () => {

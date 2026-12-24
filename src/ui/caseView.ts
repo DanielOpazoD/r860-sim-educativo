@@ -30,6 +30,10 @@ export function refCorta(short: string): string {
   return año ? `${short.split(',')[0]!.trim()} ${año}` : short;
 }
 
+/** Espacio duro tras un signo y entre la cifra y su unidad: el renglón no parte «≈ 2,3 s» ni «400 mL». */
+export const sinCortes = (texto: string): string =>
+  texto.replace(/([≈=≤≥]) /g, '$1\u00a0').replace(/(\d) (?=(?:mL|cmH₂O|L\/min|mmHg|min|kg|s|%)(?![\p{L}\p{N}]))/gu, '$1\u00a0');
+
 /** Referencias en una línea: autor y año enlazados a la fuente. */
 function referencias(c: ClinicalCase): HTMLElement {
   const nodos: (Node | string)[] = [element('span', 'case-refs-label', 'Referencias')];
@@ -103,7 +107,7 @@ export function caseListNodes(
 /** Estado del caso en curso que el panel necesita para dibujarse. */
 export interface CaseBriefState {
   answer: string | null;
-  /** Última comprobación: un ✓ o un × por criterio, con la pista de lo que falta. */
+  /** Última comprobación: un ✓, un × o un «–» por criterio, con la cifra, la pista o lo que hay que esperar. */
   check: CaseResult | null;
   /** Se pidió «Ver solución»: cuenta como ayuda y el desarrollo ya está a la vista. */
   solutionSeen: boolean;
@@ -125,30 +129,43 @@ export function updateCheckButton(b: HTMLElement, waitS: number): void {
   b.title = waitS > 0 ? `Podrás volver a comprobar en ${waitS} s simulados` : 'Comprueba lo que llevas; no revela la solución';
 }
 
+const MARCA = { ok: 'Cumplido', no: 'Falta', pendiente: 'Pendiente' } as const;
+
+/**
+ * Una línea de la comprobación: ✓, × o «–» y una sola frase. Texto y pista juntos no caben a 1200×768 con siete criterios
+ * (CC-03) o con las respuestas a la vista (CC-01): si la frase no es el texto, éste queda en la ayuda emergente.
+ */
+function linea(estado: keyof typeof MARCA, texto: string, frase = texto): HTMLElement {
+  const li = element(
+    'li',
+    estado,
+    element('span', 'case-check', estado === 'ok' ? iconNode('check') : estado === 'no' ? '×' : '–'),
+    element('span', estado === 'ok' ? '' : 'case-hint', frase),
+  );
+  if (frase !== texto) li.title = texto;
+  li.setAttribute('aria-label', `${MARCA[estado]}: ${texto}${frase === texto ? '' : `. ${frase}`}`);
+  return li;
+}
+
 /**
  * La línea «Tu respuesta». En un diagnóstico sólo se juzga con lo medido en regla: antes, un ✓ o un × dejaba probar las
  * opciones sin medir, y la pista hablaba de una meseta que nadie había medido. Hasta entonces queda pendiente. En un mixto
  * es un criterio más: se juzga en cada comprobación, con su pista.
  */
-function respuesta(c: ClinicalCase, check: CaseResult, item: (ok: boolean, texto: string, pista: string) => HTMLElement): HTMLElement {
+function respuesta(c: ClinicalCase, check: CaseResult): HTMLElement {
   const texto = 'Tu respuesta';
-  if (!check.answer) return item(false, texto, 'Elige una respuesta.');
-  if (c.kind === 'diagnostico' && check.criteria.some((x) => !x.ok)) {
-    const pista = 'Mide primero: tu respuesta se juzga con lo medido.';
-    const li = element('li', 'pendiente', element('span', 'case-check', '–'), element('span', 'case-hint', pista));
-    li.title = texto;
-    li.setAttribute('aria-label', `Pendiente: ${texto}. ${pista}`);
-    return li;
-  }
-  return item(check.answer.ok, texto, c.answerHint ?? 'Revisa tu respuesta.');
+  if (!check.answer) return linea('no', texto, 'Elige una respuesta.');
+  if (c.kind === 'diagnostico' && check.criteria.some((x) => !x.ok))
+    return linea('pendiente', texto, 'Mide primero: tu respuesta se juzga con lo medido.');
+  return check.answer.ok ? linea('ok', texto) : linea('no', texto, c.answerHint ?? 'Revisa tu respuesta.');
 }
 
 /**
  * Caso activo en el panel, compacto para leerse entero sin desplazarse: tema, título en una línea, viñeta, objetivo
  * (cada consigna ya nombra sus criterios), respuestas si es diagnóstico, «Comprobar» y referencias. Tras comprobar, cada
- * criterio lleva su ✓ o su ×; en un ×, la pista ocupa el lugar del texto (que queda en la ayuda emergente y en el
- * objetivo, plegado): dice qué falta. «Ver solución» aparece tras la primera comprobación, en la línea del veredicto:
- * primero se intenta, y así no cuesta una línea más.
+ * criterio lleva su ✓, su × o, si aún no se puede juzgar, «–»; en un ×, la pista ocupa el lugar del texto (que queda en la
+ * ayuda emergente y en el objetivo, siempre a la vista): dice qué falta. «Reiniciar» y «Ver solución» aparecen tras la
+ * primera comprobación, en la línea del veredicto: primero se intenta, y así no cuestan una línea más.
  */
 export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = false): HTMLElement[] {
   const c = sc.clinical!;
@@ -159,19 +176,11 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
   volver.title = 'Todos los casos';
   const titulo = element('h2', 'case-title', sc.name);
   titulo.title = sc.name;
-  // Tras comprobar, la lista de criterios dice lo mismo que el objetivo, criterio a criterio: el objetivo se pliega en una
-  // línea que se abre a voluntad, y así la lista con sus pistas cabe en el panel. En un diagnóstico no: el objetivo es la
-  // pregunta que se está contestando, y plegarlo dejaba las respuestas sin pregunta.
-  const objetivo = element('p', '', c.question);
-  const meta =
-    check && c.kind !== 'diagnostico'
-      ? element('div', 'case-goal folded', element('details', 'case-goal-more', element('summary', 'aula-kicker', 'Objetivo'), objetivo))
-      : element('div', 'case-goal', element('span', 'aula-kicker', 'Objetivo'), objetivo);
   const nodos: HTMLElement[] = [
     element('div', 'case-top', volver, element('span', 'aula-kicker', `${sc.id} · ${c.theme}`)),
     titulo,
     element('p', 'case-vignette', c.vignette),
-    meta,
+    element('div', 'case-goal', element('span', 'aula-kicker', 'Objetivo'), element('p', '', c.question)),
   ];
   if (c.kind !== 'ajuste' && c.options) {
     // Resuelto, ya no se elige: quedan sólo la respuesta del alumno y la correcta. Con la solución a la vista se marca la
@@ -187,8 +196,9 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
         b.dataset.caseOption = o.id;
         b.setAttribute('aria-pressed', String(answer === o.id));
         b.disabled = resuelto;
-        // Acertada, bajo la respuesta del alumno, el porqué que el caso ya tenía (el mismo del desarrollo).
-        return resuelto && o.correct && o.id === answer ? [b, element('p', 'case-why', o.why)] : [b];
+        // En un diagnóstico acertado, bajo la respuesta, su porqué (el mismo del desarrollo). En un mixto, sólo en el
+        // desarrollo: con el objetivo y los criterios no cabe a 1200×768 (CC-09, CC-10 y CC-11).
+        return resuelto && c.kind === 'diagnostico' && o.correct && o.id === answer ? [b, element('p', 'case-why', o.why)] : [b];
       }),
     );
     opciones.setAttribute('role', 'group');
@@ -196,31 +206,25 @@ export function caseBriefNodes(sc: Scenario, estado: CaseBriefState, imported = 
     nodos.push(opciones);
   }
   if (check) {
-    const item = (ok: boolean, texto: string, pista: string): HTMLElement => {
-      // Texto y pista juntos no caben a 1200×768 con siete criterios (CC-03) o con las respuestas a la vista (CC-01).
-      const li = element(
-        'li',
-        ok ? 'ok' : 'no',
-        element('span', 'case-check', ok ? iconNode('check') : '×'),
-        element('span', ok ? '' : 'case-hint', ok ? texto : pista),
-      );
-      if (!ok) li.title = texto;
-      li.setAttribute('aria-label', ok ? `Cumplido: ${texto}` : `Falta: ${texto}. ${pista}`);
-      return li;
-    };
-    const items = c.criteria.map((cr) => item(check.criteria.find((x) => x.id === cr.id)?.ok ?? false, cr.text, cr.hint));
+    const items = check.criteria.map((x) =>
+      x.ok ? linea('ok', x.text, x.cifra) : x.espera ? linea('pendiente', x.text, x.espera) : linea('no', x.text, x.hint),
+    );
     // En un mixto la respuesta va primero, como se pide: nombrar el problema antes de corregirlo.
-    if (c.kind === 'mixto') items.unshift(respuesta(c, check, item));
-    else if (c.kind === 'diagnostico') items.push(respuesta(c, check, item));
+    if (c.kind === 'mixto') items.unshift(respuesta(c, check));
+    else if (c.kind === 'diagnostico') items.push(respuesta(c, check));
     const veredicto = element(
       'div',
       'case-verdict-row',
-      element('p', `case-verdict ${resuelto ? 'ok' : 'revisar'}`, resuelto ? 'Caso resuelto' : 'Aún falta'),
+      check.soloEspera
+        ? element('p', 'case-verdict', 'Falta esperar')
+        : element('p', `case-verdict ${resuelto ? 'ok' : 'revisar'}`, resuelto ? 'Caso resuelto' : 'Aún falta'),
     );
     if (!resuelto) {
       const ayuda = solutionSeen ? boton('case-link', 'Solución ↓', 'caseDevelopment') : boton('case-link', 'Ver solución', 'showSolution');
       if (!solutionSeen) ayuda.title = 'Muestra la solución y el desarrollo; el caso contará como resuelto con ayuda';
-      veredicto.append(ayuda);
+      const reiniciar = boton('case-link', 'Reiniciar', 'restartCase');
+      reiniciar.title = 'Vuelve al paciente y a los ajustes del inicio';
+      veredicto.append(reiniciar, ayuda);
     }
     nodos.push(element('div', 'case-criteria', veredicto, element('ul', 'case-checks', ...items)));
   }
@@ -251,7 +255,7 @@ function fila(label: string, valor: string): HTMLElement {
  * cuando el modelo la tiene: el espacio muerto (CC-03, CC-05 y los EPOC), la presión crítica de la limitación al flujo
  * (CC-02, CC-06) y la pared con la pleura de reposo (CC-09). Con coma decimal: es texto del caso, no el monitor.
  */
-function verdad(frame: EngineFrame | null): HTMLElement | null {
+export function verdad(frame: EngineFrame | null, legible: boolean): HTMLElement | null {
   if (!frame) return null;
   const t = frame.truth;
   const p = t.patient;
@@ -287,11 +291,13 @@ function verdad(frame: EngineFrame | null): HTMLElement | null {
         `${f(t.effort.amplitude, 0)} cmH₂O${t.effort.chemo ? ' a su PaCO₂ habitual' : ''} · ${f(t.effort.ratePerMin, 0)}/min · Ti ${f(t.effort.tiS, 1)} s`,
       ),
     );
+  // Recién ajustado, el valor de equilibrio aún se mueve: con FR 10 en CC-02 pasa de 50–59 mmHg a los 20 s a 74 al minuto.
+  const equilibrio = (valor: string): string => (legible ? valor : 'aún sin bastantes respiraciones');
   if (g && g.paco2Target !== null && g.phTarget !== null)
-    filas.push(fila('PaCO₂ y pH de equilibrio', `${f(g.paco2Target, 0)} mmHg · ${f(g.phTarget, 2)}`));
+    filas.push(fila('PaCO₂ y pH de equilibrio', equilibrio(`${f(g.paco2Target, 0)} mmHg · ${f(g.phTarget, 2)}`)));
   const o = t.oxy;
   if (o && o.pafiTarget !== null)
-    filas.push(fila('PaO₂/FiO₂ de equilibrio y shunt', `${f(o.pafiTarget, 0)} · shunt ${f(o.shunt * 100, 0)} % del gasto`));
+    filas.push(fila('PaO₂/FiO₂ de equilibrio y shunt', equilibrio(`${f(o.pafiTarget, 0)} · shunt ${f(o.shunt * 100, 0)} % del gasto`)));
   const h = t.circ;
   if (h)
     filas.push(
@@ -429,6 +435,8 @@ export function caseDevelopmentNodes(
   rules: Record<SettingsKey, SettingRule>,
   vista: 'comprobado' | 'solucion' = 'comprobado',
   diagnosticoPendiente = false,
+  /** Pasaron bastantes respiraciones para leer los valores de equilibrio (`equilibrioLegible`). */
+  legible = true,
 ): HTMLElement[] {
   const c = sc.clinical!;
   const idea = diagnosticoPendiente ? null : concepto(c);
@@ -448,16 +456,18 @@ export function caseDevelopmentNodes(
   const correcta = c.options?.find((o) => o.correct);
   // Pedir la solución no es aprobar, aunque la programación de ese momento ya cumpliera: se aprueba comprobando.
   const aprobado = vista === 'comprobado' && result.passed;
-  const veredicto = vista === 'solucion' ? 'Solución a la vista' : result.passed ? 'Caso resuelto' : 'Revisa lo que faltó';
+  const comprobado = result.passed ? 'Caso resuelto' : result.soloEspera ? 'Falta esperar' : 'Revisa lo que faltó';
+  const veredicto = vista === 'solucion' ? 'Solución a la vista' : comprobado;
   const nodos: HTMLElement[] = [
     element('h2', 'learn-title', sc.name),
     element('div', `case-verdict ${aprobado ? 'ok' : 'revisar'}`, veredicto),
   ];
   if (elegida) nodos.push(element('p', 'aula-caption', `Tu respuesta: ${elegida.text}. ${elegida.why}`));
   if (correcta && correcta !== elegida) nodos.push(element('p', 'aula-caption', `Correcta: ${correcta.text}. ${correcta.why}`));
-  nodos.push(solucion(c, result, inicial, rules), element('p', 'case-reveal', c.reveal));
+  const explicacion = c.reveal.split('\n\n').map((bloque) => element('p', '', sinCortes(bloque)));
+  nodos.push(solucion(c, result, inicial, rules), element('div', 'case-reveal', ...explicacion));
   if (idea) nodos.push(idea);
-  const v = verdad(frame);
+  const v = verdad(frame, legible);
   if (v) nodos.push(v);
   return nodos;
 }

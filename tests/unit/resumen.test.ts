@@ -3,6 +3,7 @@ import type { EngineFrame } from '../../src/engine/simulator';
 import { Simulator } from '../../src/engine/simulator';
 import { defaultInit, REFERENCE_PROFILE } from '../../src/profiles';
 import { SCENARIOS } from '../../src/scenarios';
+import { conCitas } from '../../src/ui/helpPanels';
 import { niveles, tarjetas } from '../../src/ui/teaching';
 import { BENCH_PATIENT, BENCH_SETTINGS, benchSim, runUntilBreath } from '../helpers';
 
@@ -69,16 +70,28 @@ describe('RES · el resumen dice lo mismo que el monitor', () => {
     const fr = conBloqueo();
     expect(por(fr, 'ppico').referencia).toBeNull();
     expect(por(fr, 'ppico').estado).toBe('sinRango');
-    for (const id of ['pplat', 'driving', 'cstat']) expect(por(fr, id).referencia, id).not.toBeNull();
+  });
+
+  it('las otras tres llevan su fuente enlazada junto a la cifra', () => {
+    const fr = conBloqueo();
+    for (const id of ['pplat', 'driving', 'cstat'])
+      expect(conCitas(por(fr, id).referencia!.texto), id).toMatch(/\d.*<a href="https:\/\/pubmed\.[^>]+>\p{L}+ \d{4}<\/a>/u);
+  });
+
+  it('la Cstat informa y no juzga: 47 mL/cmH₂O es corriente en un intubado con el pulmón normal', () => {
+    // Con el corte en 50 salía «fuera» más de la cuarta parte de los normales que midió Arnal (2018): 44–64 es su RIC.
+    const c = por(conBloqueo({ patient: { ...BENCH_PATIENT, crs: 0.047 } }), 'cstat');
+    expect((c.valor as number).toFixed(0)).toBe('47');
+    expect(c.estado).toBe('sinRango');
   });
 
   it('el veredicto se decide sobre el número que se muestra, no sobre el crudo', () => {
-    // Con Cstat 49,9 la tarjeta muestra «50» y el rango es 50–100: marcarla fuera sería contradecirse a sí misma.
-    const fr = conBloqueo({ patient: { ...BENCH_PATIENT, crs: 0.0499 } });
-    const c = por(fr, 'cstat');
-    expect(c.valor as number).toBeLessThan(50);
-    expect((c.valor as number).toFixed(0)).toBe('50');
-    expect(c.estado).toBe('dentro');
+    // Con 30,04 la tarjeta muestra «30,0» y el techo es ≤ 30: marcarla fuera sería contradecirse a sí misma.
+    const fr = conBloqueo({ patient: { ...BENCH_PATIENT, crs: 0.01997 }, settings: { ...BENCH_SETTINGS, plimit: 100, pmax: 90 } });
+    const p = por(fr, 'pplat');
+    expect(p.valor as number).toBeGreaterThan(30);
+    expect((p.valor as number).toFixed(1)).toBe('30.0');
+    expect(p.estado).toBe('dentro');
   });
 
   it('una meseta alta se marca fuera de su referencia', () => {

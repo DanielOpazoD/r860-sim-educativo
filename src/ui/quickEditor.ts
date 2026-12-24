@@ -32,11 +32,23 @@ export interface QuickEditor {
   slidQuick(index: number): void;
   confirmQuick(): void;
   cancelQuick(): void;
+  /** Cierra el editor porque se pasó a otra cosa: un valor cambiado sin confirmar se pierde, y se dice. */
+  descartarQuick(): void;
   placeQuickEditor(): void;
+}
+
+/** I:E escrita: «4», «1:4» y «1/4» son 1:4; «2:1» es la invertida. NaN si no se entiende o no es una relación («0:4», «-4»). */
+function parseIE(rule: SettingRule, raw: string): number {
+  const partes = raw.split(/[:/]/);
+  const [i, e] = partes.length === 1 ? [1, parseDecimal(raw)] : partes.map(parseDecimal);
+  const v = partes.length <= 2 && i! > 0 && e! > 0 && Number.isFinite(e) ? i! / e! : Number.NaN;
+  // 1/3.3 y el valor de la lista difieren en el último decimal: sin esto, escribir el valor vigente contaría como cambio.
+  return gridValues(rule).find((g) => Math.abs(g - v) < 1e-6) ?? v;
 }
 
 export function createQuickEditor(ctx: AppContext): QuickEditor {
   const ruleOf = (k: SettingsKey): SettingRule => ctx.profile.rules[k];
+  const conUnidad = (k: SettingsKey, texto: string): string => `${texto} ${unitText(ruleOf(k).displayUnit)}`.trim();
   const edit = new EditController(
     ctx.profile.rules,
     ctx.profile.crossLimits,
@@ -48,6 +60,8 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
   let lastQuickSig = '';
   let knobAngle = 0;
   let typing = false;
+  /** El borrador difiere del valor en uso: si se pierde sin que la persona lo cancele, se avisa. */
+  let sinConfirmar = false;
   let rotuloAjustado = '';
 
   /**
@@ -172,20 +186,13 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
       range = $<HTMLInputElement>('#quick-range');
     put('#quick-editor-title', QUICK_LABEL[k]);
     put('#quick-unit', unitText(rule.displayUnit));
+    input.inputMode = k === 'ie' ? 'text' : 'decimal'; // el teclado decimal del teléfono no trae «:»
     // El deslizador recorre SÓLO valores admitidos (índice sobre la lista de pasos, con Off como primer paso si procede); el campo numérico acepta escritura libre y se valida.
     const vals = gridValues(rule);
     range.disabled = false;
     range.min = '0';
     range.max = String(vals.length - 1 + (rule.allowOff ? 1 : 0));
     range.step = '1';
-    if (k === 'ie') {
-      input.type = 'text';
-      input.readOnly = true;
-    } else {
-      input.type = 'text';
-      input.inputMode = 'decimal';
-      input.readOnly = false;
-    }
     const b = $('#quick-help-button');
     b.dataset.helpKey = HELP_KEY[k];
     b.setAttribute('aria-expanded', 'false');
@@ -197,7 +204,7 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
     $('#quick-editor').hidden = false;
     renderQuick();
     input.focus({ preventScroll: true });
-    if (k !== 'ie') input.select();
+    input.select();
   }
   function renderQuick(): void {
     const st = edit.state;
@@ -213,16 +220,17 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
     const vals = gridValues(ruleOf(k));
     const off = ruleOf(k).allowOff ? 1 : 0;
     const idx = d === 'off' ? 0 : off + vals.findIndex((v) => Math.abs(v - nearestGridValue(ruleOf(k), d)) < 1e-9);
-    if (k === 'ie') input.value = d === 'off' ? '' : ieText(d);
-    else if (!typing) input.value = d === 'off' ? '' : String(Math.round(d * 1000) / 1000);
+    const texto = (v: number): string => (k === 'ie' ? ieText(v) : String(Math.round(v * 1000) / 1000));
+    if (!typing) input.value = d === 'off' ? '' : texto(d);
     range.value = String(Math.max(0, idx));
     typing = false;
     put('#quick-unit', d === 'off' ? 'Off' : unitText(ruleOf(k).displayUnit));
     const p = edit.preview();
+    sinConfirmar = p.changed;
     let msg = joinSentences(p.reasons);
-    if (typeof d === 'number' && Number.isNaN(d)) msg = 'Escribe un valor.';
-    else if (!p.valid && typeof d === 'number' && k !== 'ie' && !isOnGrid(ruleOf(k), d))
-      msg = `${d} no es un valor admitido; el más cercano es ${nearestGridValue(ruleOf(k), d)} ${unitText(ruleOf(k).displayUnit)}.`;
+    if (typeof d === 'number' && Number.isNaN(d)) msg = k === 'ie' ? 'Escribe, por ejemplo, 1:2.' : 'Escribe un valor.';
+    else if (!p.valid && typeof d === 'number' && !isOnGrid(ruleOf(k), d))
+      msg = `${texto(d)} no es un valor admitido; el más cercano es ${conUnidad(k, texto(nearestGridValue(ruleOf(k), d)))}.`;
     const warnings = [...((p as { warnings?: string[] }).warnings ?? [])];
     // Pmáx es el techo que termina la inspiración; si Plimit está recortando la presión, subir Pmáx no cambia la Ppico.
     if (k === 'pmax' && ctx.frame?.live.plimitLimited)
@@ -271,10 +279,10 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
     renderQuick();
   }
   function typedQuick(raw: string): void {
-    if (edit.state.kind === 'idle' || edit.state.key === 'ie') return;
+    if (edit.state.kind === 'idle') return;
     typing = true;
-    const v = raw.trim() === '' ? NaN : parseDecimal(raw);
     const rule = ruleOf(edit.state.key);
+    const v = edit.state.key === 'ie' ? parseIE(rule, raw) : parseDecimal(raw);
     const min = rule.domain[0]?.min ?? 0;
     // «Off» sólo si el usuario lo escribe o marca 0: un valor fuera de rango se rechaza con su motivo, no se convierte
     // en silencio a Off, que es un ajuste clínico muy distinto.
@@ -293,9 +301,21 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
     renderQuick();
   }
   function confirmQuick(): void {
-    if (edit.state.kind === 'idle') return;
+    // Con un borrador no válido, Enter y la perilla no hacen nada: lo escrito se queda y el motivo ya está bajo el campo.
+    if (edit.state.kind === 'idle' || !edit.preview().valid) return;
     edit.confirm();
     renderQuick();
+  }
+  /** Pasar a otra tecla, abrir otra ventana o dejarlo quieto no aplica el borrador: se dice qué ajuste y en cuánto sigue. */
+  function avisarSinConfirmar(k: SettingsKey): void {
+    const fr = ctx.frame;
+    if (!fr) return;
+    const vigente = displaySetting(ctx.profile.rules, k, { ...fr.settings, ...(fr.pending ?? {}) }[k]);
+    ctx.toast(`${QUICK_LABEL[k]} sin confirmar: sigue en ${vigente === 'Off' ? vigente : conUnidad(k, vigente)}`, true);
+  }
+  function descartarQuick(): void {
+    if (edit.state.kind !== 'idle' && sinConfirmar) avisarSinConfirmar(edit.state.key);
+    cancelQuick();
   }
   function cancelQuick(): void {
     if (edit.state.kind !== 'idle') edit.cancel();
@@ -315,10 +335,9 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
         }
       });
     }
-    if (e.type === 'rejected') ctx.toast(joinSentences(e.reasons), true);
     if (e.type === 'cancelled') {
       hideQuickEditor();
-      if (e.reason === 'timeout') ctx.toast('El ajuste se canceló por inactividad. El valor anterior se mantiene.', true);
+      if (sinConfirmar && (e.reason === 'timeout' || e.reason === 'reselect')) avisarSinConfirmar(e.key);
       if (ctx.frame) updateQuick();
     }
   });
@@ -333,6 +352,7 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
     slidQuick,
     confirmQuick,
     cancelQuick,
+    descartarQuick,
     placeQuickEditor,
   };
 }

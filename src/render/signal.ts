@@ -67,9 +67,13 @@ export function appendSamples(points: Point[], s: SampleBuffers, cap = TRACE_CAP
   if (points.length > cap) points.splice(0, points.length - cap);
 }
 
-/** Lo que cae dentro de la ventana que se dibuja: la misma selección sirve para la escala y para la traza. */
-export function visiblePoints(all: Point[], end: number, win: number): Point[] {
-  return all.filter((p) => p[0] >= end - win - 0.05 && p[0] <= end + 0.001);
+/**
+ * Lo que cae dentro de la ventana que se dibuja: la misma selección sirve para la escala y para la traza. El `margen` (s)
+ * hace que en continuo la curva llegue al borde izquierdo; en barrido tiene que ser 0: esos instantes son de la pasada
+ * anterior y caerían encima de la nueva, justo antes del cursor.
+ */
+export function visiblePoints(all: Point[], end: number, win: number, margen = 0.05): Point[] {
+  return all.filter((p) => p[0] >= end - win - margen && p[0] <= end + 0.001);
 }
 
 /**
@@ -99,6 +103,18 @@ export function nearestSample(points: Point[], t: number): Point | null {
   const a = points[lo] as Point,
     b = lo > 0 ? (points[lo - 1] as Point) : null;
   return b && Math.abs(b[0] - t) <= Math.abs(a[0] - t) ? b : a;
+}
+
+/** Diferencia de volumen (mL) entre dos muestras seguidas que ya no es flujo: en 4 ms pasan 2 o 3 mL. */
+const SALTO_ML = 5;
+
+/**
+ * El ciclo sin su primera muestra si ésta trae aún el volumen con que acabó el anterior: el bucle la uniría con una
+ * diagonal que no existe (500 mL en SC-18).
+ */
+export function sinArrastre(ciclo: Point[]): Point[] {
+  const [a, b] = ciclo;
+  return a && b && Math.abs(a[3] - b[3]) > SALTO_ML ? ciclo.slice(1) : ciclo;
 }
 
 /** Puntos del último ciclo completo ('last') o del ciclo en curso ('current'). */

@@ -30,7 +30,7 @@ export function drawTrends(canvas: HTMLCanvasElement, points: TrendRow[], end: n
       label: 'Frecuencia',
       unit: '/min',
       keys: [['rr', AYUDA.tendenciaFr, 'FR']] as [keyof TrendRow, string, string][],
-      max: nice(Math.max(30, ...visible.map((x) => x.rr ?? 0)) * 1.1, [40, 60, 90, 120]),
+      max: nice(Math.max(30, ...visible.map((x) => x.rr ?? 0)) * 1.1, [40, 60, 80, 120]),
     },
   ];
   const row = h / 3,

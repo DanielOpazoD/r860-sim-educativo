@@ -74,6 +74,13 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
   let largoEn: string | null = null;
   /** Solicitud en vuelo: ▶ es idempotente mientras se espera la respuesta del motor. */
   let holdRequestInFlight = false;
+  // El resultado se lee en el panel, sin aviso flotante que lo tape: su cifra se anuncia desde aquí al medirse.
+  $('#hold-value').parentElement?.setAttribute('role', 'status');
+  // En el teléfono el panel queda sobre la hoja del caso: si no está midiendo, tocar la hoja lo cierra, o taparía «Comprobar»
+  // y su resultado.
+  $('#instructor').addEventListener('pointerdown', () => {
+    if (isMobile() && !$('#hold-panel').hidden && !holdRequestInFlight && !ctx.frame?.procedure.hold) closeHoldPanel();
+  });
 
   function placeHoldPanel(): void {
     const panel = $('#hold-panel'),
@@ -87,10 +94,7 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     const fr = ctx.frame;
     const active = fr?.procedure.hold;
     holdType = active ? active.kind : kind;
-    if (deps.quick.edit.state.kind !== 'idle') {
-      deps.quick.cancelQuick();
-      ctx.toast('Ajuste cancelado al abrir el bloqueo. El valor anterior se mantiene.', true);
-    }
+    deps.quick.descartarQuick();
     holdOpenedAtMs = fr?.simTimeMs ?? 0;
     lastHoldToastId = fr?.procedure.last[holdType]?.procedureId ?? null;
     const sel = $<HTMLSelectElement>('#hold-duration');
@@ -176,7 +180,8 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
     run.setAttribute('aria-disabled', String(busy));
     const cancel = $<HTMLButtonElement>('#hold-cancel');
     cancel.hidden = !active;
-    put(cancel.querySelector('span'), active?.phase === 'queued' ? 'Cancelar solicitud' : 'Cancelar bloqueo');
+    // A la vista dice sólo «Cancelar»: con el texto entero, la unidad de la compliance salía del panel.
+    cancel.setAttribute('aria-label', active?.phase === 'queued' ? 'Cancelar solicitud' : 'Cancelar bloqueo');
     ($('#hold-duration') as HTMLSelectElement).disabled = !!active;
     let text = !running
       ? 'Pulsa iniciar para reanudar y medir.'
@@ -192,7 +197,9 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
       const extra = dPocc !== null && !tapar ? ` · ΔPocc ${f(dPocc, 1)} cmH₂O` : '';
       text =
         h.quality === 'valid'
-          ? `Medido${extra} · ${wallDate(h.wallTimeMs ?? 0)}`
+          ? tapar
+            ? `Medido · estima ${tx.v2 ? `${tx.v1} y ${tx.v2}` : tx.v1} en su casilla`
+            : `Medido${extra} · ${wallDate(h.wallTimeMs ?? 0)}`
           : `No válida: ${humanReason(h.reason)}${extra} · ${wallDate(h.wallTimeMs ?? 0)}`;
     }
     if (h && h.procedureId !== lastHoldToastId && (h.completedAtMs ?? 0) > holdOpenedAtMs) {
@@ -223,20 +230,6 @@ export function createHoldPanel(ctx: AppContext, deps: { quick: QuickEditor }): 
           ctx.lesson.flags.titulacion = [...puntos, { peep, cstat: cstat * 1000, t: h.completedAtMs ?? ctx.frame?.simTimeMs }];
         }
       }
-      ctx.toast(
-        p01
-          ? h.quality === 'valid'
-            ? ctx.examMode
-              ? 'P0.1 medida · estima su valor en su casilla'
-              : `P0.1 medida: ${f(v1?.value ?? null, 1)} cmH₂O`
-            : `P0.1 no válida: ${humanReason(h.reason)}`
-          : h.quality === 'valid'
-            ? ctx.examMode
-              ? `Bloqueo medido · estima ${insp ? 'Pplat y Cstat' : 'PEEP total y PEEPi'} en su casilla`
-              : `Bloqueo medido: ${insp ? 'Pplat' : 'PEEP total'} ${f(v1?.value ?? null, 0)} cmH₂O`
-            : `Bloqueo no válido: ${humanReason(h.reason)}`,
-        h.quality !== 'valid',
-      );
     }
     put('#hold-status', learnerText(text));
     $('#hold-status').classList.toggle('invalid', !!h && h.quality !== 'valid');

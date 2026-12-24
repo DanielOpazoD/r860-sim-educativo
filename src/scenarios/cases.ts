@@ -13,7 +13,8 @@ const pubmed = (pmid: string): string => `https://pubmed.ncbi.nlm.nih.gov/${pmid
 /** Peso corporal predicho del protocolo ARDSNet (kg), con la talla en cm. */
 const pbwHombre = (cm: number): number => Math.round((50 + 2.3 * (cm / 2.54 - 60)) * 10) / 10;
 
-const REF = {
+/** Fichas de lo que se cita en los casos, el Aula y la ayuda; registro de lo comprobado en docs/08-casos-clinicos.md. */
+export const REF = {
   hess2014: {
     short: 'Hess, Respir Care 2014',
     citation: 'Hess DR. Respiratory mechanics in mechanically ventilated patients. Respir Care. 2014;59(11):1773-94.',
@@ -26,7 +27,7 @@ const REF = {
     url: pubmed('21700908'),
   },
   ardsnet2000: {
-    short: 'ARDS Network, N Engl J Med 2000',
+    short: 'ARDSNet, N Engl J Med 2000',
     citation:
       'Acute Respiratory Distress Syndrome Network. Ventilation with lower tidal volumes as compared with traditional tidal volumes for acute lung injury and the acute respiratory distress syndrome. N Engl J Med. 2000;342(18):1301-8.',
     url: pubmed('10793162'),
@@ -41,7 +42,7 @@ const REF = {
     short: 'ARDSNet, resumen del protocolo',
     citation:
       'NIH NHLBI ARDS Clinical Network. Mechanical Ventilation Protocol Summary (peso predicho, Pplat ≤ 30 cmH₂O, pH 7,30–7,45, FR hasta 35).',
-    url: 'http://www.ardsnet.org/files/ventilator_protocol_2008-07.pdf',
+    url: 'https://www.ardsnet.org/files/ventilator_protocol_2008-07.pdf',
   },
   nuckton2002: {
     short: 'Nuckton, N Engl J Med 2002',
@@ -207,6 +208,102 @@ const REF = {
     citation:
       'Skatrud JB, Dempsey JA. Interaction of sleep state and chemical stimuli in sustaining rhythmic ventilation. J Appl Physiol Respir Environ Exerc Physiol. 1983;55(3):813-22.',
     url: pubmed('6415011'),
+  },
+  grasselli2023: {
+    short: 'Grasselli, Intensive Care Med 2023',
+    citation:
+      'Grasselli G, Calfee CS, Camporota L, et al. ESICM guidelines on acute respiratory distress syndrome: definition, phenotyping and respiratory support strategies. Intensive Care Med. 2023;49(7):727-59.',
+    url: pubmed('37326646'),
+  },
+  qadir2024: {
+    short: 'Qadir, Am J Respir Crit Care Med 2024',
+    citation:
+      'Qadir N, Sahetya S, Munshi L, et al. An update on management of adult patients with acute respiratory distress syndrome: an official American Thoracic Society clinical practice guideline. Am J Respir Crit Care Med. 2024;209(1):24-36.',
+    url: pubmed('38032683'),
+  },
+  suter1975: {
+    short: 'Suter, N Engl J Med 1975',
+    citation:
+      'Suter PM, Fairley B, Isenberg MD. Optimum end-expiratory airway pressure in patients with acute pulmonary failure. N Engl J Med. 1975;292(6):284-9.',
+    url: pubmed('234174'),
+  },
+  pelosi1999: {
+    short: 'Pelosi, Anesthesiology 1999',
+    citation:
+      'Pelosi P, Ravagnan I, Giurati G, et al. Positive end-expiratory pressure improves respiratory function in obese but not in normal subjects during anesthesia and paralysis. Anesthesiology. 1999;91(5):1221-31.',
+    url: pubmed('10551570'),
+  },
+  hohmann2026: {
+    short: 'Hohmann, Respiration 2026',
+    citation:
+      'Hohmann F, Fichtner F, Becher T, et al. Clinical guideline for treating acute respiratory insufficiency with invasive ventilation and extracorporeal membrane oxygenation: updated evidence-based recommendations for choosing modes and setting parameters of mechanical ventilation. Respiration. 2026;105(7):782-98.',
+    url: pubmed('41379760'),
+  },
+  arnal2018: {
+    short: 'Arnal, Respir Care 2018',
+    citation:
+      'Arnal JM, Garnero A, Saoli M, Chatburn RL. Parameters for simulation of adult subjects during mechanical ventilation. Respir Care. 2018;63(2):158-68.',
+    url: pubmed('29042486'),
+  },
+  grasso2004: {
+    short: 'Grasso, Crit Care Med 2004',
+    citation:
+      'Grasso S, Terragni P, Mascia L, et al. Airway pressure-time curve profile (stress index) detects tidal recruitment/hyperinflation in experimental acute lung injury. Crit Care Med. 2004;32(4):1018-27.',
+    url: pubmed('15071395'),
+  },
+  stock1989: {
+    short: 'Stock, J Clin Anesth 1989',
+    citation:
+      'Stock MC, Schisler JQ, McSweeney TD. The PaCO₂ rate of rise in anesthetized patients with airway obstruction. J Clin Anesth. 1989;1(5):328-32.',
+    url: pubmed('2516732'),
+  },
+  telias2020: {
+    short: 'Telias, Am J Respir Crit Care Med 2020',
+    citation:
+      'Telias I, Junhasavasdikul D, Rittayamai N, et al. Airway occlusion pressure as an estimate of respiratory drive and inspiratory effort during assisted ventilation. Am J Respir Crit Care Med. 2020;201(9):1086-98.',
+    url: pubmed('32097569'),
+  },
+  gattinoni2016: {
+    short: 'Gattinoni, Intensive Care Med 2016',
+    citation:
+      'Gattinoni L, Tonetti T, Cressoni M, et al. Ventilator-related causes of lung injury: the mechanical power. Intensive Care Med. 2016;42(10):1567-75.',
+    url: pubmed('27620287'),
+  },
+  dangelo1989: {
+    short: "D'Angelo, J Appl Physiol 1989",
+    citation:
+      "D'Angelo E, Calderini E, Torri G, et al. Respiratory mechanics in anesthetized paralyzed humans: effects of flow, volume, and time. J Appl Physiol (1985). 1989;67(6):2556-64.",
+    url: pubmed('2606863'),
+  },
+  dangelo1991: {
+    short: "D'Angelo, J Appl Physiol 1991",
+    citation:
+      "D'Angelo E, Robatto FM, Calderini E, et al. Pulmonary and chest wall mechanics in anesthetized paralyzed humans. J Appl Physiol (1985). 1991;70(6):2602-10.",
+    url: pubmed('1885455'),
+  },
+  flevari2011: {
+    short: 'Flevari, Anaesth Intensive Care 2011',
+    citation:
+      "Flevari AG, Maniatis N, Kremiotis TE, et al. Rohrer's constant, K2, as a factor of determining inspiratory resistance of common adult endotracheal tubes. Anaesth Intensive Care. 2011;39(3):410-7.",
+    url: pubmed('21675060'),
+  },
+  pinede2021: {
+    short: 'Pinède, Respir Care 2021',
+    citation:
+      'Pinède A, Cour M, Degivry F, et al. Bench assessment of expiratory valve resistance of current ICU ventilators in dynamic conditions. Respir Care. 2021;66(4):610-8.',
+    url: pubmed('33144385'),
+  },
+  akoumianaki2013: {
+    short: 'Akoumianaki, Chest 2013',
+    citation:
+      'Akoumianaki E, Lyazidi A, Rey N, et al. Mechanical ventilation-induced reverse-triggered breaths: a frequently unrecognized form of neuromechanical coupling. Chest. 2013;143(4):927-38.',
+    url: pubmed('23187649'),
+  },
+  baedorf2021: {
+    short: 'Baedorf Kassis, Am J Respir Crit Care Med 2021',
+    citation:
+      'Baedorf Kassis E, Su HK, Graham AR, et al. Reverse trigger phenotypes in acute respiratory distress syndrome. Am J Respir Crit Care Med. 2021;203(1):67-77.',
+    url: pubmed('32809842'),
   },
 } as const;
 const k2 = (id: string): number => TUBE_PRESETS.find((t) => t.id === id)!.r2;
@@ -412,7 +509,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'Con flujo constante, Pva = PEEP + R·Q + VT/C. El bloqueo inspiratorio detiene el flujo: lo que cae de Ppico a Pplat es la carga resistiva y lo que queda sobre la PEEP es la elástica. La resistencia medida es de ≈ 28 cmH₂O·s/L —su vía aérea, 25, más el tubo de 8,0 mm, que pesa más cuanto mayor es el flujo—, casi el triple del banco de referencia, con compliance normal (50 mL/cmH₂O). El bloqueo da una Cstat de ≈ 44 porque resta la PEEP programada y no la total: la meseta incluye una PEEP intrínseca de ≈ 1,2 cmH₂O, y restando la PEEP total la Cstat vuelve a ≈ 50. En la cabecera, el siguiente paso es buscar la causa: aspirar secreciones, revisar el tubo y valorar broncoespasmo.',
+        'Con flujo constante, Pva = PEEP + R·Q + VT/C. El bloqueo inspiratorio detiene el flujo: lo que cae de Ppico a Pplat es la carga resistiva; lo que queda sobre la PEEP, la elástica.\n\nLa resistencia medida es ≈ 28 cmH₂O·s/L (25 de su vía aérea y el resto del tubo de 8,0 mm), casi el triple de la de referencia, con compliance normal (50 mL/cmH₂O). El bloqueo da una Cstat de ≈ 44 porque resta la PEEP programada y no la total: hay ≈ 1,2 cmH₂O de PEEP intrínseca.\n\nEn la cabecera, el siguiente paso es buscar la causa: aspirar secreciones, revisar el tubo y valorar broncoespasmo.',
       solution: {
         steps: [{ kind: 'bloqueo', which: 'inspHold', note: 'la meseta queda normal: lo que separa la pico de la meseta es resistivo' }],
       },
@@ -513,7 +610,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'Con FR 20 e I:E 1:2 el tiempo espiratorio es de 2 s, menos de una constante de tiempo: (Rexp + rama espiratoria del ventilador)·C = (40 + 3) × 0,054 ≈ 2,3 s. Es un cálculo; el monitor no da una τ porque este pulmón no se vacía como un solo compartimento. Cada inspiración empieza antes de que el pulmón vuelva a su volumen de reposo y queda una PEEP total de ≈ 13 cmH₂O (PEEP intrínseca ≈ 8). Lo que desinfla es ventilar menos y dar más tiempo para espirar, sobre todo bajando la frecuencia; alargar sólo el I:E ayuda poco. Con FR 12 e I:E 1:4 la PEEP total baja a ≈ 8. Quitar sólo la PEEP externa no lo corrige: la total baja a ≈ 10, pero la intrínseca sube a ≈ 10 y la paciente sigue hiperventilada. Con la frecuencia ya corregida, quitarla casi no cambia nada (≈ 7 en vez de ≈ 8): la paciente tiene limitación al flujo espiratorio, como casi todos los EPOC ventilados por una insuficiencia de origen pulmonar (Armaganidis), y por debajo de una presión crítica (≈ 6 cmH₂O) el pulmón deja de vaciarse. Cuando el pulmón ya se vació hasta cerca de ese punto, una PEEP externa menor casi no aumenta el atrapamiento (Ranieri); si es mayor, o si el pulmón sigue muy atrapado, se suma entera. Para medir la PEEP total el bloqueo espiratorio necesita unos 6 s, y el inspiratorio, 4: en la EPOC la presión se sigue repartiendo entre los tejidos y las zonas que se vacían a distinto ritmo después de cerrar la válvula (Malliotakis), así que una oclusión corta no llega a una meseta estable. Además, ventilar de más a una paciente con retención crónica de CO₂ (HCO₃⁻ 32 a su PaCO₂ habitual de ≈ 60) baja su PaCO₂ por debajo de lo habitual para ella: con la programación inicial la PaCO₂ de equilibrio sería ≈ 37 y el pH ≈ 7,49, una alcalosis aunque los tampones resten ≈ 5 mEq/L de bicarbonato en la hipocapnia aguda. Su riñón no compensa en minutos.',
+        'Con FR 20 e I:E 1:2 el tiempo espiratorio es de 2 s, menos de una constante de tiempo: (Rexp + rama espiratoria del ventilador)·C = (40 + 3) × 0,054 ≈ 2,3 s. Es un cálculo: el monitor no da una τ porque este pulmón no se vacía como un solo compartimento. Cada inspiración empieza antes de que termine de vaciarse y la PEEP total queda en ≈ 13 cmH₂O (intrínseca ≈ 8).\n\nLo que desinfla es ventilar menos y dar más tiempo para espirar, sobre todo bajando la frecuencia: con FR 12 e I:E 1:4 la PEEP total baja a ≈ 8. Quitar sólo la PEEP externa no lo corrige: la total baja a ≈ 10, pero la intrínseca sube a ≈ 10. Y ventilar de más a quien retiene CO₂ (HCO₃⁻ 32 a su PaCO₂ habitual de ≈ 60) la deja en alcalosis: con la programación inicial la PaCO₂ de equilibrio sería ≈ 37 y el pH ≈ 7,49.\n\nArmaganidis encontró limitación al flujo espiratorio en 11 de 13 pacientes ventilados por enfermedad pulmonar: bajo una presión crítica, aquí ≈ 6 cmH₂O, el pulmón deja de vaciarse. Con la frecuencia ya corregida, una PEEP externa menor que ella casi no suma (Ranieri): quitarla deja la total en ≈ 7 en vez de ≈ 8. Si es mayor, o si el pulmón sigue muy atrapado, se suma entera.\n\nEl bloqueo espiratorio necesita unos 6 s, y el inspiratorio, 4: en la EPOC la presión se sigue repartiendo entre los tejidos y las zonas que se vacían a distinto ritmo (Malliotakis), y una oclusión corta no llega a una meseta estable.',
       solution: {
         steps: [
           { kind: 'ajuste', changes: { rr: 12, ie: 1 / 4 }, waitS: 60, note: 'más tiempo para espirar en cada ciclo' },
@@ -592,7 +689,7 @@ export const CLINICAL_CASES: Scenario[] = [
           hint: 'Bajaste la PEEP: el caso pide mantenerla.',
         },
       ],
-      reveal: `Peso predicho (ARDSNet): 50 + 2,3 × (talla en pulgadas − 60) = ${String(pbwHombre(175)).replace('.', ',')} kg; 6 mL/kg ≈ 425 mL. Este pulmón no es lineal: su curva presión-volumen tiene el codo superior en ≈ 22 cmH₂O (Roupie lo encontró en todos sus SDRA, a 26 ± 6). Con 600 mL la meseta pasa el codo: Pplat ≈ 33, presión motriz ≈ 23 y una Cstat de ≈ 26 mL/cmH₂O, que es la de la parte alta de la curva. Bajar a 425 mL (6 mL/kg) con la FR 28 que pide el pH deja la presión motriz en ≈ 15,5: todavía no baja de 15, la variable que mejor estratificó la supervivencia en el análisis de Amato. Unos 1,5 de esos 15,5 son auto-PEEP: con FR 28 el pulmón no termina de vaciarse, la meseta la incluye y la presión motriz se mide contra la PEEP programada; con FR 16 los mismos 425 mL darían ≈ 14. Terragni mostró que en los SDRA con más pulmón no aireado 6 mL/kg y Pplat ≤ 30 no bastan para evitar la hiperinsuflación, y el protocolo ARDSNet permite bajar hasta 4 mL/kg: con 400 mL (5,7 mL/kg) y FR 28 la presión motriz queda en ≈ 14 y la Pplat en ≈ 24. Subir la PEEP no ayuda en este pulmón poco reclutable: a 14 la presión motriz sube a ≈ 17, porque el volumen corriente cae más arriba en la curva (Grasso). El índice de estrés, la forma de la rampa de presión, va de ≈ 1,08 con 600 mL a ≈ 1,04 con 400: dentro del rango normal, pero subiendo con el VT y con la PEEP. La meseta sigue bajando unas décimas durante el bloqueo: el tejido del SDRA relaja esfuerzos más que el sano (Eissa). El precio es la ventilación alveolar. El espacio muerto del SDRA es sobre todo alveolar —unidades ventiladas con poca perfusión— y Nuckton midió una fracción fisiológica media de 0,58; aquí VD/VT pasa de 0,53 con 600 mL a 0,62 con 400 mL, porque la vía aérea pesa más en un VT pequeño. Con FR 16 la PaCO₂ de equilibrio subiría a ≈ 71 mmHg (pH 7,21, ya con el bicarbonato que sube en la hipercapnia aguda). El protocolo ARDSNet sube la FR hasta 35 para mantener el pH ≥ 7,30: con FR 28 la PaCO₂ de equilibrio vuelve a ≈ 40 y el pH a ≈ 7,40. La oxigenación no se mueve con nada de esto, y es parte de la lección: este pulmón no se recluta y su shunt es del 25 % del gasto. PaO₂ ≈ 71 mmHg con FiO₂ 0,5 (PaO₂/FiO₂ ≈ 142, SDRA moderado de Berlín, dentro del objetivo de ARDSNet de 55–80), igual con 600 o con 400 mL y con PEEP 10 o 14. Bajar la FiO₂ a 0,21 sólo la lleva a ≈ 55: la sangre del shunt no ve el gas inspirado.`,
+      reveal: `Peso predicho (ARDSNet): 50 + 2,3 × (talla en pulgadas − 60) = ${String(pbwHombre(175)).replace('.', ',')} kg; 6 mL/kg ≈ 425 mL. La curva presión-volumen de este pulmón tiene el codo superior en ≈ 22 cmH₂O (Roupie lo encontró en todos sus SDRA, a 26 ± 6). Con 600 mL la meseta lo pasa: Pplat ≈ 33, presión motriz ≈ 23 y Cstat ≈ 26 mL/cmH₂O.\n\nCon 425 mL y la FR 28 que pide el pH la presión motriz queda en ≈ 15,5 sobre la PEEP programada: aún no baja de 15 (≈ 14 si mides antes la PEEP total). Unos 1,5 son auto-PEEP, porque con esa FR el pulmón no termina de vaciarse. Con 400 mL (5,7 mL/kg) queda en ≈ 14 y la Pplat en ≈ 24. Subir la PEEP no ayuda en este pulmón poco reclutable: a 14 la presión motriz sube a ≈ 17, porque el volumen corriente cae más arriba en la curva (Grasso).\n\nLa presión motriz es la variable que mejor estratificó la supervivencia en el análisis de Amato. Terragni mostró que en los SDRA con más pulmón no aireado 6 mL/kg y Pplat ≤ 30 no bastan para evitar la hiperinsuflación. El protocolo ARDSNet permite bajar a 4 mL/kg y subir la FR hasta 35 para mantener el pH ≥ 7,30.\n\nEl precio es la ventilación alveolar: VD/VT pasa de 0,53 con 600 mL a 0,62 con 400 (Nuckton midió 0,58 de media en el SDRA). Con FR 16 la PaCO₂ de equilibrio subiría a ≈ 71 mmHg (pH 7,21); con 28 vuelve a ≈ 40 (pH ≈ 7,40). La oxigenación no se mueve: este pulmón no se recluta y su shunt es del 25 % del gasto, así que la PaO₂ es ≈ 71 mmHg con FiO₂ 0,5 (PaO₂/FiO₂ ≈ 142, SDRA moderado) con 600 o con 400 mL y con PEEP 10 o 14.`,
       solution: {
         steps: [
           { kind: 'ajuste', changes: { vt: 0.4, rr: 28 }, waitS: 30, note: 'VT bajo y FR alta para sostener el pH' },
@@ -635,7 +732,7 @@ export const CLINICAL_CASES: Scenario[] = [
       vignette:
         'Mujer de 45 años con SDRA moderado. En volumen control: VT 400 mL, FR 18, PEEP 5, FiO₂ 0,5, con PaO₂/FiO₂ ≈ 125. El equipo decide probar una maniobra de reclutamiento seguida de una PEEP decremental guiada por la Cstat.',
       question:
-        'Mide la Cstat a PEEP 5, abre el pulmón con PEEP 20 sostenida al menos 30 s, baja a PEEP 9–12 y vuelve a medir. Deja la PEEP final entre 10 y 12, la que dé más entrega de O₂ (DO₂) con FiO₂ 0,5.',
+        'Mide la Cstat a PEEP 5, abre el pulmón con PEEP 20 sostenida unos 30 s, baja a PEEP 9–12 y vuelve a medir. Deja la PEEP final entre 10 y 12, sin perder entrega de O₂ (DO₂), con FiO₂ 0,5.',
       kind: 'ajuste',
       criteria: [
         {
@@ -679,16 +776,16 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'Este pulmón tiene unidades que sólo abren por encima de ≈ 28 cmH₂O de distensión y no se cierran hasta bajar de ≈ 9: histéresis. A PEEP 5 están cerradas y la Cstat es ≈ 29 mL/cmH₂O. Tras abrirlas con PEEP 20, a PEEP 10–12 siguen abiertas y la Cstat sube a ≈ 43: la misma PEEP da distinta mecánica según la historia, que es lo que aprovecha la titulación decremental (Suarez-Sipmann). Pero mecánica no es pronóstico: en el ensayo ART, en SDRA moderado-grave, la estrategia de reclutamiento con PEEP titulada aumentó la mortalidad a 28 días frente a PEEP baja (55,3 % frente a 49,3 %) y el barotrauma. El máximo de Cstat no identifica por sí solo una PEEP segura. La oxigenación lo confirma: a PEEP 5 el shunt es del 30 % del gasto, con PaO₂ ≈ 62 mmHg y PaO₂/FiO₂ ≈ 124; abierto y a PEEP 11 baja al 15 % y la PaO₂/FiO₂ llega a ≈ 198. Subir la FiO₂ no lo habría logrado: el shunt no la ve. Si la PEEP vuelve a 5, el pulmón se cierra en segundos y lo ganado se pierde. Y la PEEP también cuesta gasto: la presión pleural sube y frena el retorno venoso. Con el pulmón abierto y FiO₂ 0,5, la DO₂ (gasto × contenido arterial de O₂) es ≈ 994 mL/min a PEEP 10, ≈ 979 a 12, ≈ 949 a 16 y ≈ 918 a 20: menos que cerrado a PEEP 5 (≈ 957). La mejor PEEP es la más baja que mantiene el pulmón abierto (Suter). En este pulmón rígido sólo llega a la pleura ≈ 15 % de la presión alveolar; un paciente hipovolémico la pagaría más cara.',
+        'Este pulmón tiene unidades que sólo abren por encima de ≈ 28 cmH₂O de distensión y no se cierran hasta bajar de ≈ 9: histéresis. A PEEP 5 están cerradas y la Cstat es ≈ 29 mL/cmH₂O; tras abrirlas con PEEP 20, a PEEP 10–12 siguen abiertas y sube a ≈ 43. La misma PEEP da distinta mecánica según la historia, que es lo que aprovecha la titulación decremental (Suarez-Sipmann).\n\nLa oxigenación lo confirma: a PEEP 5 el shunt es del 30 % del gasto y la PaO₂/FiO₂ ≈ 124; abierto y a PEEP 11 baja al 15 % y la PaO₂/FiO₂ llega a ≈ 198. Subir la FiO₂ no lo habría logrado: el shunt no la ve. Si la PEEP vuelve a 5, el pulmón se cierra en segundos.\n\nLa PEEP también cuesta gasto, porque frena el retorno venoso. Con el pulmón abierto y FiO₂ 0,5 la DO₂ es ≈ 994 mL/min a PEEP 10, ≈ 979 a 12, ≈ 949 a 16 y ≈ 918 a 20: con 16 o más, menos que cerrado a PEEP 5 (≈ 957). Aquí la mejor PEEP es la más baja que mantiene abierto el pulmón. Suter vio que la de mayor transporte de O₂ coincidía con la de mayor compliance.\n\nPero mecánica no es pronóstico: en el ensayo ART, reclutar y titular la PEEP aumentó la mortalidad a 28 días (55,3 % frente a 49,3 % con PEEP baja). La ESICM sugiere no reclutar de rutina, y ella y la ATS recomiendan en contra de las maniobras prolongadas, de ≥ 35 cmH₂O durante 1 min o más (Grasselli 2023, Qadir 2024); aquí se abre para ver la histéresis.',
       solution: {
         steps: [
           { kind: 'bloqueo', which: 'inspHold', note: 'mide la Cstat a la PEEP inicial' },
           { kind: 'ajuste', changes: { peep: 20 }, waitS: 30, note: 'abre el pulmón: PEEP alta sostenida' },
-          { kind: 'ajuste', changes: { peep: 11 }, waitS: 20, note: 'baja a la PEEP decremental' },
+          { kind: 'ajuste', changes: { peep: 11 }, waitS: 30, note: 'baja a la PEEP decremental' },
           { kind: 'bloqueo', which: 'inspHold', note: 'vuelve a medir la Cstat' },
         ],
       },
-      references: [REF.suarez2007, REF.art2017],
+      references: [REF.suarez2007, REF.suter1975, REF.art2017, REF.grasselli2023, REF.qadir2024],
     },
     question: '¿Por qué la PEEP decremental encuentra más compliance que la ascendente a la misma PEEP?',
     answer: 'Porque lo abierto a presión alta no se cierra hasta caer por debajo de su presión de cierre, que es menor.',
@@ -748,9 +845,9 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'La PaCO₂ depende de la ventilación alveolar, no del volumen minuto: V̇A = (VT − VD) × (1 − f) × FR, con VD el espacio muerto de la vía aérea y f la pequeña fracción alveolar de un pulmón sano (0,12). Con 200 mL de vía aérea (≈ 165 de la anatómica y el tubo, más ≈ 35 del intercambiador y el alargador), 400 mL × 10 dan 4 L/min de volumen minuto pero sólo 1,8 L/min de ventilación alveolar (VD/VT 0,56). Subir la FR a 18 ventila 3,2 L/min de alvéolo y deja la PaCO₂ en ≈ 49. Con VT 500 y FR 14 —casi el mismo volumen minuto, 7 frente a 7,2 L/min— la ventilación alveolar es 3,7 L/min y la PaCO₂ ≈ 42: con un VT mayor se desperdicia una fracción menor. En la cabecera, cambiar el intercambiador por un humidificador activo y quitar el alargador también ayuda, pero no basta: sin esos ≈ 35 mL, con VT 400 y FR 10 la PaCO₂ de equilibrio sólo baja a ≈ 75. Y en un paciente la PaCO₂ tarda 20–30 min en llegar al nuevo equilibrio, que es cuando se pide la gasometría de control; el simulador recorre ese camino unas 10 veces más rápido.',
+        'La PaCO₂ depende de la ventilación alveolar, no del volumen minuto: V̇A = (VT − VD) × (1 − f) × FR, con VD el espacio muerto de la vía aérea y f la fracción alveolar (0,12 en un pulmón sano). Con 200 mL de vía aérea, 400 mL × 10 dan 4 L/min de volumen minuto y sólo 1,8 de ventilación alveolar (VD/VT 0,56).\n\nSubir la FR a 18 la lleva a 3,2 L/min y la PaCO₂ a ≈ 49. Con VT 500 y FR 14 —casi el mismo volumen minuto— sube a 3,7 y la PaCO₂ queda en ≈ 42: con un VT mayor se desperdicia una fracción menor. Cambiar el intercambiador por un humidificador activo y quitar el alargador (≈ 35 mL menos) ayuda, pero no basta: con VT 400 y FR 10 la PaCO₂ sólo baja a ≈ 75.\n\nEn un paciente la PaCO₂ tarda 20–30 min en llegar al nuevo equilibrio, que es cuando se pide la gasometría de control; el simulador recorre ese camino unas 10 veces más rápido.',
       solution: {
-        steps: [{ kind: 'ajuste', changes: { vt: 0.5, rr: 14 }, waitS: 30, note: 'más VT con casi el mismo volumen minuto' }],
+        steps: [{ kind: 'ajuste', changes: { vt: 0.5, rr: 14 }, waitS: 35, note: 'más VT con casi el mismo volumen minuto' }],
         alternatives: [{ vt: 0.4, rr: 22 }],
       },
       references: [REF.robertson2015, REF.ardsnetCard],
@@ -768,7 +865,8 @@ export const CLINICAL_CASES: Scenario[] = [
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Volumen minuto bajo y fracción de espacio muerto alta.',
-    caution: 'Espacio muerto de la vía aérea fijo y fracción alveolar constante. La gasometría es del modelo, no del equipo.',
+    caution:
+      'Espacio muerto de la vía aérea fijo y fracción alveolar constante. El tope de 8 mL/kg es una elección del caso. La gasometría es del modelo, no del equipo.',
   },
   {
     id: 'CC-06',
@@ -816,14 +914,14 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'Durante el último minuto disparan al menos el 95 % de los esfuerzos',
           test: 'effortsTriggered',
           params: { fraction: 0.95 },
-          hint: 'Hay esfuerzos que no disparan, o falta un minuto.',
+          hint: 'Hay esfuerzos que no disparan.',
         },
         {
           id: 'vt',
           text: `VT espirado medio del último minuto de 5 mL/kg de peso predicho o más (≥ ${Math.round(5 * pbwHombre(170))} mL)`,
           test: 'vteMinPerKg',
           params: { mlPerKg: 5, pbw: pbwHombre(170) },
-          hint: 'VT espirado corto, o falta un minuto tras el ajuste.',
+          hint: 'VT espirado corto: revisa el soporte.',
         },
         // Con poco soporte la PaCO₂ sube y él hace más fuerza, de más durante un par de minutos: con soporte 5 a 8 ese VT
         // pasaba de 5 mL/kg unos 40 segundos. Hace más fuerza sobre 60 mmHg, y desde ≈ 61 el pH que se lee ya baja
@@ -832,7 +930,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'ph',
           text: 'pH ≥ 7,35 todo el último minuto',
           test: 'sinAcidemia',
-          hint: 'Acidemia en el último minuto, o falta un minuto.',
+          hint: 'Acidemia en el último minuto.',
         },
         // Con soporte 20 y ciclaje del 80 % todos disparaban, pero la inspiración duraba la mitad que la del paciente.
         {
@@ -844,7 +942,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'Con soporte 20 el volumen corriente es grande (≈ 575 mL, 8,7 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: el esfuerzo llega cuando aún queda presión elástica por vencer —PEEP intrínseca— y no dispara. Se pierden unos cuatro de cada diez esfuerzos. Los esfuerzos inefectivos son la asincronía más frecuente; Thille los asoció a más soporte, volúmenes mayores y un disparo menos sensible —el paciente puede estar recibiendo soporte de más—, y Blanch, a mayor mortalidad. En un estudio fisiológico, Thille bajó el soporte de 20 a 13 cmH₂O: el VT pasó de 10 a 6 mL/kg y los esfuerzos inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Aquí, con 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330 mL, 5,0 mL/kg); con 14 disparan todos con ≈ 345 mL (5,2 mL/kg): el tubo y la obstrucción frenan los flujos altos del soporte, y el esfuerzo de quien no progresa en el destete varía poco entre respiraciones (Wysocki). La PaCO₂ cambia mucho menos que el VT: la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min) porque los esfuerzos que se perdían ahora disparan, y buena parte del espacio muerto de un EPOC es alveolar y se achica con el VT. Bajar de más tampoco sirve: con soporte 8 disparan todos, pero el VT queda corto, la PaCO₂ sube y él tiene que hacer un 40 % más de fuerza. Con soporte 20 la PaCO₂ de equilibrio queda en ≈ 39 mmHg (pH 7,47); con 14, en ≈ 52 (pH 7,39), cerca de su equilibrio habitual. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).',
+        'Con soporte 20 el volumen corriente es grande (≈ 575 mL, 8,7 mL/kg) y, en un pulmón obstructivo, no alcanza a salir antes del esfuerzo siguiente: éste llega con PEEP intrínseca por vencer y no dispara. Se pierden unos cuatro de cada diez. En las curvas, un esfuerzo inefectivo es una muesca en el flujo espiratorio que no va seguida de una respiración (Georgopoulos).\n\nCon 13 cmH₂O disparan todos, pero el VT espirado medio queda justo en el límite (≈ 330 mL, 5,0 mL/kg); con 14 es de ≈ 345 (5,2 mL/kg). La PaCO₂ de equilibrio pasa de ≈ 39 mmHg (pH 7,47) a ≈ 52 (pH 7,39), cerca de la habitual: no sube más porque los esfuerzos que se perdían ahora disparan y la frecuencia del ventilador casi se duplica (de ≈ 15 a 26/min). Bajar de más tampoco sirve: con soporte 8 el VT queda corto, la PaCO₂ sube y él tiene que hacer un 40 % más de fuerza.\n\nThille asoció los esfuerzos inefectivos a más soporte, volúmenes mayores y un disparo menos sensible. Al bajar el soporte de 20 a 13 cmH₂O, el VT pasó de 10 a 6 mL/kg y los inefectivos, del 45 % al 0 %, sin cambios en la frecuencia del paciente ni en la PaCO₂. Son la asincronía más frecuente, y Blanch halló más mortalidad en quienes tenían más asincronías.',
       solution: {
         steps: [
           { kind: 'ajuste', changes: { psupport: 14 }, waitS: 65, note: 'menos soporte: el VT baja y los esfuerzos vuelven a disparar' },
@@ -913,7 +1011,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'auto',
           text: 'Las tres últimas respiraciones tras tu ajuste no son disparadas',
           test: 'noAutotrigger',
-          hint: 'Aún hay autodisparo, o faltan tres respiraciones.',
+          hint: 'Aún hay autodisparo.',
         },
         {
           id: 'trig',
@@ -924,7 +1022,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'La fuga deja escapar gas de forma continua; el ventilador mide ese flujo como si el paciente inspirara y, si supera el umbral de disparo, entrega una respiración que nadie pidió: autodisparo. A PEEP 5 esta fuga pierde ≈ 3 L/min, más que el umbral de 2 L/min, y el latido suma al flujo que ve el sensor una oscilación de ≈ ±2 L/min (Imanaka la midió tras cirugía cardíaca): con 4–5 L/min el umbral todavía se cruza cuando coinciden, y con 6 el autodisparo cesa. Señales que no son esfuerzo —la fuga, las oscilaciones cardiogénicas— pueden disparar un ventilador con disparo por flujo sensible, y la fuga es uno de los factores principales de asincronía en ventilación no invasiva (Al Otair y BaHammam). Insensibilizar de más tiene su costo cuando el paciente sí respira: esfuerzos inefectivos. La solución definitiva es corregir la fuga. Sin autodisparo la ventilación cae (VTesp ≈ 200 mL, pH de equilibrio ≈ 7,21): corregir la fuga es urgente.',
+        'El ventilador toma el gas que se escapa por una inspiración y, si supera el umbral de disparo, entrega una respiración que nadie pidió: autodisparo. A PEEP 5 esta fuga pierde ≈ 3 L/min, más que el umbral de 2, y el latido suma una oscilación de ≈ ±2 L/min (del orden de lo que Imanaka midió tras cirugía cardíaca en quienes no autodisparaban): con 4–5 L/min el umbral todavía se cruza cuando coinciden, y con 6 el autodisparo cesa.\n\nLa fuga es uno de los factores principales de asincronía en ventilación no invasiva (Al Otair y BaHammam). Insensibilizar de más también tiene su costo cuando el paciente sí respira: esfuerzos inefectivos.\n\nLa solución definitiva es corregir la fuga, y es urgente: sin autodisparo la ventilación cae (VTesp ≈ 200 mL, pH de equilibrio ≈ 7,21).',
       solution: {
         steps: [{ kind: 'ajuste', changes: { flowTrigger: 6 / 60 }, waitS: 30, note: 'un umbral por encima de la fuga y del latido' }],
       },
@@ -1000,14 +1098,14 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'Durante el último minuto, la inspiración del ventilador no dura más de 0,3 s que la de la paciente',
           test: 'cyclingDelayMax',
           params: { maxS: 0.3 },
-          hint: 'Ciclado aún tardío, o falta un minuto tras el ajuste.',
+          hint: 'Ciclado aún tardío.',
         },
         {
           id: 'disparo',
           text: 'Durante el último minuto disparan al menos el 95 % de los esfuerzos',
           test: 'effortsTriggered',
           params: { fraction: 0.95 },
-          hint: 'Hay esfuerzos que no disparan, o falta un minuto.',
+          hint: 'Hay esfuerzos que no disparan.',
         },
         // Bajar el soporte también acorta la inspiración en un obstructivo, a costa de ventilar: la PaCO₂ sube y la paciente lo
         // compensa en parte con más fuerza. En régimen estable sólo hace más fuerza con la PaCO₂ sobre 60, que con su
@@ -1018,7 +1116,7 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'pH ≥ 7,35 todo el último minuto, y en el equilibrio',
           test: 'sinAcidemia',
           params: { eqMin: 7.35 },
-          hint: 'Acidemia reciente o en camino, o falta un minuto.',
+          hint: 'Acidemia reciente o en camino.',
         },
         {
           id: 'ets',
@@ -1029,7 +1127,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo el flujo decae lento y, con un criterio del 5 %, la máquina sigue insuflando más de 1 s después de que la paciente terminó: ciclado tardío. La paciente empieza a espirar contra el ventilador, se acorta su tiempo espiratorio y cerca de la mitad de sus esfuerzos no dispara. Tassaux mostró en pacientes obstructivos que subir el criterio de ciclado reduce el retraso y la PEEP intrínseca; aquí, con 25–50 % la inspiración mecánica termina con la neural. Bajar el soporte también la acorta, pero entonces ventila menos: la PaCO₂ sube y ella tiene que hacer más fuerza (con soporte 12, ≈ 63 mmHg y casi un cuarto más). Un criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
+        'En soporte de presión la inspiración termina cuando el flujo cae a un porcentaje del pico. En un pulmón obstructivo cae lento y, con un criterio del 5 %, la máquina sigue insuflando más de 1 s después de que la paciente terminó: ciclado tardío. Ella espira contra el ventilador y cerca de la mitad de sus esfuerzos no dispara.\n\nCon 25–50 % la inspiración mecánica termina con la neural; Tassaux mostró en pacientes obstructivos que subir el criterio reduce el retraso y la PEEP intrínseca. Bajar el soporte también la acorta, pero ventila menos: con 12 la PaCO₂ sube a ≈ 63 mmHg y ella hace casi un cuarto más de fuerza.\n\nUn criterio demasiado alto corta la inspiración antes que la paciente: ciclado precoz, otra asincronía (Hess).',
       solution: {
         steps: [
           {
@@ -1118,7 +1216,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'En la obesidad mórbida el abdomen y la pared cargan sobre la pleura: Behazin midió en obesos relajados una presión esofágica de 12,5 ± 3,9 cmH₂O, frente a 6,9 en no obesos. Aquí, con PEEP 14, la Pes teleespiratoria es ≈ 17,2 y la PL teleespiratoria (PEEP total − Pes) queda en ≈ −3,1. En un pulmón real una PL teleespiratoria negativa lo cierra al final de cada espiración aunque la vía aérea esté a 14 (Fumagalli, Pirrone); este modelo no representa ese cierre, sólo la presión que lo causaría. La meseta de 32 no es toda del pulmón: la pared se lleva el 44 % de la presión motriz (ΔPes/ΔP). Hay dos maneras de leer la PL de meseta. La de la tabla, que juzga el caso, es la del cociente de elastancias, Pplat × (1 − ΔPes/ΔP): ≈ 18,2. Estima lo que distiende la parte no dependiente del pulmón, la más expuesta a sobredistenderse, y por eso es la que se usa para limitarla; el límite de 20–25 es el de Grieco. La directa, Pplat − Pes de la meseta, es la que dibuja la curva: ≈ 7,2, mucho más baja, porque el modelo tiene una sola presión pleural para todo el pulmón y no puede mostrar la región no dependiente. Bajar el VT a 300 mL (4,5 mL/kg) deja la meseta en ≈ 27,7, «dentro» de 30, pero la PL teleespiratoria sigue en ≈ −3,1, y con FR 20 la PaCO₂ de equilibrio sube a ≈ 73 mmHg (pH 7,20). Lo que falta es PEEP: con 22 la PL teleespiratoria pasa a ≈ +1,4 y la de meseta queda en ≈ 22,7 por cociente (11,6 la directa), con una Pplat de ≈ 40 que en este paciente no mide lo que distiende el pulmón. Con 20 la PL teleespiratoria apenas pasa de 0 (≈ 0,25), y desde ≈ 27 la PL de meseta por cociente pasa de 25. Pirrone tituló así la PEEP en obesos mórbidos y la encontró en ≈ 21 cmH₂O, casi el doble de la que ponían los clínicos (11,6); Fumagalli midió en obesos con SDRA una PL teleespiratoria de −5 ± 5 con la PEEP de la tabla ARDSNet (13) y tituló 21–22. En los dos estudios subir la PEEP bajó la elastancia pulmonar, y en el de Pirrone mejoró la oxigenación. Aquí no: este pulmón no se recluta, así que la Cstat (≈ 22 mL/cmH₂O) y la presión motriz (≈ 18) son las mismas con 10, 14, 22 o 28, y la PaO₂ apenas cambia. El gasto del modelo baja de 5,3 a 5,0 L/min, una caída ajustada para el caso (ver la advertencia).',
+        'En la obesidad mórbida la pleura está a presión alta ya en reposo: Behazin midió una presión esofágica de 12,5 ± 3,9 cmH₂O en obesos relajados, frente a 6,9 en no obesos. Aquí, con PEEP 14, la Pes teleespiratoria es ≈ 17,2 y la PL teleespiratoria (PEEP total − Pes) queda en ≈ −3,1. En un pulmón real eso lo cierra al final de cada espiración (Fumagalli, Pirrone); este modelo no representa ese cierre, sólo la presión que lo causaría.\n\nLa meseta de 32 no es toda del pulmón: la pared se lleva el 44 % de la presión motriz. La PL de meseta de la tabla, la que juzga el caso, es la del cociente de elastancias, Pplat × (1 − ΔPes/ΔP) ≈ 18,2: estima la parte no dependiente del pulmón, la más expuesta a sobredistenderse, y el límite de 20–25 es el de Grieco. La directa, Pplat − Pes, es la de la curva (≈ 7,2): más baja, porque el modelo tiene una sola presión pleural.\n\nBajar el VT a 300 mL deja la meseta en ≈ 27,7, «dentro» de 30, pero la PL teleespiratoria sigue en ≈ −3,1 y la PaCO₂ de equilibrio sube a ≈ 73 mmHg (pH 7,20). Lo que falta es PEEP: con 22 la PL teleespiratoria pasa a ≈ +1,4 y la de meseta queda en ≈ 22,7, con una Pplat de ≈ 40. Con 20 apenas pasa de 0 (≈ 0,25), y desde ≈ 27 la de meseta pasa de 25.\n\nPirrone tituló así la PEEP y la encontró en ≈ 21 cmH₂O, frente a los 11,6 que ponían los clínicos. Fumagalli, en obesos con SDRA, midió una PL teleespiratoria de −5 ± 5 con la PEEP de la tabla ARDSNet (13) y tituló 21–22. En los dos bajó la elastancia pulmonar y mejoró la oxigenación. Aquí no: este pulmón no se recluta, y la Cstat (≈ 22 mL/cmH₂O) y la presión motriz (≈ 18) son las mismas con 10, 14, 22 o 28.',
       solution: {
         steps: [
           {
@@ -1131,12 +1229,12 @@ export const CLINICAL_CASES: Scenario[] = [
           { kind: 'bloqueo', which: 'inspHold', note: 'mide la Pplat y la PL de meseta' },
         ],
       },
-      references: [REF.behazin2010, REF.pirrone2016, REF.fumagalli2019, REF.grieco2017],
+      references: [REF.behazin2010, REF.pelosi1999, REF.pirrone2016, REF.fumagalli2019, REF.grieco2017],
       pesPlCurve: true,
     },
-    question: '¿Por qué una Pplat de 40 puede ser segura en un obeso y una de 28 no?',
+    question: '¿Por qué una Pplat de 40 puede ser segura en este paciente y una de 28 no?',
     answer:
-      'Porque la Pplat es la presión de todo el sistema: en el obeso una parte grande distiende la pared y el abdomen. Lo que distiende el pulmón es la PL, y al final de la espiración puede ser negativa aunque la vía aérea esté a 14.',
+      'Porque la Pplat es la presión de todo el sistema: en este paciente una parte grande distiende la pared y el abdomen. Lo que distiende el pulmón es la PL, y al final de la espiración puede ser negativa aunque la vía aérea esté a 14.',
     patient: { crs: 0.022, rInsp: 10, rExp: 10, p0: 0, pesOffsetCmH2O: 11, ...INTUBADO_H, circulation: OBESO_PARED },
     effort: passive,
     sensors: idealSensors,
@@ -1145,7 +1243,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'Pplat sobre 30 con PL de meseta baja y PL teleespiratoria negativa.',
     caution:
-      'La presión esofágica y la transpulmonar son del modelo, no del equipo: una sola presión pleural para todo el pulmón, sin gradiente de la región dependiente, una pared lineal y una Pes de reposo de 11 cmH₂O elegida para el caso. Con la PL teleespiratoria negativa este pulmón no se cierra, y tampoco se recluta: subir la PEEP no mejora aquí la compliance ni la oxigenación, como sí lo hace en muchos obesos. Dos PL de meseta: la de la tabla (cociente de elastancias), que juzga el caso y estima el pulmón no dependiente, y la directa (Pplat − Pes), que dibuja la curva y sale más baja (7,2 frente a 18,2 con PEEP 14; 11,6 frente a 22,7 con 22); Grieco valida el cociente al menos en el no obeso. El gasto cardíaco del modelo no ve la pleura de reposo alta, y cuánto baja con la PEEP está ajustado para este caso (presión de llenado y fracción abdominal, P).',
+      'La presión esofágica y la transpulmonar son del modelo, no del equipo: una sola presión pleural para todo el pulmón, una Pes de reposo de 11 cmH₂O y una pared el doble de rígida que la medida en obesos anestesiados (Pelosi 1999), por el abdomen a tensión: son elecciones del caso. En otros obesos la pared es casi normal y lo alto es la presión pleural (Behazin, Fumagalli). Este pulmón no se cierra con la PL teleespiratoria negativa ni se recluta: subir la PEEP no mejora aquí la compliance ni la oxigenación, como sí lo hace en muchos obesos. Grieco da el cociente de elastancias por buen sustituto al menos en el no obeso. El gasto cardíaco no ve la pleura de reposo alta, y cuánto baja con la PEEP está ajustado para el caso.',
   },
   {
     id: 'CC-10',
@@ -1211,18 +1309,18 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'Tres minutos después del último ajuste, lo abierto sigue abierto',
           test: 'recruitedMin',
           params: { min: 0.85, afterS: 180 },
-          hint: 'Se cerró lo abierto, o falta esperar unos minutos.',
+          hint: 'Hay pulmón cerrado: ábrelo y sostenlo.',
         },
         {
           id: 'oxigena',
           text: 'P/F de equilibrio ≥ 175 con FiO₂ ≥ 0,6 (arranca en ≈ 130)',
           test: 'pafiEqMin',
-          params: { min: 175, fio2Min: 0.6 },
+          params: { min: 175, fio2Min: 0.6, afterS: 180 },
           hint: 'P/F baja, o bajaste la FiO₂: el shunt no la ve.',
         },
       ],
       reveal:
-        'Este pulmón tiene unidades que abren y se cierran a presiones distintas, y no todas a la misma: en el SDRA, Crotti encontró las dos presiones repartidas como una campana, con la moda de la apertura en 20 cmH₂O y la del cierre en 5. Aquí van de ≈ 10 a ≈ 42 y de ≈ 3 a ≈ 16, algo más arriba. A PEEP 8 la Cstat es ≈ 32 mL/cmH₂O, con presión motriz ≈ 12 y PaO₂/FiO₂ ≈ 130. Subiendo la PEEP de 2 en 2 la Cstat apenas cambia (≈ 31–32 hasta 16) y después cae (≈ 27 a 20, ≈ 22 a 24): cada escalón abre algo y sobredistiende lo ya abierto, y no se ve nada que buscar. Tras abrir con PEEP 26 durante 30 s (presión pico ≈ 52), la bajada lo muestra: ≈ 30 a 20, 33 a 18, 35 a 16, 36,6 a 14, 37,3 a 12 y 36,7 a 10, y sigue cayendo (≈ 35 a 8 y ≈ 32 a 6). Por encima del máximo la curva presión-volumen se aplana (el codo superior, ≈ 27 cmH₂O de distensión); por debajo se cierran, una a una, las unidades de cierre más alto. El máximo no es la PEEP que mantiene el pulmón abierto: cuando aparece, ya se ha empezado a cerrar algo (a 12 queda abierto ≈ 87 % de lo ganado). Hickling, con un modelo de este tipo, halló la mejor compliance de la decremental 2–3,5 cmH₂O por debajo de la PEEP de pulmón abierto; Suarez-Sipmann, bajando de 2 en 2 desde 24, llamó colapso al primer descenso de la compliance tras su máximo y dejó la PEEP un escalón por encima. Bajar para buscarlo cierra lo que hay por debajo: tras titular hasta 10, fijar 14 deja abierto sólo ≈ 73 %, con PaO₂/FiO₂ ≈ 158, porque a 14 la meseta (≈ 25) no llega a reabrir lo cerrado. Tras volver a abrir, lo que cuenta es el estado estable, que llega en 3–4 minutos y a los 20 no ha cambiado: con 12, la PEEP del máximo, queda abierto ≈ 78 % y la PaO₂/FiO₂ en ≈ 166 (a los 30 s aún parecían 89 % y 181); con 13 o 14, ≈ 89 % y ≈ 180; con 15, todo, y ≈ 196. La diferencia está en la PEEP total: con 12 vale ≈ 13,1 (≈ 1 de PEEP intrínseca), bajo el cierre de una clase (≈ 13,4), que se cierra; con 13, ≈ 14,1, ya no. Con 14 se cierra sólo la de cierre más alto (≈ 16), que necesita 15. La Cstat no lo distingue (≈ 39–40 de 12 a 15): lo dicen la fracción abierta y la oxigenación. La PEEP también cuesta gasto: de 5,0 L/min a PEEP 8 a 4,8 a 14 y 4,4 durante la apertura. Y mecánica no es pronóstico: en el ensayo ART, en SDRA moderado-grave, el reclutamiento con PEEP titulada por la mejor compliance aumentó la mortalidad a 28 días frente a PEEP baja (55,3 % frente a 49,3 %).',
+        'Este pulmón tiene unidades que abren y se cierran a presiones distintas. Crotti encontró en el SDRA las dos repartidas como una campana, con la moda de apertura en 20 cmH₂O y la de cierre en 5; aquí van de ≈ 10 a ≈ 42 y de ≈ 3 a ≈ 16, algo más arriba.\n\nSubiendo la PEEP de 2 en 2 la Cstat apenas cambia (≈ 31–32 mL/cmH₂O de 8 a 16) y después cae (≈ 27 a 20): cada escalón abre algo y sobredistiende lo ya abierto. Tras abrir con PEEP 26 durante 30 s, la bajada sí tiene un máximo: ≈ 30 a 20, 35 a 16, 37,3 a 12, 36,7 a 10 y ≈ 32 a 6. Por encima la curva presión-volumen se aplana; por debajo se cierran, una a una, las unidades de cierre más alto.\n\nEse máximo no es la PEEP que mantiene el pulmón abierto: cuando aparece, ya se ha empezado a cerrar algo. Hickling, con un modelo de este tipo, lo halló 2–3,5 cmH₂O por debajo de ella; Suarez-Sipmann, en cerdos, situó el inicio del colapso en la PEEP de la compliance máxima y dejó la PEEP un escalón por encima. Y bajar para buscarlo cierra pulmón: si no se vuelve a abrir, con 14 queda abierto sólo ≈ 73 % de lo ganado (PaO₂/FiO₂ ≈ 158). Reabierto, a los 3–4 minutos con 12 queda ≈ 78 % (≈ 166); con 13 o 14, ≈ 89 % (≈ 180), y con 15, todo (≈ 196). La Cstat no lo distingue (≈ 39–40 de 12 a 15).\n\nLa PEEP también cuesta gasto: 5,0 L/min a PEEP 8, 4,8 a 14 y 4,4 durante la apertura. Y mecánica no es pronóstico: en el ensayo ART, reclutar y titular la PEEP aumentó la mortalidad a 28 días (55,3 % frente a 49,3 % con PEEP baja). La ESICM sugiere no reclutar de rutina, y ella y la ATS recomiendan en contra de las maniobras prolongadas, de ≥ 35 cmH₂O durante 1 min o más (Grasselli 2023, Qadir 2024); aquí se abre para ver la histéresis.',
       solution: {
         steps: [
           { kind: 'bloqueo', which: 'inspHold', note: 'mide la Cstat a la PEEP de partida' },
@@ -1243,7 +1341,7 @@ export const CLINICAL_CASES: Scenario[] = [
           { kind: 'ajuste', changes: { peep: 14 }, waitS: 180, note: 'la PEEP de la mejor Cstat más 2; espera a que se asiente' },
         ],
       },
-      references: [REF.crotti2001, REF.hickling2001, REF.suarez2007, REF.art2017],
+      references: [REF.crotti2001, REF.hickling2001, REF.suarez2007, REF.art2017, REF.grasselli2023, REF.qadir2024],
     },
     question: '¿Por qué la PEEP se deja un poco por encima de la de mayor compliance y no en ella?',
     answer:
@@ -1266,7 +1364,7 @@ export const CLINICAL_CASES: Scenario[] = [
     perturbations: [],
     observe: 'La Cstat a la misma PEEP depende de lo que se abrió antes.',
     caution:
-      'Nueve clases de unidades con umbrales de apertura y cierre repartidos, sobre una curva presión-volumen fija: sin gravedad, sin regiones y con una sola presión pleural. Los umbrales están algo por encima de las modas de Crotti. Las cifras valen con VT 400, FR 20 e I:E 1:2: otro ajuste cambia la PEEP intrínseca y desplaza el máximo y la diferencia entre él y dos por encima. La maniobra de apertura aquí es inocua; en el ensayo ART, la estrategia de reclutamiento con PEEP titulada aumentó la mortalidad y el barotrauma. No es una pauta clínica.',
+      'Nueve clases de unidades con umbrales de apertura y cierre repartidos, sobre una curva presión-volumen fija: sin gravedad, sin regiones y con una sola presión pleural. Los umbrales están algo por encima de las modas de Crotti. Las cifras valen con VT 400, FR 20 e I:E 1:2: otro ajuste cambia la PEEP intrínseca y desplaza el máximo y la diferencia entre él y dos por encima. La apertura aquí es inocua; en los pacientes del ensayo ART aumentó el barotrauma. No es una pauta clínica.',
   },
   {
     id: 'CC-11',
@@ -1323,18 +1421,18 @@ export const CLINICAL_CASES: Scenario[] = [
           text: 'En los últimos 3 min disparan al menos el 95 % de los esfuerzos',
           test: 'effortsTriggered',
           params: { fraction: 0.95, ventanaS: 180 },
-          hint: 'Faltan disparos del paciente, o faltan 3 min.',
+          hint: 'Faltan disparos del paciente.',
         },
         {
           id: 'esfuerzo',
           text: 'En los últimos 3 min cada respiración la pide un esfuerzo suyo',
           test: 'disparosConEsfuerzo',
           params: { ventanaS: 180 },
-          hint: 'Hay disparos sin esfuerzo suyo, o faltan 3 min.',
+          hint: 'Hay disparos sin esfuerzo suyo.',
         },
       ],
       reveal:
-        'Con soporte 18 cada esfuerzo recibe ≈ 725 mL (10 mL/kg de peso predicho) y la PaCO₂, que parte de la habitual (40), baja a ≈ 30 mmHg en menos de un minuto. El impulso respiratorio depende de la PaCO₂: unos milímetros bajo la habitual (aquí 6: de 40 a 34) el centro respiratorio deja de mandar esfuerzos y la Pmus queda plana. Es una apnea central, no un esfuerzo que el ventilador no ve. A los 30 s sin respirar el equipo alarma y pasa a su respaldo (A/C PC), ≈ 1,3 min después de empezar; en él la PaCO₂ vuelve a ≈ 39 y los esfuerzos, a ≈ 5,5 cmH₂O. Confirmar otra vez CPAP/PS con 18 lo repite en ≈ 1,3 min. Con 14 o 15 el ritmo no se sostiene ni se apaga del todo: la PaCO₂ sube y baja (≈ 33–40 mmHg con 14 y 32–42 con 15), con pausas de 20–25 s que no llegan a hacer saltar la alarma; con 16 llegan a los 30 s, y el equipo casi siempre vuelve a su respaldo en 1–5 min. Es la respiración periódica que Meza provocó con presión de soporte, y por eso el caso se juzga sobre 3 minutos, dos ciclos. Con 13 o menos respira sin pausas; con 8, PaCO₂ ≈ 40, Pmus ≈ 6 cmH₂O y VT ≈ 460 mL (6,6 mL/kg). Dos cosas del equipo: bajar el soporte no saca del respaldo, hay que confirmar el modo; y si la PaCO₂ aún está baja al bajarlo, puede llegar una última apnea. En el respaldo la lectura en vivo marca ciclado tardío en cada respiración: es cierto (la insuflación de 1,7 s dura más que el esfuerzo), pero no es el problema. Un disparo más sensible tampoco lo resuelve: con 1 o 2 L/min el latido dispara al ventilador durante la apnea y la alarma calla, pero esas respiraciones no las pide el paciente. Como en el modelo la frecuencia del esfuerzo es fija, el soporte de más sólo puede acabar en esfuerzos más débiles y en apnea, no en una frecuencia más lenta. Meza provocó respiración periódica con apneas centrales en 11 de 12 sanos dormidos al subir la presión de soporte, con el umbral de apnea entre 1,5 y 5,8 mmHg bajo su PCO₂; Parthasarathy y Tobin vieron apneas centrales con presión de soporte en 6 de 11 críticos, más a menudo con insuficiencia cardíaca (83 % frente a 20 %), por la hipocapnia y la falta de frecuencia de respaldo. Despierto, el impulso no depende sólo del CO₂: tras hiperventilar, Skatrud y Dempsey no vieron apneas en vigilia y sí en sueño. Al revés que en el EPOC con aire atrapado de CC-06, aquí el disparo no falla: falta el esfuerzo.',
+        'Con soporte 18 cada esfuerzo recibe ≈ 725 mL (10 mL/kg de peso predicho) y la PaCO₂ baja de la habitual (40) a ≈ 30 mmHg en menos de un minuto. Unos milímetros bajo la habitual, aquí 6, el centro respiratorio deja de mandar esfuerzos y la Pmus queda plana: es una apnea central, no un esfuerzo que el ventilador no ve. A los 30 s el equipo alarma y pasa a su respaldo (A/C PC); en él la PaCO₂ vuelve a ≈ 39 y con ella los esfuerzos. Confirmar otra vez CPAP/PS con 18 lo repite en ≈ 1,3 min.\n\nCon 14 o 15 la PaCO₂ sube y baja, con pausas de 20–25 s que no hacen saltar la alarma; con 16 llegan a los 30 s y casi siempre vuelve el respaldo. Por eso el caso se juzga sobre 3 minutos. Con 13 o menos respira sin pausas; con 8, PaCO₂ ≈ 40 y VT ≈ 460 mL (6,6 mL/kg). Bajar el soporte no saca del respaldo: hay que confirmar el modo. Un disparo más sensible tampoco lo resuelve: con 1 o 2 L/min el latido dispara al ventilador y la alarma calla, pero esas respiraciones no las pide el paciente. En el respaldo la lectura en vivo marca ciclado tardío: es cierto, pero no es el problema.\n\nMeza provocó respiración periódica con apneas centrales en 11 de 12 sanos dormidos al subir la presión de soporte, con el umbral de apnea entre 1,5 y 5,8 mmHg bajo su PCO₂. Parthasarathy y Tobin vieron apneas centrales con presión de soporte en 6 de 11 críticos, más a menudo con insuficiencia cardíaca (83 % frente a 20 %). Despierto, el impulso no depende sólo del CO₂: tras hiperventilar, Skatrud y Dempsey casi nunca vieron apneas en vigilia (1 de 28 ensayos) y sí en sueño.',
       solution: {
         steps: [
           {

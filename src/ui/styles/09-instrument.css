@@ -14,6 +14,9 @@
   --shell-accent-soft: var(--mon-ventana-hover);
   --shell-accent-ink: #22252b;
   --shell-danger: #ffb2ab;
+  --shell-danger-soft: var(--mon-ventana-caja);
+  --shell-warning: var(--mon-media);
+  --shell-warning-soft: var(--mon-ventana-caja);
   position: fixed;
   margin: 0;
   padding: 0;
@@ -132,10 +135,11 @@
   padding-top: 12px;
   margin-top: 2px;
 }
+/* Lo que resulta de los ajustes, a la vista mientras se tocan: una línea de texto, para no empujarlos fuera del diálogo. */
 .device-dialog .mode-timing {
-  padding: 9px 10px;
-  margin-top: 12px;
+  font-size: var(--mon-fs-sm);
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 .device-dialog :is(.menu-entry, .tool-card) {
   padding: 12px;

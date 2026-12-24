@@ -7,14 +7,7 @@ import { defaultInit, REFERENCE_PROFILE } from '../../src/profiles';
 import { appendSamples, type Point, type WaveBreath } from '../../src/render/plots';
 import { findScenario, SCENARIOS } from '../../src/scenarios';
 import { CURVAS_KEY, loadCurvasProgress, recordCurvasRespuesta, recordCurvasSerie } from '../../src/ui/caseProgress';
-import {
-  FLUJO_FIN_ESP_LPM,
-  flujoAlFinalDeLaEspiracion,
-  HISTORIAL_LECTURA,
-  lecturasDeRespiracion,
-  type ContextoLectura,
-  type Lectura,
-} from '../../src/ui/lecturaEnVivo';
+import { flujoAtrapado, HISTORIAL_LECTURA, lecturasDeRespiracion, type ContextoLectura, type Lectura } from '../../src/ui/lecturaEnVivo';
 import { PATIENT_PROFILES } from '../../src/ui/patientProfiles';
 import type { FinEspiracion } from '../../src/ui/plotsView';
 import {
@@ -121,7 +114,7 @@ function leer(
         rs.slice(Math.max(0, i - 1 - HISTORIAL_LECTURA), Math.max(0, i - 1)),
       ),
     );
-    const q = flujoAlFinalDeLaEspiracion(b, puntos);
+    const q = flujoAtrapado(b, puntos, contexto(b).peepi);
     if (q !== null) fines.push({ t: b.endSimTimeMs / 1000, flujoLpm: q });
   });
   return { lecturas, fines, puntos, sim };
@@ -132,7 +125,7 @@ function tiposLeidos(r: { lecturas: Lectura[]; fines: FinEspiracion[] }, t0: num
   const tipos = new Set<TipoCurva>();
   for (const l of r.lecturas)
     if (l.t >= t0 && l.t <= t1 && (TIPOS_CURVA as readonly string[]).includes(l.kind)) tipos.add(l.kind as TipoCurva);
-  if (r.fines.some((x) => x.t >= t0 && x.t <= t1 && x.flujoLpm <= -FLUJO_FIN_ESP_LPM)) tipos.add('atrapado');
+  if (r.fines.some((x) => x.t >= t0 && x.t <= t1)) tipos.add('atrapado');
   return tipos;
 }
 

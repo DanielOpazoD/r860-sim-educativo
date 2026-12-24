@@ -122,12 +122,15 @@ describe('ANT-02 · las cifras «antes» son las del momento de la curva «Antes
     metrics.updateMetrics();
     const casilla = $('#numeric-grid [data-metric="ppeak"]');
     expect(casilla.querySelector('.numeric-age')!.textContent).toBe(`antes ${pico()}`);
-    expect(casilla.getAttribute('aria-label')).toBe(`Ppico, antes ${pico()}. Información y medición`);
+    // El nombre de un botón sustituye a lo que lleva dentro: sin la cifra, el lector de pantalla no la oía.
+    const cifraVista = casilla.querySelector('.numeric-value > span')!.textContent;
+    expect(casilla.getAttribute('aria-label')).toBe(`Ppico ${cifraVista} cmH₂O, antes ${pico()}`);
     // La FR no ha cambiado: calla.
     expect($('#numeric-grid [data-metric="rr"] .numeric-age').textContent).toBe('');
+    expect($('#numeric-grid [data-metric="pplat"]').getAttribute('aria-label')).toBe('Pplat: requiere un bloqueo inspiratorio');
     ctx.examMasked = () => true;
     metrics.updateMetrics();
     expect(casilla.querySelector('.numeric-age')!.textContent).toBe('');
-    expect(casilla.getAttribute('aria-label')).not.toContain('antes');
+    expect(casilla.getAttribute('aria-label')).toBe('Ppico: oculta hasta que la estimas');
   });
 });

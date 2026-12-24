@@ -7,9 +7,16 @@ import { drawMuscleLoop, type Point } from '../../src/render/plots';
 (globalThis as { window?: unknown }).window ??= { devicePixelRatio: 1 };
 
 function canvasFalsa() {
-  const textos: string[] = [];
+  const textos: string[] = [],
+    alturas: number[] = [];
   const ctx = new Proxy(
-    { fillText: (t: string) => textos.push(String(t)), canvas: null },
+    {
+      fillText: (t: string, _x: number, y: number) => {
+        textos.push(String(t));
+        alturas.push(y);
+      },
+      canvas: null,
+    },
     {
       get(target, prop) {
         if (prop in target) return (target as Record<string, unknown>)[prop as string];
@@ -25,7 +32,7 @@ function canvasFalsa() {
     setAttribute: () => undefined,
     getContext: () => ctx,
   } as unknown as HTMLCanvasElement;
-  return { el, textos };
+  return { el, textos, alturas };
 }
 
 /** Un ciclo sencillo de ~50 muestras: Pva triangular desde `pvaBase`, volumen senoidal, Pmus constante. */
@@ -69,6 +76,15 @@ describe('BLD · bucle docente con presión muscular', () => {
     // 'last' = ciclo 1 pasivo; 'current' = ciclo 2 con Pmus 8.
     drawMuscleLoop(el, [...ciclo(0, 5, 250, 1), ...ciclo(8, 5, 250, 2)]);
     expect(textos.some((t) => t.includes('Sin esfuerzo'))).toBe(false);
+  });
+
+  it('el pie va bajo los números del eje, sin pisarlos, y los dos ejes dicen su unidad', () => {
+    const { el, textos, alturas } = canvasFalsa();
+    drawMuscleLoop(el, ciclo(0));
+    const numeros = alturas.filter((_, i) => /^\d/.test(textos[i]!)),
+      pie = alturas[textos.findIndex((t) => t.includes('Sin esfuerzo'))]!;
+    expect(pie - Math.max(...numeros)).toBeGreaterThanOrEqual(10); // la letra mide 10 px
+    expect(textos).toEqual(expect.arrayContaining(['mL', 'cmH₂O']));
   });
 
   it('no lanza con una traza vacía', () => {

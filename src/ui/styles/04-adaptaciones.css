@@ -161,10 +161,6 @@
   .setting-field small {
     font-size: var(--type-2xs);
   }
-  .mode-timing {
-    font-size: var(--type-2xs);
-    gap: 10px;
-  }
   .info-table th,
   .info-table td {
     padding: 9px 6px;
@@ -176,12 +172,6 @@
   }
   .tools-grid {
     grid-template-columns: 1fr;
-  }
-  .source-entry a {
-    font-size: var(--type-sm);
-  }
-  .source-entry p {
-    font-size: var(--type-xs);
   }
   .alarm-edit-grid {
     gap: 11px;
@@ -265,10 +255,6 @@
 }
 .numeric-age:empty {
   display: none;
-}
-.source-entry .icon {
-  width: 15px;
-  height: 15px;
 }
 .info-table td,
 .info-table th {
@@ -406,9 +392,6 @@
   font-size: var(--type-xs);
   line-height: 1.65;
 }
-.quick-editor .knob-hint {
-  margin-top: 14px;
-}
 .inline-validation:empty {
   display: none;
 }
@@ -455,20 +438,20 @@
 .phys-field .parameter-help h3 {
   font-size: var(--type-xs);
 }
+/* El botón «i» va junto al rótulo sin estirar su línea: si la separa, la cifra se lee como la de la variable de abajo. */
 .truth-grid .truth-label {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0;
-  min-height: 35px;
+  position: relative;
+  width: fit-content;
 }
 .truth-label .info-button {
+  position: absolute;
+  top: 50%;
+  left: 100%;
   width: 22px;
   height: 25px;
   min-width: 22px;
   padding: 3px;
-  position: relative;
-  top: -4px;
+  transform: translateY(-50%);
 }
 .truth-label .info-button .icon {
   width: 14px;
@@ -631,7 +614,7 @@
   max-height: calc(100dvh - 32px);
   padding: 20px;
   box-shadow: 0 8px 65px #000b;
-  z-index: 220;
+  z-index: 235; /* sobre la hoja del caso (230), que se abre sola; bajo los paneles a pantalla completa (240) */
 }
 #quick-editor.mobile-editor .parameter-help {
   max-height: min(250px, 36dvh);
@@ -712,12 +695,16 @@
   max-width: none;
   font-size: var(--type-lg);
   transform: none;
-  z-index: 210;
+  z-index: 235; /* como el editor: sobre la hoja del caso */
   /* En móvil el viewport de disposición puede ser más ancho que el visual cuando el equipo desborda: las capas fijas usan vw. */
   left: 8px;
   right: auto;
   width: calc(100vw - 16px);
   min-height: 180px;
+}
+/* A 360 px, el aspa empujaba la unidad de la compliance fuera del panel: basta la palabra. */
+.hold-panel.mobile-hold .hold-cancel .icon {
+  display: none;
 }
 .hold-panel.mobile-hold .hold-panel-body {
   flex-wrap: wrap;

@@ -291,6 +291,10 @@ export function createInstructorPanel(
     }
     for (const id of ['patient', 'case']) $('#instructor-' + id).classList.toggle('active', id === tab);
     if (tab !== 'patient') flyouts.close();
+    // Lo nuevo se lee desde el principio: elegir un caso al final de la lista dejaba su viñeta por encima de la vista.
+    const panel = $('#instructor');
+    panel.scrollTop = 0;
+    if (panel.getBoundingClientRect().top < 0) alPrincipio();
   }
   /** Select de preset reflejando el estado: preset coincidente (tolerancia 1e-6) o «Personalizado», con su nota. */
   function syncPreset<T extends { id: string }>(
@@ -325,14 +329,29 @@ export function createInstructorPanel(
     const pesPl = pesPlAlAbrir(sc.clinical, ctx.fixtureId ? deps.plots.pesPl : loadPrefs().pesPlCurve);
     deps.plots.setPesPl(pesPl);
     $<HTMLInputElement>('#pes-pl-curve').checked = pesPl;
-    if (ctx.frozen) ctx.toggleFreeze();
     $('#monitor').classList.add('loading');
     ctx.client.loadScenario(sc, false, carga?.seed); // la lección se reinicia al llegar el primer cuadro de la sesión nueva
     ctx.switchView('waves');
     $('#global-notice').hidden = true;
     $('#session-notice').hidden = true;
   }
+  /**
+   * En la tableta el panel va bajo el equipo y en una ventana baja (1000 × 700) empieza fuera de ella: quien lo pide tiene
+   * que verlo llegar. Devuelve si hizo falta. En el teléfono es una hoja fija: siempre está a la vista.
+   */
+  function traerALaVista(): boolean {
+    const { top, bottom } = $('#instructor').getBoundingClientRect();
+    if (isMobile() || (top < innerHeight * 0.8 && bottom >= 0)) return false;
+    alPrincipio();
+    return true;
+  }
+  function alPrincipio(): void {
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('#instructor').scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
+  }
   function toggleTeacher(): void {
+    // Abierto pero sin verse: el botón lo trae, en vez de cerrar algo que no estaba a la vista.
+    if (teacherVisible && traerALaVista()) return;
     teacherVisible = !teacherVisible;
     if (!teacherVisible) flyouts.close();
     renderToggle();
@@ -341,6 +360,7 @@ export function createInstructorPanel(
       if (teacherVisible) $('[data-instructor].active').focus();
       else $('#panel-button').focus();
     }
+    if (teacherVisible) traerALaVista();
   }
 
   return {
@@ -419,7 +439,7 @@ export function createInstructorPanel(
             ? `Perfil aplicado: ${profile.label}. FR de A/C ${f(programados.rr, 0)} → ${f(frCede as number, 0)}/min, por debajo de la del paciente, para que él dispare cada respiración.`
             : `Perfil aplicado: ${profile.label}. La programación del ventilador no cambia.`,
         );
-        // En móvil el panel es una hoja que tapa las curvas: se cierra para ver qué hizo el perfil (como «Aula ↓»).
+        // En móvil el panel es una hoja que tapa parte de las curvas: se cierra para ver qué hizo el perfil (como «Aula ↓»).
         if (isMobile() && teacherVisible) toggleTeacher();
       }
     },
@@ -427,10 +447,12 @@ export function createInstructorPanel(
     switchInstructor,
     showPanel(tab) {
       switchInstructor(tab);
-      if (teacherVisible) return;
-      teacherVisible = true;
-      renderToggle();
-      if (isMobile()) $('[data-instructor].active').focus();
+      if (!teacherVisible) {
+        teacherVisible = true;
+        renderToggle();
+        if (isMobile()) $('[data-instructor].active').focus();
+      }
+      traerALaVista();
     },
     toggleTeacher,
     async resetPatient() {

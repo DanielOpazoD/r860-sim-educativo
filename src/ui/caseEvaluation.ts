@@ -1,17 +1,21 @@
 /**
  * Evaluación de casos clínicos: funciones puras sobre el cuadro, como las pruebas de lección, pero sobre RESULTADOS
  * (varias soluciones válidas) y con umbrales por caso. La verdad del modelo (esfuerzo, auto-PEEP verdadera, gasometría)
- * puede usarse para evaluar: no se muestra hasta aprobar o pedir la solución. Evaluar no tiene efectos: no marca el caso
- * como intentado ni revela nada; eso lo decide quien llama (`caseSpace.ts`).
+ * puede usarse para evaluar: no se muestra hasta aprobar o pedir la solución, salvo la cifra de un equilibrio que ya se
+ * cumple. Evaluar no tiene efectos: no marca el caso como intentado ni revela nada; eso lo decide quien llama
+ * (`caseSpace.ts`).
  */
 import type { ProcedureResult, VcSettings } from '../domain/types';
+import { formatTexto as f } from '../domain/units';
 import type { CaseCriterion, ClinicalCase } from '../scenarios';
 import { LESSON_TESTS, phLeido, type LessonContext } from './lesson';
 import { ESFUERZO_MIN_CMH2O } from './lecturaEnVivo';
 
 export type CaseContext = LessonContext;
 type Params = Record<string, number>;
-type CaseTest = (c: CaseContext, p: Params) => boolean;
+/** Se cumple o no; se cumple con esta cifra; o falta tiempo tras el último ajuste para juzgarlo, y qué hay que esperar. */
+type Juicio = boolean | { cifra: string } | { espera: string };
+type CaseTest = (c: CaseContext, p: Params) => Juicio;
 
 /** Ventana con que se juzga la sincronía (s): un minuto de respiraciones posteriores al último ajuste. */
 export const SYNC_WINDOW_S = 60;
@@ -32,6 +36,46 @@ function ventana(c: CaseContext, segundos = SYNC_WINDOW_S): { type: string; tIns
   const desde = ahora - segundos * 1000;
   if (desde < Math.max(c.lessonStartMs, c.settingsChangeMs)) return null;
   return c.frame.trends.filter((t) => t.tMs > desde);
+}
+/** Lo que `ventana` aún no puede juzgar: `que` nombra lo que mide el criterio. Sin ningún ajuste, esperar no resuelve nada. */
+function faltaVentana(c: CaseContext, que: string, segundos = SYNC_WINDOW_S): Juicio {
+  const minutos = segundos > 60 ? `${segundos / 60} minutos` : 'un minuto';
+  if (c.settingsChangeMs < 0) return { espera: `${que}: ajusta y espera ${minutos}.` };
+  return { espera: `${que}: falta que ${segundos > 60 ? 'pasen' : 'pase'} ${minutos}.` };
+}
+/**
+ * Respiraciones terminadas tras el último cambio que necesita un valor de equilibrio. Sale de la V̇A de las tres últimas, y
+ * el aire atrapado que aún se vacía la infla: con cuatro, CC-02 con FR 10 aprobaba con pH 7,36 y acababa en 7,28.
+ */
+export const RESPIRACIONES_EQUILIBRIO = 7;
+const respiracionesDesde = (c: CaseContext, ms: number): number => c.frame.trends.filter((t) => t.tMs > ms).length;
+/**
+ * El valor de equilibrio ya se puede leer: han pasado bastantes respiraciones desde lo último que lo mueve, un ajuste, un
+ * cambio del paciente o la vuelta de la espera (CC-05 se aprobaba sin tocar nada, con pasar por ella un minuto). Sin nada de
+ * eso cuentan todas las del caso: CC-02 lleva cuatro al abrirse, con pH 7,43, y acaba en 7,49.
+ */
+export const equilibrioLegible = (c: CaseContext): boolean =>
+  respiracionesDesde(c, Math.max(c.settingsChangeMs, c.patientChangeMs, (c.flags.sinVentilarMs as number | undefined) ?? -1)) >=
+  RESPIRACIONES_EQUILIBRIO;
+/** Lo que aún no tiene bastantes respiraciones. Con el ventilador en espera no llegará ninguna más: no se cumple. */
+const faltanRespiraciones = (c: CaseContext, que: string): Juicio =>
+  c.frame.ventilation === 'standby' ? false : { espera: `${que}: espera unas respiraciones.` };
+/**
+ * Juicio de un valor de equilibrio. Al cumplirse dice la cifra y la de ahora: la sangre tarda minutos en llegar, y un ✓ junto
+ * a una PaCO₂ de 86 parecía un error.
+ */
+function equilibrio(
+  c: CaseContext,
+  v: { que: string; unidad?: string; decimales?: number; meta: number | null | undefined; ahora: number | undefined },
+  cumple: (meta: number) => boolean,
+): Juicio {
+  if (!equilibrioLegible(c)) return faltanRespiraciones(c, `${v.que} de equilibrio`);
+  const { meta, ahora } = v;
+  if (typeof meta !== 'number' || typeof ahora !== 'number' || !cumple(meta)) return false;
+  const [m, a] = [f(meta, v.decimales ?? 0), f(ahora, v.decimales ?? 0)];
+  return {
+    cifra: `${v.que} de equilibrio ${m}${v.unidad ?? ''}${m === a ? '' : ` (ahora ${a}, ${ahora > meta ? 'bajando' : 'subiendo'})`}`,
+  };
 }
 type Punto = { peep: number; cstat: number; t?: number };
 /**
@@ -86,7 +130,8 @@ export const CASE_TESTS: Record<string, CaseTest> = {
    */
   vteMinPerKg: (c, p) => {
     const w = ventana(c);
-    if (!w || !w.length) return false;
+    if (!w) return faltaVentana(c, 'VT espirado');
+    if (!w.length) return false;
     return (w.reduce((s, b) => s + b.vte, 0) / w.length) * 1000 >= p.mlPerKg! * p.pbw!;
   },
   /** Pplat del último bloqueo válido ≤ p.max. */
@@ -110,10 +155,8 @@ export const CASE_TESTS: Record<string, CaseTest> = {
     return typeof v === 'number' && v <= p.max!;
   },
   /** pH de equilibrio con la ventilación actual en [p.min, p.max]. */
-  phEqRange: (c, p) => {
-    const ph = phEquilibrio(c);
-    return ph !== null && ph >= p.min! && ph <= p.max!;
-  },
+  phEqRange: (c, p) =>
+    equilibrio(c, { que: 'pH', decimales: 2, meta: phEquilibrio(c), ahora: c.frame.truth.gas?.ph }, (ph) => ph >= p.min! && ph <= p.max!),
   /**
    * El último minuto entero, posterior al último ajuste, sin acidemia en la gasometría (CC-06, CC-08). Un instante no
    * basta: al volver a subir el soporte la sangre se normaliza antes que el esfuerzo del paciente, y durante ese rato su
@@ -122,16 +165,15 @@ export const CASE_TESTS: Record<string, CaseTest> = {
    * el VT ya es corto desde el principio.
    */
   sinAcidemia: (c, p) => {
-    const desde = c.frame.simTimeMs - SYNC_WINDOW_S * 1000;
-    if (desde < Math.max(c.lessonStartMs, c.settingsChangeMs)) return false;
-    if (((c.flags.acidemiaMs as number | undefined) ?? Number.NEGATIVE_INFINITY) >= desde) return false;
+    if (!ventana(c)) return faltaVentana(c, 'pH');
+    if (((c.flags.acidemiaMs as number | undefined) ?? Number.NEGATIVE_INFINITY) >= c.frame.simTimeMs - SYNC_WINDOW_S * 1000) return false;
     const eq = phEquilibrio(c);
     return p.eqMin === undefined || (eq !== null && phLeido(eq) >= p.eqMin);
   },
   /** PaCO₂ de equilibrio con la ventilación actual en [p.min, p.max]. */
   paco2EqRange: (c, p) => {
-    const v = c.frame.truth.gas?.paco2Target ?? null;
-    return v !== null && v >= p.min! && v <= p.max!;
+    const g = c.frame.truth.gas;
+    return equilibrio(c, { que: 'PaCO₂', unidad: ' mmHg', meta: g?.paco2Target, ahora: g?.paco2 }, (v) => v >= p.min! && v <= p.max!);
   },
   /**
    * Hay una Cstat medida (bloqueo pasivo, anotado en la titulación) antes de la primera apertura completa. Se lee de la
@@ -145,13 +187,31 @@ export const CASE_TESTS: Record<string, CaseTest> = {
   /**
    * PaO₂/FiO₂ de equilibrio ≥ p.min con FiO₂ programada ≥ p.fio2Min. Con shunt alto el cociente SUBE al bajar la FiO₂
    * (con shunt 30 %, 147 a FiO₂ 0,4 y 93 a FiO₂ 1,0): sin el mínimo, el caso se resolvería bajándola, sin abrir el pulmón.
+   * Con p.afterS, llegar al mínimo no basta hasta que pasan esos segundos desde el último ajuste: el pulmón aún se cierra
+   * (CC-10: con PEEP 12, 190 a los 9 s y 167 a los 3 min).
    */
-  pafiEqMin: (c, p) => c.frame.settings.fio2 >= p.fio2Min! - 1e-9 && (c.frame.truth.oxy?.pafiTarget ?? 0) >= p.min!,
+  pafiEqMin: (c, p) => {
+    const o = c.frame.truth.oxy;
+    if (c.frame.settings.fio2 < p.fio2Min! - 1e-9) return false;
+    const j = equilibrio(c, { que: 'P/F', meta: o?.pafiTarget, ahora: o?.pafi }, (v) => v >= p.min!);
+    const pronto = p.afterS !== undefined && c.settingsChangeMs >= 0 && !ventana(c, p.afterS);
+    return pronto && typeof j === 'object' && 'cifra' in j ? faltaVentana(c, 'P/F', p.afterS) : j;
+  },
   /**
    * Entrega de O₂ de equilibrio ≥ p.min con la FiO₂ programada ≤ p.fio2Max. Sin el tope, subir la FiO₂ compensaría el
-   * gasto que quita una PEEP de más (CC-04: con FiO₂ 1,0, PEEP 20 llega a la DO₂ de PEEP 11 con 0,5).
+   * gasto que quita una PEEP de más (CC-04: con FiO₂ 1,0, PEEP 20 llega a la DO₂ de PEEP 11 con 0,5). Un bloqueo baja la
+   * DO₂ durante una respiración: si no llega, se espera a que terminen dos.
    */
-  do2EqMin: (c, p) => c.frame.settings.fio2 <= p.fio2Max! + 1e-9 && (c.frame.truth.circ?.do2TargetMlMin ?? 0) >= p.min!,
+  do2EqMin: (c, p) => {
+    const h = c.frame.truth.circ;
+    if (c.frame.settings.fio2 > p.fio2Max! + 1e-9) return false;
+    const j = equilibrio(c, { que: 'DO₂', unidad: ' mL/min', meta: h?.do2TargetMlMin, ahora: h?.do2MlMin }, (v) => v >= p.min!);
+    const { inspHold, expHold } = c.frame.procedure.last;
+    const tras = Math.max(inspHold?.completedAtMs ?? -1, expHold?.completedAtMs ?? -1);
+    return j === false && c.settingsChangeMs >= 0 && tras >= 0 && respiracionesDesde(c, tras) < 2
+      ? faltanRespiraciones(c, 'DO₂ de equilibrio')
+      : j;
+  },
   /**
    * El pulmón llegó alguna vez a la apertura completa (≥ 90 % reclutado) en este caso. Se lee de la historia y no del
    * cuadro: con umbrales dispersos la PEEP final correcta deja cerrarse la clase de cierre más alto (CC-10).
@@ -179,7 +239,7 @@ export const CASE_TESTS: Record<string, CaseTest> = {
    * que se juzga el estado estable y no el de recién ajustada.
    */
   recruitedMin: (c, p) => {
-    if (p.afterS !== undefined && c.frame.simTimeMs - Math.max(c.lessonStartMs, c.settingsChangeMs) < p.afterS * 1000) return false;
+    if (p.afterS !== undefined && !ventana(c, p.afterS)) return faltaVentana(c, 'Reclutamiento', p.afterS);
     return c.frame.truth.recruited >= p.min!;
   },
   /** PEEP programada ≥ p.min. */
@@ -200,7 +260,8 @@ export const CASE_TESTS: Record<string, CaseTest> = {
     const segundos = p.ventanaS ?? SYNC_WINDOW_S;
     const w = ventana(c, segundos);
     const e = c.frame.truth.effort;
-    if (!w || !e.enabled) return false;
+    if (!e.enabled) return false;
+    if (!w) return faltaVentana(c, 'Esfuerzos que disparan', segundos);
     const disparadas = w.filter(
       (b) => (b.type === 'spontaneous' || b.type === 'assisted') && (b.pmusAlDisparo ?? 0) >= ESFUERZO_MIN_CMH2O,
     ).length;
@@ -211,10 +272,10 @@ export const CASE_TESTS: Record<string, CaseTest> = {
    * paciente llevó un esfuerzo de verdad (Pmus del modelo ≥ 0,5 cmH₂O al disparar), y hay al menos una (CC-11).
    */
   disparosConEsfuerzo: (c, p) => {
-    const w = ventana(c, p.ventanaS ?? SYNC_WINDOW_S);
-    const delPaciente = w?.filter((b) => b.type === 'spontaneous' || b.type === 'assisted');
-    if (!delPaciente?.length) return false;
-    return delPaciente.every((b) => (b.pmusAlDisparo ?? 0) >= ESFUERZO_MIN_CMH2O);
+    const w = ventana(c, p.ventanaS);
+    if (!w) return faltaVentana(c, 'Disparos con esfuerzo', p.ventanaS);
+    const delPaciente = w.filter((b) => b.type === 'spontaneous' || b.type === 'assisted');
+    return delPaciente.length > 0 && delPaciente.every((b) => (b.pmusAlDisparo ?? 0) >= ESFUERZO_MIN_CMH2O);
   },
   /**
    * El equipo ventila en CPAP/PS en su modo, sin respaldo, y todas las respiraciones de la ventana (p.ventanaS, por
@@ -224,27 +285,30 @@ export const CASE_TESTS: Record<string, CaseTest> = {
    * ≈ 70–100 s, y con un minuto el caso aprobaba en las fases tranquilas (revisión física).
    */
   soporteSinRespaldo: (c, p) => {
-    const w = ventana(c, p.ventanaS ?? SYNC_WINDOW_S);
-    if (!w || !w.length || c.frame.settings.mode !== 'CPAP_PS' || c.frame.live.respaldo !== null) return false;
-    return w.every((b) => b.type === 'spontaneous');
+    if (c.frame.settings.mode !== 'CPAP_PS' || c.frame.live.respaldo !== null) return false;
+    const w = ventana(c, p.ventanaS);
+    if (!w) return faltaVentana(c, 'CPAP/PS sin respaldo', p.ventanaS);
+    return w.length > 0 && w.every((b) => b.type === 'spontaneous');
   },
   /** Criterio de ciclado espiratorio ≤ p.max (fracción del flujo pico): sin ciclado precoz. */
   etsMax: (c, p) => c.frame.settings.expTriggerPct <= p.max! + 1e-9,
   /** Ti mecánico medio del último minuto ≤ Ti neural + p.maxS (sin ciclado tardío). */
   cyclingDelayMax: (c, p) => {
     const w = ventana(c);
-    if (!w || !w.length) return false;
+    if (!w) return faltaVentana(c, 'Duración de la inspiración');
+    if (!w.length) return false;
     const media = w.reduce((s, b) => s + b.tInspS, 0) / w.length;
     return media - c.frame.truth.effort.tiS <= p.maxS!;
   },
   /**
    * Sin autodisparo: las tres últimas respiraciones tras el último ajuste no las disparó nadie (esfuerzo apagado). En
-   * CPAP/PS las que dispara la fuga se llaman espontáneas, y también cuentan como disparadas.
+   * CPAP/PS las que dispara la fuga se llaman espontáneas, y también cuentan como disparadas. Pide cinco: las dos primeras
+   * pueden ser aún disparos del umbral anterior (CC-07).
    */
   noAutotrigger: (c) => {
     if (c.settingsChangeMs < 0) return false;
-    const ultimas = c.frame.trends.filter((t) => t.tMs > c.settingsChangeMs).slice(-3);
-    return ultimas.length === 3 && ultimas.every((t) => t.type !== 'assisted' && t.type !== 'spontaneous');
+    if (respiracionesDesde(c, c.settingsChangeMs) < 5) return faltanRespiraciones(c, 'Disparos');
+    return c.frame.trends.slice(-3).every((t) => t.type !== 'assisted' && t.type !== 'spontaneous');
   },
   /**
    * Disparo asistido activo, en un modo asistido-controlado, por flujo y ≤ p.maxLpm: no se insensibiliza de más. Apagar
@@ -262,18 +326,24 @@ export interface CriterionResult {
   ok: boolean;
   /** Qué falta, sin la cifra de la solución: se muestra en lugar del texto si no se cumple. */
   hint: string;
+  /** Al cumplirse, la cifra que lo dice; se muestra en lugar del texto. */
+  cifra?: string;
+  /** Pendiente: ni acierto ni error, y no aprueba. Qué hay que esperar; se muestra en lugar de la pista. */
+  espera?: string;
 }
 export interface CaseResult {
   criteria: CriterionResult[];
   /** Opción elegida y si era correcta (sólo diagnóstico). */
   answer: { id: string; ok: boolean } | null;
   passed: boolean;
+  /** No hay nada mal: lo único que falta es tiempo para juzgar el último ajuste. */
+  soloEspera?: boolean;
   atSimMs: number;
   /** Programación al comprobar: el desarrollo la compara con la del inicio y con la solución. */
   settings: VcSettings;
 }
 
-function cumple(criterion: CaseCriterion, c: CaseContext): boolean {
+function juzgar(criterion: CaseCriterion, c: CaseContext): Juicio {
   if (criterion.test.startsWith('lesson:')) return LESSON_TESTS[criterion.test.slice(7)]?.(c) ?? false;
   const test = CASE_TESTS[criterion.test];
   if (!test) throw new Error(`Prueba de caso desconocida: ${criterion.test}`);
@@ -286,11 +356,18 @@ function cumple(criterion: CaseCriterion, c: CaseContext): boolean {
  * ajuste bien hecho y el problema mal nombrado no está resuelto.
  */
 export function evaluateCase(spec: ClinicalCase, c: CaseContext, answerId: string | null): CaseResult {
-  const criteria = spec.criteria.map((cr) => ({ id: cr.id, text: cr.text, ok: cumple(cr, c), hint: cr.hint }));
+  const criteria = spec.criteria.map((cr): CriterionResult => {
+    const j = juzgar(cr, c);
+    const base = { id: cr.id, text: cr.text, hint: cr.hint };
+    return typeof j === 'boolean' ? { ...base, ok: j } : { ...base, ok: 'cifra' in j, ...j };
+  });
   const option = spec.kind === 'ajuste' ? undefined : spec.options?.find((o) => o.id === answerId);
   const answer = option ? { id: option.id, ok: option.correct } : null;
-  const passed = criteria.every((x) => x.ok) && (spec.kind === 'ajuste' || !!answer?.ok);
-  return { criteria, answer, passed, atSimMs: c.frame.simTimeMs, settings: { ...c.frame.settings } };
+  const respondido = spec.kind === 'ajuste' || !!answer?.ok;
+  const passed = respondido && criteria.every((x) => x.ok);
+  // Sin haber tocado nada, el caso no espera: falta resolverlo.
+  const soloEspera = respondido && !passed && c.settingsChangeMs >= 0 && criteria.every((x) => x.ok || x.espera);
+  return { criteria, answer, passed, soloEspera, atSimMs: c.frame.simTimeMs, settings: { ...c.frame.settings } };
 }
 
 /**

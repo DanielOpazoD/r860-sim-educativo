@@ -1,7 +1,6 @@
-import { formatNumber as format } from '../domain/units';
 import { EXTERIOR } from './monitorPalette';
-import { context, line, nice, text } from './canvas';
-import { cyclePoints, type Point } from './signal';
+import { context, line, marcasEje, nice, text } from './canvas';
+import { cyclePoints, sinArrastre, type Point } from './signal';
 
 /** Gráficos del esfuerzo del paciente, en el panel claro de «Datos del modelo»: presión muscular y bucle docente. */
 
@@ -46,14 +45,15 @@ export function drawMuscle(canvas: HTMLCanvasElement, points: Point[], end: numb
 export function drawMuscleLoop(canvas: HTMLCanvasElement, points: Point[]): void {
   const { ctx, w, h } = context(canvas);
   // Bucle principal: último ciclo COMPLETO; encima, el ciclo en curso con alfa para ver cómo se forma.
-  const completo = cyclePoints(points, 'last'),
-    actual = cyclePoints(points, 'current'),
+  const completo = sinArrastre(cyclePoints(points, 'last')),
+    actual = sinArrastre(cyclePoints(points, 'current')),
     base = completo.length ? completo : actual;
   if (!base.length) return;
   const left = 36,
     right = 8,
     top = 24,
-    bottom = h - 22,
+    // Dos renglones al pie: los números del eje y, debajo, la nota con la unidad.
+    bottom = h - 34,
     pw = w - left - right,
     ph = bottom - top;
   // El esfuerzo se decide por ciclo: un ciclo pasado pasivo junto a uno activo no debe heredar la traza total.
@@ -71,22 +71,22 @@ export function drawMuscleLoop(canvas: HTMLCanvasElement, points: Point[]): void
     vMin = Math.min(vMin, p[3]);
     vMax = Math.max(vMax, p[3]);
   }
-  const xrange = [pMin < 0 ? pMin * 1.15 : 0, nice(Math.max(10, pMax * 1.15), [30, 40, 60, 80, 100, 120])],
-    yrange = [
-      vMin < 0 ? -nice(-vMin * 1.15, [100, 200, 300, 600, 900]) : 0,
-      nice(Math.max(100, vMax * 1.15), [300, 600, 900, 1200, 1500, 2100, 3000]),
-    ];
+  const vTope = nice(vMax * 1.15, [300, 600, 900, 1200, 1500, 2100, 3000]),
+    xrange = [pMin < 0 ? Math.floor((pMin * 1.15) / 5) * 5 : 0, nice(pMax * 1.15, [30, 40, 60, 80, 100, 120])],
+    yrange = [vMin < -vTope * 0.05 ? -nice(-vMin * 1.15, [100, 200, 300, 600, 900]) : 0, vTope];
   const xf = (x: number): number => left + ((x - xrange[0]!) / (xrange[1]! - xrange[0]!)) * pw,
     yf = (y: number): number => bottom - ((y - yrange[0]!) / (yrange[1]! - yrange[0]!)) * ph;
-  text(ctx, 'Pva · V', left, top - 9, '2xs', EXTERIOR.trazo, 'left');
-  text(ctx, '(Pva+Pmus) · V = presión total', left + 58, top - 9, '2xs', EXTERIOR.esfuerzo, 'left');
-  for (let k = 0; k <= 3; k++) {
-    const x = xrange[0]! + ((xrange[1]! - xrange[0]!) * k) / 3,
-      y = yrange[0]! + ((yrange[1]! - yrange[0]!) * k) / 3;
+  text(ctx, 'Pva · V', left + 8, top - 9, '2xs', EXTERIOR.trazo, 'left');
+  text(ctx, '(Pva+Pmus) · V = presión total', left + 66, top - 9, '2xs', EXTERIOR.esfuerzo, 'left');
+  text(ctx, 'mL', left - 5, top - 9, '2xs', EXTERIOR.eje, 'right');
+  text(ctx, 'cmH₂O', w - right, h - 6, '2xs', EXTERIOR.eje, 'right');
+  for (const x of marcasEje(xrange[0]!, xrange[1]!)) {
     line(ctx, xf(x), top, xf(x), bottom, EXTERIOR.rejilla);
+    text(ctx, String(x), xf(x), bottom + 12, '2xs', EXTERIOR.eje, 'center');
+  }
+  for (const y of marcasEje(yrange[0]!, yrange[1]!)) {
     line(ctx, left, yf(y), w - right, yf(y), EXTERIOR.rejilla);
-    text(ctx, format(x), xf(x), bottom + 12, '2xs', EXTERIOR.eje, 'center');
-    text(ctx, format(y), left - 5, yf(y) + 3, '2xs', EXTERIOR.eje, 'right');
+    text(ctx, String(y), left - 5, yf(y) + 3, '2xs', EXTERIOR.eje, 'right');
   }
   if (xrange[0]! < 0) line(ctx, xf(0), top, xf(0), bottom, EXTERIOR.cero, 1);
   if (yrange[0]! < 0) line(ctx, left, yf(0), w - right, yf(0), EXTERIOR.cero, 1);
@@ -116,5 +116,5 @@ export function drawMuscleLoop(canvas: HTMLCanvasElement, points: Point[]): void
   }
   path(base, (p) => p[1], EXTERIOR.trazo, 1);
   if (esfBase) path(base, (p) => p[1] + p[4], EXTERIOR.esfuerzo, 1);
-  if (!esfBase && !esfActual) text(ctx, 'Sin esfuerzo: Pva = presión total', (left + w - right) / 2, h - 6, '2xs', EXTERIOR.eje, 'center');
+  if (!esfBase && !esfActual) text(ctx, 'Sin esfuerzo: Pva = presión total', left, h - 6, '2xs', EXTERIOR.eje);
 }

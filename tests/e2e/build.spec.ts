@@ -67,7 +67,34 @@ test('ARR-01 · si la app no llega a montarse, la pantalla lo dice en vez de par
   await page.goto('/?seed=1');
   await expect(page.locator('#engine-banner')).toBeVisible({ timeout: 5000 });
   await expect(page.locator('#engine-banner')).toContainText('No se pudo iniciar el simulador');
-  await expect(page.locator('#alarm-label')).not.toHaveText('Sin alarmas');
+  await expect(page.locator('#alarm-label')).toHaveText('Sin iniciar');
+  await expect(page.locator('#workspace')).toBeVisible();
+});
+
+test('ARR-03 · si el programa no se descarga, el aviso sale en el acto y no a los 15 s', async ({ page }) => {
+  await page.route('**/assets/index-*.js', (route) => route.fulfill({ status: 404, body: '' }));
+  await page.goto('/?seed=1');
+  await expect(page.locator('#engine-banner')).toBeVisible({ timeout: 3000 });
+  await expect(page.locator('#workspace')).toBeVisible();
+});
+
+test('ARR-04 · la página a medio montar no se enseña, y sin JavaScript no queda en blanco', async ({ page, browser, baseURL }) => {
+  let soltar = (): void => {};
+  const espera = new Promise<void>((resolve) => (soltar = resolve));
+  await page.route('**/assets/index-*.js', async (route) => {
+    await espera;
+    await route.continue();
+  });
+  await page.goto('/?seed=1', { waitUntil: 'commit' });
+  await expect(page.locator('#workspace')).toBeAttached();
+  await expect(page.locator('#workspace')).toBeHidden();
+  soltar();
+  await expect(page.locator('#workspace')).toBeVisible();
+  const sinJs = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const otra = await sinJs.newPage();
+  await otra.goto('/');
+  await expect(otra.locator('#workspace')).toBeVisible();
+  await sinJs.close();
 });
 
 test('ARR-02 · un escenario mal escrito en la dirección se avisa, y en minúsculas se reconoce', async ({ page }) => {

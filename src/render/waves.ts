@@ -28,7 +28,7 @@ export interface WaveBreath {
 }
 
 /** `lectura`: anotación de la lectura en vivo (doble disparo, esfuerzo inefectivo…), arriba del panel de Pva. */
-export type WaveMarkerKind = 'start' | 'cycle' | 'ppeak' | 'pplat' | 'peeptot' | 'end' | 'effort' | 'lectura';
+export type WaveMarkerKind = 'start' | 'cycle' | 'ppeak' | 'pplat' | 'peeptot' | 'end' | 'lectura';
 
 export interface WaveMarker {
   kind: WaveMarkerKind;
@@ -43,10 +43,9 @@ const PRIORIDAD_ROTULO: Record<WaveMarkerKind, number> = {
   pplat: 1,
   peeptot: 1,
   ppeak: 2,
-  effort: 3,
-  cycle: 4,
-  start: 5,
-  end: 6,
+  cycle: 3,
+  start: 4,
+  end: 5,
 };
 /** Ancho del hueco que el barrido abre por delante de la traza (px del lienzo). */
 const HUECO_BARRIDO = 8;
@@ -72,9 +71,9 @@ function pisaAlguno(taken: LabelBox[], x0: number, x1: number, y: number, height
 }
 
 /**
- * Línea base de la leyenda «Antes · Después» de la curva de referencia. Su sitio es arriba a la izquierda, pero tras
- * confirmar un VT nuevo «Inicio» y «Ppico» pueden caer en esa esquina: entonces baja una línea, y otra, hasta `lineas`,
- * como la meseta anotada busca un sitio libre. Si no lo hay, se queda arriba.
+ * Línea base de la leyenda «Antes · Después» de la curva de referencia. Su sitio es arriba a la izquierda y los demás
+ * rótulos se lo dejan; si uno no cabe en otro (una lectura con todas sus líneas ocupadas), baja ella una línea, y otra,
+ * hasta `lineas`, como la meseta anotada busca un sitio libre. Si no lo hay, se queda arriba.
  */
 export function leyendaBaseline(
   taken: LabelBox[],
@@ -90,7 +89,7 @@ export function leyendaBaseline(
 }
 
 /**
- * Línea base de un rótulo de marca (Ppico, Pplat, esfuerzo) que no pise los ya escritos: el sitio preferido es encima
+ * Línea base de un rótulo de marca (Ppico, Pplat) que no pise los ya escritos: el sitio preferido es encima
  * del punto; si ahí choca —en una oclusión Ppico cae justo en «Inicio», los dos arriba del todo—, va debajo del punto.
  */
 export function labelBaseline(taken: LabelBox[], x0: number, x1: number, preferred: number, below: number, height: number): number {
@@ -378,20 +377,23 @@ export function waveMarkers(
   const end = breath.endSimTimeMs / 1000;
   const breathPoints = points.filter((p) => p[0] >= start && p[0] <= end);
   const ppeakPoint = breathPoints.reduce<Point | null>((best, p) => (!best || p[1] > best[1] ? p : best), null);
-  const effortPoint = points.find((p) => p[0] >= start - 1 && p[0] <= cycle && p[4] > 0.2) ?? null;
   const markers: WaveMarker[] = [
     { kind: 'start', t: start, label: 'Inicio' },
     { kind: 'cycle', t: cycle, label: 'Ciclado' },
     { kind: 'end', t: end, label: 'Fin esp.' },
   ];
   if (ppeakPoint) markers.push({ kind: 'ppeak', t: ppeakPoint[0], label: `Ppico ${format(breath.ppeak, 0)}`, value: breath.ppeak });
-  if (effortPoint) markers.push({ kind: 'effort', t: effortPoint[0], label: 'Esfuerzo' });
   if (hold?.breathId === breath.breathId && hold.startedAtMs !== null)
     markers.push({ kind: 'pplat', t: hold.startedAtMs / 1000, label: `Pplat ${format(hold.pplat, 0)}`, value: hold.pplat });
   return markers;
 }
 
+/** Topes de los ejes: su mitad también se rotula, así que tiene que ser un número entero (con 25 se leía 13 en 12,5). */
+const ESCALA_PRESION = [20, 30, 40, 50, 60, 80, 100, 120];
+const ESCALA_FLUJO = [40, 60, 80, 100, 120, 160, 180, 200, 240, 320];
 const ESCALA_VOLUMEN = [300, 400, 600, 800, 1000, 1500, 2000, 2500, 4000];
+/** El suelo del volumen empieza en 100: bajar 33 mL (SC-20) no puede costar 300 de panel vacío. */
+const SUELO_VOLUMEN = [100, ...ESCALA_VOLUMEN];
 
 /**
  * Hasta dónde llega la señal: sus extremos crudos, sin margen ni redondeo, en la misma forma que `Bounds` (el flujo,
@@ -423,7 +425,6 @@ export function getBounds(points: Point[], peep: number, vtMl: number): Bounds {
   // de stableBounds el eje se quedaba en NaN aun después de que el dato volviera a ser finito.
   const alcance = signalExtent(points);
   const maxP = Math.max(peep + 10, 16, alcance.pressure),
-    maxF = Math.max(40, alcance.flow),
     maxV = Math.max(vtMl || 450, alcance.volume),
     minP = Math.min(0, alcance.minPressure),
     minV = Math.min(0, alcance.minVolume);
@@ -434,16 +435,16 @@ export function getBounds(points: Point[], peep: number, vtMl: number): Bounds {
   // que más enseña —la curva de volumen hundiéndose bajo la línea de base— se dibujaba como una barra plana
   // recortada: en el escenario de doble disparo la traza llega a −516 mL contra un suelo de −60.
   const holgura = -volume * 0.05;
-  const pressure = nice(maxP * 1.12, [20, 25, 30, 35, 40, 45, 50, 60, 80, 100, 120]);
+  const pressure = nice(maxP * 1.12, ESCALA_PRESION);
   return {
     pressure,
-    flow: nice(maxF * 1.15, [40, 60, 80, 100, 120, 160, 180, 200, 240, 320]),
+    flow: nice(alcance.flow * 1.15, ESCALA_FLUJO),
     volume,
     // Un pulmón pasivo nunca baja de 0 cmH₂O: el suelo fijo de −10 dejaba vacío un cuarto del panel. Sólo baja
     // cuando la señal lo hace (esfuerzo del paciente); en reposo queda un margen del 5 % para que la línea de base
     // no se pegue al marco.
     minPressure: minP >= -0.5 ? -pressure * 0.05 : Math.min(-5, Math.floor(minP / 5) * 5),
-    minVolume: minV < holgura ? -nice(-minV * 1.12, ESCALA_VOLUMEN) : holgura,
+    minVolume: minV < holgura ? -nice(-minV * 1.12, SUELO_VOLUMEN) : holgura,
   };
 }
 
@@ -474,10 +475,10 @@ export interface ScaleState {
  *
  * Con `alcance` (hasta dónde llega la señal, `signalExtent`) los ejes quedan **congelados**: es lo que pide la
  * comparación «Antes/Después». Si el eje creciera con el margen de `getBounds` cada vez que la señal sube, la curva
- * más alta ocuparía menos panel que la de antes: al subir el VT un 25 % en SC-01 los ejes pasaban de 25/60/600 a
- * 30/80/800 y el pico de volumen bajaba del 83 % al 78 % del panel. Congelados, ningún eje encoge, y uno crece —en el
- * acto, hasta la escala de lo que se ve— sólo si la señal toca su techo o su suelo; los paneles que crecieron quedan en
- * `crecidos`.
+ * más alta ocuparía menos panel que la de antes: al subir el VT un 25 % en SC-01 los ejes (con los topes de entonces)
+ * pasaban de 25/60/600 a 30/80/800 y el pico de volumen bajaba del 83 % al 78 % del panel. Congelados, ningún eje encoge,
+ * y uno crece —en el acto, hasta la escala de lo que se ve— sólo si la señal toca su techo o su suelo; los paneles que
+ * crecieron quedan en `crecidos`.
  */
 export function stableBounds(
   prev: ScaleState | null,
@@ -749,7 +750,7 @@ export function drawWave(
     { ctx, w, h } = o,
     win = options.window ?? 12,
     style = options.style ?? 'sweep';
-  const points = visiblePoints(all, end, win);
+  const points = visiblePoints(all, end, win, style === 'sweep' ? 0 : 0.05);
   const ref = options.reference?.length ? options.reference : null,
     refShift = ref ? referenceShift(points, all, ref) : null;
   const range = options.bounds ?? getBounds(points, peep, vtMl),
@@ -787,7 +788,9 @@ export function drawWave(
           max: range.pressure,
           // Con suelo negativo hace falta su marca, como en el volumen: la excursión se ve pero también se mide.
           ticks:
-            range.minPressure <= -5 ? [range.minPressure, 0, range.pressure / 2, range.pressure] : [0, range.pressure / 2, range.pressure],
+            range.minPressure < -range.pressure * 0.05
+              ? [range.minPressure, 0, range.pressure / 2, range.pressure]
+              : [0, range.pressure / 2, range.pressure],
           color: MON_CSS.texto,
           fill: 'pressure',
         },
@@ -868,7 +871,7 @@ export function drawWave(
     for (const val of sp.ticks) {
       const y = yf(val);
       line(ctx, left, y, w - right, y, val === 0 ? MON.cero : MON.rejillaSuave, val === 0 ? 1 : 0.6);
-      text(ctx, String(Math.round(val)), left - 7, y + 3, 'xs', PLOT_TEXT_COLORS.tickCurvas, 'right');
+      text(ctx, String(val), left - 7, y + 3, 'xs', PLOT_TEXT_COLORS.tickCurvas, 'right');
     }
     line(ctx, left, ytop, left, ybottom, MON.marco);
     line(ctx, w - right, ytop, w - right, ybottom, MON.marco);
@@ -1032,14 +1035,16 @@ export function drawWave(
       text(ctx, s, x, y, '2xs', color);
       escritos.push({ x0: x, x1, y, texto: s });
     };
-    // «Antes · Después» se escribe al final, pero su esquina ya está pedida.
+    // «Antes · Después» se escribe al final, pero su esquina ya está pedida: si cediera ella, saltaría en cada pasada del barrido.
     const sitioLeyenda: LabelBox[] = leyenda ? [{ x0: left + 5, x1: left + 90, y: ytop + 11 }] : [];
     // Primero lo que se lee (lecturas y presiones) y después las fases: si no caben todos, falta «Inicio» y no el hallazgo.
     const enOrden = (options.markers ?? [])
       .filter((m) => m.t >= end - win && m.t <= end)
       .sort((a, b) => PRIORIDAD_ROTULO[a.kind] - PRIORIDAD_ROTULO[b.kind]);
     for (const marker of enOrden) {
-      const x = xfn(marker.t);
+      // Con FR 15 una de cada tres respiraciones empieza justo al volver el barrido, y el redondeo del reloj (11,999…) la
+      // llevaba al otro borde: el inicio abre la pasada nueva y el fin cierra la anterior.
+      const x = xfn(marker.t + (marker.kind === 'end' ? -1e-6 : 1e-6));
       if (x < left || x > w - right) continue;
       ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
       const ancho = ctx.measureText(marker.label).width;
@@ -1050,10 +1055,12 @@ export function drawWave(
         ctx.restore();
         if (i === 0) {
           const labelY = marker.kind === 'start' ? ytop + 10 : marker.kind === 'cycle' ? ybottom - 18 : Math.min(ybottom - 5, yf(0) - 5);
-          // «Fin esp.» va a la izquierda de su línea, dentro de la espiración que termina.
-          const x0 = marker.kind === 'end' && x - 3 - ancho >= left ? x - 3 - ancho : x + 3;
+          // «Fin esp.» va a la izquierda de su línea, dentro de la espiración que termina; las demás, a la derecha si caben.
+          const aLaIzquierda = marker.kind === 'end' ? x - 3 - ancho >= left : x + 3 + ancho > w - right - 2;
+          const x0 = aLaIzquierda ? x - 3 - ancho : x + 3;
           const y = phaseBaseline(traceSpan(segments, x0, x0 + ancho), labelY, MON_FS['2xs'], ytop, ybottom);
-          if (!pisaAlguno(escritos, x0, x0 + ancho, y, MON_FS['2xs'])) rotular(marker.label, x0, y, PLOT_TEXT_COLORS.anotacion);
+          if (!pisaAlguno([...escritos, ...fijos, ...sitioLeyenda], x0, x0 + ancho, y, MON_FS['2xs']))
+            rotular(marker.label, x0, y, PLOT_TEXT_COLORS.anotacion);
         }
       } else if (i === 0) {
         const value = marker.value ?? sp.min;
@@ -1062,9 +1069,7 @@ export function drawWave(
             ? PLOT_TEXT_COLORS.marcaPplat
             : marker.kind === 'ppeak'
               ? PLOT_TEXT_COLORS.marcaPpico
-              : marker.kind === 'lectura'
-                ? PLOT_TEXT_COLORS.lectura
-                : PLOT_TEXT_COLORS.marcaEsfuerzo;
+              : PLOT_TEXT_COLORS.lectura;
         // El rótulo va a la derecha de su marca; si ahí no cabe, a la izquierda (como el del cambio de modo).
         const x0 = x + 5 + ancho <= w - right - 2 ? x + 5 : x - 5 - ancho;
         let y: number, base: number;
@@ -1086,8 +1091,15 @@ export function drawWave(
               );
           y = base - 3;
         } else {
-          y = marker.kind === 'effort' ? ybottom - 4 : yf(value);
-          base = labelBaseline(escritos, x0, x0 + ancho, Math.max(ytop + 10, y - 4), Math.min(ybottom - 3, y + 13), MON_FS['2xs']);
+          y = yf(value);
+          base = labelBaseline(
+            [...escritos, ...sitioLeyenda],
+            x0,
+            x0 + ancho,
+            Math.max(ytop + 10, y - 4),
+            Math.min(ybottom - 3, y + 13),
+            MON_FS['2xs'],
+          );
         }
         ctx.fillStyle = markerColor;
         ctx.beginPath();
@@ -1099,7 +1111,7 @@ export function drawWave(
     if (style === 'sweep' && !options.frozen) {
       const cursor = xfn(end);
       ctx.fillStyle = MON.barrido;
-      ctx.fillRect(cursor + 1, ytop, HUECO_BARRIDO, ph);
+      ctx.fillRect(cursor, ytop, HUECO_BARRIDO + 1, ph);
       line(ctx, cursor, ytop, cursor, ybottom, MON.cursorBarrido, 0.8);
     } else if (style === 'sweep') {
       // Congeladas en barrido: a la izquierda de esta línea está la pasada nueva y a la derecha la anterior. Sin marca,
@@ -1122,7 +1134,7 @@ export function drawWave(
         ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
         const ancho = ctx.measureText(cambio.label).width;
         const x0 = x + 3 + ancho <= w - right - 2 ? x + 3 : x - 3 - ancho;
-        const base = labelBaseline(escritos, x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
+        const base = labelBaseline([...escritos, ...sitioLeyenda], x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
         rotular(cambio.label, x0, base, PLOT_TEXT_COLORS.cambioModo);
       }
     // Cambio de paciente: línea fina, más discreta que la del modo; su respiración puede quedar recortada contra el eje.
@@ -1137,7 +1149,7 @@ export function drawWave(
         ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
         const ancho = ctx.measureText(rotulo).width;
         const x0 = x + 3 + ancho <= w - right - 2 ? x + 3 : x - 3 - ancho;
-        const base = labelBaseline(escritos, x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
+        const base = labelBaseline([...escritos, ...sitioLeyenda], x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
         rotular(rotulo, x0, base, PLOT_TEXT_COLORS.anotacion);
       }
     if (leyenda) {

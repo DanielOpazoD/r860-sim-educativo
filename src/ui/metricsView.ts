@@ -222,7 +222,7 @@ export function createMetricsView(ctx: AppContext): MetricsView {
       // «Fuga % N» encabeza el grupo de volumen y frecuencia, como en la foto P1 y en las pantallas del manual (E-025).
       $('#numeric-grid').innerHTML = METRICS.map(
         (m, i) =>
-          `<button class="numeric" data-metric="${m.key}" data-core="${CORE_METRICS.includes(m.key)}" data-curvas="${CURVAS_METRICS.includes(m.key)}" tabindex="${i === 0 ? 0 : -1}" aria-label="${m.label}. Información y medición" aria-describedby="numeric-tip"><span class="numeric-label">${m.label}</span><strong class="numeric-value"><span>—</span></strong><span class="numeric-unit">${m.unit}</span><span class="numeric-age"></span></button>` +
+          `<button class="numeric" data-metric="${m.key}" data-core="${CORE_METRICS.includes(m.key)}" data-curvas="${CURVAS_METRICS.includes(m.key)}" tabindex="${i === 0 ? 0 : -1}" aria-label="${m.label}" aria-describedby="numeric-tip"><span class="numeric-label">${m.label}</span><strong class="numeric-value"><span>—</span></strong><span class="numeric-unit">${m.unit}</span><span class="numeric-age"></span></button>` +
           (m.key === 'pmean' ? '<div class="numeric-leak" id="numeric-leak">Fuga % <b>—</b></div>' : ''),
       ).join('');
       $('#big-metrics').innerHTML = BIG_METRICS.map(
@@ -273,7 +273,6 @@ export function createMetricsView(ctx: AppContext): MetricsView {
           }
           valor.classList.add('sin-dato');
           put(valor, '—');
-          setAttributeIfChanged(el, 'aria-label', `${m.label}: ${motivoCompleto}. Información y medición`);
           el.dataset.motivo = motivoCompleto;
         } else {
           delete el.dataset.motivo;
@@ -283,10 +282,9 @@ export function createMetricsView(ctx: AppContext): MetricsView {
           // que aparece al pasar el puntero o enfocar la casilla.
           if (muestra?.quality === 'invalid') {
             motivoCorto = 'Mecánica no válida';
-            setAttributeIfChanged(el, 'aria-label', `${m.label}: presión observada · ${razon}`);
-            el.dataset.motivo = `presión observada · ${razon}`;
-          } else if (desactualizada(fr, m)) setAttributeIfChanged(el, 'aria-label', `${m.label}: valor antiguo. Información y medición`);
-          else setAttributeIfChanged(el, 'aria-label', `${m.label}. Información y medición`);
+            motivoCompleto = `presión observada · ${razon}`;
+            el.dataset.motivo = motivoCompleto;
+          } else if (desactualizada(fr, m)) motivoCompleto = 'valor antiguo';
         }
         el.classList.toggle('desactualizada', !sinDato && desactualizada(fr, m));
         el.classList.toggle('exam-masked', !sinDato && oculto(m.key));
@@ -305,7 +303,12 @@ export function createMetricsView(ctx: AppContext): MetricsView {
         const antes = oculto(m.key) || desactualizada(fr, m) ? null : cifraAntes(fr, m, ctx.cifrasAntes);
         const conAntes = !motivoCorto && !limite && !est && antes !== null;
         el.classList.toggle('con-antes', conAntes);
-        if (antes) setAttributeIfChanged(el, 'aria-label', `${m.label}, ${antes}. Información y medición`);
+        // El nombre accesible sustituye a lo que hay dentro de la casilla: lleva la cifra, salvo si el examen la tapa.
+        const tapada = !sinDato && oculto(m.key);
+        const cifra = sinDato || tapada ? '' : ` ${valor.textContent} ${m.unit}`.trimEnd();
+        const nombre = [`${m.label}${cifra}`, limite, antes].filter(Boolean).join(', ');
+        const motivo = tapada ? 'oculta hasta que la estimas' : motivoCompleto;
+        setAttributeIfChanged(el, 'aria-label', motivo ? `${nombre}: ${motivo}` : nombre);
         put(
           el.querySelector('.numeric-age'),
           motivoCorto ||

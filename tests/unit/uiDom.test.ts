@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uiHarness } from '../uiHarness';
 import { $, $$, element, iconNode } from '../../src/ui/dom';
 import { createCaseSpace } from '../../src/ui/caseSpace';
-import { refCorta } from '../../src/ui/caseView';
+import { caseBriefNodes, refCorta } from '../../src/ui/caseView';
 import { createMetricsView } from '../../src/ui/metricsView';
 import { createQuickEditor } from '../../src/ui/quickEditor';
 import { createHoldPanel } from '../../src/ui/holdPanel';
@@ -109,7 +109,6 @@ describe('Casos, Aula y texto recibido', () => {
       expect(document.querySelector('#instructor-case [data-action="showSolution"]')).toBeNull();
       expect($('#instructor-case [data-action="checkCase"]')).not.toBeNull();
       expect($('#case-lock-note').hidden).toBe(false);
-      expect(document.querySelector('#instructor-case [data-action="restartCase"]')).toBeNull();
 
       // «Todos los casos» vuelve a la lista sin reiniciar el caso; elegirlo de nuevo vuelve a su ficha.
       cases.list();
@@ -169,7 +168,104 @@ describe('Casos, Aula y texto recibido', () => {
     expect(progressLabel(loadCaseProgress()['CC-01'])).toBe('Resuelto con ayuda');
   });
 
-  it('la cuenta atrás entre comprobaciones no rehace el panel: el foco sigue en el enlace o en el objetivo', () => {
+  it('recién ajustado, el equilibrio queda pendiente: «–» y «Falta esperar»; el objetivo sigue a la vista y se puede reiniciar', () => {
+    const { ctx, sim } = harness;
+    ctx.scenario = SCENARIOS.find((s) => s.id === 'CC-05')!;
+    ctx.lesson.reset();
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    cases.init();
+    expect(document.querySelector('#instructor-case [data-action="restartCase"]')).toBeNull();
+    ctx.lesson.noteSettingsChange();
+    cases.checkCase();
+    const paco2 = (): HTMLElement => $('#instructor-case .case-checks li');
+    expect(paco2().className).toBe('pendiente');
+    expect(paco2().textContent).toBe('–PaCO₂ de equilibrio: espera unas respiraciones.');
+    expect($('#instructor-case .case-verdict').textContent).toBe('Falta esperar');
+    expect(ctx.toast).toHaveBeenLastCalledWith('Falta esperar: el último ajuste aún no se puede juzgar.');
+    // El objetivo no se pliega: es la meta, con sus cifras.
+    expect($('#instructor-case .case-goal > p').textContent).toBe(ctx.scenario.clinical!.question);
+    expect($('#instructor-case .case-verdict-row [data-action="restartCase"]').textContent).toBe('Reiniciar');
+    // Unas respiraciones después se cumple, y la línea dice la cifra. (El simulador de la prueba no es el del caso.)
+    sim.run(35_000);
+    ctx.frame = sim.frame();
+    cases.render();
+    cases.checkCase();
+    expect(paco2().className).toBe('ok');
+    expect(paco2().textContent).toMatch(/^PaCO₂ de equilibrio \d+ mmHg/);
+  });
+
+  it('la solución pedida nada más ajustar no da por equilibrio lo que aún se mueve: lo escribe una vez, al llegar', () => {
+    const { ctx, sim } = harness;
+    ctx.scenario = SCENARIOS.find((s) => s.id === 'CC-02')!;
+    ctx.lesson.reset();
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    cases.init();
+    const fila = (): string =>
+      [...document.querySelectorAll('#learn-case-body .case-truth dl > div')].find((d) =>
+        d.children[0]!.textContent!.startsWith('PaCO₂ y pH de equilibrio'),
+      )!.children[1]!.textContent!;
+    const pasar = (ms: number): void => {
+      sim.run(ms);
+      ctx.frame = sim.frame();
+      cases.render();
+    };
+    ctx.lesson.noteSettingsChange();
+    pasar(8_000);
+    cases.showSolution();
+    expect(fila()).toBe('aún sin bastantes respiraciones');
+    // Escribirla no rehace el panel: quien recorre las referencias con el teclado sigue donde estaba.
+    const referencia = $<HTMLAnchorElement>('#instructor-case .case-refs a');
+    referencia.focus();
+    expect(document.activeElement).toBe(referencia);
+    pasar(35_000);
+    expect(document.activeElement).toBe(referencia);
+    const escrita = fila();
+    expect(escrita).toMatch(/^\d+ mmHg · 7,\d\d$/);
+    // Ya escrita, probar la solución no la vuelve a poner en espera mientras se lee.
+    ctx.lesson.noteSettingsChange();
+    pasar(8_000);
+    expect(fila()).toBe(escrita);
+  });
+
+  it('en el teléfono, comprobar lleva la hoja a la lista de criterios; en escritorio no se mueve nada', () => {
+    const { ctx } = harness;
+    ctx.scenario = SCENARIOS.find((s) => s.id === 'CC-03')!;
+    const cases = createCaseSpace(ctx, { loadScenario: vi.fn(), switchTab: vi.fn() });
+    cases.init();
+    const desplazar = vi.mocked(HTMLElement.prototype.scrollIntoView);
+    const comprobar = (movil: boolean): void => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: movil && query.includes('max-width'), media: query }));
+      ctx.lesson.reset();
+      cases.checkCase();
+    };
+    comprobar(false);
+    expect(desplazar).not.toHaveBeenCalled();
+    comprobar(true);
+    expect(desplazar).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
+    expect(desplazar.mock.contexts[0]).toBe($('#instructor-case .case-criteria'));
+  });
+
+  it('el objetivo sigue a la vista falte algo o no; el porqué va bajo la respuesta sólo en un diagnóstico', () => {
+    for (const sc of SCENARIOS.filter((s) => s.clinical)) {
+      const c = sc.clinical!;
+      const answer = c.options?.find((o) => o.correct)?.id ?? null;
+      const panel = (passed: boolean): HTMLElement => {
+        const criteria = c.criteria.map((cr) => ({ id: cr.id, text: cr.text, hint: cr.hint, ok: passed }));
+        const check = {
+          criteria,
+          answer: answer ? { id: answer, ok: true } : null,
+          passed,
+          atSimMs: 0,
+          settings: harness.ctx.frame!.settings,
+        };
+        return element('div', '', ...caseBriefNodes(sc, { answer, check, solutionSeen: false, waitS: 0 }));
+      };
+      for (const resuelto of [false, true]) expect(panel(resuelto).querySelector('.case-goal > p')?.textContent, sc.id).toBe(c.question);
+      expect(panel(true).querySelectorAll('.case-why'), sc.id).toHaveLength(c.kind === 'diagnostico' ? 1 : 0);
+    }
+  });
+
+  it('la cuenta atrás entre comprobaciones no rehace el panel: el foco sigue en el enlace', () => {
     const { ctx } = harness;
     ctx.scenario = SCENARIOS.find((s) => s.id === 'CC-03')!;
     ctx.lesson.reset();
@@ -178,7 +274,6 @@ describe('Casos, Aula y texto recibido', () => {
     cases.checkCase();
     const comprobar = $('#instructor-case [data-action="checkCase"]');
     const enlace = $<HTMLAnchorElement>('#instructor-case .case-refs a');
-    const objetivo = $<HTMLDetailsElement>('#instructor-case details.case-goal-more');
     expect(comprobar.textContent).toBe('Comprobar · 5 s');
     enlace.focus();
     const t0 = ctx.frame!.simTimeMs;
@@ -190,13 +285,11 @@ describe('Casos, Aula y texto recibido', () => {
       expect(comprobar.textContent).toBe(`Comprobar · ${5 - s} s`);
       expect(document.activeElement).toBe(enlace);
     }
-    objetivo.querySelector('summary')!.focus();
     ctx.frame = { ...ctx.frame!, simTimeMs: t0 + 5000 };
     cases.render();
     expect(comprobar.textContent).toBe('Comprobar');
     expect(comprobar.hasAttribute('aria-disabled')).toBe(false);
-    expect(document.activeElement).toBe(objetivo.querySelector('summary'));
-    expect($('#instructor-case .case-refs a')).toBe(enlace);
+    expect(document.activeElement).toBe(enlace);
   });
 
   it('muestra la gasometría del modelo, limpia la reflexión al cambiar de caso y no evalúa sesiones importadas', () => {

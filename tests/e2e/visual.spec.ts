@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectSafetyMark, frame, open, screenshot, showPanel } from './helpers';
+import { expectSafetyMark, frame, open, openModelData, screenshot, showPanel } from './helpers';
 
 test.describe('VIS/DAT · fixtures fotográficas (transcripción, no motor)', () => {
   test('VIS-01 + DAT-02 · P1: panel denso y bloqueo; Pplat de bloqueo 32 y Cstat 19 fechados', async ({ page }, info) => {
@@ -77,6 +77,40 @@ test('VIS · el exterior usa tema claro y conserva el fondo del equipo', async (
   );
 });
 
+test('VIS · en «Datos del modelo» cada cifra va pegada a su rótulo y el bucle no se deforma', async ({ page }) => {
+  await open(page, { scenario: 'SC-19' });
+  await showPanel(page, 'patient');
+  await openModelData(page);
+  const huecos = await page.locator('.truth-grid > div:not([hidden])').evaluateAll((filas) =>
+    filas.map((fila) => {
+      const caja = (nodo: Node): DOMRect => {
+        const r = document.createRange();
+        r.selectNodeContents(nodo);
+        return r.getBoundingClientRect();
+      };
+      return caja(fila.querySelector('b')!).top - caja(fila.querySelector('.truth-label')!.firstChild!).bottom;
+    }),
+  );
+  expect(huecos.length).toBeGreaterThan(10);
+  // Con 22 px a su cifra y 12,5 a la de arriba, el rótulo parecía de la variable anterior.
+  expect(Math.max(...huecos)).toBeLessThanOrEqual(6);
+  const proporcion = await page.locator('#muscle-loop-canvas').evaluate((c) => {
+    const e = c as HTMLCanvasElement;
+    return e.clientWidth / e.clientHeight / (e.width / e.height);
+  });
+  expect(Math.abs(proporcion - 1)).toBeLessThan(0.02);
+});
+
+test('VIS · los paneles laterales se quedan dentro de la pantalla cuando el panel va bajo el equipo', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-1440', 'el tamaño lo fija la prueba');
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await open(page, { scenario: 'SC-19' });
+  await showPanel(page, 'patient');
+  await openModelData(page);
+  // A la derecha del panel no queda sitio: antes el panel lateral se abría a partir de x = 988, fuera de la vista.
+  await expect(page.locator('#flyout-model')).toBeInViewport({ ratio: 0.98 });
+});
+
 test('VIS · panel Paciente compacto a 1440 px: gases, perfiles, mecánica y eventos sin desplazarse', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-1440', 'sólo escritorio a 1440 px');
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -141,7 +175,7 @@ test.describe('VIS · motor vivo con pausa automática determinista', () => {
     for (const key of ['cstat', 'driving']) await expect(page.locator(`#numeric-grid [data-metric="${key}"] .numeric-age`)).toBeEmpty();
     await expect(page.locator('#numeric-grid [data-metric="pplat"]')).toHaveAttribute(
       'aria-label',
-      'Pplat: requiere un bloqueo inspiratorio. Información y medición',
+      'Pplat: requiere un bloqueo inspiratorio',
     );
     await expect(page.locator('#phase-status')).toContainText('PAUSADA');
     const drawn = await page.evaluate(() => {
