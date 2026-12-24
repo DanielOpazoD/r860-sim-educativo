@@ -6,7 +6,7 @@
  */
 import type { ProcedureResult, VcSettings } from '../domain/types';
 import type { CaseCriterion, ClinicalCase } from '../scenarios';
-import { ACIDEMIA_PH, LESSON_TESTS, phLeido, type LessonContext } from './lesson';
+import { LESSON_TESTS, phLeido, type LessonContext } from './lesson';
 import { ESFUERZO_MIN_CMH2O } from './lecturaEnVivo';
 
 export type CaseContext = LessonContext;
@@ -115,16 +115,18 @@ export const CASE_TESTS: Record<string, CaseTest> = {
     return ph !== null && ph >= p.min! && ph <= p.max!;
   },
   /**
-   * El último minuto entero, posterior al último ajuste, sin acidemia en la gasometría, y el pH de equilibrio tampoco la
-   * anuncia (CC-08). El de equilibrio dice adónde lleva el ajuste, pero sale de tres respiraciones y oscila; el de la sangre
-   * es lento. Un instante no basta: al volver a subir el soporte la sangre se normaliza antes que el esfuerzo de la
-   * paciente, y durante ese rato su fuerza de más acorta la inspiración como si el ciclado estuviera corregido.
+   * El último minuto entero, posterior al último ajuste, sin acidemia en la gasometría (CC-06, CC-08). Un instante no
+   * basta: al volver a subir el soporte la sangre se normaliza antes que el esfuerzo del paciente, y durante ese rato su
+   * fuerza de más pasa por un ajuste correcto. Con `eqMin`, el pH de equilibrio también (CC-08): dice adónde lleva el
+   * ajuste antes de que la sangre cambie, pero sale de tres respiraciones y oscila. CC-06 no lo necesita: con poco soporte
+   * el VT ya es corto desde el principio.
    */
-  sinAcidemia: (c) => {
+  sinAcidemia: (c, p) => {
     const desde = c.frame.simTimeMs - SYNC_WINDOW_S * 1000;
+    if (desde < Math.max(c.lessonStartMs, c.settingsChangeMs)) return false;
+    if (((c.flags.acidemiaMs as number | undefined) ?? Number.NEGATIVE_INFINITY) >= desde) return false;
     const eq = phEquilibrio(c);
-    if (desde < Math.max(c.lessonStartMs, c.settingsChangeMs) || eq === null) return false;
-    return ((c.flags.acidemiaMs as number | undefined) ?? Number.NEGATIVE_INFINITY) < desde && phLeido(eq) >= ACIDEMIA_PH;
+    return p.eqMin === undefined || (eq !== null && phLeido(eq) >= p.eqMin);
   },
   /** PaCO₂ de equilibrio con la ventilación actual en [p.min, p.max]. */
   paco2EqRange: (c, p) => {

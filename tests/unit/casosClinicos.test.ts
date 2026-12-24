@@ -544,6 +544,18 @@ describe('CAS-06 · esfuerzos inefectivos', () => {
     const poco = conSoporte(6);
     expect(poco.k.resultado().criteria.find((c) => c.id === 'vt')!.ok).toBe(false);
   });
+  it('bajar de más: a los tres minutos hace más fuerza y el VT ya pasa de 5 mL/kg, pero la acidemia lo suspende (E-151)', () => {
+    const { k } = conSoporte(8);
+    const ok = (id: string) => k.resultado().criteria.find((c) => c.id === id)!.ok;
+    let vt = 0;
+    for (let s = 65; s < 240; s += 5) {
+      k.correr(5_000);
+      if (ok('vt') && ok('disparo')) vt++;
+      expect(ok('ph') && ok('vt'), `a los ${s} s`).toBe(false);
+    }
+    expect(vt).toBeGreaterThan(3);
+    expect(k.gas.paco2).toBeGreaterThan(60);
+  });
   it('la ventilación alveolar cambia mucho menos que el VT: con 12–13 queda en su equilibrio de EPOC y con 20 sólo algo más baja', () => {
     const inicio = conSoporte(null),
       bien = conSoporte(13);
@@ -578,7 +590,7 @@ describe('CAS-06 · esfuerzos inefectivos', () => {
     const k = caso('CC-06');
     k.ajustar({ psupport: 12 });
     k.correr(30_000);
-    expect(k.resultado().criteria.find((c) => c.id === 'disparo')!.ok).toBe(false);
+    for (const id of ['disparo', 'vt', 'ph']) expect(k.resultado().criteria.find((c) => c.id === id)!.ok, id).toBe(false);
   });
 });
 

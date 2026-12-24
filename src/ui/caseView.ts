@@ -281,7 +281,11 @@ function verdad(frame: EngineFrame | null): HTMLElement | null {
   }
   if (t.effort.enabled)
     filas.push(
-      fila('Esfuerzo del paciente', `${f(t.effort.amplitude, 0)} cmH₂O · ${f(t.effort.ratePerMin, 0)}/min · Ti ${f(t.effort.tiS, 1)} s`),
+      // Con impulso químico la amplitud programada es la de su PaCO₂ habitual, no la de ahora.
+      fila(
+        'Esfuerzo del paciente',
+        `${f(t.effort.amplitude, 0)} cmH₂O${t.effort.chemo ? ' a su PaCO₂ habitual' : ''} · ${f(t.effort.ratePerMin, 0)}/min · Ti ${f(t.effort.tiS, 1)} s`,
+      ),
     );
   if (g && g.paco2Target !== null && g.phTarget !== null)
     filas.push(fila('PaCO₂ y pH de equilibrio', `${f(g.paco2Target, 0)} mmHg · ${f(g.phTarget, 2)}`));

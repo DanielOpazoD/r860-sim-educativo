@@ -424,7 +424,9 @@ esfuerzo son la media del octavo minuto tras el ajuste, y se cuentan los segundo
   depender de τ₂. VAL-04 a 07 no cambian con el impulso: se miden con soporte 18, donde el factor es 1. VAL-05 pasa de 3,8 a
   3,0/min sólo porque ahora se mide mejor (300 s de estabilización y 480 de ventana; con 240 dependía de cuándo se empezaba).
 - **Lo que simplifica**: un solo receptor, frecuencia fija (en un paciente también sube), el piso plano y la cinética acelerada del
-  CO₂ (U-57): al bajar el soporte el esfuerzo se pasa de largo unos dos minutos. Por eso CC-06 no lo adopta (U-62).
+  CO₂ (U-57): al bajar el soporte el esfuerzo se pasa de largo unos dos minutos.
+- **CC-06 también lo lleva (E-151)**: con soporte 20, 14 y 13, lo calibrado con Thille, es el paciente de antes; con 8 la PaCO₂ queda
+  en 65 mmHg y no en 114. No añade una comparación: calibró el caso.
 
 CC-08 con su soporte de hoy (18, motor 0.9.10; *medido*, BM-EP): con el 5 · 15 · 25 · 40 · 50 % la PEEPi es 3,6 · 4,4 · 3,1 ·
 2,7 · 2,5; no disparan 10,3 de 22 esfuerzos/min con el 5 % y ninguno desde el 15 %. Lo que sigue es del paciente de antes.

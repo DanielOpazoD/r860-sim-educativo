@@ -213,7 +213,7 @@ export const LESSON_TESTS: Record<string, (c: LessonContext) => boolean> = {
 };
 
 /** pH arterial, leído con dos decimales como en pantalla, por debajo del cual hay acidemia. */
-export const ACIDEMIA_PH = 7.35;
+const ACIDEMIA_PH = 7.35;
 /** pH como se lee en pantalla: con dos decimales. */
 export const phLeido = (ph: number): number => Math.round(ph * 100) / 100;
 
@@ -234,7 +234,7 @@ export function updateLessonFlags(frame: EngineFrame, flags: Record<string, unkn
   // La primera vez que el reclutamiento llega al 90 % queda fechada: la comparación decremental exige que la
   // medida «de antes» la preceda de verdad (SC-25, auditoría).
   if (frame.truth.recruited >= 0.9 && flags.recruitedAltaMs === undefined) flags.recruitedAltaMs = frame.simTimeMs;
-  // El último instante con acidemia en la gasometría: un pH bueno en el momento de comprobar puede ser de paso (CC-08).
+  // El último instante con acidemia en la gasometría: un pH bueno en el momento de comprobar puede ser de paso (CC-06, CC-08).
   if (frame.truth.gas && phLeido(frame.truth.gas.ph) < ACIDEMIA_PH) flags.acidemiaMs = frame.simTimeMs;
 }
 
