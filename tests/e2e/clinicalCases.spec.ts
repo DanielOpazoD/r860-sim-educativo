@@ -178,8 +178,15 @@ test.describe('CASOS · una sola pantalla: el caso en el panel, el desarrollo ba
     await page.locator('#instructor-case [data-action="classroom"]').click();
     const tarjeta = page.locator('.classroom .edu-card.edu-dentro').first();
     await expect(tarjeta).toBeVisible();
-    const bordes = await tarjeta.evaluate((e) => [getComputedStyle(e).borderLeftColor, getComputedStyle(e).borderTopColor]);
-    expect(bordes[0]).not.toBe(bordes[1]);
+    // Se reintenta: el Aula rehace sus tarjetas con cada lectura, y una ya retirada no tiene estilo.
+    await expect(async () => {
+      const [izquierdo, superior] = await tarjeta.evaluate((e) => [
+        getComputedStyle(e).borderLeftColor,
+        getComputedStyle(e).borderTopColor,
+      ]);
+      expect(superior).toMatch(/^rgb/);
+      expect(izquierdo).not.toBe(superior);
+    }).toPass({ timeout: 5000 });
   });
 
   test('durante la espera entre comprobaciones el foco del teclado sigue en el enlace de la referencia', async ({ page }) => {
