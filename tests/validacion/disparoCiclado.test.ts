@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EffortParams, VcSettings } from '../../src/domain/types';
+import type { EffortParams, PatientParams, VcSettings } from '../../src/domain/types';
 import {
   asincronia,
   bancoGarnier,
@@ -12,6 +12,7 @@ import {
   promedioRetardos,
   pulmonBanco,
   retardosDisparo,
+  sc16AntesE154,
   veredictoDE,
   type Condiciones,
   type FormaSubida,
@@ -35,12 +36,12 @@ import {
  */
 const SOPORTES = [10, 15, 20, 25] as const;
 const ESFUERZOS = [5, 10, 15, 20, 25] as const;
-function bancoActivo(patientId: string, ps: number, amplitude: number, extra: Partial<VcSettings> = {}): Condiciones {
-  const e = escenario(patientId);
+function bancoActivo(paciente: string | PatientParams, ps: number, amplitude: number, extra: Partial<VcSettings> = {}): Condiciones {
+  const patient = typeof paciente === 'string' ? escenario(paciente).patient : paciente;
   // `shape` sólo describe el esfuerzo (pico en tiS y relajación después); la Pmus la da `esfuerzoBancoTassaux`.
   const effort: EffortParams = { enabled: true, amplitude, ratePerMin: 15, tiS: 1, phaseS: 0.5, shape: 'riseRelax' };
   return {
-    patient: e.patient,
+    patient,
     effort,
     settings: { mode: 'CPAP_PS', psupport: ps, peep: 5, riseMs: 0, expTriggerPct: 0.25, minRate: 'off', pmax: 45, ...extra },
     formaEsfuerzo: esfuerzoBancoTassaux,
@@ -169,11 +170,11 @@ describe('VAL · disparo y presurización (bancos de pulmón activo)', () => {
   });
 
   // Tassaux 2002 (C25), cualitativo: con cada equipo el ciclado fue tardío en el pulmón obstructivo y precoz en el
-  // restrictivo. Mecánica: los perfiles rápidos del simulador, obstructivo (SC-16: C 60, Rinsp 15) y restrictivo
+  // restrictivo. Mecánica: los perfiles rápidos del simulador, obstructivo (el de SC-16 antes de E-154: C 60, Rinsp 15) y restrictivo
   // (SC-21: C 25, R 10); ciclaje 25 %, el del equipo por omisión. Retraso = ciclado − fin del tiempo inspiratorio del
   // «paciente» (1 s, donde empieza la relajación).
-  const retraso = (id: string): number[] => rejilla((ps, a) => asincronia(bancoActivo(id, ps, a), 30).retrasoNeural);
-  const obs = retraso('SC-16'),
+  const retraso = (p: string | PatientParams): number[] => rejilla((ps, a) => asincronia(bancoActivo(p, ps, a), 30).retrasoNeural);
+  const obs = retraso(sc16AntesE154()),
     res = retraso('SC-21');
   const resumen = {
     obstructivo: media(obs),

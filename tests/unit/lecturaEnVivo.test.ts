@@ -151,7 +151,7 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     }
   });
 
-  it('«Esfuerzo débil» (Pmus 3 a 20/min, Rexp 35): esfuerzos inefectivos, sin dobles ni autodisparos', () => {
+  it('«Esfuerzo inefectivo» (Pmus 3 a 20/min, Rexp 35): esfuerzos inefectivos, sin dobles ni autodisparos', () => {
     const { patient, effort } = profileState(PATIENT_PROFILES.find((p) => p.id === 'weak')!);
     const base = defaultInit({});
     const sim = new Simulator(
@@ -371,7 +371,7 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
       ['SC-19 A/C VC FR 16', escenario('SC-19', { mode: 'AC_VC', rr: 16 })],
       ['CC-08 A/C VC FR 22', escenario('CC-08', { mode: 'AC_VC', rr: 22 })],
       [
-        'Esfuerzo débil FR 20',
+        'Esfuerzo inefectivo FR 20',
         new Simulator(defaultInit({ patient, effort, settings: { ...base.settings, rr: 20, flowTrigger: 2 / 60 } }), REFERENCE_PROFILE),
       ],
     ];

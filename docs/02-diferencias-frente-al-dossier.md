@@ -157,7 +157,7 @@ Primer bloque de las mejoras de fidelidad acordadas con el usuario el 07-09-2026
 Segundo bloque de las mejoras de fidelidad acordadas.
 
 - **Compliance dependiente del volumen** (E-048, U-39): curva sigmoidea de Venegas opcional, V(P) = a + b/(1 + e^(−(P−c)/d)), anclada en V(P0) = 0. La compliance deja de ser un número único: vale b/(4d) en su máximo (P = c) y cae a los dos lados; los codos de máxima curvatura quedan en c ± 1,317·d. Fuera del intervalo útil la presión se prolonga con la tangente del borde, así que el modelo nunca devuelve infinitos aunque el ventilador insista por encima de la capacidad. Sin `sigmoid` el modelo es exactamente el lineal anterior.
-- **Escenario SC-15 «Titular la PEEP sobre la curva P-V»**: con b 1,6 L, c 18 y d 5, la Cstat medida con bloqueo inspiratorio dibuja la U invertida esperada. Medido en la interfaz: 39 mL/cmH₂O a PEEP 5, 68 a PEEP 12, 74 a PEEP 18 y 32 a PEEP 24.
+- **Escenario SC-15 «Titular la PEEP sobre la curva P-V»**: con b 1,6 L, c 18 y d 5, la Cstat medida con bloqueo inspiratorio dibuja la U invertida esperada. Medido en la interfaz: 39 mL/cmH₂O a PEEP 5, 68 a PEEP 12, 74 a PEEP 18 y 32 a PEEP 24. (Desde 0.9.11 el VT es 400: 43 a PEEP 5, 70 a 12, 75 a 15, 69 a 18 y 57 a 20; con 24 el VT ya no cabe y corta la Pmáx: E-154.)
 - **Panel docente**: controles de capacidad, punto de máxima compliance y anchura, más lectura de la compliance local al volumen actual y de la posición de los codos.
 
 ## v0.4.2 · espiración obstructiva: limitación al flujo y calibre dependiente del volumen (07-09-2026)
@@ -166,7 +166,7 @@ Tercer bloque de fidelidad mecánica. Hasta ahora la espiración era siempre un 
 
 - **Limitación al flujo espiratorio** (E-049, U-40): resistor de Starling. Por debajo de la presión crítica del segmento colapsable, el flujo deja de depender de la presión aguas abajo y queda fijado por el retroceso elástico y la resistencia aguas arriba, Qmax = (Pel − Pcrít)/(f·Rexp). Reproduce las tres consecuencias clásicas: espirar con más fuerza no saca más gas, el pulmón atrapa hasta que su retroceso iguala Pcrít (la PEEP total la fija el colapso, no la PEEP programada), y la limitación desaparece cuando la PEEP externa alcanza ese punto. Validado contra la solución analítica: durante la limitación el volumen decae hacia C·Pcrít con τ = f·Rexp·C.
 - **Calibre dependiente del volumen** (E-050): Rexp(V) = Rexp·(1 + ganancia·(1 − V/Vref)). Sin él, el flujo espiratorio es exactamente proporcional al volumen y la rama espiratoria del bucle flujo-volumen es una **recta** (comprobado: desviación de la cuerda < 0,01 L/s). Con él la rama se hunde por debajo de la cuerda: es el bucle excavado del obstructivo.
-- **Escenario SC-16 «Espiración estrangulada»**: colapso por debajo de 8 cmH₂O y resistencia que se triplica al vaciarse. Medido en la interfaz: con PEEP 3 la auto-PEEP es 6,0 cmH₂O; al subir la PEEP a 8 el estrangulamiento desaparece y el escalón que el paciente debe vencer para disparar cae a 2,7, mientras la PEEP total sólo pasa de 9,0 a 10,7.
+- **Escenario SC-16 «Espiración estrangulada»**: colapso por debajo de 8 cmH₂O y resistencia que se triplica al vaciarse. Medido en la interfaz: con PEEP 3 la auto-PEEP es 6,0 cmH₂O; al subir la PEEP a 8 el estrangulamiento desaparece y el escalón que el paciente debe vencer para disparar cae a 2,7, mientras la PEEP total sólo pasa de 9,0 a 10,7. (Desde 0.9.11 el tramo que colapsa es más resistente y la PEEP total queda entre 9 y 10 con las dos: E-154.)
 - Panel docente: controles de presión crítica de colapso y de estrechamiento al vaciarse.
 
 ## v0.4.3 · dos unidades alveolares en paralelo: pendelluft y doble constante de tiempo (07-09-2026)
@@ -405,7 +405,7 @@ Sin PaO₂ ni shunt, la PEEP en el SDRA no se podía enseñar por su objetivo re
 
 - **El shunt depende del reclutamiento**: abrir el pulmón y sostenerlo con PEEP lleva CC-04 de PaO₂/FiO₂ 124 a 198. Volver a PEEP 5 lo pierde, con el retraso del cierre.
 - **CC-03 y CC-04 arrancan con FiO₂ 0,5** (E-130). CC-04 se evalúa también por oxigenación; CC-03 la explica en su desarrollo, pero no la evalúa: su shunt no se mueve con nada de lo que el caso pide ajustar. CC-04 exige FiO₂ ≥ 0,5: la PaO₂/FiO₂ sube al bajar la FiO₂ con shunt alto, y sin ese mínimo el caso se resolvía bajándola.
-- **Cuatro escenarios cambian de FiO₂**: todos venían con 0,21 porque no tenía consecuencia, y con la oxigenación CC-05 (PaCO₂ 88) daba SaO₂ 48 %. CC-05 y SC-15 pasan a 0,4; CC-08 y SC-20, a 0,3. OXI-11 exige SaO₂ ≥ 90 % al arrancar en todos.
+- **Cuatro escenarios cambian de FiO₂**: todos venían con 0,21 porque no tenía consecuencia, y con la oxigenación CC-05 (PaCO₂ 88) daba SaO₂ 48 %. CC-05 y SC-15 pasan a 0,4; CC-08 y SC-20, a 0,3. OXI-11 exige SaO₂ ≥ 90 % al arrancar en todos. (Desde 0.9.11 CC-02 y CC-06 usan 0,3 y SC-24 y SC-25, 0,5: E-154.)
 - **La salvedad del panel pasa a «PaCO₂ ≈ 10× más rápida»**: sólo el CO₂ va acelerado (E-128).
 - **Corrección de paso:** el desarrollo de CC-03 decía que con VT 400 y FR 28 el pH vuelve a ≈ 7,32. El motor da PaCO₂ 40 y pH ≈ 7,40; el texto se quedó atrás de un cambio anterior y ninguna prueba lo fijaba. Ahora OXI-10 lo fija.
 - **El motor pasa a 0.8.0**: las huellas mecánicas no cambian; cambian las de gasometría, que ahora incluyen la oxigenación.
@@ -429,3 +429,16 @@ Seis revisores sin contexto previo auditaron el motor, la gasometría, la fiabil
 - **La ventana de equilibrio inicial de la PaCO₂ dependía del paso.** Se cerraba una respiración antes o después según el redondeo del reloj (SC-09: 118 mmHg a dt 4 frente a 7007 a dt 2). Ahora se cierra con margen (GAS-AUD). Un cambio hecho antes de los 20 s sigue saltando a su nuevo equilibrio al cerrar cada respiración: cerrar la ventana ante cualquier orden, que se probó, congelaba en cambio un equilibrio provisional todavía sin asentar (SC-16 en 65 mmHg en vez de 42; CC-08, +23), y la revisión adversarial lo descartó. Queda como límite conocido.
 - **El equilibrio se hundía en mitad de un bloqueo.** La V̇A contaba como apnea el bloqueo de la respiración en curso: el pH de equilibrio de CC-03 caía de 7,34 a 7,24 durante el bloqueo, justo cuando se entrega el caso. Ahora se descuenta también el bloqueo en curso.
 - **El motor pasa a 0.9.1**: las huellas de los 30 escenarios, mecánicas y de gasometría, no cambian (ninguno usa circuito compresible ni bloqueos en sus 30 s). Sube porque cambia la física de sesiones que sí los usan: una de 0.9.0 se reproduce con aviso.
+
+## Datos de los pacientes (24-12-2026)
+
+Las ecuaciones no cambian; cambian los pacientes que contradecían su propio diagnóstico (E-154, E-155).
+
+- **La EPOC ya no oxigena como un pulmón sano**: SaO₂ 97 % con aire ambiente → 92 % con FiO₂ 0,3 (PaO₂/FiO₂ ≈ 430 → ≈ 215), dentro de lo que midió Barberà en la exacerbación (1997: 245 ± 58, con el shunt casi nulo). SC-20, que también es obstructivo y ya llevaba FiO₂ 0,3, pasa de 348 a 225 (SaO₂ 98 → 93 %).
+- **SC-24 y SC-25 son SDRA también en la gasometría**: PaO₂/FiO₂ 482 y 428 → 137 y 127, con FiO₂ 0,5. CC-09, 478 → 246.
+- **CC-01 está intubado por neumonía y ahora se nota**: PaO₂/FiO₂ 409 con aire ambiente → 160 con FiO₂ 0,4 (SaO₂ 92 %), con el shunt y la V/Q baja que midió Gea en neumonías ventiladas (1991).
+- **Ninguna lección parte con un pH fuera de 7,30–7,50** (iban de 7,11 a 7,68). SC-15 pasa a VT 400 con la VCO₂ de un sedado; las demás cambian el espacio muerto o el CO₂ que producen o retienen. SC-03 lleva FiO₂ 0,3 y su respuesta avisa de que dar más tiempo espiratorio bajando la FR sube la PaCO₂.
+- **SC-16 cumple lo que enseña**: al subir la PEEP de 3 a 8 la PEEP total queda en 9,3–9,6 (antes subía a ≈ 11) y la intrínseca cae de 6,3 a 1,6. Parte con el aire ya atrapado: la primera gasometría daba SaO₂ 62 % mientras el pulmón se llenaba.
+- **El perfil «Obstructivo»** es sólo lo que dicen sus cifras (C 60, R 22/30): sin el colapso de SC-16, que nadie había pedido. «Esfuerzo débil» se llama «Esfuerzo inefectivo» y muestra la resistencia espiratoria que lo causa.
+- **El latido de CC-01, 02, 03, 05 y 09 pasa a 75/min** para no caer siempre en el mismo punto de la respiración, ni al abrir ni con los ajustes de la solución. CC-10 sigue a 80: su máximo de la decremental es estrecho y con 85 cambiaba de PEEP en 30 de 200 titulaciones (con 80, en 4).
+- **El motor pasa a 0.9.11.**

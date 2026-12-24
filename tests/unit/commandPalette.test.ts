@@ -20,7 +20,7 @@ describe('Paleta de comandos', () => {
   });
 
   it('encuentra texto con diacríticos ignorados', () => {
-    const profile = command('Perfil: Esfuerzo débil', '', 'Perfiles');
+    const profile = command('Perfil: Esfuerzo inefectivo', 'débil', 'Perfiles');
     expect(filterCommands([profile], 'debil')).toEqual([profile]);
   });
 

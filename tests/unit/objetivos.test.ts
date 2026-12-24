@@ -70,6 +70,48 @@ function bloqueo(sim: Simulator, durationS: number): EngineFrame {
 }
 
 describe('OBJ · las lecciones se pueden terminar', () => {
+  it('SC-15 · la Cstat pasa por un máximo: a PEEP 18 ya no llega a 70 y a PEEP 15 sí; los tres objetivos se cumplen', () => {
+    const esc = SCENARIOS.find((s) => s.id === 'SC-15')!;
+    const sim = simular('SC-15');
+    const a = new Alumno('SC-15', esc.lesson!.tasks);
+    const cstat = (peep: number): number => {
+      sim.command({ type: 'confirmSettings', changes: { peep } });
+      sim.run(30_000);
+      sim.procedures.last.inspHold = null;
+      const frame = bloqueo(sim, 3);
+      a.mirar(frame);
+      expect(frame.procedure.last.inspHold!.quality, `PEEP ${peep}`).toBe('valid');
+      return frame.procedure.last.inspHold!.values.cstat!.value! * 1000;
+    };
+    expect(cstat(5)).toBeCloseTo(43.4, 0);
+    expect([...a.hechos]).toEqual(['medir']);
+    expect(cstat(18)).toBeLessThan(70);
+    expect([...a.hechos]).toEqual(['medir', 'subir']);
+    expect(cstat(15)).toBeGreaterThan(74);
+    expect([...a.hechos]).toEqual(['medir', 'subir', 'mejor']);
+  });
+  it('SC-16 · la PEEP total la fija el colapso: con PEEP 3 y con 8 queda entre 9 y 10, y la intrínseca cae de ≈ 6 a menos de 2', () => {
+    // Antes de E-154, con la vía aérea más resistente que el tramo que colapsa, subía de 9,1 a 11,0.
+    const total = (peep: number): number => {
+      const sim = simular('SC-16');
+      sim.command({ type: 'confirmSettings', changes: { peep } });
+      sim.run(90_000);
+      sim.command({ type: 'requestHold', kind: 'expHold', durationS: 3 });
+      for (let i = 0; i < 80_000 && !sim.frame().procedure.last.expHold; i++) sim.step();
+      const { quality, values } = sim.frame().procedure.last.expHold!;
+      expect(quality, `PEEP ${peep}`).toBe('valid');
+      return values.peepTot!.value!;
+    };
+    const con3 = total(3),
+      con8 = total(8);
+    for (const t of [con3, con8]) {
+      expect(t).toBeGreaterThan(9);
+      expect(t).toBeLessThan(10);
+    }
+    expect(Math.abs(con8 - con3)).toBeLessThan(0.6);
+    expect(con3 - 3).toBeGreaterThan(5.5);
+    expect(con8 - 8).toBeLessThan(2);
+  });
   it('SC-04 · Plimit recorta la entrega: los tres objetivos se cumplen', () => {
     const esc = SCENARIOS.find((s) => s.id === 'SC-04')!;
     const sim = simular('SC-04');

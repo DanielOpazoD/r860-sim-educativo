@@ -214,6 +214,46 @@ describe('OXI-08 · CC-03: un SDRA moderado y poco reclutable', () => {
 });
 
 describe('OXI-11 · ningún escenario arranca con un paciente que nadie dejaría así', () => {
+  // El pH que se ve, no el de equilibrio: SC-18 tenía 7,42 de equilibrio y 7,55–7,60 en pantalla los tres primeros minutos.
+  // Desde los 12 s (la gasometría aparece a los ≈ 13) hasta que el paciente de la lección cambia, o un minuto.
+  for (const sc of SCENARIOS.filter((s) => !s.clinical))
+    it(`${sc.id}: el pH que se ve está entre 7,30 y 7,50 hasta que la lección cambia al paciente`, () => {
+      const base = defaultInit();
+      const sim = new Simulator(
+        defaultInit({
+          patient: sc.patient,
+          effort: sc.effort,
+          sensors: sc.sensors,
+          initialV: sc.initialV ?? 'equilibrium',
+          settings: { ...base.settings, ...sc.settings },
+        }),
+        REFERENCE_PROFILE,
+      );
+      const hasta = Math.min(60_000, ...sc.perturbations.map((p) => p.atSimTimeMs));
+      sim.run(Math.min(12_000, hasta - 1000));
+      while (sim.simTimeMs < hasta) {
+        sim.run(1000);
+        const { ph } = sim.frame().truth.gas!;
+        expect(ph, `${sim.simTimeMs / 1000} s`).toBeGreaterThanOrEqual(7.3);
+        expect(ph, `${sim.simTimeMs / 1000} s`).toBeLessThanOrEqual(7.5);
+        expect(sim.frame().truth.oxy!.sao2, `${sim.simTimeMs / 1000} s`).toBeGreaterThanOrEqual(0.9);
+      }
+    });
+  // SC-21 abría en 7,50, en el borde de la ventana: sin su espacio muerto la prueba de arriba no lo vería.
+  it('SC-21 parte con pH 7,45 ± 0,02', () => {
+    const sc = findScenario('SC-21')!;
+    const sim = new Simulator(
+      defaultInit({
+        patient: sc.patient,
+        effort: sc.effort,
+        sensors: sc.sensors,
+        settings: { ...defaultInit().settings, ...sc.settings },
+      }),
+      REFERENCE_PROFILE,
+    );
+    sim.run(30_000);
+    expect(Math.abs(sim.frame().truth.gas!.ph - 7.45)).toBeLessThan(0.02);
+  });
   // La FiO₂ no tenía consecuencia y todos venían con 0,21: con la oxigenación, una PaCO₂ de 88 daba SaO₂ 48 %.
   for (const sc of SCENARIOS)
     it(`${sc.id}: SaO₂ ≥ 90 % a los 30 s, con su FiO₂`, () => {
@@ -225,4 +265,56 @@ describe('OXI-11 · ningún escenario arranca con un paciente que nadie dejaría
       sim.run(30_000);
       expect(sim.frame().truth.oxy!.sao2).toBeGreaterThanOrEqual(0.9);
     });
+});
+
+describe('OXI-12 · la oxigenación de cada paciente es la de su diagnóstico (E-154)', () => {
+  const partida = (id: string, extra: { fio2?: number } = {}): { pafi: number; pao2: number; sao2: number } => {
+    const sc = findScenario(id)!;
+    const base = defaultInit();
+    const sim = new Simulator(
+      defaultInit({
+        patient: sc.patient,
+        effort: sc.effort,
+        sensors: sc.sensors,
+        settings: { ...base.settings, ...sc.settings, ...extra },
+      }),
+      REFERENCE_PROFILE,
+    );
+    sim.run(240_000);
+    const o = sim.frame().truth.oxy!;
+    return { pafi: o.pafiTarget!, pao2: o.pao2, sao2: o.sao2 };
+  };
+  for (const id of ['SC-24', 'SC-25', 'CC-03', 'CC-04', 'CC-10'])
+    it(`${id}: un SDRA moderado de Berlín, 100 < PaO₂/FiO₂ ≤ 200`, () => {
+      const { pafi } = partida(id);
+      expect(pafi).toBeGreaterThan(100);
+      expect(pafi).toBeLessThanOrEqual(200);
+    });
+  for (const id of ['CC-02', 'CC-06', 'CC-08', 'SC-20'])
+    it(`${id}: EPOC con FiO₂ 0,3 y SaO₂ entre 88 y 94 %; ya no oxigena como un pulmón sano`, () => {
+      expect(findScenario(id)!.settings!.fio2).toBe(0.3);
+      const { sao2 } = partida(id);
+      expect(sao2).toBeGreaterThanOrEqual(0.88);
+      expect(sao2).toBeLessThanOrEqual(0.94);
+    });
+  it('la EPOC con FiO₂ 0,23 da una PaO₂ dentro de lo que midió Díaz (1997) con ventilación no invasiva: 57 ± 9 mmHg', () => {
+    for (const id of ['CC-02', 'CC-06']) expect(Math.abs(partida(id, { fio2: 0.23 }).pao2 - 57), id).toBeLessThan(9);
+  });
+  it('la EPOC queda dentro de lo que midió Barberà (1997) en la exacerbación: PaO₂/FiO₂ 245 ± 58, sin más shunt que un sano', () => {
+    for (const id of ['CC-02', 'CC-06', 'CC-08', 'SC-20']) {
+      expect(Math.abs(partida(id).pafi - 245), id).toBeLessThan(58);
+      expect(findScenario(id)!.patient.gas!.shuntBase, id).toBeUndefined();
+    }
+  });
+  it('CC-01: la neumonía tiene el shunt y la V/Q baja que midió Gea (1991) en las ventiladas; con FiO₂ 0,4, SaO₂ de 90 a 95 %', () => {
+    expect(findScenario('CC-01')!.patient.gas).toMatchObject({ shuntBase: 0.22, lowVqFrac: 0.11 });
+    const { pafi, sao2 } = partida('CC-01');
+    expect(pafi).toBeGreaterThan(100);
+    expect(pafi).toBeLessThan(200);
+    expect(sao2).toBeGreaterThanOrEqual(0.9);
+    expect(sao2).toBeLessThanOrEqual(0.95);
+  });
+  it('CC-09: la obesidad mórbida oxigena peor que un pulmón sano con la misma FiO₂', () => {
+    expect(partida('CC-09').pafi).toBeLessThan(300);
+  });
 });

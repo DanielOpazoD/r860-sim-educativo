@@ -321,6 +321,13 @@ const tejido = (id: string) => {
  */
 const INTUBADO_H = { r2: k2('id80'), ...tejido('healthy'), cardiac: CARDIAC_REFERENCE };
 const INTUBADA_M = { r2: k2('id75'), ...tejido('healthy'), cardiac: CARDIAC_REFERENCE };
+/**
+ * Latido de los casos pasivos con FR 10, 16 o 20: 75/min. Con los 80 de los demás caía en todas las respiraciones en el
+ * mismo punto, y su onda, repetida idéntica, se leía en la rampa como mecánica del pulmón. Con 75 cambia de una a otra al
+ * abrir y también con la FR de las soluciones (12, 14, 22 y 28), que con 85 volvía a ser casi múltiplo. CC-10 sigue a 80: su
+ * lección es un máximo de la decremental que gana a sus vecinos por menos de 1 mL/cmH₂O. Frecuencia P (E-155).
+ */
+const LATIDO_SIN_FASE = { ...CARDIAC_REFERENCE, hz: 75 / 60 };
 const SDRA_TEJIDO = { eVisc: 2 * tejido('healthy').eVisc, tauViscS: 1.0, cardiac: CARDIAC_REFERENCE };
 /**
  * SDRA focal por neumonía, poco reclutable (Grasso 2007): curva presión-volumen sigmoidea (Venegas) sin codo inferior
@@ -357,8 +364,21 @@ const RECLUTAMIENTO_DISPERSO = {
   tauCloseS: 8,
   dist: { n: 9, pOpenSd: 10, pCloseSd: 4 },
 };
-const SDRA_POCO_RECLUTABLE = { shuntBase: 0.25, lowVqFrac: 0.05, lowVqRatio: 0.1 };
-const SDRA_RECLUTABLE = { shuntBase: 0.15, shuntRecruitable: 0.15, lowVqFrac: 0.05, lowVqRatio: 0.1 };
+export const SDRA_POCO_RECLUTABLE = { shuntBase: 0.25, lowVqFrac: 0.05, lowVqRatio: 0.1 };
+export const SDRA_RECLUTABLE = { shuntBase: 0.15, shuntRecruitable: 0.15, lowVqFrac: 0.05, lowVqRatio: 0.1 };
+/**
+ * Oxigenación de CC-01, intubado por neumonía: lo que midió Gea (1991) en diez neumonías ventiladas, un shunt del 22 % y un
+ * 11 % del gasto a V/Q menor de 0,1. Con los pulmones de un sano daba PaO₂/FiO₂ 409 con aire ambiente (E-154).
+ */
+const NEUMONIA_GAS = { shuntBase: 0.22, lowVqFrac: 0.11, lowVqRatio: 0.1 };
+/**
+ * Oxigenación de la EPOC. Con el 3 % de V/Q baja del sano, una exacerbación grave oxigenaba como él (SaO₂ 97 % con aire
+ * ambiente). Un 30 % del gasto a V/Q 0,1 da una PaO₂/FiO₂ de 210–218 con FiO₂ 0,3: Barberà (1997) midió 245 ± 58 en la
+ * exacerbación, con un shunt casi nulo, y por eso aquí el shunt es el del sano y la hipoxemia cede con poco oxígeno. Es una
+ * fracción efectiva (P): el modelo tiene una sola clase de V/Q baja, y Torres (1989) encontró un 9,4 % del gasto (error
+ * estándar 4,4; 8 pacientes) en V/Q baja en la EPOC ventilada, repartido en un continuo (E-154).
+ */
+export const EPOC_VQ = { lowVqFrac: 0.3, lowVqRatio: 0.1 };
 /**
  * Limitación al flujo espiratorio de CC-06 (resistor de Starling): Armaganidis (Crit Care Med 2000) la encontró en 11 de
  * 13 pacientes ventilados por una insuficiencia de origen pulmonar, con PEEPi estática 7,1 ± 2,8 frente a 1,2 sin
@@ -374,7 +394,7 @@ const EPOC_EFL = { pcrit: 9, rusFraction: 0.5 };
  * normal mostraría una alcalosis respiratoria pura que no corresponde a su enfermedad.
  */
 // HCO₃⁻ 32 a su PaCO₂ habitual de 60 mmHg: la compensación renal crónica de +4 mEq/L por cada 10 mmHg (reglas de Boston).
-const EPOC_GAS = { alveolarDeadspaceFrac: 0.3, hco3: 32, paco2Basal: 60 };
+const EPOC_GAS = { alveolarDeadspaceFrac: 0.3, hco3: 32, paco2Basal: 60, ...EPOC_VQ };
 /**
  * Mecánica de una EPOC exacerbada, intubada y pasiva (CC-02, CC-08), ajustada a la que midió Malliotakis (Crit Care 2008)
  * en diez pacientes con tubo 8,0, VT 0,52 L a 0,72 L/s y sin PEEP: compliance 54 mL/cmH₂O, Rint 17,6 y ΔR 7,7
@@ -509,7 +529,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'Con flujo constante, Pva = PEEP + R·Q + VT/C. El bloqueo inspiratorio detiene el flujo: lo que cae de Ppico a Pplat es la carga resistiva; lo que queda sobre la PEEP, la elástica.\n\nLa resistencia medida es ≈ 28 cmH₂O·s/L (25 de su vía aérea y el resto del tubo de 8,0 mm), casi el triple de la de referencia, con compliance normal (50 mL/cmH₂O). El bloqueo da una Cstat de ≈ 44 porque resta la PEEP programada y no la total: hay ≈ 1,2 cmH₂O de PEEP intrínseca.\n\nEn la cabecera, el siguiente paso es buscar la causa: aspirar secreciones, revisar el tubo y valorar broncoespasmo.',
+        'Con flujo constante, Pva = PEEP + R·Q + VT/C. El bloqueo inspiratorio detiene el flujo: lo que cae de Ppico a Pplat es la carga resistiva; lo que queda sobre la PEEP, la elástica.\n\nLa resistencia medida es ≈ 29 cmH₂O·s/L (25 de su vía aérea, unos 2 del tubo de 8,0 mm y el resto del tejido), casi el triple de la de referencia, con compliance normal (50 mL/cmH₂O). El bloqueo da una Cstat de ≈ 44 porque resta la PEEP programada y no la total: hay ≈ 1,1 cmH₂O de PEEP intrínseca.\n\nEn la cabecera, el siguiente paso es buscar la causa: aspirar secreciones, revisar el tubo y valorar broncoespasmo.',
       solution: {
         steps: [{ kind: 'bloqueo', which: 'inspHold', note: 'la meseta queda normal: lo que separa la pico de la meseta es resistivo' }],
       },
@@ -525,10 +545,10 @@ export const CLINICAL_CASES: Scenario[] = [
     },
     question: '¿Por qué un bloqueo inspiratorio separa la causa resistiva de la elástica?',
     answer: 'Porque con flujo cero desaparece el término R·Q: la presión que queda (Pplat) es sólo elástica.',
-    patient: { crs: 0.05, rInsp: 25, rExp: 20, p0: 0, ...INTUBADO_H },
+    patient: { crs: 0.05, rInsp: 25, rExp: 20, p0: 0, ...INTUBADO_H, cardiac: LATIDO_SIN_FASE, gas: NEUMONIA_GAS },
     effort: passive,
     sensors: idealSensors,
-    settings: { vt: 0.45, rr: 16, ie: 1 / 3, peep: 5, pmax: 50, plimit: 100, pausePct: 0 },
+    settings: { fio2: 0.4, vt: 0.45, rr: 16, ie: 1 / 3, peep: 5, pmax: 50, plimit: 100, pausePct: 0 },
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Ppico alta con Pplat normal: diferencia resistiva grande.',
@@ -622,10 +642,10 @@ export const CLINICAL_CASES: Scenario[] = [
     question: '¿Por qué bajar la frecuencia reduce el atrapamiento más que alargar sólo el I:E?',
     answer:
       'Porque el tiempo espiratorio depende de la duración del ciclo: a menor frecuencia, más segundos para vaciar el pulmón con la misma constante de tiempo.',
-    patient: { rExp: 40, p0: 0, ...INTUBADA_M, ...EPOC_MEDIDA, gas: EPOC_GAS },
+    patient: { rExp: 40, p0: 0, ...INTUBADA_M, ...EPOC_MEDIDA, cardiac: LATIDO_SIN_FASE, gas: EPOC_GAS },
     effort: passive,
     sensors: idealSensors,
-    settings: { vt: 0.5, rr: 20, ie: 1 / 2, peep: 5, pmax: 60, plimit: 100, pausePct: 0 },
+    settings: { fio2: 0.3, vt: 0.5, rr: 20, ie: 1 / 2, peep: 5, pmax: 60, plimit: 100, pausePct: 0 },
     initialV: 'equilibrium',
     perturbations: [],
     observe: 'Flujo espiratorio que no llega a cero y PEEP total mayor que la programada.',
@@ -689,7 +709,7 @@ export const CLINICAL_CASES: Scenario[] = [
           hint: 'Bajaste la PEEP: el caso pide mantenerla.',
         },
       ],
-      reveal: `Peso predicho (ARDSNet): 50 + 2,3 × (talla en pulgadas − 60) = ${String(pbwHombre(175)).replace('.', ',')} kg; 6 mL/kg ≈ 425 mL. La curva presión-volumen de este pulmón tiene el codo superior en ≈ 22 cmH₂O (Roupie lo encontró en todos sus SDRA, a 26 ± 6). Con 600 mL la meseta lo pasa: Pplat ≈ 33, presión motriz ≈ 23 y Cstat ≈ 26 mL/cmH₂O.\n\nCon 425 mL y la FR 28 que pide el pH la presión motriz queda en ≈ 15,5 sobre la PEEP programada: aún no baja de 15 (≈ 14 si mides antes la PEEP total). Unos 1,5 son auto-PEEP, porque con esa FR el pulmón no termina de vaciarse. Con 400 mL (5,7 mL/kg) queda en ≈ 14 y la Pplat en ≈ 24. Subir la PEEP no ayuda en este pulmón poco reclutable: a 14 la presión motriz sube a ≈ 17, porque el volumen corriente cae más arriba en la curva (Grasso).\n\nLa presión motriz es la variable que mejor estratificó la supervivencia en el análisis de Amato. Terragni mostró que en los SDRA con más pulmón no aireado 6 mL/kg y Pplat ≤ 30 no bastan para evitar la hiperinsuflación. El protocolo ARDSNet permite bajar a 4 mL/kg y subir la FR hasta 35 para mantener el pH ≥ 7,30.\n\nEl precio es la ventilación alveolar: VD/VT pasa de 0,53 con 600 mL a 0,62 con 400 (Nuckton midió 0,58 de media en el SDRA). Con FR 16 la PaCO₂ de equilibrio subiría a ≈ 71 mmHg (pH 7,21); con 28 vuelve a ≈ 40 (pH ≈ 7,40). La oxigenación no se mueve: este pulmón no se recluta y su shunt es del 25 % del gasto, así que la PaO₂ es ≈ 71 mmHg con FiO₂ 0,5 (PaO₂/FiO₂ ≈ 142, SDRA moderado) con 600 o con 400 mL y con PEEP 10 o 14.`,
+      reveal: `Peso predicho (ARDSNet): 50 + 2,3 × (talla en pulgadas − 60) = ${String(pbwHombre(175)).replace('.', ',')} kg; 6 mL/kg ≈ 425 mL. La curva presión-volumen de este pulmón tiene el codo superior en ≈ 22 cmH₂O (Roupie lo encontró en todos sus SDRA, a 26 ± 6). Con 600 mL la meseta lo pasa: Pplat ≈ 33, presión motriz ≈ 23 y Cstat ≈ 26 mL/cmH₂O.\n\nCon 425 mL y la FR 28 que pide el pH la presión motriz queda en ≈ 15,3 sobre la PEEP programada: aún no baja de 15 (≈ 14,2 si mides antes la PEEP total). Algo más de 1 es auto-PEEP, porque con esa FR el pulmón no termina de vaciarse. Con 400 mL (5,7 mL/kg) queda en ≈ 14 y la Pplat en ≈ 24. Subir la PEEP no ayuda en este pulmón poco reclutable: a 14 la presión motriz sube a ≈ 17, porque el volumen corriente cae más arriba en la curva (Grasso).\n\nLa presión motriz es la variable que mejor estratificó la supervivencia en el análisis de Amato. Terragni mostró que en los SDRA con más pulmón no aireado 6 mL/kg y Pplat ≤ 30 no bastan para evitar la hiperinsuflación. El protocolo ARDSNet permite bajar a 4 mL/kg y subir la FR hasta 35 para mantener el pH ≥ 7,30.\n\nEl precio es la ventilación alveolar: VD/VT pasa de 0,53 con 600 mL a 0,62 con 400 (Nuckton midió 0,58 de media en el SDRA). Con FR 16 la PaCO₂ de equilibrio subiría a ≈ 71 mmHg (pH 7,21); con 28 vuelve a ≈ 40 (pH ≈ 7,40). La oxigenación casi no se mueve: este pulmón no se recluta y su shunt es del 25 % del gasto, así que la PaO₂ es ≈ 70 mmHg con FiO₂ 0,5 (PaO₂/FiO₂ ≈ 140, SDRA moderado) con 600 o con 400 mL y con PEEP 10 o 14.`,
       solution: {
         steps: [
           { kind: 'ajuste', changes: { vt: 0.4, rr: 28 }, waitS: 30, note: 'VT bajo y FR alta para sostener el pH' },
@@ -708,6 +728,7 @@ export const CLINICAL_CASES: Scenario[] = [
       p0: 0,
       r2: INTUBADO_H.r2,
       ...SDRA_TEJIDO,
+      cardiac: LATIDO_SIN_FASE,
       sigmoid: SDRA_FOCAL,
       gas: { alveolarDeadspaceFrac: 0.35, ...SDRA_POCO_RECLUTABLE },
     },
@@ -814,11 +835,11 @@ export const CLINICAL_CASES: Scenario[] = [
     synthetic: true,
     category: 'Intercambio gaseoso',
     level: 2,
-    description: 'PaCO₂ 88 con pulmones sanos. El volumen minuto no lo es todo.',
+    description: 'PaCO₂ 87 con pulmones sanos. El volumen minuto no lo es todo.',
     clinical: {
       theme: 'CO₂ · espacio muerto',
       vignette:
-        'Hombre de 58 años, 175 cm, sin enfermedad pulmonar, en el posoperatorio de una cirugía abdominal y aún sedado. Programa: VT 400 mL, FR 10, FiO₂ 0,4. Lleva un intercambiador de calor y humedad y un alargador en la pieza en Y. Suena la alarma de volumen minuto bajo. Gasometría: pH 7,14, PaCO₂ 88 mmHg, HCO₃⁻ 29 mEq/L.',
+        'Hombre de 58 años, 175 cm, sin enfermedad pulmonar, en el posoperatorio de una cirugía abdominal y aún sedado. Programa: VT 400 mL, FR 10, FiO₂ 0,4. Lleva un intercambiador de calor y humedad y un alargador en la pieza en Y. Suena la alarma de volumen minuto bajo. Gasometría: pH 7,14, PaCO₂ 87 mmHg, HCO₃⁻ 29 mEq/L.',
       question: 'Normaliza la PaCO₂ de equilibrio (35–45 mmHg) sin superar 8 mL/kg de peso predicho y sin provocar atrapamiento.',
       kind: 'ajuste',
       criteria: [
@@ -856,7 +877,7 @@ export const CLINICAL_CASES: Scenario[] = [
     answer:
       'Porque el espacio muerto se paga en cada respiración: con menos respiraciones de más volumen, la fracción desperdiciada (VD/VT) es menor.',
     // Sedado: VCO₂ algo menor que la de un adulto despierto en reposo (≈ 2,5 mL/kg/min, P).
-    patient: { crs: 0.05, rInsp: 10, rExp: 10, p0: 0, ...INTUBADO_H, gas: { deadspaceL: 0.2, vco2MlMin: 180 } },
+    patient: { crs: 0.05, rInsp: 10, rExp: 10, p0: 0, ...INTUBADO_H, cardiac: LATIDO_SIN_FASE, gas: { deadspaceL: 0.2, vco2MlMin: 180 } },
     effort: passive,
     sensors: idealSensors,
     settings: { fio2: 0.4, vt: 0.4, rr: 10, ie: 1 / 2, peep: 5, pmax: 40, plimit: 100, pausePct: 0 },
@@ -956,7 +977,7 @@ export const CLINICAL_CASES: Scenario[] = [
     patient: { crs: 0.06, rInsp: 15, rExp: 24, p0: 0, ...INTUBADO_H, efl: EPOC_EFL, gas: EPOC_GAS },
     effort: ESFUERZO_THILLE,
     sensors: idealSensors,
-    settings: { ...PS_BASE, psupport: 20, expTriggerPct: 0.25 },
+    settings: { ...PS_BASE, fio2: 0.3, psupport: 20, expTriggerPct: 0.25 },
     // Límite de VT alto programado para este paciente: ≈ 10 mL/kg de peso predicho (66 kg), no el 750 mL por omisión.
     alarmLimits: { vteHigh: 0.65 },
     initialV: 'equilibrium',
@@ -1162,7 +1183,7 @@ export const CLINICAL_CASES: Scenario[] = [
     description: 'Un paciente obeso con la meseta sobre 30 y un balón esofágico. Mide antes de decidir.',
     clinical: {
       theme: 'Obesidad · presión transpulmonar',
-      vignette: `Hombre de 47 años, 170 cm y 150 kg, sedado tras una laparotomía. Volumen control: VT 400 mL (6 mL/kg de peso predicho), FR 20, PEEP 14. Pplat 32 cmH₂O: proponen bajar el VT a 4 mL/kg. Tiene un balón esofágico.`,
+      vignette: `Hombre de 47 años, 170 cm y 150 kg, sedado tras una laparotomía. Volumen control: VT 400 mL (6 mL/kg de peso predicho), FR 20, PEEP 14. Pplat 32–33 cmH₂O: proponen bajar el VT a 4 mL/kg. Tiene un balón esofágico.`,
       question: `Mide la PL con bloqueos y di qué le pasa al pulmón. Tras tu último ajuste: PL teleespiratoria ≥ 0, PL de meseta ≤ 25 cmH₂O y VT de 6 a 8 mL/kg (${Math.ceil(6 * pbwHombre(170))}–${Math.floor(8 * pbwHombre(170))} mL).`,
       kind: 'mixto',
       options: [
@@ -1182,7 +1203,7 @@ export const CLINICAL_CASES: Scenario[] = [
           id: 'atrapamiento',
           text: 'Aire atrapado que eleva la meseta',
           correct: false,
-          why: 'El bloqueo espiratorio da una PEEP total igual a la programada (≈ 14,1): no hay PEEP intrínseca que sume a la meseta.',
+          why: 'El bloqueo espiratorio da una PEEP total casi igual a la programada (≈ 14,2): la intrínseca es mínima y no explica la meseta.',
         },
         {
           id: 'peep',
@@ -1216,7 +1237,7 @@ export const CLINICAL_CASES: Scenario[] = [
         },
       ],
       reveal:
-        'En la obesidad mórbida la pleura está a presión alta ya en reposo: Behazin midió una presión esofágica de 12,5 ± 3,9 cmH₂O en obesos relajados, frente a 6,9 en no obesos. Aquí, con PEEP 14, la Pes teleespiratoria es ≈ 17,2 y la PL teleespiratoria (PEEP total − Pes) queda en ≈ −3,1. En un pulmón real eso lo cierra al final de cada espiración (Fumagalli, Pirrone); este modelo no representa ese cierre, sólo la presión que lo causaría.\n\nLa meseta de 32 no es toda del pulmón: la pared se lleva el 44 % de la presión motriz. La PL de meseta de la tabla, la que juzga el caso, es la del cociente de elastancias, Pplat × (1 − ΔPes/ΔP) ≈ 18,2: estima la parte no dependiente del pulmón, la más expuesta a sobredistenderse, y el límite de 20–25 es el de Grieco. La directa, Pplat − Pes, es la de la curva (≈ 7,2): más baja, porque el modelo tiene una sola presión pleural.\n\nBajar el VT a 300 mL deja la meseta en ≈ 27,7, «dentro» de 30, pero la PL teleespiratoria sigue en ≈ −3,1 y la PaCO₂ de equilibrio sube a ≈ 73 mmHg (pH 7,20). Lo que falta es PEEP: con 22 la PL teleespiratoria pasa a ≈ +1,4 y la de meseta queda en ≈ 22,7, con una Pplat de ≈ 40. Con 20 apenas pasa de 0 (≈ 0,25), y desde ≈ 27 la de meseta pasa de 25.\n\nPirrone tituló así la PEEP y la encontró en ≈ 21 cmH₂O, frente a los 11,6 que ponían los clínicos. Fumagalli, en obesos con SDRA, midió una PL teleespiratoria de −5 ± 5 con la PEEP de la tabla ARDSNet (13) y tituló 21–22. En los dos bajó la elastancia pulmonar y mejoró la oxigenación. Aquí no: este pulmón no se recluta, y la Cstat (≈ 22 mL/cmH₂O) y la presión motriz (≈ 18) son las mismas con 10, 14, 22 o 28.',
+        'En la obesidad mórbida la pleura está a presión alta ya en reposo: Behazin midió una presión esofágica de 12,5 ± 3,9 cmH₂O en obesos relajados, frente a 6,9 en no obesos. Aquí, con PEEP 14, la Pes teleespiratoria es ≈ 17,3 y la PL teleespiratoria (PEEP total − Pes) queda en ≈ −3. En un pulmón real eso lo cierra al final de cada espiración (Fumagalli, Pirrone); este modelo no representa ese cierre, sólo la presión que lo causaría.\n\nLa meseta de 32–33 no es toda del pulmón: la pared se lleva el 44 % de la presión motriz. La PL de meseta de la tabla, la que juzga el caso, es la del cociente de elastancias, Pplat × (1 − ΔPes/ΔP) ≈ 18,3: estima la parte no dependiente del pulmón, la más expuesta a sobredistenderse, y el límite de 20–25 es el de Grieco. La directa, Pplat − Pes, es la de la curva (≈ 7,2): más baja, porque el modelo tiene una sola presión pleural.\n\nBajar el VT a 300 mL deja la meseta en ≈ 27,9, «dentro» de 30, pero la PL teleespiratoria sigue en ≈ −3 y la PaCO₂ de equilibrio sube a ≈ 71 mmHg (pH 7,20). Lo que falta es PEEP: con 22 la PL teleespiratoria pasa a ≈ +1,5 y la de meseta queda en ≈ 22,8, con una Pplat de ≈ 40,5. Con 20 apenas pasa de 0 (≈ 0,3); con 26 la de meseta ronda 25 y con 27 lo pasa.\n\nPirrone tituló así la PEEP y la encontró en ≈ 21 cmH₂O, frente a los 11,6 que ponían los clínicos. Fumagalli, en obesos con SDRA, midió una PL teleespiratoria de −5 ± 5 con la PEEP de la tabla ARDSNet (13) y tituló 21–22. En los dos bajó la elastancia pulmonar y mejoró la oxigenación. Aquí no: este pulmón no se recluta, y la Cstat (≈ 22 mL/cmH₂O) y la presión motriz (≈ 18) son las mismas con 10, 14, 22 o 28.',
       solution: {
         steps: [
           {
@@ -1235,7 +1256,17 @@ export const CLINICAL_CASES: Scenario[] = [
     question: '¿Por qué una Pplat de 40 puede ser segura en este paciente y una de 28 no?',
     answer:
       'Porque la Pplat es la presión de todo el sistema: en este paciente una parte grande distiende la pared y el abdomen. Lo que distiende el pulmón es la PL, y al final de la espiración puede ser negativa aunque la vía aérea esté a 14.',
-    patient: { crs: 0.022, rInsp: 10, rExp: 10, p0: 0, pesOffsetCmH2O: 11, ...INTUBADO_H, circulation: OBESO_PARED },
+    patient: {
+      crs: 0.022,
+      rInsp: 10,
+      rExp: 10,
+      p0: 0,
+      pesOffsetCmH2O: 11,
+      ...INTUBADO_H,
+      cardiac: LATIDO_SIN_FASE,
+      gas: { shuntBase: 0.15 },
+      circulation: OBESO_PARED,
+    },
     effort: passive,
     sensors: idealSensors,
     settings: { fio2: 0.4, vt: 0.4, rr: 20, ie: 1 / 2, peep: 14, pmax: 60, plimit: 100, pausePct: 0 },

@@ -117,6 +117,15 @@ export function escenario(id: string): Required<Omit<Condiciones, 'formaEsfuerzo
 }
 
 /**
+ * El obstructivo de SC-16 antes de E-154: C 60, Rinsp 15, Rexp 25, limitación al flujo con rusFraction 0,5. La lección
+ * cambió después Rexp y la resistencia del tramo que colapsa; VAL-03, BM-CO y BM-RF se midieron con éste.
+ */
+export function sc16AntesE154(): PatientParams {
+  const { patient } = escenario('SC-16');
+  return { ...patient, rExp: 25, efl: { ...patient.efl!, rusFraction: 0.5 } };
+}
+
+/**
  * La EPOC de CC-08 antes de E-149: C 60, Rinsp 15, tejido sano, sin limitación al flujo, con el esfuerzo fijo (sin el
  * impulso de E-150) y soporte 12. Los bancos previos
  * BM-PS, BM-IE y BM-RF se midieron con ella: la conservan para que sus conclusiones sigan siendo comprobables. La de hoy

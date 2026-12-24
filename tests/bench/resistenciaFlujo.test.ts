@@ -12,6 +12,7 @@ import {
   media,
   oclusion,
   registrar,
+  sc16AntesE154,
   simular,
   type Condiciones,
 } from '../validacion/banco';
@@ -192,7 +193,7 @@ describe('BM-RF · ciclado del soporte en el obstructivo (VAL-03b, Tassaux 2002)
   };
   const rejilla = (p: PatientParams): number[] =>
     conCandidato(() => [10, 15, 20, 25].flatMap((ps) => [5, 10, 15, 20, 25].map((a) => asincronia(condicion(p, ps, a), 30).retrasoNeural)));
-  const sc16 = escenario('SC-16').patient;
+  const sc16 = sc16AntesE154();
   const hoy = rejilla(sc16),
     rf = rejilla(conRohrer(sc16)),
     rf3 = rejilla(conRohrer(sc16, 3));

@@ -24,7 +24,11 @@
 // 0.9.10: piso de vigilia opcional del impulso químico (`chemo.minFactor`, por omisión 0: como antes), y la EPOC de CC-08 hace
 // más fuerza cuando su PaCO₂ pasa de la habitual (E-150). Todos los escenarios conservan su huella exacta: con el soporte de
 // partida CC-08 está por debajo de la habitual.
-export const ENGINE_VERSION = '0.9.10';
+// 0.9.11: datos de los pacientes, sin cambio de ecuaciones (E-154). La neumonía de CC-01, la EPOC, el SDRA de SC-24 y SC-25 y
+// la obesidad de CC-09 oxigenan como su diagnóstico y ninguna lección parte con un pH fuera de 7,30–7,50. SC-15 a VT 400, SC-16
+// con el tramo que colapsa más resistente y el aire ya atrapado. El latido de CC-01, 02, 03, 05 y 09 pasa a 75/min (E-155). El
+// perfil «Obstructivo» ya no colapsa.
+export const ENGINE_VERSION = '0.9.11';
 /**
  * Versiones cuyas sesiones se aceptan con aviso: se reproducen con la física de hoy, que puede diferir de la que las
  * grabó; los ajustes que faltan toman el valor por omisión.
@@ -46,5 +50,6 @@ export const ACCEPTED_ENGINE_VERSIONS = [
   '0.9.8',
   '0.9.9',
   '0.9.10',
+  '0.9.11',
 ];
 export const SESSION_SCHEMA_VERSION = '1.0.0';

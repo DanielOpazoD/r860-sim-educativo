@@ -332,7 +332,7 @@ export function startApp(opts: AppOptions): void {
           id: `profile-${patientProfile.id}`,
           group: 'Perfiles' as const,
           label: `Perfil: ${patientProfile.label}`,
-          keywords: profileHint(patientProfile),
+          keywords: `${profileHint(patientProfile)} ${patientProfile.busca ?? ''}`,
           run: () => instructor.applyProfile(patientProfile.id),
         })),
       );

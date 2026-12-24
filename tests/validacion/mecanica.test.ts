@@ -18,9 +18,10 @@ const sinLatido = (id: string): PatientParams => ({ ...escenario(id).patient, ca
  * motriz de 15 (Crs ≈ 28): más rígido que los pacientes del estudio, cuya meseta y PEEP total implican una presión
  * motriz de ≈ 10 (Crs ≈ 42). Su compliance y la capacidad de su sigmoide se multiplican por 1,4, el factor con que la
  * meseta a FR 17 queda en 23 (P, como la I:E 1:2, la del caso: el resumen no la da). Meseta: bloqueo teleinspiratorio
- * de 2 s; PEEP total: bloqueo teleespiratorio de 4 s; las dos, Pva media del último ciclo cardíaco (0,75 s).
+ * de 2 s; PEEP total: bloqueo teleespiratorio de 4 s; las dos, Pva media del último ciclo cardíaco (0,8 s a 75/min).
  */
 const COMPLIANCE_RICHARD = 1.4;
+const CICLO_CARDIACO_S = 1 / escenario('CC-03').patient.cardiac!.hz;
 function pacienteRichard(): PatientParams {
   const p = escenario('CC-03').patient;
   p.crs *= COMPLIANCE_RICHARD;
@@ -40,7 +41,7 @@ function richard(rr: number, peepE: number): { peepi: number; atrapadoMl: number
     while (fase() !== enCurso) sim.step();
     const tr = registrar(sim, durS * 1000 - 100);
     let suma = 0;
-    const desde = indice(tr, tr.t.at(-1)! - 0.75);
+    const desde = indice(tr, tr.t.at(-1)! - CICLO_CARDIACO_S);
     for (let i = desde; i < tr.t.length; i++) suma += tr.paw[i]!;
     return suma / (tr.t.length - desde);
   };

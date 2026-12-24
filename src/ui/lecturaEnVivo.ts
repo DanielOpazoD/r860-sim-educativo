@@ -45,7 +45,7 @@ export interface ContextoLectura {
   contraccionEvocada: boolean;
 }
 
-/** Un pulso de Pmus por encima de esto cuenta como esfuerzo (el perfil «Esfuerzo débil» mueve 3 cmH₂O; SC-05, 0,6). */
+/** Un pulso de Pmus por encima de esto cuenta como esfuerzo (el perfil «Esfuerzo inefectivo» mueve 3 cmH₂O; SC-05, 0,6). */
 export const ESFUERZO_MIN_CMH2O = 0.5;
 /** Un esfuerzo es efectivo si el equipo detecta un disparo dentro de este plazo desde que empieza. */
 export const PLAZO_DISPARO_S = 1.0;
@@ -251,7 +251,7 @@ const esMaquina = (b: WaveBreath): boolean => b.type === 'mandatory' || b.type =
  * `b`, la última al final) empezaron también tras una respiración de máquina, con la misma latencia ± 0,15 s. Cuentan
  * los pulsos, no las respiraciones: con acoplamiento 1:2 o 1:3 las mandatorias sin contracción no rompen la cadena.
  *
- * Ni así se distingue un esfuerzo propio a la misma frecuencia que la FR (SC-05 con FR 18, «Esfuerzo débil» con FR 20):
+ * Ni así se distingue un esfuerzo propio a la misma frecuencia que la FR (SC-05 con FR 18, «Esfuerzo inefectivo» con FR 20):
  * su latencia también es fija. Por eso quien llama exige además que el modelo tenga contracciones evocadas.
  */
 function pulsoEvocado(

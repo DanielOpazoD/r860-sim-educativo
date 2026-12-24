@@ -268,8 +268,10 @@ describe('MED-VTE · el VT espirado es la integral con signo del flujo que ve el
   });
 
   it('con el VT programado, el paciente del caso con latido devuelve exactamente lo insuflado', () => {
-    const { vti, vte, n } = balance('CC-05');
-    expect((vte / n) * 1000).toBeCloseTo(400, 0);
-    expect(vte / vti).toBeCloseTo(1, 3);
+    const { vti, vte, n, dV } = balance('CC-05');
+    expect((vti / n) * 1000).toBeCloseTo(400, 0);
+    // Lo que el latido deja dentro o saca de más al final de la ventana está en dV: el balance cierra.
+    expect((vte + dV) / vti).toBeCloseTo(1, 3);
+    expect(Math.abs((vte / n) * 1000 - 400)).toBeLessThan(2);
   });
 });
