@@ -46,11 +46,11 @@ import type { AppContext } from './context';
 import { LIENZO_EQUIPO } from './views';
 import { $, element, icon, put } from './dom';
 import {
-  FLUJO_FIN_ESP_LPM,
-  flujoAlFinalDeLaEspiracion,
+  flujoAtrapado,
   HISTORIAL_LECTURA,
   lecturaAutoPeep,
   lecturaFinEspiracion,
+  lecturaSinEsfuerzo,
   lecturaSinNombre,
   lecturasDeLaLinea,
   lecturasDeRespiracion,
@@ -60,7 +60,7 @@ import {
 } from './lecturaEnVivo';
 import { clock } from './format';
 import { fotoDeCifras, type CifrasAntes } from './cifrasAntes';
-import { MODE_LABEL } from './labels';
+import { isMobile, MODE_LABEL } from './labels';
 
 /**
  * Respiraciones completas para dar por asentado un cambio: el siguiente ya se compara con él. Varios toques seguidos
@@ -148,7 +148,7 @@ export function withoutTransitionBreaths(points: Point[], changes: readonly Pati
   return points.filter((p) => !resueltos.some((c) => p[5] === c.breathId && p[0] >= c.t));
 }
 
-/** Flujo espiratorio que aún salía al terminar una respiración (L/min, negativo): el aire atrapado de esa respiración. */
+/** Una respiración que acabó con aire atrapado: el flujo espiratorio que aún salía (L/min, negativo). */
 export interface FinEspiracion {
   /** Fin de la respiración (s de simulación): donde va la marca. */
   t: number;
@@ -238,6 +238,10 @@ export function createPlotsView(
     waveStyle: 'sweep' | 'scroll' = 'sweep',
     waveScaleMode: 'auto' | 'fixed' = 'auto';
   let frozen = false,
+    // La congeló un toque en pausa, no la persona con «Congelar curvas»: se suelta sola al reanudar.
+    congeladaAlTocar = false,
+    // Había un bloqueo en la ventana al congelar: la traza se veía en continuo y así se queda.
+    bloqueoAlCongelar = false,
     frozenPoints: Point[] = [],
     freezeEnd = 0,
     reviewEnd = 0,
@@ -261,7 +265,7 @@ export function createPlotsView(
   // atrapamiento que se lee en el flujo. Ayuda docente: se calcula aquí sobre lo publicado; en examen no se muestra.
   let lecturas: Lectura[] = [],
     flujoFinEsp: number | null = null,
-    // El flujo al final de cada respiración leída, para marcar el aire atrapado en la práctica.
+    // Las respiraciones leídas que acabaron con aire atrapado, para marcarlo en la práctica.
     finesEsp: FinEspiracion[] = [],
     practica: PracticaCurvas | null = null,
     lecturaPintada = '',
@@ -278,6 +282,12 @@ export function createPlotsView(
   };
   /** Un caso espera que el alumno nombre el problema: la lectura marca sin nombrar (`lecturaSinNombre`). */
   const sinNombre = (): boolean => diagnosticoPendiente(ctx.scenario.clinical, ctx.lesson.flags);
+  const lecturaEncendida = (): boolean => waveAids && !practica && !ctx.examMode && !ctx.fixtureId;
+  /** Por qué no respira en CPAP/PS, mientras dure, o null: la línea bajo el equipo y, en el teléfono, la cinta. */
+  function sinEsfuerzo(): string | null {
+    if (!ctx.frame || !lecturaEncendida() || sinNombre()) return null;
+    return lecturaSinEsfuerzo(ctx.frame, ctx.simS() - (breaths.at(-1)?.endSimTimeMs ?? 0) / 1000);
+  }
   /** La línea bajo el equipo: las lecturas recientes de la última respiración leída y, aparte, el atrapamiento mientras dure. */
   function renderLectura(): void {
     const caja = document.getElementById('live-reading');
@@ -285,8 +295,11 @@ export function createPlotsView(
     const anonimas = sinNombre();
     const recientes = lecturasDeLaLinea(lecturas, ctx.simS(), 2 * waveWindow).map((l) => (anonimas ? lecturaSinNombre(l) : l));
     const atrapado = anonimas ? lecturaFinEspiracion(flujoFinEsp) : lecturaAutoPeep(flujoFinEsp);
-    const visible = waveAids && !practica && !ctx.examMode && !ctx.fixtureId && (recientes.length > 0 || atrapado !== null);
-    const clave = visible ? `${recientes.map((l) => `${l.breathId}:${l.kind}:${l.titulo}`).join(',')}:${atrapado ?? ''}` : '';
+    const quieto = sinEsfuerzo();
+    const visible = lecturaEncendida() && (recientes.length > 0 || atrapado !== null || quieto !== null);
+    const clave = visible
+      ? `${recientes.map((l) => `${l.breathId}:${l.kind}:${l.titulo}`).join(',')}:${atrapado ?? ''}:${quieto ?? ''}`
+      : '';
     if (clave === lecturaPintada) return;
     lecturaPintada = clave;
     caja.hidden = !visible;
@@ -296,6 +309,7 @@ export function createPlotsView(
     }
     // Sin nombre, dos asincronías distintas dirían lo mismo: una línea basta.
     const lineas = new Map<string, HTMLElement>();
+    if (quieto) lineas.set('quieto', element('p', '', element('b', '', 'Sin esfuerzo'), ` · ${quieto}`));
     for (const l of recientes)
       if (!lineas.has(`${l.titulo}|${l.porque}`))
         lineas.set(`${l.titulo}|${l.porque}`, element('p', '', element('b', '', l.titulo), ` · ${l.porque}`));
@@ -368,7 +382,7 @@ export function createPlotsView(
    * estaba mirando. De vuelta al final de la historia, vuelve el trazado elegido.
    */
   const drawStyle = (): 'sweep' | 'scroll' =>
-    (frozen && reviewEnd < freezeEnd - 1e-9) || (!frozen && holdInWindow()) ? 'scroll' : waveStyle;
+    (frozen ? bloqueoAlCongelar || reviewEnd < freezeEnd - 1e-9 : holdInWindow()) ? 'scroll' : waveStyle;
   /**
    * Un bloqueo se lee junto a la respiración que lo precede: en barrido, la unión de la pasada podía caer justo antes
    * de la meseta y borrar la inspiración previa, de modo que se veía la PEEP total sin la curva de la que sale. Mientras
@@ -408,10 +422,11 @@ export function createPlotsView(
       ultimaEscala = { bounds: fixedBounds[canvas], alcance, avisos: [] };
       return fixedBounds[canvas];
     }
-    // Congeladas no se mueven: la escala es la de lo que se ve, sin memoria.
+    // Congelar no cambia la imagen: se queda la escala que tenía. Al recorrer la historia, la de lo que se ve, sin memoria.
     if (frozen) {
-      ultimaEscala = { bounds: measured, alcance, avisos: [] };
-      return measured;
+      const bounds = reviewEnd < freezeEnd - 1e-9 ? measured : (scales[canvas]?.bounds ?? measured);
+      ultimaEscala = { bounds, alcance, avisos: [] };
+      return bounds;
     }
     // Un VT confirmado que no cabe va a tocar el techo: el eje crece al confirmarlo, antes de que la curva se recorte.
     const techo = comparando ? { ...alcance, volume: Math.max(alcance.volume, vtObjetivo ?? -Infinity) } : null;
@@ -429,7 +444,6 @@ export function createPlotsView(
       // Al volver a una vista su escala guardada ya no describe lo que hay: se parte de lo visible.
       resetScales();
       lastView = view;
-      syncFrozenChrome();
     }
     const { pts, end } = activeTrace();
     const peep = fr.settings.peep === 'off' ? 0 : fr.settings.peep,
@@ -477,9 +491,7 @@ export function createPlotsView(
                 .filter((l) => destacar.has(l.kind) && enVentana(l.t))
                 .map((l) => ({ kind: 'lectura' as const, t: l.t, label: l.titulo })),
               ...(destacar.has('atrapado')
-                ? finesEsp
-                    .filter((x) => x.flujoLpm <= -FLUJO_FIN_ESP_LPM && enVentana(x.t))
-                    .map((x) => ({ kind: 'lectura' as const, t: x.t, label: 'Aire atrapado' }))
+                ? finesEsp.filter((x) => enVentana(x.t)).map((x) => ({ kind: 'lectura' as const, t: x.t, label: 'Aire atrapado' }))
                 : []),
             ]
           : lecturas
@@ -490,6 +502,7 @@ export function createPlotsView(
     rotulosPintados = conMarcas ? anotaciones.map((m) => m.label) : [];
     // La línea bajo el equipo depende también de si el caso ya se respondió: se repinta con la curva (cuesta una comparación).
     renderLectura();
+    syncFrozenChrome();
     const markers = (waveAids ? [...markerCache, ...(peepTot ? [peepTot] : []), ...anotaciones] : destacar ? anotaciones : []).filter(
       (m) => corte === null || m.t >= corte,
     );
@@ -570,10 +583,14 @@ export function createPlotsView(
     }
     requestAnimationFrame(tick);
   }
+  /** Lo que marca el cursor A cuando está solo. Sin su instante: es el de la sesión, y el eje va de 0 a la ventana. */
+  const lecturaDeUnPunto = (a: Point): string => `Pva ${f(a[1], 1)} cmH₂O · Flujo ${f(a[2], 1)} L/min · V ${f(a[3], 0)} mL`;
   function updateCursorReadout(): void {
     if (cursorTime === null) return;
     const a = nearestSample(frozenPoints, cursorTime) as Point;
-    const parts = [`A · t ${f(a[0], 2)} s · Pva ${f(a[1], 1)} · Flujo ${f(a[2], 1)} · V ${f(a[3], 0)}`];
+    const parts = [
+      cursorTimeB === null ? lecturaDeUnPunto(a) : `A · t ${f(a[0], 2)} s · Pva ${f(a[1], 1)} · Flujo ${f(a[2], 1)} · V ${f(a[3], 0)}`,
+    ];
     if (cursorTimeB !== null) {
       const b = nearestSample(frozenPoints, cursorTimeB) as Point;
       const m = cursorMeasurements(a, b);
@@ -583,6 +600,7 @@ export function createPlotsView(
     const lectura = parts.join('  |  ');
     put('#inspector-label', lectura);
     for (const id of ['#cursor-slider', '#cursor-b-slider']) document.querySelector(id)?.setAttribute('aria-valuetext', lectura);
+    syncFrozenChrome();
   }
   function setCursorAt(ratio: number, cursor: 'A' | 'B' = 'A'): void {
     if (!frozen || !frozenPoints.length) return;
@@ -601,12 +619,13 @@ export function createPlotsView(
     dirty = true;
   }
   function toggleFreeze(): void {
+    bloqueoAlCongelar = !frozen && holdInWindow();
+    congeladaAlTocar = false;
     frozen = !frozen;
     cursorTime = null;
     cursorRatio = null;
     cursorTimeB = null;
     cursorRatioB = null;
-    resetScales();
     const slider = $<HTMLInputElement>('#cursor-slider');
     const sliderB = $<HTMLInputElement>('#cursor-b-slider');
     slider.value = '350';
@@ -621,12 +640,13 @@ export function createPlotsView(
       ($('#history-slider') as HTMLInputElement).value = '1000';
       put('#inspector-label', 'Curvas congeladas tal como estaban; los números siguen en vivo. Mueve los cursores A y B para medir.');
       const latest = [...breaths].reverse().find((b) => b.endSimTimeMs <= freezeEnd * 1000 + 1);
-      const startRatio = latest ? ((((latest.startSimTimeMs / 1000) % waveWindow) + waveWindow) % waveWindow) / waveWindow : 0.35;
-      const cycleRatio = latest
-        ? ((((latest.startSimTimeMs / 1000 + latest.tInspS) % waveWindow) + waveWindow) % waveWindow) / waveWindow
-        : 0.65;
-      setCursorAt(startRatio, 'A');
-      setCursorAt(cycleRatio, 'B');
+      // La inversa de `cursorTimeAt`: con un bloqueo a la vista el barrido también se dibuja en continuo.
+      const fraccion = (t: number): number =>
+        drawStyle() === 'scroll'
+          ? (t - (reviewEnd - waveWindow)) / waveWindow
+          : (((t % waveWindow) + waveWindow) % waveWindow) / waveWindow;
+      setCursorAt(latest ? fraccion(latest.startSimTimeMs / 1000) : 0.35, 'A');
+      setCursorAt(latest ? fraccion(latest.startSimTimeMs / 1000 + latest.tInspS) : 0.65, 'B');
     } else frozenPoints = [];
     syncFrozenChrome();
     $('#freeze-button').innerHTML = icon(frozen ? 'play' : 'freeze') + `<span>${frozen ? 'Reanudar curvas' : 'Congelar curvas'}</span>`;
@@ -635,11 +655,43 @@ export function createPlotsView(
     $('#freeze-button').setAttribute('aria-label', frozen ? 'Reanudar curvas' : 'Congelar curvas');
     dirty = true;
   }
-  /** Cinta y cursores sólo donde hay curvas congeladas: la cinta en las vistas con trazo, los cursores en Curvas y datos. */
+  /**
+   * Lo que dice la cinta sobre las curvas, o null si no hace falta. Primero, que la curva congelada a propósito es vieja junto
+   * a unos números que siguen en vivo. En el teléfono lleva además lo que se escribe bajo el equipo, que allí queda fuera de
+   * la pantalla: la lectura del cursor tras tocar en pausa y por qué no respira.
+   */
+  function textoDeLaCinta(): string | null {
+    if (!['waves', 'basic', 'loops'].includes(ctx.view)) return null;
+    if (frozen && !congeladaAlTocar) return `Curvas congeladas · ${ctx.running ? 'La ventilación continúa' : 'Simulación en pausa'}`;
+    const telefono = ctx.view === 'waves' && isMobile();
+    if (frozen && telefono && cursorTime !== null) return lecturaDeUnPunto(nearestSample(frozenPoints, cursorTime) as Point);
+    if (frozen) return 'Simulación en pausa';
+    return telefono && sinEsfuerzo() ? 'Sin esfuerzo: el paciente no dispara' : null;
+  }
+  /** Cinta y cursores: la cinta en las vistas con trazo; los cursores, con las curvas congeladas, en Curvas y datos. */
   function syncFrozenChrome(): void {
-    const view = ctx.view;
-    $('#signal-inspector').hidden = !frozen || view !== 'waves';
-    $('#frozen-ribbon').hidden = !frozen || !['waves', 'basic', 'loops'].includes(view);
+    const texto = textoDeLaCinta();
+    if (texto) put('#frozen-ribbon', texto);
+    $('#frozen-ribbon').hidden = !texto;
+    colocarCinta();
+    $('#signal-inspector').hidden = !frozen || ctx.view !== 'waves';
+  }
+  /**
+   * En el teléfono, con la página bajada, la cabecera fija taparía la cinta: baja lo justo para asomar bajo ella mientras
+   * quede curva detrás. Más abajo está la columna de cifras, y ahí no la sigue.
+   */
+  function colocarCinta(): void {
+    const cinta = $('#frozen-ribbon');
+    const marco = cinta.hidden || !isMobile() ? null : (cinta.offsetParent as HTMLElement | null);
+    const caja = marco?.getBoundingClientRect();
+    const lienzo = marco?.querySelector('.device-view.active canvas:last-of-type')?.getBoundingClientRect();
+    let arriba = '';
+    if (marco && caja && lienzo) {
+      const px = marco.offsetWidth / caja.width;
+      const tapado = ($('.app-top').getBoundingClientRect().bottom - caja.top) * px;
+      if (tapado > 0 && tapado < (lienzo.bottom - caja.top) * px - cinta.offsetHeight) arriba = `${tapado}px`;
+    }
+    cinta.style.top = arriba;
   }
   /** Posición del puntero en píxeles lógicos del lienzo. */
   function enLienzo(e: MouseEvent): { x: number; y: number; w: number } {
@@ -655,12 +707,36 @@ export function createPlotsView(
     const { x, y } = enLienzo(e);
     return mesetaPintada.cajas.some((c) => x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1);
   }
-  function onPointer(e: PointerEvent): void {
+  function onPointer(e: MouseEvent): void {
     // Pulsar un corchete lleva al Aula: no mueve el cursor A.
     if (sobreMeseta(e)) return;
     if (!frozen || !frozenPoints.length) return;
     const { x, w } = enLienzo(e);
     setCursorAt((x - WAVE_MARGIN.left) / (w - WAVE_MARGIN.left - WAVE_MARGIN.right));
+  }
+  function onClick(e: MouseEvent): void {
+    if (sobreMeseta(e)) {
+      deps.abrirAulaPresiones?.();
+      return;
+    }
+    // En pausa, tocar la curva es querer leerla. «Reconocer curvas» pausa sola y pregunta por la forma: ahí no se mide. Al
+    // soltar y no al apoyar: en el teléfono, arrastrar para desplazar la página también empieza sobre la curva.
+    if (!frozen && !ctx.running && !practica && !ctx.fixtureId && points.length) {
+      toggleFreeze();
+      congeladaAlTocar = true;
+      // Sólo el cursor A, en el punto tocado: B aparece al mover su deslizador.
+      cursorTimeB = null;
+      cursorRatioB = null;
+      onPointer(e);
+    }
+    // En el teléfono la lectura va en la cinta: bajar hasta ella escondería la curva tocada.
+    if (frozen && !isMobile()) traerLectura();
+  }
+  /** La lectura va bajo el equipo: si queda fuera de la ventana, la página baja lo justo para verla. */
+  function traerLectura(): void {
+    const falta = $('#inspector-label').getBoundingClientRect().bottom + 6 - window.innerHeight;
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (falta > 0) window.scrollBy({ top: falta, behavior: quieto ? 'auto' : 'smooth' });
   }
   /** Sin ayudas el botón queda deshabilitado: su título dice cómo habilitarlo. */
   function waveRefTitle(): void {
@@ -728,6 +804,7 @@ export function createPlotsView(
       dirty = true;
     },
     ingest(prev, fr) {
+      if (congeladaAlTocar && ctx.running) toggleFreeze();
       const nextMechanicsSignature = JSON.stringify([fr.settings, fr.truth.patient, fr.truth.effort, fr.truth.sensors]);
       if (prev && prev.simTimeMs > fr.simTimeMs) {
         // sesión nueva (escenario o importación): el historial anterior no debe filtrar las muestras nuevas
@@ -825,7 +902,7 @@ export function createPlotsView(
               breaths.slice(Math.max(0, i - 1 - HISTORIAL_LECTURA), Math.max(0, i - 1)),
             ),
           );
-          flujoFinEsp = flujoAlFinalDeLaEspiracion(b, points);
+          flujoFinEsp = flujoAtrapado(b, points, contexto.peepi);
           if (flujoFinEsp !== null) finesEsp.push({ t: b.endSimTimeMs / 1000, flujoLpm: flujoFinEsp });
         }
         if (lecturas.length > 60) lecturas = lecturas.slice(-60);
@@ -836,6 +913,7 @@ export function createPlotsView(
       dirty = true;
     },
     reset() {
+      if (frozen) toggleFreeze();
       gaugePaw = null;
       points = [];
       triggerDetectionsS = [];
@@ -985,9 +1063,7 @@ export function createPlotsView(
       // Sólo al pulsar o tocar: pasar el ratón por la curva no mueve el cursor A.
       const lienzo = $<HTMLCanvasElement>('#waves-canvas');
       lienzo.addEventListener('pointerdown', onPointer);
-      lienzo.addEventListener('click', (e) => {
-        if (sobreMeseta(e)) deps.abrirAulaPresiones?.();
-      });
+      lienzo.addEventListener('click', onClick);
       lienzo.addEventListener('pointermove', (e) => {
         const mano = sobreMeseta(e);
         if (lienzo.classList.contains('sobre-meseta') !== mano) {
@@ -996,6 +1072,7 @@ export function createPlotsView(
           else lienzo.removeAttribute('title');
         }
       });
+      window.addEventListener('scroll', colocarCinta, { passive: true });
       requestAnimationFrame(tick);
     },
   };

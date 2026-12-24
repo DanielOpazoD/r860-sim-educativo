@@ -32,14 +32,44 @@ test.describe('CG · curvas grandes', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 
-  test('en una tableta de 800 px las curvas van a todo lo ancho y el panel queda debajo', async ({ page }) => {
+  test('en una tableta de 800 px las curvas van a todo lo ancho; debajo, el panel del caso y después el Aula', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 1000 });
-    await grandes(page);
+    await grandes(page, { scenario: 'CC-06' });
     await expect.poll(() => porcentaje(page)).toBeGreaterThanOrEqual(35);
-    const [monitor, panel] = await Promise.all(['#monitor', '#instructor'].map((s) => page.locator(s).boundingBox()));
+    const [monitor, panel, aula] = await Promise.all(['#monitor', '#instructor', '#learn'].map((s) => page.locator(s).boundingBox()));
     expect(panel!.y).toBeGreaterThan(monitor!.y + monitor!.height);
+    // El Aula iba antes y mandaba las preguntas del caso 2.200 px más abajo.
+    expect(aula!.y).toBeGreaterThanOrEqual(panel!.y + panel!.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
+
+  test('en una ventana baja, el nombre del caso trae el panel a la vista', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await grandes(page);
+    expect((await page.locator('#instructor').boundingBox())!.y).toBeGreaterThan(600);
+    await page.locator('.app-context').click();
+    await expect(page.locator('[data-case-id="CC-06"]')).toBeInViewport();
+  });
+
+  for (const width of [768, 826])
+    test(`a ${width} px la barra cabe en una línea y cada botón recibe su toque`, async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ baseURL, hasTouch: true, viewport: { width, height: 1024 } });
+      const page = await context.newPage();
+      await grandes(page, { scenario: 'CC-06' });
+      const centros = await page.locator('.app-top button:visible').evaluateAll((els) =>
+        els.map((e) => {
+          const r = e.getBoundingClientRect();
+          return Math.round(r.top + r.height / 2);
+        }),
+      );
+      expect(Math.max(...centros) - Math.min(...centros)).toBeLessThanOrEqual(2);
+      // La segunda línea de la barra quedaba bajo «Buscar» y «Paciente y casos»: el toque abría otra cosa.
+      await page.locator('#sim-pause').tap({ timeout: 3000 });
+      await expect(page.locator('#sim-pause')).toContainText('Reanudar');
+      await page.locator('#wave-options-button').tap({ timeout: 3000 });
+      await expect(page.locator('#wave-options')).toBeVisible();
+      await context.close();
+    });
 
   test('el dibujo del lienzo tiene el tamaño de su caja: ni estirado ni recortado', async ({ page }) => {
     await grandes(page);

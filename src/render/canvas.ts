@@ -9,6 +9,17 @@ export const clamp = (v: number, a: number, b: number): number => Math.max(a, Ma
 export const nice = (value: number, steps: number[]): number =>
   steps.find((x) => x >= value) ?? Math.ceil(value / (steps[steps.length - 1] as number)) * (steps[steps.length - 1] as number);
 
+/**
+ * Dónde rotular el eje de un bucle: en cuartos si caen en números redondos (0 · 5 · 10 · 15 · 20) y, si no, en mitades;
+ * más el suelo si baja de 0. Un eje simétrico, igual a cada lado del 0. Con cuartos siempre se leía 0 · 9 · 18 · 26 · 35:
+ * números redondeados junto a una línea que no era la suya.
+ */
+export function marcasEje(min: number, max: number): number[] {
+  if (min === -max) return [min, min / 2, 0, max / 2, max];
+  const partes = (max / 4) % (max < 300 ? 5 : 50) === 0 ? [1 / 4, 1 / 2, 3 / 4, 1] : [1 / 2, 1];
+  return [...(min < 0 ? [min] : []), 0, ...partes.map((p) => max * p)];
+}
+
 export function context(canvas: HTMLCanvasElement) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const previo = setups.get(canvas);

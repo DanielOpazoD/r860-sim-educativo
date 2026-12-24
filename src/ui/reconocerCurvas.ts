@@ -17,7 +17,7 @@ import { loadCurvasProgress, recordCurvasRespuesta, recordCurvasSerie } from './
 import type { AppContext } from './context';
 import { element } from './dom';
 import type { CargaEscenario } from './instructorPanel';
-import { FLUJO_FIN_ESP_LPM, lecturaAutoPeep, type Lectura, type LecturaKind } from './lecturaEnVivo';
+import { lecturaAutoPeep, type Lectura, type LecturaKind } from './lecturaEnVivo';
 import type { FinEspiracion, PlotsView } from './plotsView';
 
 /** Lo que el alumno puede responder: las asincronías de la lectura en vivo y el aire atrapado. */
@@ -155,7 +155,7 @@ export function retroalimentacion(
   const enVista = (t: number): boolean => t >= ahoraS - visibleS && t <= ahoraS;
   let frase: string | null = null;
   if (item.tipo === 'atrapado') {
-    const fin = leidas.finesEsp.filter((x) => x.flujoLpm <= -FLUJO_FIN_ESP_LPM && enVista(x.t)).at(-1);
+    const fin = leidas.finesEsp.filter((x) => enVista(x.t)).at(-1);
     frase = fin ? lecturaAutoPeep(fin.flujoLpm) : null;
   } else frase = leidas.lecturas.filter((l) => l.kind === item.tipo && enVista(l.t)).at(-1)?.porque ?? null;
   const nombre = NOMBRE_CURVA[item.tipo];
@@ -341,10 +341,7 @@ export function createReconocerCurvas(
         element('h2', 'case-title', '¿Qué ves en la curva?'),
       ];
       if (!retro) {
-        nodos.push(
-          element('p', 'case-vignette', 'Mira las curvas: la lectura en vivo está apagada. Cuando lo tengas, elige y responde.'),
-          opciones(false),
-        );
+        nodos.push(element('p', 'case-vignette', 'La lectura en vivo está apagada: mira, elige y responde.'), opciones(false));
         const responder = boton('primary-button', 'Responder', 'curvesAnswer');
         responder.disabled = !elegida;
         nodos.push(element('div', 'case-actions', responder));

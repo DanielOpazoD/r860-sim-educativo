@@ -5,23 +5,26 @@ import { findScenario } from '../../src/scenarios';
 import { appendSamples, type Point, type WaveBreath } from '../../src/render/plots';
 import type { EffortParams } from '../../src/domain/types';
 import { PATIENT_PROFILES, profileState } from '../../src/ui/patientProfiles';
+import { benchSim } from '../helpers';
 import {
-  flujoAlFinalDeLaEspiracion,
+  flujoAtrapado,
   HISTORIAL_LECTURA,
   lecturaAutoPeep,
   lecturaFinEspiracion,
+  lecturaSinEsfuerzo,
   lecturaSinNombre,
   lecturasDeLaLinea,
   lecturasDeRespiracion,
   type ContextoLectura,
   type Lectura,
+  SIN_RESPIRACION_S,
 } from '../../src/ui/lecturaEnVivo';
 
 // La lectura en vivo se calcula sobre lo que publica el motor, como lo recibe la interfaz: la traza cuadro a cuadro,
 // las respiraciones terminadas y las detecciones de disparo. Cada caso usa el escenario que produce esa asincronía.
 
 /** `linea`: lo que muestra la línea bajo el equipo tras leer cada respiración, como hace la interfaz. */
-type Resultado = { lecturas: Lectura[]; flujoFinal: (number | null)[]; linea: Lectura[][]; sim: Simulator };
+type Resultado = { lecturas: Lectura[]; atrapado: (number | null)[]; linea: Lectura[][]; sim: Simulator };
 
 function leer(sim: Simulator, hastaMs: number, perturbar?: (sim: Simulator) => void): Resultado {
   const puntos: Point[] = [];
@@ -62,7 +65,7 @@ function leer(sim: Simulator, hastaMs: number, perturbar?: (sim: Simulator) => v
     type: b.type,
   }));
   const lecturas: Lectura[] = [];
-  const flujoFinal: (number | null)[] = [];
+  const atrapado: (number | null)[] = [];
   const linea: Lectura[][] = [];
   respiraciones.forEach((b, i) => {
     lecturas.push(
@@ -75,10 +78,10 @@ function leer(sim: Simulator, hastaMs: number, perturbar?: (sim: Simulator) => v
         respiraciones.slice(Math.max(0, i - 1 - HISTORIAL_LECTURA), Math.max(0, i - 1)),
       ),
     );
-    flujoFinal.push(flujoAlFinalDeLaEspiracion(b, puntos));
+    atrapado.push(flujoAtrapado(b, puntos, c.peepi));
     linea.push(lecturasDeLaLinea(lecturas, b.endSimTimeMs / 1000, 24));
   });
-  return { lecturas, flujoFinal, linea, sim };
+  return { lecturas, atrapado, linea, sim };
 }
 
 function escenario(id: string, settings: Record<string, unknown> = {}, effort: Partial<EffortParams> = {}): Simulator {
@@ -116,8 +119,9 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
   it('banco pasivo (SC-01): nada que anotar y el flujo vuelve a cero', () => {
     const r = leer(escenario('SC-01'), 40_000);
     expect(r.lecturas).toEqual([]);
-    expect(r.flujoFinal.slice(2).every((q) => q !== null && q > -1)).toBe(true);
-    expect(lecturaAutoPeep(r.flujoFinal.at(-1) ?? null)).toBeNull();
+    expect(r.atrapado.length).toBeGreaterThan(8);
+    expect(r.atrapado.every((q) => q === null)).toBe(true);
+    expect(lecturaAutoPeep(null)).toBeNull();
   });
 
   it('SC-18: Ti neural 2 s frente a Ti mecánico 1 s da dobles disparos; con Rexp 75 ninguno vuelve a disparar', () => {
@@ -184,9 +188,29 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
 
   it('CC-02: el flujo espiratorio no vuelve a cero y la lectura manda a medir la PEEP total', () => {
     const r = leer(escenario('CC-02'), 30_000);
-    const q = r.flujoFinal.at(-1)!;
+    const q = r.atrapado.at(-1)!;
     expect(q).toBeLessThan(-3);
     expect(lecturaAutoPeep(q)).toMatch(/aire atrapado.*bloqueo espiratorio/);
+    // Con FR 14 sigue habiéndolo (auto-PEEP 5): se dice en todas las respiraciones, con cualquier fase del latido.
+    const menos = leer(escenario('CC-02', { rr: 14 }), 60_000);
+    expect(menos.atrapado.slice(3).every((x) => x !== null)).toBe(true);
+  });
+
+  it('resuelto, el latido no hace pasar por aire atrapado lo que el caso da por bueno', () => {
+    // El latido lleva el flujo final hasta −5 L/min con 0,4–1,2 cmH₂O de auto-PEEP: avisaba en 13–44 % de las respiraciones,
+    // y en CC-05 junto al ✓ de «Sin atrapamiento».
+    for (const [id, ajustes] of [
+      ['CC-05', { vt: 0.5, rr: 14 }],
+      ['CC-05', { vt: 0.4, rr: 22 }],
+      ['CC-03', { vt: 0.4, rr: 28 }],
+    ] as const) {
+      const r = leer(escenario(id, ajustes), 60_000);
+      expect(r.atrapado.length, id).toBeGreaterThan(12);
+      expect(
+        r.atrapado.slice(2).filter((q) => q !== null),
+        `${id} ${JSON.stringify(ajustes)}`,
+      ).toEqual([]);
+    }
   });
 
   it('CC-06 y CC-08 sin responder: las asincronías se marcan como «Asincronía», sin su nombre, su porqué ni su remedio', () => {
@@ -209,10 +233,10 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
 
   it('CC-02 sin responder: la lectura dice lo que hace el flujo, sin nombrar el aire atrapado ni mandar a medirlo', () => {
     const r = leer(escenario('CC-02'), 30_000);
-    const texto = lecturaFinEspiracion(r.flujoFinal.at(-1)!)!;
+    const texto = lecturaFinEspiracion(r.atrapado.at(-1)!)!;
     expect(texto).toMatch(/no vuelve a 0 \(-?\d+ L\/min/);
     expect(texto).not.toMatch(/atrapad|PEEP|bloqueo/i);
-    expect(lecturaFinEspiracion(-1)).toBeNull();
+    expect(lecturaFinEspiracion(null)).toBeNull();
   });
 
   it('SC-20: el soporte sigue cuando el esfuerzo ya terminó y la lectura dice «ciclado tardío» y que se suba el % de ciclado', () => {
@@ -395,6 +419,30 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     const ls = lecturasDeRespiracion(b, null, puntos, [0], c);
     expect(ls.map((l) => l.kind)).toEqual(['cicladoPrecoz']);
     expect(ls[0]!.porque).toMatch(/se frenó un 67 %.*Baja el % de ciclado/);
+  });
+
+  it('en soporte sin esfuerzo la curva plana se explica; con esfuerzo, frecuencia mínima, respaldo o en A/C, calla', () => {
+    const sim = benchSim();
+    const avanzar = (ms: number): void => {
+      for (const fin = sim.simTimeMs + ms; sim.simTimeMs < fin;) sim.step();
+    };
+    const linea = (cambio: Partial<EngineFrame> = {}): string | null =>
+      lecturaSinEsfuerzo({ ...sim.frame(), ...cambio }, SIN_RESPIRACION_S);
+    avanzar(6000);
+    expect(linea()).toBeNull();
+    sim.command({ type: 'confirmSettings', changes: { mode: 'CPAP_PS' } });
+    avanzar(8000);
+    const { settings, truth } = sim.frame();
+    expect(settings.mode).toBe('CPAP_PS');
+    expect(linea()).toMatch(/la dispara el paciente, y éste no hace fuerza/);
+    expect(lecturaSinEsfuerzo(sim.frame(), SIN_RESPIRACION_S - 1)).toBeNull();
+    expect(linea({ truth: { ...truth, effort: { ...truth.effort, enabled: true, amplitude: 8 } } })).toBeNull();
+    expect(linea({ settings: { ...settings, minRate: 0.2 } })).toBeNull();
+    expect(linea({ ventilation: 'standby' })).toBeNull();
+    // A los 30 s entra el respaldo: respira el equipo y la frase dejaría de ser verdad.
+    avanzar(35_000);
+    expect(sim.frame().live.respaldo).not.toBeNull();
+    expect(linea()).toBeNull();
   });
 
   it('los rótulos sobre la curva son cortos', () => {

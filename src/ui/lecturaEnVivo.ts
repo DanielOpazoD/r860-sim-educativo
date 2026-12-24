@@ -7,6 +7,7 @@
  */
 import { formatTexto as f } from '../domain/units';
 import type { VentMode } from '../domain/types';
+import type { EngineFrame } from '../engine/simulator';
 import type { Point, WaveBreath } from '../render/plots';
 
 export type LecturaKind =
@@ -92,7 +93,12 @@ export const REVERSO_LATENCIA_DELTA_S = 0.15;
 export const HISTORIAL_LECTURA = 8;
 
 /** Flujo espiratorio que aún sale cuando empieza la inspiración siguiente (L/min): aire atrapado. */
-export const FLUJO_FIN_ESP_LPM = 3;
+const FLUJO_FIN_ESP_LPM = 3;
+/**
+ * Auto-PEEP desde la que se dice que queda aire atrapado (cmH₂O): el límite con que CC-05 da por bueno que no lo hay. El
+ * latido mueve el flujo final ±2 L/min, y con 0,9 cmH₂O la lectura avisaba en 4 de cada 10 respiraciones junto al ✓.
+ */
+export const AUTOPEEP_MIN_CMH2O = 2;
 
 const disparada = (b: WaveBreath): boolean => b.type === 'assisted' || b.type === 'spontaneous';
 const tExpS = (b: WaveBreath): number => (b.endSimTimeMs - b.startSimTimeMs) / 1000 - b.tInspS;
@@ -486,12 +492,15 @@ export function lecturasDeLaLinea(lecturas: readonly Lectura[], ahoraS: number, 
   return out;
 }
 
-/** Flujo espiratorio (L/min, negativo) en la última muestra de `b`: lo que aún salía cuando empezó la inspiración siguiente. */
-export function flujoAlFinalDeLaEspiracion(b: WaveBreath, puntos: Point[]): number | null {
+/**
+ * Aire que se queda dentro al acabar `b`: el flujo (L/min, negativo) que aún salía en su última muestra, si no llega a
+ * anularse y la auto-PEEP pasa de `AUTOPEEP_MIN_CMH2O`. null si no queda aire atrapado o no se vio la espiración.
+ */
+export function flujoAtrapado(b: WaveBreath, puntos: Point[], peepi: number): number | null {
   const i = desde(puntos, b.endSimTimeMs / 1000 - 1e-6) - 1;
-  if (i < 0) return null;
-  const p = puntos[i] as Point;
-  return p[0] >= b.startSimTimeMs / 1000 + b.tInspS ? p[2] : null;
+  const p = puntos[i];
+  if (!p || p[0] < b.startSimTimeMs / 1000 + b.tInspS) return null;
+  return p[2] <= -FLUJO_FIN_ESP_LPM && peepi > AUTOPEEP_MIN_CMH2O ? p[2] : null;
 }
 
 /**
@@ -499,12 +508,26 @@ export function flujoAlFinalDeLaEspiracion(b: WaveBreath, puntos: Point[]): numb
  * pide nombrar el problema (CC-02).
  */
 export function lecturaFinEspiracion(flujoFinalLpm: number | null): string | null {
-  if (flujoFinalLpm === null || flujoFinalLpm > -FLUJO_FIN_ESP_LPM) return null;
+  if (flujoFinalLpm === null) return null;
   return `El flujo espiratorio no vuelve a 0 (${f(flujoFinalLpm, 0)} L/min al empezar la inspiración).`;
+}
+
+/** Sin respiración nueva durante esto (s), la curva plana pide explicación: es más que un ciclo a la FR inicial (4 s). */
+export const SIN_RESPIRACION_S = 5;
+
+/**
+ * En soporte y con el esfuerzo apagado no hay respiraciones, ni por tanto lecturas: la curva se queda plana y parece que
+ * la app se ha roto. Con frecuencia mínima o en respaldo el equipo sí respira solo, y calla.
+ */
+export function lecturaSinEsfuerzo(fr: EngineFrame, sinRespirarS: number): string | null {
+  const { enabled, amplitude } = fr.truth.effort;
+  const solo = fr.settings.mode === 'CPAP_PS' && fr.settings.minRate === 'off' && !fr.live.respaldo && fr.ventilation === 'ventilating';
+  if (!solo || (enabled && amplitude > 0) || sinRespirarS < SIN_RESPIRACION_S) return null;
+  return 'En presión de soporte cada respiración la dispara el paciente, y éste no hace fuerza.';
 }
 
 /** Estado de atrapamiento que se lee en la curva de flujo: no vuelve a cero antes de la inspiración siguiente. */
 export function lecturaAutoPeep(flujoFinalLpm: number | null): string | null {
-  if (flujoFinalLpm === null || flujoFinalLpm > -FLUJO_FIN_ESP_LPM) return null;
+  if (flujoFinalLpm === null) return null;
   return `El flujo espiratorio no vuelve a 0 (${f(flujoFinalLpm, 0)} L/min al empezar la inspiración): queda aire atrapado. Mide la PEEP total con un bloqueo espiratorio.`;
 }
