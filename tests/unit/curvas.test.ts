@@ -1053,6 +1053,9 @@ describe('CUR-12 · quién cede cuando los rótulos no caben', () => {
               ]);
               const caso = `${ancho}×${alto} · ${ventana} s${pesPl ? ' · Pes/PL' : ''} · fin a ${t}`;
               expect(con.meseta!.colocacion, caso).toEqual(sola);
+              // «Fin esp.» nombra la espiración que termina: a la derecha de su línea caería en la respiración siguiente.
+              const fin = busca(con.rotulos, 'Fin esp.');
+              if (fin) expect(fin.x1, caso).toBeLessThan(con.left + con.plotW * (1 - (11.9 - t) / ventana));
               for (const b of con.rotulos) {
                 nombradas.add(b.texto!);
                 for (const r of [sola.rq, sola.dp, sola.peep]) if (r) expect(pisa(b, r), `${caso}: «${b.texto}»`).toBe(false);
@@ -1291,7 +1294,7 @@ describe('CUR-12 · quién cede cuando los rótulos no caben', () => {
               // Horizontales de un nivel de la meseta; la línea de PEEP y la retícula cruzan el panel entero.
               if (Math.abs(a!.y - b!.y) > 0.1 || largo > plotW - 2 || !niveles.some((y) => Math.abs(y - a!.y) < 0.6)) continue;
               guias++;
-              for (const r of rotulos.filter((n) => n.texto !== 'PEEP'))
+              for (const r of rotulos)
                 expect(
                   Math.max(a!.x, b!.x) > r.x0 && Math.min(a!.x, b!.x) < r.x1 && a!.y > r.y - 7 && a!.y < r.y + 0.5,
                   `${ancho}×${alto} · ${ventana} s · ${pico}/${plat}/${peep}${pesPl ? ' · Pes/PL' : ''}: «${r.texto}»`,

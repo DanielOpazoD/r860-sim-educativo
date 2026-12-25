@@ -941,8 +941,8 @@ export function drawWave(
         })),
       );
       const columna = columnaPrevista(8 + mide('R·Q 10.0', '700')),
-        nombres = repartir(columnaPrevista(0)).filter((b) => b !== null);
-      const sitio = [[...columna, ...nombres], columna, []]
+        nombres = repartir([]).filter((b) => b !== null);
+      const sitio = [[...columna, ...nombres], []]
         .map((extra) => elegirSitio(sitios, { ...estorbos(), escritos: [...estorbos().escritos, ...extra] }))
         .find((caja) => caja !== null);
       if (sitio) escribirLeyenda(sitio.x0, sitio.y);
@@ -1066,16 +1066,17 @@ export function drawWave(
       line(ctx, x, ytop, x, ybottom, marca.kind === 'cycle' ? AYUDA.ciclado : AYUDA.marca, 0.8);
       ctx.restore();
     }
-    // «Fin esp.» va a la izquierda de su línea, dentro de la espiración que termina; las demás, a la derecha. Donde la traza
-    // cruza su banda —en SC-09 la PEEP queda justo a la altura de «Ciclado»—, encima o debajo de ella.
+    // «Fin esp.» sólo se escribe a la izquierda de su línea, dentro de la espiración que termina: a la derecha nombraría la
+    // respiración siguiente. Las demás, a la derecha si pueden. Donde la traza cruza su banda —en SC-09 la PEEP queda justo
+    // a la altura de «Ciclado»—, encima o debajo de ella.
     const escribirFases = (): void => {
       if (i !== 0) return;
       for (const { marca, x } of fases) {
         const ancho = mide(marca.label),
           suya = marca.kind === 'start' ? ytop + 10 : marca.kind === 'cycle' ? ybottom - 18 : Math.min(ybottom - 5, yf(0) - 5),
-          lados = [x + 3, x - 3 - ancho];
+          izquierda = x - 3 - ancho;
         const sitio = elegirSitio(
-          (marca.kind === 'end' ? lados.reverse() : lados).flatMap((x0) => {
+          (marca.kind === 'end' ? [izquierda] : [x + 3, izquierda]).flatMap((x0) => {
             const span = traceSpan(segments, x0 - 1, x0 + ancho + 1);
             return [suya, ...(span ? [span[0] - 3, span[1] + alto + 2] : [])].map((y) => ({ x0, x1: x0 + ancho, y }));
           }),
