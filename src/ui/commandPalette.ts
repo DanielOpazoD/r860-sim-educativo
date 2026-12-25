@@ -4,6 +4,8 @@ export type PaletteCommand = {
   label: string;
   keywords?: string;
   shortcut?: string;
+  /** Cambia de paciente y borra la sesión, como un caso. */
+  otroPaciente?: boolean;
   run: () => void | Promise<void>;
 };
 
@@ -18,6 +20,9 @@ export function normalize(s: string): string {
 /** Sin los signos que rodean a una palabra: «Aula: fundamentos» son «aula» y «fundamentos»; «I:E» y «P0.1» quedan enteras. */
 const sinSignos = (s: string): string => s.replace(/[(«»)·]|[:,](?= )/g, ' ');
 
+/** No distinguen nada: «hambre de flujo» es «hambre flujo». */
+const VACIAS = new Set(['de', 'del', 'el', 'la', 'los', 'las', 'en', 'y']);
+
 /** Las palabras por las que se encuentra una entrada, también con el guion como espacio: «auto-PEEP», «asistida-controlada». */
 function palabrasDe({ label, keywords = '', group }: PaletteCommand): string {
   const texto = `${label} ${keywords} ${group}`;
@@ -27,13 +32,16 @@ function palabrasDe({ label, keywords = '', group }: PaletteCommand): string {
 /**
  * Entradas en que cada palabra buscada es el principio de una suya: «talla» no encuentra «pantalla». Primero las que no cambian
  * de paciente («meseta» y Enter es el bloqueo, no el caso de la meseta alta, que borraba la sesión); entre ellas, las que
+ * tienen la frase tal como se escribió («presión de oclusión» es la P0.1; «curva presión volumen», los bucles), las que
  * tienen la palabra entera («TI» es el tiempo inspiratorio, no «tiempo») y las que empiezan por lo escrito.
  */
 export function filterCommands(list: PaletteCommand[], query: string): PaletteCommand[] {
-  const tokens = sinSignos(`${normalize(query)} `)
+  const escritas = sinSignos(`${normalize(query)} `)
     .split(/\s+/)
     .filter(Boolean);
-  if (!tokens.length) return [...list];
+  if (!escritas.length) return [...list];
+  const conPeso = escritas.filter((t) => !VACIAS.has(t));
+  const tokens = conPeso.length ? conPeso : escritas;
   const first = tokens[0] as string;
   return list
     .map((command, index) => ({ command, index, palabras: palabrasDe(command) }))
@@ -41,13 +49,15 @@ export function filterCommands(list: PaletteCommand[], query: string): PaletteCo
     .map(({ command, index, palabras }) => ({
       command,
       index,
+      frase: palabras.includes(` ${escritas.join(' ')}`),
       entera: tokens.every((token) => palabras.includes(` ${token} `)),
       prefix: normalize(command.label).startsWith(first),
-      otroPaciente: command.group === 'Casos clínicos' || command.group === 'Perfiles',
+      otroPaciente: !!command.otroPaciente || command.group === 'Casos clínicos' || command.group === 'Perfiles',
     }))
     .sort(
       (a, b) =>
         Number(a.otroPaciente) - Number(b.otroPaciente) ||
+        Number(b.frase) - Number(a.frase) ||
         Number(b.entera) - Number(a.entera) ||
         Number(b.prefix) - Number(a.prefix) ||
         a.index - b.index,

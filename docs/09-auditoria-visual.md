@@ -91,6 +91,49 @@ La réplica del equipo reparte la pantalla como el equipo: curvas, trece cifras,
 - **Medir no tapa.** Con la ventana de bloqueo abierta la columna de cifras se ensancha y las curvas se estrechan (26 % de la ventana), en vez de quedar debajo.
 - **Entre 701 y 1020 px** el monitor se quedaba en 280 px de ancho, porque una regla posterior deshacía el apilado. Ahora va a todo lo ancho, con el panel debajo y el espacio educativo después del panel.
 
+## Teléfono y tableta (24-12-2026)
+
+Medido en la app con el motor 0.9.11, en Chromium con emulación táctil (sin comprobar en un aparato: el teclado en pantalla):
+
+| | Antes | Ahora |
+| --- | --- | --- |
+| Teclas de ajuste a la vista a 390 × 844 y a 360 × 740 | 6 y 0 de 9 | 9 y 9 |
+| Curvas que tapa la ventana de ajuste | 83 % y 85 % | 0 % |
+| Curvas que tapa «Personalizar vista» a 390 × 844 | 87 % | 14 % (Pva y Flujo enteras) |
+| Nombre, unidad y tecla a 390 px (px en pantalla) | 7,2, 6,0 y 6,6 | 10,8, 9,6 y 9 |
+| Letra de las curvas a 390 px | 6,0–7,2 | 9–11 |
+| «Tendencias» | cortada en x = 378 de 573 | entera |
+| Botones de ajuste y bloqueo en tableta de 1024 px | 12–33 px | 44 px |
+| «Iniciar ventilación» a 390 px (alto) | 23 px | 44 px |
+| Curvas que tapa la ventana de bloqueo a 390 × 664 | 38 % | 9 % |
+| Grupos y estado de «Tabla», y unidades de «Datos», a 390 px | 6,0–7,2 | 10 |
+| Sitio de cada tecla de vista en tableta de 1024 px (ancho) | 28 px | 44 px |
+
+- **Seis cifras, las de «Curvas grandes»**: Ppico, Pplat y ΔP arriba; VTesp, VMesp y FR debajo. La FiO₂ y la PEEP ya están en sus teclas. Otra cifra aparece mientras alarma, y la fuga, si la hay. Las trece siguen en «Personalizar vista», y la elección se recuerda.
+- **La ventana de ajuste, abajo**, como la de bloqueo. Al abrirla con el dedo no se enfoca el campo, que sacaría el teclado: se toca si se quiere escribir.
+- **La letra crece sin cambiar el equipo.** El monitor del teléfono redefine los cinco pasos pequeños de `--mon-fs-*`, y sus lienzos se dibujan en menos píxeles lógicos para la misma caja (`LIENZOS` en `views.ts`). La captura PNG se dibuja siempre al tamaño del equipo, con sus curvas, desde cualquier vista (desde «Datos» salían aplastadas).
+- **En tableta las ventanas no cambian de sitio**: siguen dentro del monitor escalado y sus botones se miden con su escala (`--escala`).
+- **Una sola regla de sitio para los rótulos** (`src/render/rotulos.ts`): el primer hueco que cabe, no pisa otro nombre ni un punto y no tacha la curva; si no hay, el primero que sólo la cruza; encima de otro, nunca. Lo que no encuentra sitio deja sólo su punto, su corchete o su línea; el punto de una lectura, únicamente arriba, que dentro de la curva parecería una medida de presión. Los corchetes tampoco pasan por encima de un nombre si pueden evitarlo: antes se callan uno de los suyos. Eligen por este orden: los cambios de modo y de paciente; «Ppico», «Pplat» y «PEEPtot», que se reparten a la vez y en el orden de su presión (de una en una, la primera quitaba a la siguiente el sitio bueno); las lecturas en vivo, en la franja del título o arriba del panel; la cuenta de la meseta; «PEEP», a lo largo de su línea; las fases, que sólo se escriben donde quedan limpias; y las letras A y B de los cursores. «Antes · Después» va también en la franja del título; con la cinta de «Curvas congeladas» ahí, baja al panel y le deja su sitio a la cuenta de la meseta. La letra de un cursor no se escribe sobre la línea del otro.
+
+  Medido volviendo a dibujar las mismas señales con el código de antes y con el de ahora: 34 escenarios, ventanas de 12 y 24 s, sin bloqueo, tras el inspiratorio y tras los dos, con y sin Pes/PL (24 354 cuadros en el teléfono y otros tantos en el ordenador; 12 177 en «Curvas grandes»):
+
+| Cuadros con… | Teléfono | Ordenador | «Curvas grandes» |
+| --- | --- | --- | --- |
+| un nombre escrito sobre otro | 2 066 → 0 | 2 066 → 0 | 291 → 0 |
+| un nombre sobre el punto de otro | 558 → 0 | 558 → 0 | 160 → 0 |
+| «R·Q» en el tramo de ΔP | 385 → 0 | 385 → 0 | 373 → 0 |
+| «Ppico» cruzada por la curva | 1 770 → 1 227 | 1 770 → 158 | 735 → 0 |
+| «Pplat» cruzada por la curva | 1 362 → 275 | 1 362 → 5 | 785 → 0 |
+| «PEEPtot» cruzada por la curva | 2 836 → 196 | 2 836 → 2 | 1 413 → 0 |
+| «PEEP» cruzada por la curva | 1 217 → 1 659 | 1 217 → 0 | 276 → 0 |
+
+  Con las curvas congeladas, los dos cursores y «Comparar», los solapes en 10 578 cuadros bajan de 13 594 a 0 en el teléfono (con la cinta ocupando la franja del título) y de 13 501 a 0 en el ordenador. El precio, en el teléfono: la fila de la presión, con su título, mide 91 px a 390 px de ancho, y 68 con Pes/PL: no siempre cabe todo, sobre todo con 24 s y los dos bloqueos. El corchete de «R·Q» se queda sin nombre en 418 de los 4 718 cuadros con meseta y el de «ΔP» en 379 (12 y 6 en el ordenador); congeladas y comparando, en 399 y 146 de 1 590. La ΔP sigue en la columna de cifras; la R·Q se obtiene restando la Pplat de la Ppico.
+
+- **La meseta anotada, con la cifra sola si no hay ancho**: «R·Q 5.0» y «ΔP 10.1» en vez de la resta entera, que en el teléfono salía cortada por los bordes. Los nombres de fase («Inicio», «Ciclado», «Fin esp.») le ceden el sitio, y «PEEPe» se calla donde no cabe limpia: la línea de PEEP ya lleva nombre. La PEEPtot, que es la cifra que se fue a buscar con el bloqueo espiratorio, se escribe aunque cruce la curva, si cabe en el panel.
+- **Con la hoja del panel, la ventana de bloqueo o la de ajuste abiertas, la página se desplaza hasta el final del equipo**: el eje de tiempo y las teclas de ajuste ya no quedan detrás de ellas, los avisos salen encima y la ventana de ajuste se abre sobre la del bloqueo. En tableta, con las teclas de 44 px, la del bloqueo tapa la de FR.
+- **Con el teclado abierto**, «Modo y ajustes» sube hasta el borde de arriba: a 390 × 664 y con 336 px de teclado, los campos tienen 190 px y no 113, y el que se escribe sigue a la vista. La ayuda de cada campo ocupa el ancho de la ventana, también en «Límites de alarma»: la de la columna derecha se cortaba 54 px, y la de un mínimo, otros tantos por la izquierda. Comprobado en Chromium y en el motor de Safari (WebKit), donde queda a 4 px o menos de su fila.
+- **Durante el bloqueo, ▶ no se mueve y «Cancelar» sale en el sitio del tiempo**: con «Cancelar» bajo el dedo, un doble toque pedía el bloqueo y lo anulaba.
+
 ## Una barra y menos cosas (23-12-2026)
 
 Había dos barras: la de arriba y otra bajo el equipo. Ahora hay una, y su sitio es para las curvas. No se añade ninguna función; medido en la app (SC-13, Curvas grandes):
@@ -107,7 +150,7 @@ Había dos barras: la de arriba y otra bajo el equipo. Ahora hay una, y su sitio
 - **La banda «Sin alarmas» de Curvas grandes deja de ser verde**: cuando no pasa nada, no pide atención. Queda el punto verde y el texto; al sonar, la banda vuelve a su color. El equipo completo conserva la verde del manual.
 - **La cifra manda.** En Curvas grandes el nombre y la unidad comparten línea y el número crece; igual en las teclas de los ajustes.
 - **Lista de casos sin cajas**: los once a la vista a 900 px de alto.
-- **Los rótulos de la curva**: la lectura en vivo busca una línea libre y su punto baja con ella; las fases (inicio, ciclado, fin) ceden el sitio a lo que se lee; «Fin esp.» va dentro de la espiración que termina, y ninguno se escribe a medias sobre el hueco del barrido, fuera del borde ni encima de la marca de PEEP. La leyenda «Antes · Después» no se mueve de su esquina: los demás rótulos bajan una línea o, si es «Inicio», se omite.
+- **Los rótulos de la curva**: la lectura en vivo busca una línea libre y su punto baja con ella; las fases (inicio, ciclado, fin) ceden el sitio a lo que se lee; «Fin esp.» va dentro de la espiración que termina, y ninguno se escribe a medias sobre el hueco del barrido, fuera del borde ni encima de la marca de PEEP. La leyenda «Antes · Después» no se mueve de su esquina: los demás rótulos bajan una línea o, si es «Inicio», se omite (cambió con «Teléfono y tableta», arriba).
 - **Datos grandes**: el eje de tiempo salía cortado, porque el lienzo medía 491 y su hueco 488. Ahora mide lo que el hueco.
 
 ## Pendiente con las fotografías originales

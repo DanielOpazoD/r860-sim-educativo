@@ -437,11 +437,12 @@ export function createPlotsView(
     ultimaEscala = { bounds: s.bounds, alcance, avisos: avisosVigentes(end) };
     return s.bounds;
   }
-  function renderPlots(): void {
+  /** Dibuja la vista abierta; `paraCaptura`, las curvas, sea cual sea. */
+  function renderPlots(paraCaptura = false): void {
     const fr = ctx.frame;
     if (!fr) return;
-    const view = ctx.view;
-    if (view !== lastView) {
+    const view = paraCaptura ? 'waves' : ctx.view;
+    if (!paraCaptura && view !== lastView) {
       // Al volver a una vista su escala guardada ya no describe lo que hay: se parte de lo visible.
       resetScales();
       lastView = view;
@@ -504,9 +505,13 @@ export function createPlotsView(
     // La línea bajo el equipo depende también de si el caso ya se respondió: se repinta con la curva (cuesta una comparación).
     renderLectura();
     syncFrozenChrome();
-    const markers = (waveAids ? [...markerCache, ...(peepTot ? [peepTot] : []), ...anotaciones] : destacar ? anotaciones : []).filter(
-      (m) => corte === null || m.t >= corte,
+    // En examen, el nombre sin la cifra: «Ppico 20» sobre la curva respondía a la casilla que la tapa.
+    const medidas = [...markerCache, ...(peepTot ? [peepTot] : [])].map((m) =>
+      m.value !== undefined && ctx.examMode && (m.kind === 'peeptot' || ctx.examMasked(m.kind))
+        ? { ...m, label: m.label.split(' ')[0]! }
+        : m,
     );
+    const markers = (waveAids ? [...medidas, ...anotaciones] : destacar ? anotaciones : []).filter((m) => corte === null || m.t >= corte);
     const cambiosVisibles = patientChanges.map((c) => c.t).filter((t) => corte === null || t >= corte);
     // La ecuación de movimiento sobre la meseta del último bloqueo inspiratorio válido: una ayuda, como la lectura en
     // vivo (fuera en examen, en la práctica y con las ayudas apagadas).
@@ -517,6 +522,7 @@ export function createPlotsView(
         window: waveWindow,
         style,
         frozen,
+        cinta: paraCaptura ? null : finDeLaCinta('#waves-canvas'),
         cursorTime,
         cursorTimeB,
         markers,
@@ -538,6 +544,7 @@ export function createPlotsView(
         window: waveWindow,
         style,
         frozen,
+        cinta: finDeLaCinta('#basic-wave-canvas'),
         markers,
         modeChanges,
         bounds: waveBounds('basic', ondas, end, peep, vtMl),
@@ -567,6 +574,7 @@ export function createPlotsView(
       ppeak: fr.metrics.ppeak?.value ?? fr.live.ppeakCurrent,
       peep,
       standby: fr.ventilation === 'standby',
+      tapado: ctx.examMasked('vte'),
       vteMl: fr.metrics.vte?.value === null || fr.metrics.vte?.value === undefined ? null : fr.metrics.vte.value * 1000,
       fio2Pct: fr.metrics.fio2?.value === null || fr.metrics.fio2?.value === undefined ? null : fr.metrics.fio2.value * 100,
     });
@@ -693,6 +701,13 @@ export function createPlotsView(
       if (tapado > 0 && tapado < (lienzo.bottom - caja.top) * px - cinta.offsetHeight) arriba = `${tapado}px`;
     }
     cinta.style.top = arriba;
+  }
+  /** Hasta dónde llega la cinta, en píxeles lógicos del lienzo: los rótulos no se escriben detrás de ella. */
+  function finDeLaCinta(lienzo: string): number | null {
+    const cinta = $('#frozen-ribbon'),
+      canvas = $<HTMLCanvasElement>(lienzo);
+    const { left, width } = canvas.getBoundingClientRect();
+    return cinta.hidden || !width ? null : ((cinta.getBoundingClientRect().right - left) / width) * canvasLogicalWidth(canvas);
   }
   /** Posición del puntero en píxeles lógicos del lienzo. */
   function enLienzo(e: MouseEvent): { x: number; y: number; w: number } {
@@ -1041,9 +1056,11 @@ export function createPlotsView(
     conLienzoDelEquipo(usar) {
       const lienzo = $<HTMLCanvasElement>('#waves-canvas');
       const [w, h] = [canvasLogicalWidth(lienzo), canvasLogicalHeight(lienzo)];
-      if (ctx.view === 'waves' && setCanvasLogicalSize(lienzo, LIENZO_EQUIPO.w, LIENZO_EQUIPO.h)) renderPlots();
+      setCanvasLogicalSize(lienzo, LIENZO_EQUIPO.w, LIENZO_EQUIPO.h);
+      renderPlots(true);
       usar();
-      if (setCanvasLogicalSize(lienzo, w, h)) renderPlots();
+      setCanvasLogicalSize(lienzo, w, h);
+      renderPlots();
     },
     slideHistory(value) {
       const start = Math.min(freezeEnd, frozenPoints[0]?.[0] ?? freezeEnd);

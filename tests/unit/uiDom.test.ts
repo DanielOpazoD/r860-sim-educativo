@@ -311,9 +311,14 @@ describe('Casos, Aula y texto recibido', () => {
     const fr = ctx.frame!;
     const inicio = fr.truth.gas!.paco2;
     /** El cuadro con la PaCO₂ `d` mmHg por encima de la del inicio y la última respiración terminada a los `s` segundos. */
-    const con = (d: number, s = 60): string => {
+    const con = (d: number, s = 60, masS = 0): string => {
       const trends = [{ tMs: s * 1000 }] as typeof fr.trends;
-      ctx.frame = { ...fr, trends, truth: { ...fr.truth, gas: { ...fr.truth.gas!, paco2: inicio + d } } };
+      ctx.frame = {
+        ...fr,
+        simTimeMs: fr.simTimeMs + masS * 1000,
+        trends,
+        truth: { ...fr.truth, gas: { ...fr.truth.gas!, paco2: inicio + d } },
+      };
       cases.render();
       return gas();
     };
@@ -323,8 +328,35 @@ describe('Casos, Aula y texto recibido', () => {
     expect(con(7)).toContain(`PaCO₂ ${Math.round(inicio)} → ${Math.round(inicio + 7)}`);
     // De vuelta casi al inicio se queda mientras oscila, y se quita al deshacerse el cambio: decidido por la cifra redondeada,
     // «42 → 41» parpadeaba con cada respiración.
-    for (const d of [0.9, 0.6, 0.9]) expect(con(d), `${d}`).toContain('→');
+    // Al borde del redondeo: desde `salto` por encima del inicio se escribe otra cifra, y por debajo la misma.
+    const salto = Math.round(inicio) + 0.5 - inicio;
+    const otra = Math.max(salto, 0.5) + 0.05;
+    expect(con(7)).toContain('→');
+    for (const d of [0.98, otra, 0.98]) expect(con(d), `${d}`).toContain('→');
     for (const d of [0.4, 0.9, 0.4]) expect(con(d), `${d}`).not.toContain('→');
+    // Nunca «38 → 38»: volviendo despacio, la flecha se va en cuanto las dos cifras se escriben igual, y no reaparece.
+    expect(con(7)).toContain('→');
+    for (let d = 1.2; d > 0; d -= 0.05) {
+      const [, a, b] = /PaCO₂ (\d+) → (\d+)/.exec(con(d)) ?? [];
+      if (a) expect(a, `${d}`).not.toBe(b);
+    }
+    // También por debajo: ahí las cifras redondeadas coinciden mientras la resta aún no es cero.
+    expect(con(-7)).toContain('→');
+    let vistas = 0;
+    for (let d = -1.95; d < 0; d += 0.05) {
+      const [, a, b] = /PaCO₂ (\d+) → (\d+)/.exec(con(d)) ?? [];
+      if (!a) continue;
+      vistas++;
+      expect(a, `${d}`).not.toBe(b);
+    }
+    expect(vistas).toBeGreaterThan(0);
+    expect(gas()).not.toContain('→');
+    // Oscilando junto al borde (SC-05, CC-09) tampoco parpadea: para volver, medio umbral más o 15 s escribiéndose distintas.
+    for (const [k, d] of [1.1, 0, 1.3, 0, 1.4].entries()) expect(con(d, 60, k * 2), `${d}`).not.toContain('→');
+    expect(con(1.4, 60, 20)).not.toContain('→');
+    expect(con(1.4, 60, 22)).toContain('→');
+    expect(con(0, 60, 24)).not.toContain('→');
+    expect(con(1.6, 60, 26)).toContain('→');
     ctx.frame = fr;
     // CC-04 juzga la P/F y la DO₂: las muestra.
     const scenarioAntes = ctx.scenario;

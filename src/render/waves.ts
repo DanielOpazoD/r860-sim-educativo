@@ -1,7 +1,22 @@
 import type { ProcedureResult } from '../domain/types';
 import { formatNumber as format } from '../domain/units';
-import { alfa, AYUDA, MON, MON_CSS, MON_FS, PLOT_TEXT_COLORS } from './monitorPalette';
+import { alfa, AYUDA, MON, MON_CSS, MON_FS, type PasoTipo, PLOT_TEXT_COLORS } from './monitorPalette';
 import { context, line, nice, text } from './canvas';
+import {
+  cajaPunto,
+  cajaVelo,
+  colocarMeseta,
+  type ColocacionMeseta,
+  elegirSitio,
+  type Estorbos,
+  type GeometriaMeseta,
+  HUECO_BARRIDO,
+  type LabelBox,
+  pisaAlguno,
+  pisaHueco,
+  repartirPresiones,
+  traceSpan,
+} from './rotulos';
 import { type Point, visiblePoints } from './signal';
 
 /** Curvas de presión, flujo y volumen: escalas estables, marcas y rótulos de fase, cursor y el dibujo de las tres curvas. */
@@ -39,135 +54,14 @@ export interface WaveMarker {
 
 /** Orden en que se escriben los rótulos: el primero elige sitio; una fase que no quepa se queda en su línea, sin nombre. */
 const PRIORIDAD_ROTULO: Record<WaveMarkerKind, number> = {
-  lectura: 0,
-  pplat: 1,
-  peeptot: 1,
-  ppeak: 2,
+  pplat: 0,
+  peeptot: 0,
+  ppeak: 1,
+  lectura: 2,
   cycle: 3,
   start: 4,
   end: 5,
 };
-/** Ancho del hueco que el barrido abre por delante de la traza (px del lienzo). */
-const HUECO_BARRIDO = 8;
-
-/**
- * ¿Toca un rótulo el hueco del barrido, que está en `cursor` (null si no lo hay)? El hueco borra lo que pisa y el rótulo se
- * leería cortado («in esp.»): se escribe entero cuando la traza ya lo ha dejado atrás.
- */
-export const pisaHueco = (x0: number, x1: number, cursor: number | null): boolean =>
-  cursor !== null && x0 < cursor + HUECO_BARRIDO + 2 && x1 > cursor - 2;
-
-/** Caja de un rótulo ya escrito sobre la curva: extremos en x y línea base; `texto`, para las pruebas. */
-export interface LabelBox {
-  x0: number;
-  x1: number;
-  y: number;
-  texto?: string;
-}
-
-/** ¿Pisa un rótulo de alto `height` con línea base `y`, entre x0 y x1, alguno de los ya escritos? (4 px de aire). */
-function pisaAlguno(taken: LabelBox[], x0: number, x1: number, y: number, height: number): boolean {
-  return taken.some((b) => x0 < b.x1 + 4 && x1 > b.x0 - 4 && Math.abs(y - b.y) < height + 2);
-}
-
-/**
- * Línea base de la leyenda «Antes · Después» de la curva de referencia. Su sitio es arriba a la izquierda y los demás
- * rótulos se lo dejan; si uno no cabe en otro (una lectura con todas sus líneas ocupadas), baja ella una línea, y otra,
- * hasta `lineas`, como la meseta anotada busca un sitio libre. Si no lo hay, se queda arriba.
- */
-export function leyendaBaseline(
-  taken: LabelBox[],
-  x0: number,
-  x1: number,
-  preferred: number,
-  linea: number,
-  height: number,
-  lineas = 3,
-): number {
-  for (let k = 0; k <= lineas; k++) if (!pisaAlguno(taken, x0, x1, preferred + k * linea, height)) return preferred + k * linea;
-  return preferred;
-}
-
-/**
- * Línea base de un rótulo de marca (Ppico, Pplat) que no pise los ya escritos: el sitio preferido es encima
- * del punto; si ahí choca —en una oclusión Ppico cae justo en «Inicio», los dos arriba del todo—, va debajo del punto.
- */
-export function labelBaseline(taken: LabelBox[], x0: number, x1: number, preferred: number, below: number, height: number): number {
-  const choca = (y: number): boolean => pisaAlguno(taken, x0, x1, y, height);
-  return choca(preferred) && !choca(below) ? below : preferred;
-}
-
-/**
- * Línea (0, 1, 2…) en que se escribe una lectura en vivo: la primera que no pisa otro rótulo ni cruza la traza; si todas la
- * cruzan, la primera sin otro rótulo encima. Su punto baja con ella: separados no se sabía de cuál era cada nombre.
- */
-export function lineaLectura(
-  taken: LabelBox[],
-  segments: { x: number; y: number }[][],
-  x0: number,
-  x1: number,
-  base: number,
-  linea: number,
-  height: number,
-  lineas = 4,
-): number {
-  let libre = -1;
-  for (let k = 0; k < lineas; k++) {
-    const y = base + k * linea;
-    if (pisaAlguno(taken, x0, x1, y, height)) continue;
-    if (cajaVelo(segments, x0, x1, y)) return k;
-    if (libre < 0) libre = k;
-  }
-  return Math.max(0, libre);
-}
-
-/** Alto que ocupa la traza (en píxeles del lienzo) entre x0 y x1, o null si allí no pasa: cuenta todo tramo que lo cruce. */
-export function traceSpan(segments: { x: number; y: number }[][], x0: number, x1: number): [number, number] | null {
-  let lo = Infinity,
-    hi = -Infinity;
-  for (const seg of segments)
-    for (let k = 0; k < seg.length; k++) {
-      const p = seg[k]!,
-        q = seg[k + 1] ?? p;
-      if (Math.max(p.x, q.x) < x0 || Math.min(p.x, q.x) > x1) continue;
-      lo = Math.min(lo, p.y, q.y);
-      hi = Math.max(hi, p.y, q.y);
-    }
-  return lo <= hi ? [lo, hi] : null;
-}
-
-/**
- * Caja del velo de un rótulo pequeño, o null si la traza pasa por ella: un texto claro sobre el relleno de la curva no se
- * lee, pero la curva manda y nada la tapa. `pie`: cuánto baja de la línea base (0 si el rótulo se apoya en una línea).
- */
-export function cajaVelo(
-  segments: { x: number; y: number }[][],
-  x0: number,
-  x1: number,
-  y: number,
-  pie = 3,
-): { x: number; y: number; w: number; h: number } | null {
-  const caja = { x: x0 - 2, y: y - MON_FS['2xs'] + 1, w: x1 - x0 + 4, h: MON_FS['2xs'] - 1 + pie };
-  const span = traceSpan(segments, caja.x, caja.x + caja.w);
-  // Media anchura del trazo (1,8 px) de margen.
-  return span && span[0] < caja.y + caja.h + 1 && span[1] > caja.y - 1 ? null : caja;
-}
-
-/**
- * Línea base de un rótulo de fase («Inicio», «Ciclado», «Fin esp.») que no tache la traza. Si la traza cruza su banda —en
- * SC-09 la PEEP queda justo a la altura de «Ciclado»—, el rótulo sube por encima de ella, sobre el fondo; si no cabe, baja
- * por debajo; si tampoco, se queda donde estaba.
- */
-export function phaseBaseline(span: [number, number] | null, preferred: number, height: number, ytop: number, ybottom: number): number {
-  const tacha = (y: number): boolean => !!span && span[0] < y + 2 && span[1] > y - height;
-  if (!span || !tacha(preferred)) return preferred;
-  const encima = span[0] - 3,
-    debajo = span[1] + height + 2;
-  if (encima >= ytop + height && !tacha(encima)) return encima;
-  if (debajo <= ybottom - 1 && !tacha(debajo)) return debajo;
-  return preferred;
-}
-
 /**
  * Meseta anotada: la ecuación de movimiento escrita sobre la respiración del último bloqueo inspiratorio válido. Pplat y
  * ΔP son las del resultado del bloqueo (`ProcedureResult`), y la PEEP es la que ese resultado restó (Pplat − ΔP: la PEEPe
@@ -217,114 +111,13 @@ export function mesetaAnotada(h: ProcedureResult | null | undefined, breath: Wav
   };
 }
 
-/** Rótulos de la meseta anotada: los dos corchetes y la marca de la PEEP. */
-export function rotulosMeseta(m: MesetaAnotada): { rq: string; dp: string; peep: string } {
+/** Rótulos de la meseta anotada: los dos corchetes, con su resta o sólo la cifra si no hay ancho, y la marca de la PEEP. */
+export function rotulosMeseta(m: MesetaAnotada, cortos = false): { rq: string; dp: string; peep: string } {
   return {
-    rq: `R·Q = Ppico − Pplat = ${format(m.rq, 1)}`,
-    dp: `ΔP = Pplat − PEEP = ${format(m.dp, 1)}`,
+    rq: cortos ? `R·Q ${format(m.rq, 1)}` : `R·Q = Ppico − Pplat = ${format(m.rq, 1)}`,
+    dp: cortos ? `ΔP ${format(m.dp, 1)}` : `ΔP = Pplat − PEEP = ${format(m.dp, 1)}`,
     peep: `${m.peepRotulo} ${format(m.peep, 1)}`,
   };
-}
-
-/** Geometría de la meseta en el panel de presión, en píxeles del lienzo. */
-export interface GeometriaMeseta {
-  xInicio: number;
-  xOclusion: number;
-  xFin: number;
-  yPico: number;
-  yPlat: number;
-  yPeep: number;
-  /** Anchos de los rótulos rq, dp y peep. */
-  anchos: { rq: number; dp: number; peep: number };
-  /** Alto de una línea de texto. */
-  alto: number;
-  /** Límites del área de trazado. */
-  x0: number;
-  x1: number;
-  ytop: number;
-  ybottom: number;
-}
-
-/** Dónde van los corchetes: su columna, el lado de sus rótulos y la caja de cada rótulo. */
-export interface ColocacionMeseta {
-  xCorchete: number;
-  lado: 'derecha' | 'izquierda';
-  rq: LabelBox;
-  dp: LabelBox;
-  peep: LabelBox;
-  /** Choques que no se pudieron evitar (0 en la colocación buena). */
-  choques: number;
-}
-
-/**
- * Regla de colocación de los corchetes. Se prueban tres columnas, en este orden: justo después de la meseta con los
- * rótulos a la derecha (el hueco de la espiración); al final de la meseta con los rótulos a la izquierda, encima y
- * debajo de la meseta; y antes del inicio de la respiración, con los rótulos a la izquierda. En cada una, cada rótulo
- * va a media altura de su corchete y, si pisa un rótulo ya escrito («Inicio», «Antes», «Después», «Ppico», la marca de
- * un modo o del cambio de paciente), la traza o el borde, se desplaza una o dos líneas. Gana la primera columna sin
- * choques; si ninguna lo logra, la de menos choques.
- */
-export function colocarMeseta(
-  g: GeometriaMeseta,
-  ocupados: readonly LabelBox[],
-  traza: (x0: number, x1: number) => [number, number] | null = () => null,
-): ColocacionMeseta {
-  const paso = g.alto + 3;
-  const pisa = (a: LabelBox, b: LabelBox): boolean => a.x0 < b.x1 + 4 && a.x1 > b.x0 - 4 && Math.abs(a.y - b.y) < g.alto + 2;
-  const choques = (c: LabelBox, propios: LabelBox[]): number => {
-    let n = 0;
-    if (c.x0 < g.x0 + 1 || c.x1 > g.x1 - 1 || c.y - g.alto < g.ytop || c.y > g.ybottom - 1) n++;
-    n += [...ocupados, ...propios].filter((b) => pisa(c, b)).length;
-    const span = traza(c.x0, c.x1);
-    if (span && span[0] < c.y + 1 && span[1] > c.y - g.alto - 1) n++;
-    return n;
-  };
-  const candidatas: { xCorchete: number; lado: 'derecha' | 'izquierda' }[] = [
-    { xCorchete: g.xFin + 6, lado: 'derecha' },
-    { xCorchete: g.xFin - 3, lado: 'izquierda' },
-    { xCorchete: g.xInicio - 6, lado: 'izquierda' },
-  ];
-  let mejor: ColocacionMeseta | null = null;
-  for (const c of candidatas) {
-    const caja = (ancho: number, y: number): LabelBox =>
-      c.lado === 'derecha'
-        ? { x0: c.xCorchete + 8, x1: c.xCorchete + 8 + ancho, y }
-        : { x0: c.xCorchete - 7 - ancho, x1: c.xCorchete - 7, y };
-    // A media altura de cada corchete; si los dos tramos son cortos y los rótulos se tocarían, se separan.
-    let yRq = (g.yPico + g.yPlat) / 2 + g.alto / 2 - 1,
-      yDp = (g.yPlat + g.yPeep) / 2 + g.alto / 2 - 1;
-    if (yDp - yRq < paso) {
-      const medio = (yRq + yDp) / 2;
-      yRq = medio - paso / 2;
-      yDp = medio + paso / 2;
-    }
-    const colocados: LabelBox[] = [];
-    let total = 0;
-    const poner = (ancho: number, y: number, desplazamientos: number[]): LabelBox => {
-      let elegido = caja(ancho, y),
-        menor = Infinity;
-      for (const d of desplazamientos) {
-        const cand = caja(ancho, y + d);
-        const n = choques(cand, colocados);
-        if (n < menor) {
-          menor = n;
-          elegido = cand;
-        }
-        if (n === 0) break;
-      }
-      total += menor;
-      colocados.push(elegido);
-      return elegido;
-    };
-    const rq = poner(g.anchos.rq, yRq, [0, -paso, paso, -2 * paso]);
-    const dp = poner(g.anchos.dp, yDp, [0, paso, -paso, 2 * paso]);
-    // La marca de la PEEP, justo bajo su nivel; si no cabe, encima.
-    const peep = poner(g.anchos.peep, g.yPeep + g.alto + 2, [0, -(g.alto + 5), paso]);
-    const r: ColocacionMeseta = { xCorchete: c.xCorchete, lado: c.lado, rq, dp, peep, choques: total };
-    if (total === 0) return r;
-    if (!mejor || total < mejor.choques) mejor = r;
-  }
-  return mejor as ColocacionMeseta;
 }
 
 export interface WaveformFeatures {
@@ -375,8 +168,11 @@ export function waveMarkers(
   const start = breath.startSimTimeMs / 1000;
   const cycle = start + breath.tInspS;
   const end = breath.endSimTimeMs / 1000;
-  const breathPoints = points.filter((p) => p[0] >= start && p[0] <= end);
-  const ppeakPoint = breathPoints.reduce<Point | null>((best, p) => (!best || p[1] > best[1] ? p : best), null);
+  // La Ppico es la de la insuflación: al soltar un bloqueo, o si el paciente relaja durante él, la curva pasa más alta (SC-02, SC-19).
+  const enBloqueo = hold?.breathId === breath.breathId && hold.startedAtMs !== null ? hold.startedAtMs / 1000 : cycle;
+  const ppeakPoint = points
+    .filter((p) => p[0] >= start && p[0] <= enBloqueo + 0.02)
+    .reduce<Point | null>((best, p) => (!best || p[1] > best[1] ? p : best), null);
   const markers: WaveMarker[] = [
     { kind: 'start', t: start, label: 'Inicio' },
     { kind: 'cycle', t: cycle, label: 'Ciclado' },
@@ -569,6 +365,8 @@ export interface WaveOptions {
   style?: 'sweep' | 'scroll';
   single?: boolean;
   frozen?: boolean;
+  /** Hasta dónde tapa la franja del título la cinta sobre las curvas (px del lienzo), o null si no se ve. */
+  cinta?: number | null;
   cursorTime?: number | null;
   cursorTimeB?: number | null;
   markers?: WaveMarker[];
@@ -618,7 +416,7 @@ export interface WaveLayout {
   plotW: number;
   win: number;
   meseta: { cajas: CajaLienzo[]; colocacion: ColocacionMeseta } | null;
-  /** Rótulos escritos sobre la Pva (marcas, cambios, leyenda, PEEP, Pmáx): las pruebas comprueban que no se pisan. */
+  /** Rótulos escritos sobre la Pva (marcas, cambios, leyenda, PEEP, Pmáx, cursores): las pruebas comprueban que no se pisan. */
   rotulos: LabelBox[];
 }
 
@@ -657,18 +455,26 @@ interface PanelPresion {
 /**
  * Dibuja la meseta anotada en el panel de presión: guías a la altura de Ppico y de la PEEP, los dos corchetes en una
  * columna (como las llaves del Aula: cada uno abarca su tramo de presión) y sus rótulos en el color de cada carga, sobre
- * una caja del fondo para que se lean encima de la traza o del relleno. Devuelve lo que se puede pulsar.
+ * una caja del fondo para que se lean encima de la traza o del relleno. `alColocar` recibe el sitio antes de dibujarla.
+ * Devuelve lo que se puede pulsar.
  */
 function dibujarMeseta(
   ctx: CanvasRenderingContext2D,
   m: MesetaAnotada,
   p: PanelPresion,
   ocupados: LabelBox[],
+  fases: LabelBox[],
   segments: { x: number; y: number }[][],
+  alColocar: (c: ColocacionMeseta) => void,
 ): { cajas: CajaLienzo[]; colocacion: ColocacionMeseta } {
-  const rot = rotulosMeseta(m);
-  ctx.font = `normal ${MON_FS.xs}px Arial,sans-serif`;
-  const ancho = (s: string): number => ctx.measureText(s).width;
+  let rot = rotulosMeseta(m);
+  const anchos = (r: typeof rot): GeometriaMeseta['anchos'] => {
+    const mide = (s: string, peso: string): number => {
+      ctx.font = `${peso} ${MON_FS.xs}px Arial,sans-serif`;
+      return ctx.measureText(s).width;
+    };
+    return { rq: mide(r.rq, '700'), dp: mide(r.dp, '700'), peep: mide(r.peep, 'normal') };
+  };
   const g: GeometriaMeseta = {
     xInicio: p.xfn(m.tInicio),
     xOclusion: p.xfn(m.tOclusion),
@@ -676,23 +482,51 @@ function dibujarMeseta(
     yPico: p.yf(m.ppico),
     yPlat: p.yf(m.pplat),
     yPeep: p.yf(m.peep),
-    anchos: { rq: ancho(rot.rq), dp: ancho(rot.dp), peep: ancho(rot.peep) },
+    anchos: anchos(rot),
+    conPeepTotal: m.peepRotulo === 'PEEPtot',
     alto: MON_FS.xs,
     x0: p.left,
     x1: p.right,
     ytop: p.ytop,
     ybottom: p.ybottom,
   };
-  const c = colocarMeseta(g, ocupados, (x0, x1) => traceSpan(segments, x0, x1));
+  const colocar = (r: typeof rot, evitar: LabelBox[]): ColocacionMeseta =>
+    colocarMeseta({ ...g, anchos: anchos(r) }, evitar, (x0, x1) => traceSpan(segments, x0, x1));
+  // En el teléfono la resta entera no cabe y basta la cifra. Si aun así estorba, ceden «Inicio», «Ciclado» y «Fin esp.»: la
+  // cuenta de la meseta es lo que se ha pedido ver.
+  const cortos = rotulosMeseta(m, true);
+  let c = colocar(rot, [...ocupados, ...fases]);
+  for (const [r, evitar] of [
+    [cortos, [...ocupados, ...fases]],
+    [rot, ocupados],
+    [cortos, ocupados],
+  ] as [typeof rot, LabelBox[]][]) {
+    if (c.choques === 0) break;
+    const otra = colocar(r, evitar);
+    // Si estorban lo mismo, la corta tapa menos curva; pero callar las fases sin ganar nada, no.
+    if (otra.choques < c.choques || (otra.choques === c.choques && r === cortos && rot !== cortos)) [c, rot] = [otra, r];
+  }
+  alColocar(c);
   const xc = c.xCorchete,
     // Los brazos del corchete miran hacia la meseta cuando sus rótulos van a la derecha, y al revés.
     brazo = c.lado === 'derecha' ? -5 : 5;
   // Guías finas de los niveles hasta la columna: Ppico desde su punto, la PEEP desde el final de la meseta.
   ctx.save();
   ctx.setLineDash([2, 3]);
-  line(ctx, Math.min(g.xOclusion, xc), g.yPico, Math.max(g.xOclusion, xc), g.yPico, alfa(PLOT_TEXT_COLORS.mesetaResistiva, 'b0'), 0.9);
-  line(ctx, Math.min(g.xFin, xc), g.yPlat, Math.max(g.xFin, xc), g.yPlat, alfa(PLOT_TEXT_COLORS.mesetaElastica, 'b0'), 0.9);
-  line(ctx, Math.min(g.xFin, xc), g.yPeep, Math.max(g.xFin, xc), g.yPeep, alfa(PLOT_TEXT_COLORS.mesetaPeep, 'b0'), 0.9);
+  const guia = (desde: number, y: number, color: string): void => {
+    // Se interrumpe en los nombres que encuentra: la de la Ppico tachaba el suyo.
+    let tramos: [number, number][] = [[Math.min(desde, xc), Math.max(desde, xc)]];
+    for (const b of ocupados)
+      if (!b.alto && y > b.y - g.alto && y < b.y + 1)
+        tramos = tramos.flatMap(([a, z]): [number, number][] => [
+          [a, Math.min(z, b.x0 - 2)],
+          [Math.max(a, b.x1 + 2), z],
+        ]);
+    for (const [a, z] of tramos) if (z > a) line(ctx, a, y, z, y, alfa(color, 'b0'), 0.9);
+  };
+  guia(g.xOclusion, g.yPico, PLOT_TEXT_COLORS.mesetaResistiva);
+  guia(g.xFin, g.yPlat, PLOT_TEXT_COLORS.mesetaElastica);
+  guia(g.xFin, g.yPeep, PLOT_TEXT_COLORS.mesetaPeep);
   ctx.restore();
   const corchete = (ya: number, yb: number, color: string): void => {
     ctx.strokeStyle = color;
@@ -722,20 +556,22 @@ function dibujarMeseta(
     ctx.fillRect(b.x0 - 2, b.y - g.alto, b.x1 - b.x0 + 4, g.alto + 4);
     text(ctx, s, b.x0, b.y, 'xs', color, 'left', weight);
   };
-  rotulo(rot.rq, c.rq, PLOT_TEXT_COLORS.mesetaResistiva, '700');
-  rotulo(rot.dp, c.dp, PLOT_TEXT_COLORS.mesetaElastica, '700');
-  rotulo(rot.peep, c.peep, PLOT_TEXT_COLORS.mesetaPeep);
+  if (c.rq) rotulo(rot.rq, c.rq, PLOT_TEXT_COLORS.mesetaResistiva, '700');
+  if (c.dp) rotulo(rot.dp, c.dp, PLOT_TEXT_COLORS.mesetaElastica, '700');
+  if (c.peep) rotulo(rot.peep, c.peep, PLOT_TEXT_COLORS.mesetaPeep);
   const cajaRotulo = (b: LabelBox): CajaLienzo => ({ x0: b.x0 - 2, y0: b.y - g.alto - 1, x1: b.x1 + 2, y1: b.y + 4 });
   return {
     cajas: [
       // Los dos corchetes, con un margen para poder acertarles con el dedo.
       { x0: xc - 7, y0: g.yPico - 3, x1: xc + 7, y1: g.yPeep + 3 },
-      cajaRotulo(c.rq),
-      cajaRotulo(c.dp),
+      ...[c.rq, c.dp].filter((b) => b !== null).map(cajaRotulo),
     ],
     colocacion: c,
   };
 }
+
+/** En qué parte de su línea se escribió «PEEP» en el último cuadro de cada lienzo: 0, a la derecha; 1, a la izquierda. */
+const partePeep = new WeakMap<HTMLCanvasElement, number>();
 
 /** Tres curvas apiladas (o sólo Pva con `single`) con relleno degradado y barrido con hueco por delante del cursor. */
 export function drawWave(
@@ -837,10 +673,10 @@ export function drawWave(
   let mesetaDibujada: WaveLayout['meseta'] = null;
   let rotulosPva: LabelBox[] = [];
   specs.forEach((sp, i) => {
-    // Rótulos fijos del panel que no entran en `escritos` (no mueven las marcas de siempre), pero que la meseta anotada
-    // tampoco debe pisar: «Antes · Después», PEEP y Pmáx.
+    // Lo que ya tiene sitio antes de colocar las marcas: el título, la leyenda y Pmáx.
     const fijos: LabelBox[] = [];
-    let leyenda: string | null = null;
+    /** Lo que se escribe en la franja del título, fuera del recorte de la curva. */
+    const franja: (() => void)[] = [];
     const ytop = i * rowH + 21,
       ybottom = (i + 1) * rowH - (i === specs.length - 1 ? 13 : 7),
       ph = ybottom - ytop;
@@ -862,16 +698,48 @@ export function drawWave(
         'left',
       );
     } else text(ctx, sp.label, left + 1, i * rowH + 16, 'sm', MON_CSS.texto, 'left', '700');
-    text(ctx, sp.unit, w - right, i * rowH + 16, '2xs', PLOT_TEXT_COLORS.tickCurvas, 'right');
+    const mide = (rotulo: string, peso = 'normal', paso: PasoTipo = '2xs'): number => {
+      ctx.font = `${peso} ${MON_FS[paso]}px Arial,sans-serif`;
+      return ctx.measureText(rotulo).width;
+    };
+    const yTitulo = i * rowH + 16;
+    // La lectura del punto tocado, cuando es larga, llega a la unidad y ya la dice.
+    if (i > 0 || (options.cinta ?? 0) < w - right - mide(sp.unit) - 2)
+      text(ctx, sp.unit, w - right, yTitulo, '2xs', PLOT_TEXT_COLORS.tickCurvas, 'right');
+    let finTitulo = left + 1 + mide(sp.label, '700', 'sm');
     if (sp.fill !== 'none' && options.scaleRaised?.includes(sp.fill)) {
-      ctx.font = `700 ${MON_FS.sm}px Arial,sans-serif`;
-      text(ctx, 'escala ↑', left + 1 + ctx.measureText(sp.label).width + 6, i * rowH + 16, '2xs', PLOT_TEXT_COLORS.lectura);
+      text(ctx, 'escala ↑', finTitulo + 6, yTitulo, '2xs', PLOT_TEXT_COLORS.lectura);
+      finTitulo += 6 + mide('escala ↑');
+    }
+    const anchoLeyenda = mide('Antes') + 7 + mide('Después');
+    let leyendaDentro = false;
+    const escribirLeyenda = (x0: number, y: number): void => {
+      fijos.push({ x0, x1: x0 + anchoLeyenda, y, texto: 'Antes · Después' });
+      franja.push(() => {
+        text(ctx, 'Antes', x0, y, '2xs', PLOT_TEXT_COLORS.antes);
+        text(ctx, 'Después', x0 + anchoLeyenda, y, '2xs', sp.color, 'right');
+      });
+    };
+    if (i === 0) {
+      // La cinta («Curvas congeladas», la lectura del punto tocado) ocupa la franja a la derecha del título.
+      finTitulo = Math.max(finTitulo, options.cinta ?? 0);
+      const xUnidad = w - right - mide(sp.unit);
+      fijos.push({ x0: left, x1: finTitulo, y: yTitulo }, { x0: xUnidad, x1: w - right, y: yTitulo });
+      if (ref && refShift !== null) {
+        // «Antes · Después», en la franja del título: dentro del panel la curva la tacha.
+        const x0 = xUnidad - 12 - anchoLeyenda;
+        leyendaDentro = x0 <= finTitulo + 4;
+        if (!leyendaDentro) escribirLeyenda(x0, yTitulo);
+      }
     }
     for (let k = 0; k <= 6; k++) line(ctx, left + (k * plotW) / 6, ytop, left + (k * plotW) / 6, ybottom, MON.rejilla, 0.65);
-    for (const val of sp.ticks) {
+    // De arriba abajo: con el panel bajo (teléfono con Pes/PL), «−5» se montaba con «0»; baja lo justo para leerse.
+    let anterior = -Infinity;
+    for (const val of [...sp.ticks].reverse()) {
       const y = yf(val);
       line(ctx, left, y, w - right, y, val === 0 ? MON.cero : MON.rejillaSuave, val === 0 ? 1 : 0.6);
-      text(ctx, String(val), left - 7, y + 3, 'xs', PLOT_TEXT_COLORS.tickCurvas, 'right');
+      anterior = Math.max(y + 3, anterior + MON_FS.xs - 1);
+      text(ctx, String(val), left - 7, anterior, 'xs', PLOT_TEXT_COLORS.tickCurvas, 'right');
     }
     line(ctx, left, ytop, left, ybottom, MON.marco);
     line(ctx, w - right, ytop, w - right, ybottom, MON.marco);
@@ -911,20 +779,22 @@ export function drawWave(
     ctx.beginPath();
     ctx.rect(left, ytop, plotW, ph);
     ctx.clip();
+    const hueco = style === 'sweep' && !options.frozen ? xfn(end) : null;
     if (sp.index === 1 && options.aids !== false) {
       // Referencias del panel de presión: PEEP programada y techo Pmáx (P: legibilidad de la curva).
       ctx.save();
       ctx.setLineDash([4, 4]);
       if (peep > 0) {
         line(ctx, left, yf(peep), w - right, yf(peep), AYUDA.peepLinea, 0.9);
-        ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
-        fijos.push({ x0: w - right - 2 - ctx.measureText('PEEP').width, x1: w - right - 2, y: yf(peep) - 2, texto: 'PEEP' });
       }
       if (typeof options.pmax === 'number' && Number.isFinite(options.pmax) && options.pmax > sp.min && options.pmax < sp.max) {
         line(ctx, left, yf(options.pmax), w - right, yf(options.pmax), AYUDA.pmaxLinea, 0.9);
-        // 3 px sobre la línea: con 2, a la escala de «Curvas grandes», el rótulo la tocaba.
-        text(ctx, 'Pmáx', w - right - 2, yf(options.pmax) - 3, '2xs', PLOT_TEXT_COLORS.marcaPpico, 'right');
-        fijos.push({ x0: w - right - 2 - ctx.measureText('Pmáx').width, x1: w - right - 2, y: yf(options.pmax) - 3, texto: 'Pmáx' });
+        // 3 px sobre la línea: con 2, a la escala de «Curvas grandes», el rótulo la tocaba. Pegada al techo del panel, debajo.
+        const yLinea = yf(options.pmax),
+          y = yLinea - 3 - MON_FS['2xs'] < ytop ? yLinea + 2 + MON_FS['2xs'] : yLinea - 3;
+        const caja = { x0: w - right - 2 - mide('Pmáx'), x1: w - right - 2, y, texto: 'Pmáx' };
+        fijos.push(caja);
+        if (!pisaHueco(caja.x0, caja.x1, hueco)) text(ctx, 'Pmáx', caja.x0, y, '2xs', PLOT_TEXT_COLORS.marcaPpico);
       }
       ctx.restore();
       // Cada disparo detectado por el sensor queda marcado en el borde inferior; no distingue esfuerzo de autodisparo por fuga.
@@ -989,8 +859,6 @@ export function drawWave(
       }
       ctx.stroke();
       ctx.restore();
-      // La leyenda «Antes · Después» se escribe al final, cuando ya se sabe dónde están las marcas.
-      if (i === 0) leyenda = sp.color;
     }
     for (const [lista, color] of [
       [segments, sp.color],
@@ -1011,43 +879,198 @@ export function drawWave(
       ctx.fillStyle = alfa(MON_CSS.pantalla, 'b3');
       ctx.fillRect(c.x, c.y, c.w, c.h);
     };
-    // «PEEP» se escribe sobre el relleno, no debajo: en amarillo sobre amarillo no se leía.
-    const rotuloPeep = fijos.find((f) => f.texto === 'PEEP');
-    if (i === 0 && rotuloPeep) {
-      // Si la espiración llega un poco por encima de la PEEP, la traza cruzaría el rótulo: pasa al otro lado de su línea.
-      const debajo = rotuloPeep.y + MON_FS['2xs'] + 3;
-      if (
-        !cajaVelo(segments, rotuloPeep.x0, rotuloPeep.x1, rotuloPeep.y, 0) &&
-        debajo < ybottom - 2 &&
-        cajaVelo(segments, rotuloPeep.x0, rotuloPeep.x1, debajo, 1)
-      )
-        rotuloPeep.y = debajo;
-      velar(rotuloPeep.x0, rotuloPeep.x1, rotuloPeep.y, 0);
-      text(ctx, 'PEEP', rotuloPeep.x0, rotuloPeep.y, '2xs', PLOT_TEXT_COLORS.lineaPeep);
-    }
     const escritos: LabelBox[] = [];
-    const hueco = style === 'sweep' && !options.frozen ? xfn(end) : null;
-    const rotular = (s: string, x: number, y: number, color: string): void => {
-      ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
-      const x1 = x + ctx.measureText(s).width;
-      if (pisaHueco(x, x1, hueco)) return;
-      velar(x, x1, y);
-      text(ctx, s, x, y, '2xs', color);
-      escritos.push({ x0: x, x1, y, texto: s });
+    const punto = (x: number, y: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+      ctx.fill();
     };
-    // «Antes · Después» se escribe al final, pero su esquina ya está pedida: si cediera ella, saltaría en cada pasada del barrido.
-    const sitioLeyenda: LabelBox[] = leyenda ? [{ x0: left + 5, x1: left + 90, y: ytop + 11 }] : [];
+    const rotular = (s: string, x: number, y: number, color: string, pie?: number): void => {
+      const x1 = x + mide(s);
+      escritos.push({ x0: x, x1, y, texto: s });
+      if (y < ytop) franja.push(() => text(ctx, s, x, y, '2xs', color));
+      else if (!pisaHueco(x, x1, hueco)) {
+        velar(x, x1, y, pie);
+        text(ctx, s, x, y, '2xs', color);
+      }
+    };
     // Primero lo que se lee (lecturas y presiones) y después las fases: si no caben todos, falta «Inicio» y no el hallazgo.
     const enOrden = (options.markers ?? [])
-      .filter((m) => m.t >= end - win && m.t <= end)
-      .sort((a, b) => PRIORIDAD_ROTULO[a.kind] - PRIORIDAD_ROTULO[b.kind]);
-    for (const marker of enOrden) {
       // Con FR 15 una de cada tres respiraciones empieza justo al volver el barrido, y el redondeo del reloj (11,999…) la
       // llevaba al otro borde: el inicio abre la pasada nueva y el fin cierra la anterior.
-      const x = xfn(marker.t + (marker.kind === 'end' ? -1e-6 : 1e-6));
-      if (x < left || x > w - right) continue;
-      ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
-      const ancho = ctx.measureText(marker.label).width;
+      .map((marca) => ({ marca, x: xfn(marca.t + (marca.kind === 'end' ? -1e-6 : 1e-6)) }))
+      .filter(({ marca, x }) => marca.t >= end - win && marca.t <= end && x >= left && x <= w - right)
+      .sort((a, b) => PRIORIDAD_ROTULO[a.marca.kind] - PRIORIDAD_ROTULO[b.marca.kind]);
+    const alto = MON_FS['2xs'],
+      linea = alto + 3;
+    /** Los puntos de Ppico y Pplat están donde están: ningún nombre los tapa. */
+    const puntos = new Map(
+      enOrden
+        .filter(({ marca }) => ['pplat', 'peeptot', 'ppeak'].includes(marca.kind))
+        .map(({ marca, x }) => [marca, cajaPunto(x, yf(marca.value ?? sp.min))]),
+    );
+    // El barrido no cuenta para el sitio: al pasar por encima, el nombre saltaría.
+    const estorbos = (arriba = ytop): Estorbos => ({
+      escritos: [...puntos.values(), ...escritos, ...fijos],
+      segments,
+      x0: left,
+      x1: w - right - 2,
+      ytop: arriba,
+      ybottom: ybottom - 3,
+      alto,
+    });
+    const m = i === 0 && sp.index === 1 ? options.meseta : null;
+    const conMeseta =
+      !!m &&
+      m.tOclusion >= end - win &&
+      m.tFin <= end &&
+      xfn(m.tOclusion) >= left &&
+      xfn(m.tFin) <= w - right &&
+      xfn(m.tOclusion) < xfn(m.tFin);
+    /** El sitio natural de los corchetes de la meseta, con `ancho` px para sus rótulos: lo que se escribe antes lo deja libre si puede. */
+    const columnaPrevista = (ancho: number): LabelBox[] => {
+      if (!m || !conMeseta) return [];
+      const x0 = xfn(m.tFin) + 6;
+      return [{ x0, x1: x0 + ancho, y: yf(m.peep) + 3, alto: yf(m.peep) - yf(m.ppico) + 6 }];
+    };
+    // Con la cinta en la franja del título, «Antes · Después» baja al panel, donde no tape nada.
+    if (leyendaDentro) {
+      const sitios = [0, 1, 2].flatMap((k) =>
+        [w - right - 4 - anchoLeyenda, w - right - 40 - anchoLeyenda, left + (plotW - anchoLeyenda) / 2, left + 4].map((x0) => ({
+          x0,
+          x1: x0 + anchoLeyenda,
+          y: ytop + 11 + k * linea,
+        })),
+      );
+      const sitio =
+        elegirSitio(sitios, { ...estorbos(), escritos: [...estorbos().escritos, ...columnaPrevista(8 + mide('R·Q 10.0', '700'))] }) ??
+        elegirSitio(sitios, estorbos());
+      if (sitio) escribirLeyenda(sitio.x0, sitio.y);
+    }
+    // Los cambios de modo y de paciente reservan su sitio antes que nada: arriba del panel, a la derecha de su línea o a su
+    // izquierda, o una línea más abajo. Se escriben después del hueco del barrido, que si no taparía el rótulo justo al cambiar.
+    const cambios = [
+      ...(options.modeChanges ?? []).map((c) => ({ ...c, trazo: AYUDA.cambioModo, grosor: 1.4, color: PLOT_TEXT_COLORS.cambioModo })),
+      // Más discreta que la del modo; su respiración puede quedar recortada contra el eje.
+      ...(options.patientChanges ?? []).map((t) => ({
+        t,
+        label: 'cambio de paciente',
+        trazo: AYUDA.marca,
+        grosor: 0.8,
+        color: PLOT_TEXT_COLORS.anotacion,
+      })),
+    ]
+      .map((c) => ({ ...c, x: xfn(c.t), sitio: null as LabelBox | null }))
+      .filter(({ t, x }) => options.aids !== false && t >= end - win && t <= end && x >= left && x <= w - right);
+    if (i === 0)
+      for (const c of cambios) {
+        const ancho = mide(c.label);
+        c.sitio = elegirSitio(
+          [ytop + 10, ytop + 10 + linea].flatMap((y) =>
+            [c.x + 3, c.x - 3 - ancho].map((x0) => ({ x0, x1: x0 + ancho, y, texto: c.label })),
+          ),
+          estorbos(),
+        );
+        if (c.sitio) escritos.push(c.sitio);
+      }
+    // Las presiones tienen el sitio atado a su punto: van antes que las lecturas, que caben en varias líneas.
+    if (i === 0) {
+      const presiones = enOrden
+        .filter(({ marca }) => puntos.has(marca))
+        .map((p) => ({ ...p, y: yf(p.marca.value ?? sp.min), ancho: mide(p.marca.label) }));
+      const repartir = (extra: LabelBox[]): (LabelBox | null)[] =>
+        repartirPresiones(presiones, { ...estorbos(), escritos: [...escritos, ...fijos, ...extra] });
+      const escribe = (r: (LabelBox | null)[]): number => r.filter((b) => b !== null).length;
+      const todos = repartir([]),
+        aparte = conMeseta ? repartir(columnaPrevista(0)) : todos;
+      const sitios = escribe(aparte) < escribe(todos) ? todos : aparte;
+      for (const [k, { marca, x, y }] of presiones.entries()) {
+        const color = marca.kind === 'ppeak' ? PLOT_TEXT_COLORS.marcaPpico : PLOT_TEXT_COLORS.marcaPplat;
+        punto(x, y, color);
+        if (sitios[k]) rotular(marca.label, sitios[k].x0, sitios[k].y, color);
+      }
+    }
+    if (i === 0) {
+      // Las lecturas en vivo, en la franja del título, donde no hay curva, o en la primera línea limpia del panel: a la derecha de
+      // su punto o a su izquierda. Si hay dos distintas, cada una empieza por su línea: compartiéndola, una dejaba a la otra sin
+      // nombre. El barrido no cuenta para nadie: al pasar por encima, el nombre saltaría.
+      const lecturas = enOrden.filter(({ marca }) => marca.kind === 'lectura');
+      const nombradas = new Set<string>();
+      const titulos = [...new Set(lecturas.map(({ marca }) => marca.label))].sort();
+      const lineas = ph < 90 ? [-1, 0, 1] : [-1, 0, 1, 2];
+      const ponerPunto = (x: number, y: number, visible = true): void => {
+        if (y < ytop) franja.push(() => punto(x, y - 3, PLOT_TEXT_COLORS.lectura));
+        else if (visible) punto(x, y - 3, PLOT_TEXT_COLORS.lectura);
+        escritos.push(cajaPunto(x, y - 3));
+      };
+      const nombrar = ({ marca, x }: (typeof lecturas)[number], cruzando: boolean): boolean => {
+        const ancho = mide(marca.label);
+        const sitio = elegirSitio(
+          // La única de su clase, donde sea.
+          [...new Set([lineas[titulos.indexOf(marca.label) % 3]!, ...lineas, ...(cruzando ? [2, 3] : [])])].flatMap((k) =>
+            [x + 5, x - 5 - ancho].map((a) => ({
+              a,
+              // Con su punto, que en el borde del panel sale recortado: por eso no se queda sin nombre.
+              x0: a < x ? a : Math.max(left, x - 3),
+              x1: a < x ? Math.min(w - right - 2, x + 3) : a + ancho,
+              y: k < 0 ? yTitulo : ytop + 10 + k * linea,
+            })),
+          ),
+          estorbos(i * rowH),
+          cruzando,
+        );
+        if (!sitio) return false;
+        const { a, y } = sitio;
+        // Dentro del panel, el punto y su nombre se callan a la vez al pasar el barrido: solo, parecería una medida de presión.
+        ponerPunto(x, y, !pisaHueco(a, a + ancho, hueco));
+        rotular(marca.label, a, y, PLOT_TEXT_COLORS.lectura);
+        nombradas.add(marca.label);
+        return true;
+      };
+      // La que no cabe limpia deja a lo sumo su punto si su nombre ya está escrito; si no, se escribe una vez, en la más reciente.
+      for (const l of lecturas.filter((candidata) => !nombrar(candidata, false)).reverse()) {
+        if (!nombradas.has(l.marca.label) && nombrar(l, true)) continue;
+        // Sólo arriba y fuera de la curva: más abajo se leía como una medida de presión.
+        const x = Math.min(Math.max(l.x, left + 1), w - right - 3);
+        const sitio = elegirSitio(
+          [yTitulo, ytop + 10].map((y) => ({ x0: x - 1, x1: x + 1, y })),
+          estorbos(i * rowH),
+          false,
+        );
+        if (sitio) ponerPunto(l.x, sitio.y);
+      }
+    }
+    // «PEEP», sobre el relleno (en amarillo sobre amarillo no se leía) y en el extremo derecho de su línea, encima o debajo; si la
+    // traza lo tacha o hay otro rótulo, en otro punto de la línea, que es larga.
+    const escribirPeep = (): void => {
+      if (i !== 0 || options.aids === false || peep <= 0) return;
+      const x0 = w - right - 2 - mide('PEEP'),
+        y = yf(peep) - 2,
+        // Con la PEEP pegada al suelo del panel, el rótulo se apoya en él.
+        bajo = Math.min(y + linea, ybottom - 3);
+      // En trazado continuo la curva pasa por debajo: se queda donde estaba mientras siga limpio, o saltaría de lado a lado.
+      const previo = style === 'scroll' ? partePeep.get(canvas) : undefined;
+      const partes = [0, 1, 0.25, 0.5, 0.75];
+      const sitio = elegirSitio(
+        (previo === undefined ? partes : [previo, ...partes]).flatMap((parte) => {
+          const x = x0 + parte * (left + 2 - x0),
+            x1 = x + mide('PEEP');
+          const alzado = (traceSpan(segments, x - 2, x1 + 2)?.[0] ?? y) - 3;
+          return [y, ...(bajo > y + alto ? [bajo] : []), ...(alzado > y - 12 ? [alzado] : [])].map((yy) => ({ x0: x, x1, y: yy, parte }));
+        }),
+        estorbos(),
+      );
+      if (sitio) {
+        partePeep.set(canvas, sitio.parte);
+        rotular('PEEP', sitio.x0, sitio.y, PLOT_TEXT_COLORS.lineaPeep, 0);
+      }
+    };
+    // Con la meseta anotada, «PEEP» y las fases se escriben después de colocarla: si no caben, ceden ellas.
+    if (!conMeseta) escribirPeep();
+    const fases: LabelBox[] = [];
+    for (const { marca: marker, x } of enOrden) {
+      const ancho = mide(marker.label);
       if (marker.kind === 'start' || marker.kind === 'cycle' || marker.kind === 'end') {
         ctx.save();
         ctx.setLineDash([2, 4]);
@@ -1055,57 +1078,26 @@ export function drawWave(
         ctx.restore();
         if (i === 0) {
           const labelY = marker.kind === 'start' ? ytop + 10 : marker.kind === 'cycle' ? ybottom - 18 : Math.min(ybottom - 5, yf(0) - 5);
-          // «Fin esp.» va a la izquierda de su línea, dentro de la espiración que termina; las demás, a la derecha si caben.
-          const aLaIzquierda = marker.kind === 'end' ? x - 3 - ancho >= left : x + 3 + ancho > w - right - 2;
-          const x0 = aLaIzquierda ? x - 3 - ancho : x + 3;
-          const y = phaseBaseline(traceSpan(segments, x0, x0 + ancho), labelY, MON_FS['2xs'], ytop, ybottom);
-          if (!pisaAlguno([...escritos, ...fijos, ...sitioLeyenda], x0, x0 + ancho, y, MON_FS['2xs']))
-            rotular(marker.label, x0, y, PLOT_TEXT_COLORS.anotacion);
-        }
-      } else if (i === 0) {
-        const value = marker.value ?? sp.min;
-        const markerColor =
-          marker.kind === 'pplat' || marker.kind === 'peeptot'
-            ? PLOT_TEXT_COLORS.marcaPplat
-            : marker.kind === 'ppeak'
-              ? PLOT_TEXT_COLORS.marcaPpico
-              : PLOT_TEXT_COLORS.lectura;
-        // El rótulo va a la derecha de su marca; si ahí no cabe, a la izquierda (como el del cambio de modo).
-        const x0 = x + 5 + ancho <= w - right - 2 ? x + 5 : x - 5 - ancho;
-        let y: number, base: number;
-        if (marker.kind === 'lectura') {
-          // Arriba del panel, en la primera línea sin otro rótulo: tampoco pisa «Antes · Después» ni «Pmáx».
-          const linea = MON_FS['2xs'] + 3,
-            primera = ytop + 10;
-          base =
-            primera +
-            linea *
-              lineaLectura(
-                [...escritos, ...fijos, ...sitioLeyenda],
-                segments,
-                Math.min(x - 3, x0),
-                Math.max(x + 3, x0 + ancho),
-                primera,
-                linea,
-                MON_FS['2xs'],
-              );
-          y = base - 3;
-        } else {
-          y = yf(value);
-          base = labelBaseline(
-            [...escritos, ...sitioLeyenda],
-            x0,
-            x0 + ancho,
-            Math.max(ytop + 10, y - 4),
-            Math.min(ybottom - 3, y + 13),
-            MON_FS['2xs'],
+          // «Fin esp.» va a la izquierda de su línea, dentro de la espiración que termina; las demás, a la derecha. Donde la traza
+          // cruza su banda —en SC-09 la PEEP queda justo a la altura de «Ciclado»—, encima o debajo de ella.
+          const lados = [x + 3, x - 3 - ancho];
+          const sitio = elegirSitio(
+            (marker.kind === 'end' ? lados.reverse() : lados).flatMap((x0) => {
+              const span = traceSpan(segments, x0 - 1, x0 + ancho + 1);
+              return [labelY, ...(span ? [span[0] - 3, span[1] + alto + 2] : [])].map((y) => ({
+                x0,
+                x1: x0 + ancho,
+                y,
+                texto: marker.label,
+              }));
+            }),
+            { ...estorbos(), escritos: [...estorbos().escritos, ...fases] },
+            false,
           );
+          if (!sitio) continue;
+          if (!conMeseta) rotular(marker.label, sitio.x0, sitio.y, PLOT_TEXT_COLORS.anotacion);
+          else if (!pisaHueco(sitio.x0, sitio.x1, hueco)) fases.push(sitio);
         }
-        ctx.fillStyle = markerColor;
-        ctx.beginPath();
-        ctx.arc(x, y, 2.8, 0, Math.PI * 2);
-        ctx.fill();
-        rotular(marker.label, x0, base, markerColor);
       }
     }
     if (style === 'sweep' && !options.frozen) {
@@ -1122,64 +1114,54 @@ export function drawWave(
       line(ctx, union, ytop, union, ybottom, AYUDA.union, 0.9);
       ctx.restore();
     }
-    // Cambio de modo: línea continua en los tres paneles y el nombre del modo nuevo arriba, a su derecha (a la izquierda
-    // si no cabe). Se dibuja después del hueco del barrido para que el rótulo no quede tapado justo al cambiar.
-    if (options.aids !== false)
-      for (const cambio of options.modeChanges ?? []) {
-        if (cambio.t < end - win || cambio.t > end) continue;
-        const x = xfn(cambio.t);
-        if (x < left || x > w - right) continue;
-        line(ctx, x, ytop, x, ybottom, AYUDA.cambioModo, 1.4);
-        if (i !== 0) continue;
-        ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
-        const ancho = ctx.measureText(cambio.label).width;
-        const x0 = x + 3 + ancho <= w - right - 2 ? x + 3 : x - 3 - ancho;
-        const base = labelBaseline([...escritos, ...sitioLeyenda], x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
-        rotular(cambio.label, x0, base, PLOT_TEXT_COLORS.cambioModo);
-      }
-    // Cambio de paciente: línea fina, más discreta que la del modo; su respiración puede quedar recortada contra el eje.
-    if (options.aids !== false)
-      for (const t of options.patientChanges ?? []) {
-        if (t < end - win || t > end) continue;
-        const x = xfn(t);
-        if (x < left || x > w - right) continue;
-        line(ctx, x, ytop, x, ybottom, AYUDA.marca, 0.8);
-        if (i !== 0) continue;
-        const rotulo = 'cambio de paciente';
-        ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
-        const ancho = ctx.measureText(rotulo).width;
-        const x0 = x + 3 + ancho <= w - right - 2 ? x + 3 : x - 3 - ancho;
-        const base = labelBaseline([...escritos, ...sitioLeyenda], x0, x0 + ancho, ytop + 10, ytop + 10 + MON_FS['2xs'] + 3, MON_FS['2xs']);
-        rotular(rotulo, x0, base, PLOT_TEXT_COLORS.anotacion);
-      }
-    if (leyenda) {
-      ctx.font = `normal ${MON_FS['2xs']}px Arial,sans-serif`;
-      const x1 = left + 44 + ctx.measureText('Después').width;
-      const base = leyendaBaseline([...escritos, ...fijos], left + 5, x1, ytop + 11, MON_FS['2xs'] + 3, MON_FS['2xs']);
-      text(ctx, 'Antes', left + 5, base, '2xs', PLOT_TEXT_COLORS.antes);
-      text(ctx, 'Después', left + 44, base, '2xs', leyenda);
-      fijos.push({ x0: left + 5, x1, y: base, texto: 'Antes · Después' });
+    // Cambio de modo o de paciente: línea continua en los tres paneles y su nombre arriba.
+    for (const { x, trazo, grosor, color, sitio } of cambios) {
+      line(ctx, x, ytop, x, ybottom, trazo, grosor);
+      if (!sitio) continue;
+      velar(sitio.x0, sitio.x1, sitio.y);
+      text(ctx, sitio.texto!, sitio.x0, sitio.y, '2xs', color);
     }
-    // Meseta anotada: va la última, para que su regla de colocación vea todos los rótulos ya escritos.
-    if (i === 0 && sp.index === 1 && options.meseta) {
-      const m = options.meseta;
-      const visible =
-        m.tOclusion >= end - win && m.tFin <= end && xfn(m.tOclusion) >= left && xfn(m.tFin) <= w - right && xfn(m.tOclusion) < xfn(m.tFin);
-      if (visible)
-        mesetaDibujada = dibujarMeseta(ctx, m, { xfn, yf, left, right: w - right, ytop, ybottom }, [...escritos, ...fijos], segments);
+    // Meseta anotada: ve los cambios, las presiones y las lecturas ya escritos; «PEEP», las fases y las letras de los cursores van tras ella.
+    if (m && conMeseta)
+      mesetaDibujada = dibujarMeseta(
+        ctx,
+        m,
+        { xfn, yf, left, right: w - right, ytop, ybottom },
+        [...puntos.values(), ...escritos, ...fijos],
+        fases,
+        segments,
+        (c) => {
+          escritos.push(c.columna, ...[c.rq, c.dp, c.peep].filter((b) => b !== null));
+          escribirPeep();
+          for (const f of fases)
+            if (!pisaAlguno(escritos, f.x0, f.x1, f.y, MON_FS.xs)) rotular(f.texto!, f.x0, f.y, PLOT_TEXT_COLORS.anotacion);
+        },
+      );
+    // Los cursores y su letra, que cabe en cualquier punto de su línea: elige sitio la última.
+    for (const [letra, t, color, trazo] of [
+      ['A', options.cursorTime, MON_CSS.texto, AYUDA.cursor],
+      ['B', options.cursorTimeB, PLOT_TEXT_COLORS.marcaPplat, alfa(PLOT_TEXT_COLORS.marcaPplat, 'd0')],
+    ] as const) {
+      if (typeof t !== 'number' || !Number.isFinite(t)) continue;
+      const x = xfn(t),
+        ancho = mide(letra, '600');
+      line(ctx, x, ytop, x, ybottom, trazo, 0.8);
+      if (i !== 0) continue;
+      const cajas = Array.from({ length: Math.floor((ph - 3) / linea) }, (_, k) => ytop + 11 + k * linea).flatMap((y) =>
+        [x + 3, x - 3 - ancho].map((x0): LabelBox => ({ x0, x1: x0 + ancho, y, texto: letra })),
+      );
+      // Tampoco sobre la línea del otro cursor, que parecería la suya.
+      const otro = letra === 'A' ? options.cursorTimeB : options.cursorTime;
+      const ajena =
+        typeof otro === 'number' && Number.isFinite(otro) ? [{ x0: xfn(otro) + 2, x1: xfn(otro) - 2, y: ybottom, alto: ph }] : [];
+      const caja = elegirSitio(cajas, { ...estorbos(), escritos: [...estorbos().escritos, ...ajena] });
+      if (!caja) continue;
+      text(ctx, letra, caja.x0, caja.y, '2xs', color, 'left', '600');
+      escritos.push(caja);
     }
-    if (i === 0) rotulosPva = [...escritos, ...fijos];
-    if (typeof options.cursorTime === 'number' && Number.isFinite(options.cursorTime)) {
-      const x = xfn(options.cursorTime);
-      line(ctx, x, ytop, x, ybottom, AYUDA.cursor, 0.8);
-      if (i === 0) text(ctx, 'A', x + 3, ytop + 11, '2xs', MON_CSS.texto, 'left', '600');
-    }
-    if (typeof options.cursorTimeB === 'number' && Number.isFinite(options.cursorTimeB)) {
-      const x = xfn(options.cursorTimeB);
-      line(ctx, x, ytop, x, ybottom, alfa(PLOT_TEXT_COLORS.marcaPplat, 'd0'), 0.8);
-      if (i === 0) text(ctx, 'B', x + 3, ytop + 11, '2xs', PLOT_TEXT_COLORS.marcaPplat, 'left', '600');
-    }
+    if (i === 0) rotulosPva = [...escritos, ...fijos].filter((b) => b.texto !== undefined);
     ctx.restore();
+    for (const escribir of franja) escribir();
     if (i === specs.length - 1)
       timeAxisLabels(style, end, win, 6).forEach((val, k) =>
         text(

@@ -72,7 +72,8 @@ export interface AppContext {
   toggleFreeze(): void;
   /** Densidad de la columna numérica: 6 casillas grandes (como el equipo) u 13 completas. Se guarda en las preferencias de vista. */
   readonly tileDensity: 6 | 13;
-  setTileDensity(d: 6 | 13): void;
+  /** Sin argumento, vuelve a pintar la vigente (cambió la anchura o la vista). */
+  setTileDensity(d?: 6 | 13): void;
   readonly locked: boolean;
   setLocked(on: boolean): void;
   /** Modo examen: los valores medidos muestran «?» hasta que el alumno los estima. */

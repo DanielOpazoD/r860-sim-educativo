@@ -25,6 +25,17 @@ export interface Views {
 /** Tamaño real de las curvas en la pantalla del equipo (px lógicos): el del marcado de #waves-canvas. */
 export const LIENZO_EQUIPO = { w: 608, h: 491 } as const;
 /**
+ * Tamaño lógico de cada lienzo, en la pantalla del equipo (el de su marcado) y en el teléfono. Allí el monitor va a 0,55–0,6 y
+ * una letra de 11 px salía a 6: la misma caja (07-movil-vertical.css) se dibuja en menos píxeles lógicos y la letra queda en
+ * 9 o 10.
+ */
+const LIENZOS: Record<string, { equipo: [number, number]; telefono: [number, number] }> = {
+  '#waves-canvas': { equipo: [LIENZO_EQUIPO.w, LIENZO_EQUIPO.h], telefono: [400, 300] },
+  '#trends-canvas': { equipo: [934, 432], telefono: [400, 380] },
+  '#pv-canvas': { equipo: [455, 380], telefono: [420, 289] },
+  '#fv-canvas': { equipo: [455, 380], telefono: [420, 289] },
+};
+/**
  * Curvas grandes: el monitor llena la ventana y su tamaño lógico sale del sitio que haya. Con al menos 960 × 600 px lógicos
  * caben las teclas y las cifras; por encima de 1,25 las letras ya no crecen y lo que sobra es para las curvas.
  */
@@ -53,7 +64,7 @@ export function createViews(ctx: AppContext, inicial: Pantalla = 'curvas'): View
     boton.hidden = isMobile() || !!ctx.fixtureId;
     escalar();
     // Las casillas visibles cambian: la entrada de Tab a la rejilla se vuelve a elegir.
-    ctx.setTileDensity(ctx.tileDensity);
+    ctx.setTileDensity();
   }
   return {
     get view() {
@@ -95,6 +106,7 @@ export function createViews(ctx: AppContext, inicial: Pantalla = 'curvas'): View
           m.style.width = `${t.w}px`;
           m.style.height = `${t.h}px`;
           m.style.transform = `scale(${t.k})`;
+          m.style.setProperty('--escala', String(t.k));
           e.style.height = '';
           // El lienzo se dibuja al tamaño de su caja: las letras conservan su cuerpo y las curvas ganan el sitio.
           setCanvasLogicalSize(lienzo, lienzo.offsetWidth, lienzo.offsetHeight);
@@ -103,11 +115,13 @@ export function createViews(ctx: AppContext, inicial: Pantalla = 'curvas'): View
         }
         m.style.width = '';
         m.style.height = '';
-        setCanvasLogicalSize(lienzo, LIENZO_EQUIPO.w, LIENZO_EQUIPO.h);
+        const donde = isMobile() ? 'telefono' : 'equipo';
+        for (const [id, tam] of Object.entries(LIENZOS)) setCanvasLogicalSize($<HTMLCanvasElement>(id), ...tam[donde]);
         // El monitor mide 1120 px lógicos en escritorio; en teléfono es vertical y más estrecho (styles/07-movil-vertical.css),
         // así que la escala sale de su anchura real y no de un literal.
         const k = e.clientWidth / (m.offsetWidth || 1120);
         m.style.transform = `scale(${k})`;
+        m.style.setProperty('--escala', String(k));
         // Con el monitor vertical su alto depende del contenido: la ventana mide lo que mide el monitor escalado.
         // Se mide el rectángulo ya escalado (fraccionario): offsetHeight × k redondea y dejaba 1 px del monitor fuera.
         // La ventana lleva borde y su alto (border-box) tiene que sumarlo para que el monitor no lo pise.

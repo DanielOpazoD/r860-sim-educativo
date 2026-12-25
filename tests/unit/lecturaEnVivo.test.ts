@@ -198,7 +198,7 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     expect(lecturaAtrapamiento(q, { total: 7.2, intrinseca: 2.14 })).toMatch(
       /no vuelve a 0 .*\. Medido: PEEP total 7 y PEEPi 2,1 cmH₂O\.$/,
     );
-    expect(lecturaAtrapamiento(q, 'otra')).toMatch(/no vuelve a 0 .*\. Repite el bloqueo espiratorio: .* ya no es el que mediste\.$/);
+    expect(lecturaAtrapamiento(q, 'otra')).toMatch(/no vuelve a 0 .*\. Repite el bloqueo espiratorio: lo que mediste ya no vale\.$/);
     expect(lecturaAtrapamiento(null, { total: 7, intrinseca: 2 })).toBeNull();
     // Con FR 14 sigue habiéndolo (auto-PEEP 5): se dice en todas las respiraciones, con cualquier fase del latido.
     const menos = leer(escenario('CC-02', { rr: 14 }), 60_000);
@@ -246,6 +246,23 @@ describe('LEC-V · la lectura en vivo nombra lo que pasa en la curva', () => {
     medir(sim);
     sim.run(20_000);
     expect(peepMedida(sim.frame())).toBe('otra');
+  });
+
+  it('con flujo limitado, otra PEEP caduca la medida aunque la total no se mueva: la intrínseca es otra', () => {
+    const sim = escenario('SC-16', { rr: 24, peep: 3 });
+    const medir = (): { total: number; intrinseca: number } => {
+      expect(sim.command({ type: 'requestHold', kind: 'expHold', durationS: 6 }).accepted).toBe(true);
+      sim.run(15_000);
+      return peepMedida(sim.frame()) as { total: number; intrinseca: number };
+    };
+    sim.run(60_000);
+    const antes = medir();
+    expect(sim.command({ type: 'confirmSettings', changes: { peep: 8 } }).accepted).toBe(true);
+    sim.run(45_000);
+    expect(peepMedida(sim.frame())).toBe('otra');
+    const despues = medir();
+    expect(Math.abs(despues.total - antes.total)).toBeLessThan(1);
+    expect(antes.intrinseca - despues.intrinseca).toBeGreaterThan(3);
   });
 
   it('resuelto, el latido no hace pasar por aire atrapado lo que el caso da por bueno', () => {

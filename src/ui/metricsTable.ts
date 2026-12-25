@@ -65,7 +65,7 @@ export const DATA_TABLE_GROUPS: { title: string; keys: string[] }[][] = [
 /** Las seis casillas de la vista reducida, como en la pantalla del equipo real. */
 export const CORE_METRICS: readonly string[] = ['ppeak', 'peepe', 'pplat', 'vte', 'rr', 'fio2'];
 /**
- * Las seis cifras de «Curvas grandes»: las que se leen junto a la curva. La FiO₂ y la PEEP ya están en los ajustes; las demás
+ * Las seis cifras de «Curvas grandes» y del teléfono: las que se leen junto a la curva. La FiO₂ y la PEEP ya están en los ajustes; las demás
  * aparecen si alarman y están siempre en el equipo completo y en la tabla.
  */
 export const CURVAS_METRICS: readonly string[] = ['ppeak', 'pplat', 'driving', 'vte', 'rr', 'mve'];

@@ -377,9 +377,10 @@
 }
 .frozen-ribbon {
   position: absolute;
-  left: 14px;
-  top: 8px;
-  padding: 7px 10px;
+  /* En la franja del título, después de «Pva»: más alta, tapaba el nombre y los primeros rótulos de la curva. */
+  left: 88px;
+  top: 3px;
+  padding: 2px 9px;
   border: 1px solid #9fb2c8;
   background: #1a2433df;
   color: var(--mon-texto);

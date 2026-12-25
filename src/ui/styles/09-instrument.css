@@ -73,7 +73,7 @@
 .device-dialog .mode-selector {
   position: sticky;
   top: -12px;
-  z-index: 2;
+  z-index: 21; /* sobre la ayuda de un campo, que al desplazar tapaba las pestañas */
   padding: 6px 0 8px;
   background: var(--shell-surface);
 }
@@ -226,6 +226,34 @@
   .device-dialog .settings-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  /* La ayuda de un campo, a lo ancho de la ventana y bajo él: la de la columna derecha se cortaba 54 px, y la de un límite «Bajo»,
+     otros tantos por la izquierda. Sin `top`, un hijo absoluto cae donde caería en la fila, pero sólo si su padre es un bloque:
+     en una rejilla, Safari lo pone arriba. */
+  .device-dialog :is(.settings-grid, .alarm-edit-grid) {
+    position: relative;
+  }
+  .device-dialog .contextual-field {
+    position: static;
+    display: block;
+  }
+  .device-dialog .setting-field > * + * {
+    margin-top: 4px;
+  }
+  .device-dialog .setting-range {
+    display: block;
+    margin-top: 6px;
+  }
+  /* I:E no tiene deslizador: sin este hueco, su ayuda tapaba el del campo vecino. */
+  .device-dialog .setting-field:has(> .setting-input > select) > .setting-input {
+    padding-bottom: 50px;
+  }
+  .device-dialog .contextual-field > .contextual-help {
+    top: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
   }
   .device-dialog .mode-option {
     min-height: 44px;

@@ -17,13 +17,15 @@ async function deviceDialogGeometry(
     const viewport = window.visualViewport;
     const viewportTop = (viewport?.offsetTop ?? 0) + 8;
     const viewportBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 8;
+    // En el teléfono la ventana baja hasta el final de la pantalla del equipo: con el alto de las curvas se veía un 30 % menos.
+    const fondo = innerWidth <= 700 ? document.querySelector('#screen-window')!.getBoundingClientRect().bottom : surface.bottom;
     return {
       actual: { left: dialog.left, top: dialog.top, width: dialog.width, height: dialog.height },
       expected: {
         left: surface.left,
         top: Math.max(surface.top, viewportTop),
         width: surface.width,
-        height: Math.max(0, Math.min(surface.bottom, viewportBottom) - Math.max(surface.top, viewportTop)),
+        height: Math.max(0, Math.min(fondo, viewportBottom) - Math.max(surface.top, viewportTop)),
       },
       scrollWidth: document.documentElement.scrollWidth,
       viewportWidth: window.innerWidth,
@@ -102,7 +104,7 @@ test('device dialog follows visible monitor bounds, scrolls internally, and rese
   expect(globalGeometry.position).toBe('fixed');
   expect(Math.abs(globalGeometry.centerX - globalGeometry.viewportWidth / 2)).toBeLessThanOrEqual(2);
   // En el teléfono la hoja de la vista sale de abajo, con el margen de siempre.
-  expect(globalGeometry.abajo).toBeCloseTo(12, 0);
+  expect(globalGeometry.abajo).toBeCloseTo(8, 0);
 });
 
 test('resizing to 390×844 recomputes device dialog bounds without horizontal overflow', async ({ page }) => {

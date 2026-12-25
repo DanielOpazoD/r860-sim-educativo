@@ -72,7 +72,9 @@ export function createGasView(ctx: AppContext): { render(): void } {
   /** El modelo ya fijó el equilibrio inicial: el valor del inicio no se mueve más. */
   let fijado = false;
   /** Cifras que enseñan ahora su valor del inicio. */
-  const conInicio = new Set<string>();
+  const conInicio = new Set<string>(),
+    /** Cuándo (s) se escribieron iguales por última vez las que por eso perdieron su valor del inicio. */
+    escritasIgual = new Map<string, number>();
   let puntos: Punto[] = [];
   let firma = '';
 
@@ -87,6 +89,7 @@ export function createGasView(ctx: AppContext): { render(): void } {
       inicio = null;
       fijado = false;
       conInicio.clear();
+      escritasIgual.clear();
       puntos = [];
     }
     const t = fr.simTimeMs / 1000;
@@ -129,13 +132,23 @@ export function createGasView(ctx: AppContext): { render(): void } {
     const cambioS = cambioMs >= 0 ? cambioMs / 1000 : null;
     // El valor del inicio sale con un cambio de verdad y se queda hasta deshacerse la mitad: la PaCO₂ oscila unas décimas en cada
     // respiración y, decidido por la cifra redondeada, «42 → 41» aparecía y desaparecía moviendo la fila.
-    for (const [nombre, d, minimo] of [
-      ['PaCO₂', g.paco2 - inicio.paco2, 1],
-      ['pH', g.ph - inicio.ph, 0.02],
-      ['PaO₂', o.pao2 - inicio.pao2, 2],
-    ] as const)
-      if (cambioS === null || Math.abs(d) < minimo / 2) conInicio.delete(nombre);
-      else if (Math.abs(d) >= minimo) conInicio.add(nombre);
+    // Tampoco «38 → 38»: se quita en cuanto las dos se escriben igual, y para volver piden medio umbral más o llevar
+    // 15 s escribiéndose distintas: oscilando junto al redondeo, la flecha aparecía y desaparecía con cada respiración.
+    const ahoraS = ctx.frame!.simTimeMs / 1000;
+    for (const [nombre, antes, ahora, minimo, decimales] of [
+      ['PaCO₂', inicio.paco2, g.paco2, 1, 0],
+      ['pH', inicio.ph, g.ph, 0.02, 2],
+      ['PaO₂', inicio.pao2, o.pao2, 2, 0],
+    ] as const) {
+      const d = Math.abs(ahora - antes);
+      const igual = f(antes, decimales) === f(ahora, decimales);
+      if (igual && (conInicio.has(nombre) || escritasIgual.has(nombre))) escritasIgual.set(nombre, ahoraS);
+      if (cambioS === null || d < minimo / 2 || igual) conInicio.delete(nombre);
+      else if (d >= minimo * 1.5 || (d >= minimo && ahoraS - (escritasIgual.get(nombre) ?? -Infinity) >= 15)) {
+        conInicio.add(nombre);
+        escritasIgual.delete(nombre);
+      }
+    }
     const cifras = cifrasDelCaso(ctx.scenario);
     const pct = (s: number): string => f(s * 100, 0);
     const nueva = JSON.stringify([

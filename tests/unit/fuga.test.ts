@@ -298,7 +298,7 @@ describe('LEAK-08 · la fuga medida es la que escapa: un pulmón que se llena no
   });
 
   it('en apnea el pulmón se vacía sin que ninguna respiración lo cuente, y al entrar el respaldo tampoco es una fuga', () => {
-    // CC-02 pasado a CPAP/PS sin esfuerzo: 328 mL salen en los 30 s sin respiraciones, y daban un 23 %.
+    // CC-02 pasado a CPAP/PS sin esfuerzo: 395 mL salen en los 30 s sin respiraciones, y daban un 21 %.
     for (const id of ['CC-02', 'SC-03']) {
       const { vista } = medir(id, { soporte: true });
       expect(vista.length, id).toBeGreaterThan(15);

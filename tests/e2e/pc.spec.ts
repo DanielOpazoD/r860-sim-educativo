@@ -30,6 +30,7 @@ test.describe('A/C PC y edición', () => {
 
   test('deslizador recorre sólo valores admitidos; ± y deslizador coinciden; escritura fuera de rejilla sugiere el más cercano', async ({
     page,
+    isMobile,
   }) => {
     await open(page, { speed: 4 });
     await page.click('[data-setting-quick="vt"]');
@@ -58,7 +59,8 @@ test.describe('A/C PC y edición', () => {
     await expect(page.locator('#quick-validation')).toContainText('no es un valor admitido');
     await expect(page.locator('#quick-validation')).toContainText('285');
     await page.fill('#quick-value', '600');
-    await page.click('[data-action="knob"]');
+    // En el teléfono la ventana queda sobre la perilla: se confirma con su botón.
+    await page.click(isMobile ? '[data-action="confirmEdit"]' : '[data-action="knob"]');
     await expect.poll(async () => (await frame(page)).settings.vt, { timeout: 15_000 }).toBe(0.6);
   });
 

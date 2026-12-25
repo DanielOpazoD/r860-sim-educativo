@@ -8,6 +8,7 @@
  */
 export { canvasLogicalHeight, canvasLogicalWidth, setCanvasLogicalSize } from './canvas';
 export * from './signal';
+export * from './rotulos';
 export * from './waves';
 export * from './loops';
 export * from './gauge';

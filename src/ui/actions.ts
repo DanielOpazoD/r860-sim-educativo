@@ -393,7 +393,12 @@ export function createActions(ctx: AppContext, fx: Features): Actions {
         alarms.stepLimit(el.dataset.limitStep as keyof AlarmLimits, el.dataset.direction === '-1' ? -1 : 1);
         return;
       }
-      if (ctx.locked && el.closest('#monitor') && !['mute', 'alarms', 'unlock', 'closeHold'].includes(el.dataset.action ?? '')) {
+      // En el teléfono la ventana de bloqueo cuelga de la página, no del monitor: también son mandos.
+      if (
+        ctx.locked &&
+        el.closest('#monitor, #hold-panel') &&
+        !['mute', 'alarms', 'unlock', 'closeHold'].includes(el.dataset.action ?? '')
+      ) {
         ctx.toast('Mandos protegidos.');
         return;
       }

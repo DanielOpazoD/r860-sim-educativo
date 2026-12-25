@@ -543,7 +543,7 @@ export interface PeepMedida {
 /** Lo que puede apartarse la PEEP total medida de la de ahora (cmH₂O) y seguir valiendo: quieto, se aparta 0,06 o menos. */
 const MARGEN_PEEP_MEDIDA = 0.5;
 /**
- * Lo que dio el último bloqueo espiratorio válido; «otra» si la PEEP total ya no es ésa, y null si no lo hay. Se compara con la
+ * Lo que dio el último bloqueo espiratorio válido; «otra» si la PEEP o la PEEP total ya no son ésas, y null si no lo hay. Se compara con la
  * presión atrapada de ahora, así que da igual por qué cambió: otro ajuste, otro paciente, la espera, o que se midió antes de que
  * el pulmón se asentara (de FR 25 a 15 en SC-03, 8,6 de intrínseca en lugar de 3,9). La FiO₂ no la mueve y no la caduca.
  */
@@ -552,9 +552,13 @@ export function peepMedida(fr: EngineFrame): PeepMedida | 'otra' | null {
   const total = h?.values.peepTot?.value,
     intrinseca = h?.values.peepi?.value;
   if (h?.quality !== 'valid' || typeof total !== 'number' || typeof intrinseca !== 'number') return null;
+  // Con flujo limitado (SC-16), subir la PEEP apenas mueve la total y la intrínseca cae: la medida es de otra PEEP.
+  if (h.contextSig && peepDeLaMedida(h.contextSig) !== fr.settings.peep) return 'otra';
   const ahora = (fr.settings.peep === 'off' ? 0 : fr.settings.peep) + fr.truth.peepiEndExp;
   return Math.abs(total - ahora) <= MARGEN_PEEP_MEDIDA ? { total, intrinseca } : 'otra';
 }
+/** La PEEP programada al medir, según la firma que guarda el bloqueo espiratorio. */
+const peepDeLaMedida = (firma: string): unknown => (JSON.parse(firma) as { s?: { peep?: unknown } }).s?.peep;
 /**
  * El mismo atrapamiento en la línea bajo el equipo, tras su rótulo «Aire atrapado». Pide el bloqueo espiratorio hasta que se
  * hace; después dice cuánto dio, en vez de volver a pedirlo.
@@ -565,7 +569,7 @@ export function lecturaAtrapamiento(flujoFinalLpm: number | null, medida: PeepMe
     medida === null
       ? 'Mide la PEEP total con un bloqueo espiratorio.'
       : medida === 'otra'
-        ? 'Repite el bloqueo espiratorio: el aire atrapado ya no es el que mediste.'
+        ? 'Repite el bloqueo espiratorio: lo que mediste ya no vale.'
         : `Medido: PEEP total ${f(medida.total, 0)} y PEEPi ${f(medida.intrinseca, 1)} cmH₂O.`;
   return `${lecturaFinEspiracion(flujoFinalLpm)} ${sigue}`;
 }
