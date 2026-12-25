@@ -544,8 +544,7 @@
 }
 @media (max-width: 700px) {
   .workspace {
-    padding-left: 6px;
-    padding-right: 6px;
+    padding: 8px 6px;
   }
   .screen-window {
     aspect-ratio: auto;
@@ -557,11 +556,12 @@
       0 1px 2px #c9dbe533;
   }
   .bezel-top {
-    height: 24px;
+    height: 14px;
   }
   /* En la línea del título de la Pva, sin tocar el trazo. El monitor va a media escala: con 20 px la letra sale a 11 o más. */
   .frozen-ribbon {
-    left: 82px;
+    /* Después de «Pva». */
+    left: 116px;
     top: 0;
     padding: 0 7px 3px;
     font-size: var(--mon-fs-xl);
@@ -686,6 +686,10 @@
     border-radius: 16px 16px 0 0;
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
     box-shadow: var(--shell-shadow);
+  }
+  /* Con la hoja abierta la página se desplaza hasta el final del equipo: sin este hueco lo de abajo quedaba siempre detrás. */
+  body:has(.workspace:not(.teacher-hidden)) {
+    padding-bottom: var(--hoja-alto);
   }
   /* Los avisos, sobre la hoja abierta: encima de ella tapaban los criterios recién marcados. */
   body:has(.workspace:not(.teacher-hidden)) .toast-stack {

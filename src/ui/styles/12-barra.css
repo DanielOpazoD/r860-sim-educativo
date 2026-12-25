@@ -229,13 +229,38 @@
   font-size: var(--type-xs);
   font-variant-numeric: tabular-nums;
 }
+/* En el teléfono, abajo y compacta: con cada opción en su línea tapaba el 87 % de las curvas. */
 @media (max-width: 700px) {
   #wave-options {
-    inset: auto 12px 12px;
+    inset: auto 8px 8px;
     width: auto;
+  }
+  .view-options-heading {
+    padding: 2px 4px 0 14px;
+  }
+  .view-settings-body {
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 14px;
+    padding: 0 14px 6px;
+  }
+  .view-settings-body > :is(.inline-segment, .view-actions) {
+    grid-column: 1 / -1;
+  }
+  .view-switch small {
+    display: none;
+  }
+  .view-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .simulation-clock {
+    display: none;
   }
 }
 @media (max-width: 700px), (pointer: coarse) {
+  .inline-segment {
+    /* A 320 px, con 84 de rótulo, la última velocidad salía cortada. */
+    grid-template-columns: min(84px, 21vw);
+  }
   .inline-segment label > span,
   .speed-option,
   .view-switch,

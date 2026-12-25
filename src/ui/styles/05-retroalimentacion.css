@@ -48,14 +48,27 @@
   color: var(--shell-warning);
 }
 @media (max-width: 700px), (pointer: coarse) and (max-width: 900px) {
-  .hold-panel.mobile-hold {
-    bottom: 68px;
-  }
   .toast-stack {
     /* Sobre la barra inferior del móvil, a la derecha. */
     right: 12px;
     bottom: 76px;
     left: auto;
+  }
+  /* Sobre la ventana de ajuste, que ahora sale abajo: «Ajuste confirmado» tapaba el error del siguiente. */
+  body:has(#quick-editor.mobile-editor:not([hidden])) .toast-stack {
+    bottom: 280px;
+  }
+  /* Con la ventana de bloqueo abierta y sin la hoja del panel, la página se desplaza hasta que las teclas de ajuste quedan por
+     encima: se mide y se ajusta sin cerrarla. Y los avisos salen sobre ella. */
+  body:has(.workspace.teacher-hidden):has(#hold-panel.mobile-hold:not([hidden])) {
+    padding-bottom: 200px;
+  }
+  /* Lo mismo con la de ajuste, que mide 247 px: detrás de ella quedaban las teclas siguientes. */
+  body:has(.workspace.teacher-hidden):has(#quick-editor.mobile-editor:not([hidden])) {
+    padding-bottom: 264px;
+  }
+  body:has(.workspace.teacher-hidden):has(#hold-panel.mobile-hold:not([hidden])):has(#quick-editor[hidden]) .toast-stack {
+    bottom: 200px;
   }
   .info-button {
     min-width: 44px;

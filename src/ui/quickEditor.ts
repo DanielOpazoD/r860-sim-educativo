@@ -203,8 +203,12 @@ export function createQuickEditor(ctx: AppContext): QuickEditor {
     placeQuickEditor();
     $('#quick-editor').hidden = false;
     renderQuick();
-    input.focus({ preventScroll: true });
-    input.select();
+    // Con el dedo, enfocar el campo saca el teclado, que tapa las curvas y la propia ventana: se toca el campo si se quiere escribir.
+    if (window.matchMedia('(pointer: coarse)').matches) $('#quick-editor').focus({ preventScroll: true });
+    else {
+      input.focus({ preventScroll: true });
+      input.select();
+    }
   }
   function renderQuick(): void {
     const st = edit.state;

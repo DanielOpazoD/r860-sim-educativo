@@ -71,6 +71,67 @@ test.describe('CG · curvas grandes', () => {
       await context.close();
     });
 
+  // − y + medían 29 px, «Cancelar» y «Confirmar» 25 de alto, el deslizador 11 y el aspa del bloqueo 11 × 11.
+  for (const [width, height] of [
+    [1024, 768],
+    [768, 1024],
+    [844, 390], // un teléfono en horizontal
+  ] as const)
+    test(`${width > 800 && height < 700 ? 'pantalla táctil' : 'tableta'} de ${width} × ${height}: ajustar y bloquear con el dedo, con 44 px en cada botón`, async ({
+      browser,
+      baseURL,
+    }) => {
+      const context = await browser.newContext({ baseURL, hasTouch: true, isMobile: true, viewport: { width, height } });
+      const page = await context.newPage();
+      await grandes(page);
+      const pequenos = (sel: string): Promise<string[]> =>
+        page.locator(sel).evaluateAll((els) =>
+          els
+            .filter((e) => (e as HTMLElement).offsetParent)
+            .map((e) => ({ e, r: e.getBoundingClientRect() }))
+            .filter(({ r }) => r.width < 43.5 || r.height < 43.5)
+            .map(({ e, r }) => `${e.id || e.getAttribute('aria-label') || e.textContent} ${Math.round(r.width)}×${Math.round(r.height)}`),
+        );
+      const dentro = async (sel: string): Promise<void> => {
+        const [caja, monitor] = [(await page.locator(sel).boundingBox())!, (await page.locator('#screen-window').boundingBox())!];
+        expect(caja.y).toBeGreaterThanOrEqual(monitor.y);
+        expect(caja.x + caja.width).toBeLessThanOrEqual(monitor.x + monitor.width + 1);
+        expect(caja.y + caja.height).toBeLessThanOrEqual(monitor.y + monitor.height + 1);
+      };
+      await page.locator('[data-setting-quick="vt"]').tap();
+      expect(await pequenos('#quick-editor :is(button, [type="range"])')).toEqual([]);
+      await dentro('#quick-editor');
+      await page.locator('#quick-editor .secondary-button').tap();
+      await page.locator('.monitor-top [data-action="inspiratory"]').tap();
+      expect(await pequenos('#hold-panel :is(button, select)')).toEqual([]);
+      await dentro('#hold-panel');
+      // Las cifras bajan con la ventana: ninguna queda debajo.
+      const [panel, ppico] = [
+        (await page.locator('#hold-panel').boundingBox())!,
+        (await page.locator('[data-metric="ppeak"] .numeric-label').boundingBox())!,
+      ];
+      expect(ppico.y).toBeGreaterThanOrEqual(panel.y + panel.height - 1);
+      // «Cancelar» no sale bajo el dedo, tampoco en el borde de ▶: un doble toque pedía el bloqueo y lo anulaba.
+      const play = (await page.locator('#hold-run').boundingBox())!;
+      await page.touchscreen.tap(play.x + 4, play.y + play.height / 2);
+      const cancelar = page.locator('#hold-cancel');
+      await expect(cancelar).toBeVisible();
+      const sale = (await cancelar.boundingBox())!;
+      expect(sale.x + sale.width).toBeLessThanOrEqual(play.x + 1);
+      expect(await pequenos('#hold-panel button')).toEqual([]);
+      await cancelar.tap();
+      await expect(cancelar).toBeHidden();
+      // En la pantalla del equipo, las siete teclas de vista: cada una con 44 px de ancho para el dedo (medían 24–28, casi pegadas).
+      await page.locator('#hold-panel [data-action="closeHold"]').tap();
+      await page.locator('#screen-toggle').tap();
+      const centros = await page
+        .locator('.monitor-nav .nav-key')
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => r.x + r.width / 2));
+      expect(centros).toHaveLength(7);
+      for (let n = 1; n < centros.length; n++) expect(centros[n]! - centros[n - 1]!).toBeGreaterThanOrEqual(43.5);
+      await context.close();
+    });
+
   test('el dibujo del lienzo tiene el tamaño de su caja: ni estirado ni recortado', async ({ page }) => {
     await grandes(page);
     const medidas = (): Promise<number[]> =>

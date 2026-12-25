@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { expectSafetyMark, frame, open, screenshot, showPanel } from './helpers';
 
@@ -24,7 +25,7 @@ test.describe('VIS-03 móvil · monitor vertical y editor fuera del monitor', ()
   const escala = (page: Page): Promise<number> =>
     page.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('#monitor')!).transform).a);
 
-  test('sin desbordamiento; las trece cifras a la vista y legibles; el monitor cabe en su ventana; el editor fuera del monitor', async ({
+  test('sin desbordamiento; seis cifras legibles y las nueve teclas de ajuste a la vista; el editor, abajo, no tapa las curvas', async ({
     page,
   }, info) => {
     await open(page, { autopause: 8000, speed: 4, instructor: 0 });
@@ -32,23 +33,41 @@ test.describe('VIS-03 móvil · monitor vertical y editor fuera del monitor', ()
     await expectSafetyMark(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     // Antes #numeric-grid empezaba en x = 419 con la zona visible acabando en 392: la columna entera fuera de pantalla.
-    const cajas = await page.$$eval('#numeric-grid .numeric', (els) =>
-      els.map((e) => {
-        const r = e.getBoundingClientRect();
-        return { x: r.x, right: r.right, width: r.width, height: r.height };
-      }),
-    );
-    expect(cajas.length).toBe(13);
+    const cifras = (): Promise<{ clave: string; x: number; right: number; width: number }[]> =>
+      page.$$eval('#numeric-grid .numeric', (els) =>
+        els
+          .filter((e) => (e as HTMLElement).offsetParent)
+          .map((e) => ({ clave: (e as HTMLElement).dataset.metric!, r: e.getBoundingClientRect() }))
+          .sort((a, b) => a.r.y - b.r.y || a.r.x - b.r.x)
+          .map(({ clave, r }) => ({ clave, x: r.x, right: r.right, width: r.width })),
+      );
+    const cajas = await cifras();
+    expect(cajas.map((c) => c.clave)).toEqual(['ppeak', 'pplat', 'driving', 'vte', 'mve', 'rr']);
     const ancho = await page.evaluate(() => window.innerWidth);
     for (const c of cajas) {
       expect(c.x).toBeGreaterThanOrEqual(-1);
       expect(c.right).toBeLessThanOrEqual(ancho + 1);
       expect(c.width).toBeGreaterThan(60);
     }
-    // Legible de verdad: el valor mide ≥ 16 px en pantalla (descarta el falso arreglo de encoger).
+    // Legible de verdad: el valor mide ≥ 16 px en pantalla (descarta el falso arreglo de encoger), y lo demás ≥ 8,5: el nombre
+    // de la cifra medía 7, su unidad 6 y el de la tecla 6,6.
     const k = await escala(page);
-    const fuente = await page.$eval('#numeric-grid .numeric-value', (e) => parseFloat(getComputedStyle(e).fontSize));
-    expect(fuente * k).toBeGreaterThanOrEqual(16);
+    const letra = (sel: string): Promise<number> =>
+      page
+        .locator(sel)
+        .first()
+        .evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect((await letra('#numeric-grid .numeric-value')) * k).toBeGreaterThanOrEqual(16);
+    for (const sel of ['.numeric-label', '.numeric-unit', '.quick-key small', '.quick-key em', '.alarm-message small'])
+      expect((await letra(sel)) * k, sel).toBeGreaterThanOrEqual(8.5);
+    // Las curvas se escriben con 10 px o más, en un lienzo dibujado más pequeño que su caja.
+    const enLienzo = await page.$eval('#waves-canvas', (c) => {
+      const e = c as HTMLCanvasElement;
+      return e.getBoundingClientRect().width / (e.width / Math.min(devicePixelRatio, 2));
+    });
+    expect(10 * enLienzo).toBeGreaterThanOrEqual(8.5);
+    // Con trece cifras no se veía ninguna tecla de ajuste sin bajar la página.
+    expect(await page.$$eval('.quick-key', (els) => els.filter((e) => e.getBoundingClientRect().bottom <= innerHeight + 1).length)).toBe(9);
     // El monitor queda dentro de su ventana y las curvas conservan su proporción.
     const [mon, win, lienzo] = await page.evaluate(() =>
       ['#monitor', '#screen-window', '#waves-canvas'].map((sel) => {
@@ -58,15 +77,270 @@ test.describe('VIS-03 móvil · monitor vertical y editor fuera del monitor', ()
     );
     expect(mon!.bottom).toBeLessThanOrEqual(win!.bottom + 2);
     expect(mon!.right).toBeLessThanOrEqual(win!.right + 2);
-    expect(Math.abs(lienzo!.width / lienzo!.height - 608 / 488)).toBeLessThan(0.01 * (608 / 488));
+    expect(Math.abs(lienzo!.width / lienzo!.height - 400 / 300)).toBeLessThan(0.01 * (400 / 300));
     // Editor de ajustes fuera del monitor, legible.
     await page.locator('[data-setting-quick="vt"]').tap();
     await expect(page.locator('#quick-editor')).toBeVisible();
     await expect(page.locator('#quick-editor')).toHaveClass(/mobile-editor/);
     const box = await page.locator('#quick-value').boundingBox();
     expect(box!.height).toBeGreaterThan(30);
+    // En el centro tapaba el 83 % de las curvas, y enfocar el campo saca el teclado.
+    const editor = await page.locator('#quick-editor').boundingBox();
+    expect(editor!.y).toBeGreaterThanOrEqual((await page.locator('#waves-canvas').boundingBox())!.y + lienzo!.height);
+    await expect(page.locator('#quick-value')).not.toBeFocused();
+    // «Ajuste confirmado» sale encima del editor siguiente, no sobre su aviso de error.
+    await page.locator('#quick-editor [data-action="editPlus"]').tap();
+    await page.locator('#quick-editor [data-action="confirmEdit"]').tap();
+    await page.locator('[data-setting-quick="vt"]').tap();
+    const aviso = await page.locator('.toast').first().boundingBox();
+    expect(aviso!.y + aviso!.height).toBeLessThanOrEqual((await page.locator('#quick-editor').boundingBox())!.y);
     await page.keyboard.press('Escape');
+    await expect(page.locator('#quick-editor')).toBeHidden();
+    // «Modo y ajustes» baja hasta el final de la pantalla del equipo: con el alto de las curvas se veía un 30 % menos.
+    await page.locator('.mode-key').tap();
+    const [ventana, pantalla] = [(await page.locator('#app-dialog').boundingBox())!, (await page.locator('#screen-window').boundingBox())!];
+    expect(
+      Math.abs(ventana.y + ventana.height - Math.min(pantalla.y + pantalla.height, page.viewportSize()!.height - 8)),
+    ).toBeLessThanOrEqual(2);
+    await page.keyboard.press('Escape');
+    // Las trece siguen en «Personalizar vista», que deja ver la Pva y el Flujo; lo elegido se recuerda.
+    await page.locator('#wave-options-button').tap();
+    const vista = await page.locator('#wave-options').boundingBox();
+    expect(vista!.y).toBeGreaterThanOrEqual((await page.locator('#waves-canvas').boundingBox())!.y + (lienzo!.height * 2) / 3 - 1);
+    await page.locator('#numeric-density label').first().tap();
+    await page.locator('#view-options-close').tap();
+    expect(await cifras()).toHaveLength(13);
+    await page.reload();
+    await page.waitForFunction(() => window.__ventila?.frame);
+    expect(await cifras()).toHaveLength(13);
     await screenshot(page, info, 'vis-03-mobile');
+  });
+
+  // Medir y ajustar es el trabajo de la sesión: la ventana de bloqueo tapaba las teclas y había que cerrarla para cambiar algo.
+  test('con la ventana de bloqueo abierta se llega a todas las teclas de ajuste, y los avisos salen sobre ella', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await open(page, { scenario: 'SC-01', instructor: 0 });
+    await page.locator('[data-setting-quick="peep"]').tap();
+    await page.locator('#quick-editor [data-action="editPlus"]').tap();
+    await page.locator('#quick-editor [data-action="confirmEdit"]').tap();
+    await page.locator('.monitor-top [data-action="inspiratory"]').tap();
+    const bloqueo = page.locator('#hold-panel');
+    await expect(bloqueo).toBeVisible();
+    const aviso = (await page.locator('.toast').first().boundingBox())!;
+    expect(aviso.y + aviso.height).toBeLessThanOrEqual((await bloqueo.boundingBox())!.y);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const borde = (await bloqueo.boundingBox())!.y;
+    const teclas = await page.$$eval('.quick-key', (els) => els.map((e) => e.getBoundingClientRect().bottom));
+    expect(teclas).toHaveLength(9);
+    expect(Math.max(...teclas)).toBeLessThanOrEqual(borde);
+    // La ventana del ajuste sale encima de la del bloqueo, no detrás: se cambia y se confirma. También la segunda vez.
+    await expect.poll(async () => (await frame(page)).settings.peep, { timeout: 15_000 }).toBe(6);
+    for (const [clave, tecla] of [
+      ['fio2', 'editPlus'],
+      ['peep', 'editMinus'],
+    ] as const) {
+      const antes = (await frame(page)).settings[clave] as number;
+      await page.locator(`[data-setting-quick="${clave}"]`).tap();
+      await page.locator(`#quick-editor [data-action="${tecla}"]`).tap();
+      const editor = (await page.locator('#quick-editor').boundingBox())!;
+      for (const otro of await page.locator('.toast').all()) {
+        const caja = await otro.boundingBox();
+        if (caja) expect(caja.y + caja.height, clave).toBeLessThanOrEqual(editor.y + 0.5);
+      }
+      await page.locator('#quick-editor [data-action="confirmEdit"]').tap();
+      await expect.poll(async () => (await frame(page)).settings[clave], { timeout: 15_000 }).not.toBe(antes);
+    }
+    await expect(bloqueo).toBeVisible();
+  });
+
+  test('sin cerrar el editor se llega a todas las teclas, y con los mandos protegidos el bloqueo tampoco responde', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await open(page, { scenario: 'SC-01', instructor: 0 });
+    await page.locator('[data-setting-quick="peep"]').tap();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const borde = (await page.locator('#quick-editor').boundingBox())!.y;
+    const teclas = await page.$$eval('.quick-key', (els) => els.map((e) => e.getBoundingClientRect().bottom));
+    expect(Math.max(...teclas)).toBeLessThanOrEqual(borde);
+    await page.keyboard.press('Escape');
+    // La ventana de bloqueo cuelga de la página y no del monitor: la protección no la alcanzaba.
+    await page.locator('.monitor-top [data-action="inspiratory"]').tap();
+    await page.locator('#lock-key').tap();
+    await page.locator('#hold-run').tap();
+    await expect(page.locator('.toast').last()).toContainText('Mandos protegidos');
+    expect((await frame(page)).procedure.hold).toBeFalsy();
+    await expect(page.locator('#hold-cancel')).toBeHidden();
+  });
+
+  /** La ayuda de cada campo, justo bajo él y a todo lo ancho de su rejilla. */
+  const ayudas = async (page: Page, rejilla: string, campos: string[], ancho: number): Promise<void> => {
+    for (const campo of campos) {
+      await page.locator(campo).focus();
+      const [ayuda, caja, todo] = await page.locator(campo).evaluate((e, r) => {
+        const f = e.closest('.contextual-field')!;
+        return [f.querySelector('.contextual-help')!, f, e.closest(r)!].map((x) => {
+          const b = x.getBoundingClientRect();
+          return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+        });
+      }, rejilla);
+      expect(Math.abs(ayuda!.left - todo!.left), `${campo} a ${ancho}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(ayuda!.right - todo!.right), `${campo} a ${ancho}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(ayuda!.top - caja!.bottom), `${campo} a ${ancho}`).toBeLessThanOrEqual(6);
+    }
+  };
+
+  test('la ayuda de un campo se lee entera bajo él, también la de la columna derecha', async ({ page }) => {
+    for (const [width, height] of [
+      [390, 844],
+      [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await open(page, { scenario: 'SC-01', instructor: 0 });
+      await page.locator('.mode-key').tap();
+      await ayudas(
+        page,
+        '.settings-grid',
+        ['fio2', 'peep', 'rr', 'ie', 'plimit'].map((c) => `#setting-${c}`),
+        width,
+      );
+      // Al desplazar, las pestañas de los modos quedan por encima de la ayuda.
+      await page.locator('#setting-peep').focus();
+      const tapada = await page.evaluate(() => {
+        const pestanas = document.querySelector('.device-dialog .mode-selector')!;
+        const ayuda = document.querySelector('#setting-peep')!.closest('.contextual-field')!.querySelector('.contextual-help')!;
+        const lista = document.querySelector('#dialog-content')!;
+        lista.scrollTop += ayuda.getBoundingClientRect().top - pestanas.getBoundingClientRect().top - 10;
+        const p = pestanas.getBoundingClientRect(),
+          a = ayuda.getBoundingClientRect(),
+          y = Math.max(p.top, a.top) + 5;
+        return {
+          cruzan: a.top < p.bottom && a.bottom > p.top,
+          encima: !!document.elementFromPoint(p.left + 30, y)?.closest('.mode-selector'),
+        };
+      });
+      expect(tapada).toEqual({ cruzan: true, encima: true });
+    }
+  });
+
+  test('en los límites de alarma, la ayuda de los mínimos y de los máximos se lee entera', async ({ page }) => {
+    await open(page, { scenario: 'SC-01', instructor: 0 });
+    await page.locator('#monitor [data-action="alarmSetup"]').first().tap();
+    await ayudas(
+      page,
+      '.alarm-edit-grid',
+      ['vteLow', 'vteHigh', 'fio2Low', 'ppeakLow'].map((c) => `[data-limit="${c}"]`),
+      390,
+    );
+  });
+
+  test('a 320 px, durante el bloqueo caben «Cancelar», de 44 px, y las dos cifras con su unidad', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page, { scenario: 'SC-01', instructor: 0 });
+    await page.locator('.monitor-top [data-action="inspiratory"]').tap();
+    // «Cancelar» salía bajo el dedo: un doble toque en ▶ pedía el bloqueo y lo anulaba.
+    const play = (await page.locator('#hold-run').boundingBox())!;
+    const dedo = [play.x + play.width / 2, play.y + play.height / 2] as const;
+    await page.touchscreen.tap(...dedo);
+    const cancelar = page.locator('#hold-cancel');
+    await expect(cancelar).toBeVisible();
+    await page.touchscreen.tap(...dedo);
+    await page.waitForTimeout(300);
+    expect((await frame(page)).procedure.hold).toBeTruthy();
+    await expect(cancelar).toBeVisible();
+    expect((await cancelar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const panel = (await page.locator('#hold-panel').boundingBox())!;
+    for (const id of ['#hold-value-unit', '#hold-second-unit']) {
+      const unidad = (await page.locator(id).boundingBox())!;
+      expect(unidad.x + unidad.width, id).toBeLessThanOrEqual(panel.x + panel.width);
+    }
+    await cancelar.tap();
+    await expect(cancelar).toBeHidden();
+    await expect(page.locator('#hold-duration')).toBeVisible();
+  });
+
+  test('a las seis cifras se suma la fuga cuando la hay (SC-22) y la que alarma', async ({ page }) => {
+    await open(page, { scenario: 'SC-01', instructor: 0, speed: 8 });
+    await expect.poll(async () => (await frame(page)).breathCount, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
+    await expect(page.locator('#numeric-leak')).toBeHidden();
+    await expect(page.locator('#numeric-grid [data-metric="peepe"]')).toBeHidden();
+    // Con la PEEP en 5, un mínimo de 7 la hace alarmar.
+    await page.locator('#monitor [data-action="alarmSetup"]').first().tap();
+    await page.fill('[data-limit="peepeLow"]', '7');
+    await page.locator('[data-action="confirmLimits"]').tap();
+    await expect(page.locator('#numeric-grid [data-metric="peepe"]')).toBeVisible({ timeout: 20_000 });
+    await open(page, { scenario: 'SC-22', instructor: 0, speed: 8 });
+    const fuga = page.locator('#numeric-leak');
+    await expect(fuga).toBeVisible({ timeout: 20_000 });
+    await expect(fuga).toHaveText(/^Fuga % \d+$/);
+    const caja = (await fuga.boundingBox())!;
+    expect(caja.x + caja.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+
+  test('a 320 px las cinco velocidades caben enteras', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page, { scenario: 'SC-01', instructor: 0 });
+    await page.locator('#wave-options-button').tap();
+    const cajas = await page.$$eval('.speed-option', (els) =>
+      els.map((e) => e.getBoundingClientRect()).map((r) => ({ x: r.x, right: r.right, width: r.width })),
+    );
+    expect(cajas).toHaveLength(5);
+    const menu = (await page.locator('#wave-options').boundingBox())!;
+    for (const c of cajas) {
+      expect(c.right).toBeLessThanOrEqual(menu.x + menu.width);
+      expect(c.width).toBeGreaterThanOrEqual(40);
+    }
+  });
+
+  test('en Bucles, la barra para cambiar de vista queda en la pantalla', async ({ page }) => {
+    for (const [width, height] of [
+      [390, 844],
+      [430, 932],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await open(page, { scenario: 'SC-01', instructor: 0 });
+      await page.locator('.nav-key[data-view="loops"]').tap();
+      await expect(page.locator('#fv-canvas')).toBeVisible();
+      await expect.poll(async () => Math.round(await page.evaluate(() => scrollY)), `${width}`).toBe(0);
+      const barra = (await page.locator('.nav-key[data-view="waves"]').boundingBox())!;
+      expect(barra.y + barra.height, `${width}`).toBeLessThanOrEqual(height);
+    }
+  });
+
+  // El teclado del teléfono deja la mitad de la pantalla: a la altura del monitor quedaban 113 px para los campos.
+  test('con el teclado abierto, «Modo y ajustes» sube hasta arriba y deja sitio a los campos', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await open(page, { scenario: 'SC-01', instructor: 0 });
+    await page.locator('.mode-key').tap();
+    await expect(page.locator('#app-dialog')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 328 });
+    await expect.poll(async () => (await page.locator('#app-dialog').boundingBox())!.y).toBeLessThanOrEqual(8);
+    expect(await page.$eval('#dialog-content', (e) => e.clientHeight)).toBeGreaterThanOrEqual(180);
+    // El teclado sale después de tocar el campo: el que se escribe sigue a la vista cuando la ventana encoge.
+    for (const campo of ['peep', 'pressureTrigger']) {
+      await page.setViewportSize({ width: 390, height: 664 });
+      await page.locator(`#setting-${campo}`).focus();
+      await page.locator(`#setting-${campo}`).evaluate((e) => e.scrollIntoView({ block: 'end' }));
+      await page.setViewportSize({ width: 390, height: 328 });
+      await expect
+        .poll(() =>
+          page.locator(`#setting-${campo}`).evaluate((e) => {
+            const [r, c] = [e.getBoundingClientRect(), document.querySelector('#dialog-content')!.getBoundingClientRect()];
+            return r.top >= c.top - 1 && r.bottom <= c.bottom + 1;
+          }),
+        )
+        .toBe(true);
+    }
+  });
+
+  test('en ninguno de los tres modos se sale de su tecla el nombre de un ajuste', async ({ page }) => {
+    for (const scenario of ['SC-01', 'SC-13', 'CC-06'])
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await open(page, { scenario, instructor: 0 });
+        const salidos = await page.$$eval('.quick-key small', (els) =>
+          els.filter((e) => e.getBoundingClientRect().width > e.parentElement!.getBoundingClientRect().width).map((e) => e.textContent),
+        );
+        expect(salidos, `${scenario} a ${width}`).toEqual([]);
+      }
   });
 
   test('datos grandes: los seis valores a la vista en dos columnas; bucles apilados; la alarma no se recorta', async ({ page }, info) => {
@@ -98,6 +372,24 @@ test.describe('VIS-03 móvil · monitor vertical y editor fuera del monitor', ()
 });
 
 test.describe('Vista por omisión: ventana de 12 s y velocidad 2× en todos los anchos', () => {
+  test('la captura PNG es la misma desde Curvas, Bucles y Tabla, y las curvas vuelven a su tamaño', async ({ page }, info) => {
+    await open(page, { speed: 8, autopause: 16_000 });
+    await page.waitForFunction(() => (window.__ventila.frame?.simTimeMs ?? 0) >= 16_000, null, { timeout: 30_000 });
+    const lienzo = (): Promise<number[]> =>
+      page.locator('#waves-canvas').evaluate((c) => [(c as HTMLCanvasElement).width, (c as HTMLCanvasElement).height]);
+    const capturar = async (vista: string): Promise<Buffer> => {
+      await page.locator(`.nav-key[data-view="${vista}"]`).click();
+      const antes = await lienzo();
+      const [descarga] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('f')]);
+      expect(await lienzo()).toEqual(antes);
+      const ruta = info.outputPath(`${vista}.png`);
+      await descarga.saveAs(ruta);
+      return fs.readFileSync(ruta);
+    };
+    const curvas = await capturar('waves');
+    for (const vista of ['loops', 'data', 'basic']) expect((await capturar(vista)).equals(curvas), vista).toBe(true);
+  });
+
   test('la ventana arranca en 12 s y el tiempo a 2×', async ({ page }) => {
     await open(page, { instructor: 0 }, { appDefaults: true });
     await expect(page.locator('#wave-window input[value="12"]')).toBeChecked();
@@ -190,7 +482,20 @@ test.describe('VIS-10 móvil · bisel y vistas sin desbordamiento', () => {
         await botón.tap();
         await expect.poll(() => page.evaluate(() => window.__ventila.view)).toBe(vista);
         await comprobarGeometríaMóvil();
+        // «Tendencias» medía 934 px lógicos: su mitad derecha, la banda de alarmas y el reloj quedaban fuera, sin poder llegar.
+        const fuera = await page.evaluate(() => {
+          const borde = document.querySelector('#screen-window')!.getBoundingClientRect().right + 1;
+          return [...document.querySelectorAll('.device-view.active *, .monitor-top > *, .monitor-nav > *, .quick-key')]
+            .filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > borde)
+            .map((e) => e.id || e.className);
+        });
+        expect(fuera, `${vista} a ${viewport.width}`).toEqual([]);
       }
+      // Las siete teclas de vista: separadas y con 44 px o más de sitio para el dedo cada una (medían 23 y estaban pegadas).
+      const centros = await page
+        .locator('.monitor-nav .nav-key')
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => r.x + r.width / 2));
+      for (let n = 1; n < centros.length; n++) expect(centros[n]! - centros[n - 1]!).toBeGreaterThanOrEqual(44);
     }
   });
 

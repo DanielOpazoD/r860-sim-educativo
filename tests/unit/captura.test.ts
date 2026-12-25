@@ -4,6 +4,7 @@ import { defaultInit, REFERENCE_PROFILE } from '../../src/profiles';
 import { MON_CSS } from '../../src/render/monitorPalette';
 import { SCENARIOS } from '../../src/scenarios';
 import { paintSnapshot } from '../../src/ui/exports';
+import { METRICS, metricValue } from '../../src/ui/metricsTable';
 import { alarmBandLabel, learnerText } from '../../src/ui/humanize';
 
 // CAP-01 · la «Captura PNG» dice lo mismo que el monitor. Se pinta a mano en un lienzo propio y se había quedado atrás:
@@ -36,7 +37,7 @@ function cuadro(id: string, hastaMs: number): EngineFrame {
   return sim.frame();
 }
 
-function pintar(fr: EngineFrame) {
+function pintar(fr: EngineFrame, examen = false) {
   const textos: { s: string; color: string }[] = [];
   const bordes: string[] = [];
   const estado = { fillStyle: '', strokeStyle: '' };
@@ -56,10 +57,11 @@ function pintar(fr: EngineFrame) {
   const lienzo = { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement;
   paintSnapshot(lienzo, {
     frame: fr,
-    view: 'waves',
     waveCanvas: lienzo,
     gaugeCanvas: lienzo,
-    holdVisible: false,
+    holdVisible: examen,
+    tapada: () => examen,
+    examen,
     fuga: '46',
     scenarioName: 'prueba',
     quickItems: [['Modo actual', 'A/C VC']],
@@ -88,5 +90,15 @@ describe('CAP-01 · la captura exportada dice lo mismo que el monitor', () => {
     expect(bordes).not.toContain(MON_CSS.media);
     // La del monitor, no la de la última respiración: en CC-06, sin fuga, una daba 34 y la otra 0.
     expect(textos).toContain('Fuga % 46');
+  });
+
+  it('en modo examen, las cifras que la pantalla tapa salen con «?»', () => {
+    const fr = cuadro('SC-01', 20_000);
+    const { textos } = pintar(fr, true);
+    // Las que no tienen medida (Pplat, Cstat y ΔP sin bloqueo) no esconden nada: «—», como en la pantalla.
+    const medidas = METRICS.filter((m) => metricValue(fr, m) !== null);
+    expect(medidas.length).toBeLessThan(METRICS.length);
+    expect(textos.filter((t) => t === '?')).toHaveLength(medidas.length);
+    expect(pintar(fr).textos).not.toContain('?');
   });
 });

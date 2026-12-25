@@ -9,14 +9,12 @@ import {
   drawWave,
   expandBounds,
   getBounds,
-  labelBaseline,
-  lineaLectura,
+  elegirSitio,
   pisaHueco,
-  leyendaBaseline,
   cajaVelo,
-  phaseBaseline,
   nearestSample,
   referenceShift,
+  repartirPresiones,
   signalExtent,
   stableBounds,
   sweepCut,
@@ -33,6 +31,7 @@ import {
   type WaveBreath,
   type WaveMarker,
 } from '../../src/render/plots';
+import type { WaveOptions } from '../../src/render/waves';
 import { formatNumber } from '../../src/domain/units';
 import type { SessionEvent, VentMode } from '../../src/domain/types';
 import { SCENARIOS, SCENARIO_WAVEFORM_CONTRACTS } from '../../src/scenarios';
@@ -438,56 +437,95 @@ describe('CUR-03 · congeladas, el eje y el cursor dicen el mismo tiempo', () =>
   });
 });
 
-describe('CUR-04 · los rótulos de las marcas no se pisan', () => {
-  const inicio = { x0: 100, x1: 124, y: 20 };
-  it('en una oclusión Ppico cae en «Inicio», los dos arriba: Ppico baja bajo su punto', () => {
-    expect(labelBaseline([inicio], 102, 140, 20, 33, 10)).toBe(33);
-  });
-  it('lejos de otro rótulo, o a otra altura, queda encima del punto', () => {
-    expect(labelBaseline([inicio], 200, 238, 20, 33, 10)).toBe(20);
-    expect(labelBaseline([inicio], 102, 140, 60, 73, 10)).toBe(60);
-    expect(labelBaseline([], 102, 140, 20, 33, 10)).toBe(20);
-  });
-  it('si abajo también choca, se queda en su sitio (no salta a ciegas)', () => {
-    expect(labelBaseline([inicio, { x0: 100, x1: 160, y: 33 }], 102, 140, 20, 33, 10)).toBe(20);
-  });
-});
+describe('CUR-08 · una sola regla de sitio para todos los rótulos de la curva', () => {
+  // Panel de 0 a 300 × 20 a 100, con texto de 9 px. La presión: meseta a la altura 40 de x 60 a 120, y cae hasta 90.
+  const presion = [
+    [60, 90],
+    [62, 40],
+    [120, 40],
+    [121, 90],
+    [300, 95],
+  ].map(([x, y]) => ({ x: x!, y: y! }));
+  const panel = { escritos: [] as LabelBox[], segments: [presion], x0: 0, x1: 300, ytop: 20, ybottom: 97, alto: 9 };
+  const caja = (x0: number, y: number, ancho = 35): LabelBox => ({ x0, x1: x0 + ancho, y });
+  /** «Ppico», con su punto en x = 110 e y = 40: encima o debajo, a la derecha o a la izquierda. */
+  const [arribaDer, arribaIzq, abajoDer] = [caja(115, 36), caja(70, 36), caja(115, 53)];
+  const asincronia = { x0: 118, x1: 170, y: 36, texto: 'Asincronía' };
 
-describe('CUR-08 · la lectura en vivo se lee entera y junto a su punto', () => {
-  const linea = 12,
-    alto = 9,
-    base = 20;
-  /** Traza horizontal a la altura `y`, de 0 a 300. */
-  const traza = (y: number) => [
-    [
-      { x: 0, y },
-      { x: 300, y },
-    ],
-  ];
-  const elegir = (escritos: Parameters<typeof lineaLectura>[0], y: number): number =>
-    lineaLectura(escritos, traza(y), 100, 160, base, linea, alto);
-  it('sola, arriba; con otra lectura o «Pmáx» encima, en la primera línea libre', () => {
-    expect(elegir([], 200)).toBe(0);
-    expect(elegir([{ x0: 90, x1: 150, y: base }], 200)).toBe(1);
-    expect(
-      elegir(
-        [
-          { x0: 90, x1: 150, y: base },
-          { x0: 120, x1: 180, y: base + linea },
-        ],
-        200,
-      ),
-    ).toBe(2);
-    expect(elegir([{ x0: 200, x1: 260, y: base }], 200)).toBe(0); // al lado, no encima
+  it('gana el primer candidato que cabe, no pisa nada y no tacha la traza', () => {
+    expect(elegirSitio([arribaDer, arribaIzq], panel)).toBe(arribaDer);
+    // CC-06: «Asincronía» lo echa de la derecha; debajo y a la derecha pasa la caída de la presión.
+    expect(elegirSitio([arribaDer, abajoDer, arribaIzq], { ...panel, escritos: [asincronia] })).toBe(arribaIzq);
   });
-  it('no cruza la traza si hay otra línea libre', () => {
-    expect(elegir([], base - 4)).toBeGreaterThan(0);
+  it('sin ninguno limpio, el primero que sólo cruza la traza; y ninguno si se pide limpio', () => {
+    const e = { ...panel, escritos: [asincronia] };
+    expect(elegirSitio([arribaDer, abajoDer], e)).toBe(abajoDer);
+    expect(elegirSitio([arribaDer, abajoDer], e, false)).toBeNull();
   });
-  it('sin ninguna línea limpia, la primera sin otro rótulo; y nunca se sale del panel', () => {
-    const alta = [[0, 60].map((y) => ({ x: 130, y })), [0, 90].map((y) => ({ x: 130, y }))];
-    expect(lineaLectura([{ x0: 90, x1: 150, y: base }], alta, 100, 160, base, linea, alto)).toBe(1);
-    const todas = [0, 1, 2, 3].map((k) => ({ x0: 90, x1: 150, y: base + k * linea }));
-    expect(elegir(todas, 200)).toBe(0);
+  it('encima de otro nombre o de un punto, nunca: queda la marca sin nombre', () => {
+    const debajo = { x0: 100, x1: 160, y: 53, texto: 'Ciclado' };
+    expect(elegirSitio([arribaDer, abajoDer], { ...panel, escritos: [asincronia, debajo] })).toBeNull();
+    // El punto de otra marca es una caja de 6 px de alto: estorba en su línea, y dos líneas más abajo ya no.
+    const punto = { x0: 128, x1: 134, y: 36, alto: 6 };
+    expect(elegirSitio([arribaDer], { ...panel, escritos: [punto] })).toBeNull();
+    expect(elegirSitio([caja(115, 57)], { ...panel, segments: [], escritos: [punto] })).not.toBeNull();
+  });
+  it('no se sale del panel', () => {
+    const vacio = { ...panel, segments: [] };
+    for (const fuera of [caja(-1, 60), caja(266, 60), caja(100, 28), caja(100, 98)]) expect(elegirSitio([fuera], vacio)).toBeNull();
+  });
+  it('las presiones se reparten a la vez: las dos con nombre y en el orden de su valor', () => {
+    // Pva del teléfono: 67 px de alto. SC-24 (35/30 en un eje de 40), CC-04 a 24 s (24/19 en 30), SC-27 (15/15 en 20), SC-13.
+    const e = { ...panel, segments: [], x0: 47, x1: 389, ytop: 21, ybottom: 85, alto: 10 };
+    const y = (v: number, techo: number): number => 88 - (v / techo) * 67;
+    for (const [pico, meseta, techo] of [
+      [35, 30, 40],
+      [24, 19, 30],
+      [15, 15, 20],
+      [15, 13.4, 20],
+      [28, 5, 30],
+      [15, 17, 20],
+    ] as const)
+      for (const x of [49, 120, 351, 388]) {
+        const puntos = [
+          { x, y: y(pico, techo), ancho: 38 },
+          { x: x + 1, y: y(meseta, techo), ancho: 38 },
+        ];
+        const [a, b] = repartirPresiones(puntos, e);
+        const caso = `${pico}/${meseta} en x ${x}`;
+        expect(a && b, caso).toBeTruthy();
+        expect(a!.x0 < b!.x1 && a!.x1 > b!.x0 && Math.abs(a!.y - b!.y) < 10, caso).toBe(false);
+        expect(Math.sign(a!.y - b!.y) * Math.sign(puntos[0]!.y - puntos[1]!.y), caso).toBeGreaterThanOrEqual(0);
+        for (const p of puntos) for (const c of [a!, b!]) expect(p.x > c.x0 && p.x < c.x1 && p.y > c.y - 9 && p.y < c.y, caso).toBe(false);
+      }
+  });
+  it('entre dos repartos completos, el que no tacha la curva; y un nombre no se pega al punto de otro si hay sitio', () => {
+    const e = { ...panel, x0: 47, x1: 389, ytop: 21, ybottom: 160, alto: 10 };
+    const solo = { x: 200, y: 80, ancho: 38 };
+    // Sin curva, a la derecha y encima; con la curva pasando por ahí, a la izquierda.
+    expect(repartirPresiones([solo], { ...e, segments: [] })[0]).toEqual({ x0: 205, x1: 243, y: 76 });
+    const curva = [
+      [200, 80],
+      [205, 71],
+      [260, 71],
+    ].map(([x, y]) => ({ x: x!, y: y! }));
+    expect(repartirPresiones([solo], { ...e, segments: [curva] })[0]).toEqual({ x0: 157, x1: 195, y: 76 });
+    // La Pplat, 14 px por debajo: su nombre va debajo de su punto y no entre los dos.
+    const [pico, plat] = repartirPresiones([solo, { ...solo, y: 94 }], { ...e, segments: [] });
+    expect(pico!.y).toBe(76);
+    expect(plat!.y).toBeGreaterThan(100);
+  });
+  it('un nombre solo nunca queda junto al punto del otro («Pplat 19» a la altura de la Ppico)', () => {
+    const e = { ...panel, segments: [], x0: 47, x1: 389, ytop: 21, ybottom: 85, alto: 10 };
+    const [pico, meseta] = [
+      { x: 200, y: 34, ancho: 38 },
+      { x: 200, y: 46, ancho: 38 },
+    ];
+    // Todo lo que queda por debajo de la meseta está escrito: sólo cabe un nombre, y es el de la Ppico.
+    const abajo: LabelBox[] = [59, 72, 85].map((y) => ({ x0: 47, x1: 389, y }));
+    const [a, b] = repartirPresiones([pico, meseta], { ...e, ytop: 22, escritos: [...abajo, { x0: 47, x1: 198, y: 33 }] });
+    expect(a).not.toBeNull();
+    expect(b).toBeNull();
   });
   it('un rótulo que toca el hueco del barrido no se escribe («in esp.»); a los dos lados, sí', () => {
     expect(pisaHueco(100, 140, 120)).toBe(true);
@@ -496,33 +534,6 @@ describe('CUR-08 · la lectura en vivo se lee entera y junto a su punto', () => 
     expect(pisaHueco(60, 110, 120)).toBe(false);
     expect(pisaHueco(131, 170, 120)).toBe(false);
     expect(pisaHueco(100, 140, null)).toBe(false); // congelada o en continuo no hay hueco
-  });
-});
-
-// FDU-11 · «Antes · Después» de la curva de referencia ocupaba la esquina de arriba a la izquierda aunque «Inicio» o
-// «Ppico» ya estuvieran allí (tras confirmar un VT nuevo con la respiración al principio del barrido).
-describe('FDU-11 · la leyenda «Antes · Después» busca un sitio libre', () => {
-  const linea = 13,
-    alto = 10;
-  // La leyenda va de x 39 a 100 con línea base 32 (left 34, ytop 21), como en el lienzo de 608 px.
-  const x0 = 39,
-    x1 = 100;
-  const solapa = (a: { x0: number; x1: number; y: number }, b: { x0: number; x1: number; y: number }): boolean =>
-    a.x0 < b.x1 && a.x1 > b.x0 && Math.abs(a.y - b.y) < alto;
-  it('sin nada en la esquina, arriba como siempre', () => {
-    expect(leyendaBaseline([], x0, x1, 32, linea, alto)).toBe(32);
-    expect(leyendaBaseline([{ x0: 300, x1: 330, y: 31 }], x0, x1, 32, linea, alto)).toBe(32);
-  });
-  it('con «Inicio» y «Ppico» en la esquina, baja hasta una línea libre y no pisa ninguno', () => {
-    const inicio = { x0: 40, x1: 62, y: 31 },
-      ppico = { x0: 70, x1: 112, y: 44 };
-    const y = leyendaBaseline([inicio, ppico], x0, x1, 32, linea, alto);
-    expect(y).toBe(58);
-    for (const b of [inicio, ppico]) expect(solapa({ x0, x1, y }, b)).toBe(false);
-  });
-  it('si no hay línea libre, se queda arriba (no salta a ciegas)', () => {
-    const llenas = [0, 1, 2, 3].map((k) => ({ x0: 30, x1: 120, y: 32 + k * linea }));
-    expect(leyendaBaseline(llenas, x0, x1, 32, linea, alto)).toBe(32);
   });
 });
 
@@ -560,14 +571,6 @@ describe('CUR-05 · los rótulos de fase no tachan la traza', () => {
         90,
       ),
     ).toEqual([10, 90]);
-  });
-  it('SC-09: la PEEP pasa a la altura de «Ciclado» → el rótulo sube por encima de la traza', () => {
-    expect(phaseBaseline(traceSpan(plana(103), 50, 90), 104, 10, 0, 120)).toBe(100);
-  });
-  it('sin cruce se queda donde estaba; sin sitio encima, baja; sin sitio en ninguno, no salta', () => {
-    expect(phaseBaseline(traceSpan(plana(80), 50, 90), 104, 10, 0, 120)).toBe(104);
-    expect(phaseBaseline([8, 9], 10, 10, 0, 120)).toBe(21);
-    expect(phaseBaseline([5, 115], 104, 10, 0, 120)).toBe(104);
   });
   it('el velo de un rótulo nunca tapa la traza: no se pinta si pasa por su caja', () => {
     const recta = (y: number): { x: number; y: number }[][] => [
@@ -784,25 +787,30 @@ describe('CUR-07 · con la respiración de referencia a la vista, los ejes no se
   });
 });
 
+/** Lienzo falso (600 × 400 si no se dice) que anota los puntos de cada trazo y cada texto; cada letra mide 6 px. */
+function lienzo(ancho = 600, alto = 400) {
+  (globalThis as { window?: { devicePixelRatio: number } }).window ??= { devicePixelRatio: 1 };
+  const trazos: { x: number; y: number }[][] = [];
+  const textos: { s: string; x: number; y: number }[] = [];
+  const puntos: { x: number; y: number; r: number }[] = [];
+  let camino: { x: number; y: number }[] = [];
+  const punto = (x: number, y: number): unknown => camino.push({ x, y });
+  const propias: Record<string, unknown> = {
+    beginPath: () => (camino = []),
+    moveTo: punto,
+    lineTo: punto,
+    arc: (x: number, y: number, r: number) => puntos.push({ x, y, r }),
+    stroke: () => trazos.push([...camino]),
+    createLinearGradient: () => ({ addColorStop: () => undefined }),
+    measureText: (s: string) => ({ width: s.length * 6 }),
+    fillText: (s: string, x: number, y: number) => textos.push({ s, x, y }),
+  };
+  const ctx = new Proxy(propias, { get: (t, p) => t[p as string] ?? (() => undefined), set: () => true });
+  const el = { getAttribute: (a: string) => String(a === 'width' ? ancho : alto), getContext: () => ctx };
+  return { el: el as unknown as HTMLCanvasElement, trazos, textos, puntos };
+}
+
 describe('CUR-09 · lo que se dibuja en los bordes de la ventana', () => {
-  /** Lienzo falso de 600 × 400 que anota los puntos de cada trazo; cada letra mide 6 px. */
-  function lienzo() {
-    (globalThis as { window?: { devicePixelRatio: number } }).window ??= { devicePixelRatio: 1 };
-    const trazos: { x: number; y: number }[][] = [];
-    let camino: { x: number; y: number }[] = [];
-    const punto = (x: number, y: number): unknown => camino.push({ x, y });
-    const propias: Record<string, unknown> = {
-      beginPath: () => (camino = []),
-      moveTo: punto,
-      lineTo: punto,
-      stroke: () => trazos.push([...camino]),
-      createLinearGradient: () => ({ addColorStop: () => undefined }),
-      measureText: (s: string) => ({ width: s.length * 6 }),
-    };
-    const ctx = new Proxy(propias, { get: (t, p) => t[p as string] ?? (() => undefined), set: () => true });
-    const el = { getAttribute: (a: string) => (a === 'width' ? '600' : '400'), getContext: () => ctx };
-    return { el: el as unknown as HTMLCanvasElement, trazos };
-  }
   // Flujo +30 en la primera pasada de 12 s y −30 en la segunda: se distinguen por su altura.
   const puntos: Point[] = Array.from({ length: 1801 }, (_, i) => [i * 0.01, 10, i < 1200 ? 30 : -30, 100, 0, i < 1200 ? 1 : 2] as Point);
 
@@ -825,6 +833,17 @@ describe('CUR-09 · lo que se dibuja en los bordes de la ventana', () => {
     expect(ciclado!.x1 < peep!.x0 || Math.abs(ciclado!.y - peep!.y) >= 10).toBe(true);
   });
 
+  it('una lectura en el mismo borde del panel conserva su nombre', () => {
+    const { left, plotW, rotulos } = drawWave(lienzo().el, puntos, 18, 5, 500, {
+      style: 'scroll',
+      markers: [6, 17.99].map((t): WaveMarker => ({ kind: 'lectura', t, label: 'Corte por Pmáx' })),
+    });
+    const cortes = rotulos.filter((r) => r.texto === 'Corte por Pmáx');
+    expect(cortes).toHaveLength(2);
+    expect(cortes[0]!.x0).toBeGreaterThanOrEqual(left);
+    expect(cortes[1]!.x1).toBeLessThanOrEqual(left + plotW);
+  });
+
   it('una respiración que empieza justo al volver el barrido se rotula a la izquierda, y la que acaba, a la derecha', () => {
     for (const t of [12 - 1e-9, 12 + 1e-9]) {
       const { left, plotW, rotulos } = drawWave(lienzo().el, puntos, 18, 5, 500, {
@@ -838,20 +857,383 @@ describe('CUR-09 · lo que se dibuja en los bordes de la ventana', () => {
     }
   });
 
-  it('«Antes · Después» no se mueve de su esquina: «Inicio» se omite si cae en ella y «Ppico» baja', () => {
+  it('«Antes · Después» va en la franja del título: comparar no mueve ni quita ningún rótulo de la curva', () => {
     const markers: WaveMarker[] = [
-      { kind: 'ppeak', t: 13, label: 'Ppico 26', value: 26 },
+      { kind: 'ppeak', t: 14, label: 'Ppico 26', value: 26 },
       { kind: 'start', t: 12, label: 'Inicio' },
       { kind: 'start', t: 16, label: 'Inicio' },
     ];
     const bounds: Bounds = { pressure: 30, flow: 60, volume: 600, minPressure: 0, minVolume: 0 };
     const dibujar = (reference: Point[] | null) => drawWave(lienzo().el, puntos, 18, 5, 500, { markers, bounds, reference }).rotulos;
-    const y = (rotulos: LabelBox[], texto: string): number[] => rotulos.filter((r) => r.texto === texto).map((r) => r.y);
+    const leyenda = (r: LabelBox): boolean => r.texto === 'Antes · Después';
     const sola = dibujar(null),
       comparando = dibujar(puntos.slice(0, 400));
-    expect(y(sola, 'Inicio')).toHaveLength(2);
-    expect(y(comparando, 'Antes · Después')).toEqual([32]);
-    expect(y(comparando, 'Inicio')).toHaveLength(1);
-    expect(y(comparando, 'Ppico 26')[0]! - y(sola, 'Ppico 26')[0]!).toBeGreaterThan(10);
+    expect(sola.filter((r) => r.texto === 'Inicio')).toHaveLength(2);
+    expect(sola.some(leyenda)).toBe(false);
+    expect(comparando.filter((r) => !leyenda(r))).toEqual(sola);
+    // Por encima de donde empieza el panel, que es donde están los rótulos más altos de la curva.
+    const arriba = Math.min(...sola.map((r) => r.y));
+    expect(comparando.filter(leyenda).every((r) => r.y < arriba)).toBe(true);
+    // Con la cinta tapando esa franja, baja al panel en vez de quedar detrás de ella.
+    const conCinta = drawWave(lienzo().el, puntos, 18, 5, 500, { markers, bounds, reference: puntos.slice(0, 400), cinta: 560 }).rotulos;
+    const dentro = conCinta.find(leyenda)!;
+    expect(dentro.y).toBeGreaterThanOrEqual(arriba);
+    // Y ahí no tapa «Pmáx», que está en el mismo rincón.
+    for (const pmax of [25, 26, 28, 29]) {
+      const conPmax = drawWave(lienzo().el, puntos, 18, 5, 500, { bounds, reference: puntos.slice(0, 400), cinta: 560, pmax }).rotulos;
+      const [ley, rotulo] = [conPmax.find(leyenda)!, conPmax.find((r) => r.texto === 'Pmáx')!];
+      expect(ley.x1 <= rotulo.x0 || Math.abs(ley.y - rotulo.y) >= 9, `Pmáx ${pmax}`).toBe(true);
+    }
+  });
+
+  it('con Pmáx pegada al techo del panel, su nombre va debajo de la línea y se lee entero', () => {
+    const alturas = [20, 29.5].map((pmax) => {
+      const bounds: Bounds = { pressure: 30, flow: 60, volume: 600, minPressure: 0, minVolume: 0 };
+      return drawWave(lienzo().el, puntos, 18, 5, 500, { bounds, pmax }).rotulos.find((r) => r.texto === 'Pmáx')!.y;
+    });
+    // El panel empieza a los 21 px.
+    for (const y of alturas) expect(y - 9).toBeGreaterThanOrEqual(21);
+  });
+});
+
+describe('CUR-12 · quién cede cuando los rótulos no caben', () => {
+  const bounds: Bounds = { pressure: 30, flow: 60, volume: 600, minPressure: 0, minVolume: 0 };
+  // Presión de una respiración con bloqueo: sube hasta 20 en 1 s, baja a la meseta de 15 y espira a los 5 s.
+  const respiracion = (pico: number, meseta: number): Point[] =>
+    Array.from({ length: 1201 }, (_, i) => {
+      const t = i * 0.01;
+      const p = t < 4 ? 5 : t < 5 ? 5 + (pico - 5) * (t - 4) : t < 8 ? meseta : 5;
+      return [t, p, 0, 100, 0, 1] as Point;
+    });
+  /** La misma respiración, con la curva entre 0 y `alta` en muestras alternas antes del inicio y desde el fin de la meseta. */
+  const dientes = (alta: number, tFin: number): Point[] =>
+    respiracion(20, 15).map((p, i): Point => (p[0] >= tFin || p[0] < 4 ? [p[0], i % 2 ? alta : 0, p[2], p[3], p[4], p[5]] : p));
+  const dibujar = (pts: Point[], markers: WaveMarker[], otras: WaveOptions = {}): LabelBox[] =>
+    drawWave(lienzo().el, pts, 11.9, 5, 500, { style: 'scroll', markers, bounds, ...otras }).rotulos;
+  const busca = (r: LabelBox[], s: string): LabelBox | undefined => r.find((x) => x.texto === s);
+  const pisa = (a: LabelBox, b: LabelBox): boolean => a.x0 < b.x1 && a.x1 > b.x0 && Math.abs(a.y - b.y) < 9;
+
+  it('ningún rótulo pisa a otro ni tapa un punto, en ordenador y en teléfono, con todo encendido', () => {
+    const fallos: string[] = [];
+    for (const [ancho, alto] of [
+      [608, 491],
+      [400, 300],
+    ] as const)
+      for (const pesPl of [false, true])
+        for (const ventana of [12, 24])
+          for (const [pico, meseta, techo] of [
+            [20, 15, 30],
+            [35, 30, 40],
+            [16, 15, 20],
+            [15, 17, 20],
+            [28, 24, 30],
+          ] as const)
+            for (const congelada of [false, true]) {
+              const caso = `${ancho}×${alto} · ${ventana} s · ${pico}/${meseta}${pesPl ? ' · Pes/PL' : ''}${congelada ? ' · congelada' : ''}`;
+              const marcas: WaveMarker[] = [
+                { kind: 'start', t: 4, label: 'Inicio' },
+                { kind: 'cycle', t: 5, label: 'Ciclado' },
+                { kind: 'end', t: 11, label: 'Fin esp.' },
+                { kind: 'ppeak', t: 5, label: `Ppico ${pico}`, value: pico },
+                { kind: 'pplat', t: 5, label: `Pplat ${meseta}`, value: meseta },
+                { kind: 'peeptot', t: 3.6, label: 'PEEPtot 6', value: 6 },
+                { kind: 'lectura', t: 5, label: 'Hambre de flujo' },
+              ];
+              const {
+                rotulos,
+                left,
+                plotW,
+                meseta: cuenta,
+              } = drawWave(lienzo(ancho, alto).el, respiracion(pico, meseta), 11.9, 5, 500, {
+                style: 'scroll',
+                window: ventana,
+                bounds: { ...bounds, pressure: techo },
+                markers: marcas,
+                pmax: techo - 2,
+                pesPl,
+                frozen: congelada,
+                cinta: congelada ? 300 : null,
+                reference: congelada ? respiracion(pico, meseta).slice(400, 1100) : null,
+                cursorTime: congelada ? 4 : null,
+                cursorTimeB: congelada ? 5 : null,
+                meseta:
+                  pico < meseta
+                    ? null
+                    : {
+                        tInicio: 4,
+                        tOclusion: 5,
+                        tFin: 8,
+                        ppico: pico,
+                        pplat: meseta,
+                        peep: 6,
+                        peepRotulo: 'PEEPtot',
+                        rq: pico - meseta,
+                        dp: meseta - 6,
+                      },
+              });
+              const c = cuenta?.colocacion;
+              const todos = [
+                ...rotulos,
+                ...[c?.rq, c?.dp, c?.peep].flatMap((b, k) => (b ? [{ ...b, texto: ['R·Q', 'ΔP', 'PEEPtot (cuenta)'][k]! }] : [])),
+              ];
+              todos.forEach((a, k) => {
+                for (const b of todos.slice(k + 1)) if (pisa(a, b)) fallos.push(`${caso}: «${a.texto}» y «${b.texto}»`);
+              });
+              const fila = alto / (pesPl ? 4 : 3);
+              for (const p of marcas.filter((m) => m.value !== undefined)) {
+                const [px, py] = [left + ((p.t - 11.9 + ventana) / ventana) * plotW, fila - 7 - (p.value! / techo) * (fila - 28)];
+                for (const b of todos)
+                  if (px > b.x0 && px < b.x1 && py > b.y - 8 && py < b.y) fallos.push(`${caso}: «${b.texto}» tapa el punto de ${p.label}`);
+              }
+              for (const m of ['Ppico', 'Pplat']) if (!rotulos.some((b) => b.texto?.startsWith(m))) fallos.push(`${caso}: falta «${m}»`);
+              if (c?.rq && c.dp && c.rq.y >= c.dp.y) fallos.push(`${caso}: R·Q por debajo de ΔP`);
+            }
+    expect(fallos).toEqual([]);
+  });
+
+  it('con la meseta anotada ceden las fases; la PEEPtot que restó la ΔP se escribe aunque cruce la curva', () => {
+    const pts = respiracion(20, 15);
+    const dibuja = (peepRotulo: 'PEEPe' | 'PEEPtot', markers: WaveMarker[] = []): ReturnType<typeof drawWave> =>
+      drawWave(
+        lienzo(400, 300).el,
+        pts.map((p): Point => (p[0] >= 8 ? [p[0], p[0] % 0.4 < 0.2 ? 5 : 14, p[2], p[3], p[4], p[5]] : p)),
+        11.9,
+        5,
+        500,
+        {
+          style: 'scroll',
+          bounds,
+          markers,
+          meseta: { tInicio: 4, tOclusion: 5, tFin: 8, ppico: 20, pplat: 15, peep: 6, peepRotulo, rq: 5, dp: 9 },
+        },
+      );
+    // Con la meseta corta y la curva subiendo y bajando sin parar a los dos lados, la marca no tiene un sitio limpio.
+    const corta = (peepRotulo: 'PEEPe' | 'PEEPtot') =>
+      drawWave(lienzo(400, 300).el, dientes(29, 5.4), 11.9, 5, 500, {
+        style: 'scroll',
+        bounds,
+        meseta: { tInicio: 4, tOclusion: 5, tFin: 5.4, ppico: 20, pplat: 15, peep: 6, peepRotulo, rq: 5, dp: 9 },
+      }).meseta!.colocacion;
+    expect(corta('PEEPtot').peep).not.toBeNull();
+    expect(corta('PEEPe').peep).toBeNull();
+    // Una fase en el hueco donde va la cuenta no la mueve ni la pisa: se aparta ella, o se calla.
+    const sola = dibuja('PEEPe').meseta!.colocacion;
+    for (const t of [8.1, 8.3, 8.6, 9]) {
+      const { rotulos, meseta } = dibuja('PEEPe', [{ kind: 'start', t, label: 'Inicio' }]);
+      expect(meseta!.colocacion, `t ${t}`).toEqual(sola);
+      const inicio = busca(rotulos, 'Inicio');
+      for (const b of [sola.rq, sola.dp, sola.peep]) if (inicio && b) expect(pisa(inicio, b), `t ${t}`).toBe(false);
+    }
+  });
+
+  it('si callar las fases no gana nada, no se callan (SC-15 con 24 s)', () => {
+    const dibuja = (markers: WaveMarker[]) =>
+      drawWave(lienzo(400, 300).el, dientes(14, 8), 11.9, 5, 500, {
+        style: 'scroll',
+        bounds,
+        pesPl: true,
+        markers,
+        meseta: { tInicio: 4, tOclusion: 5, tFin: 8, ppico: 20, pplat: 15, peep: 5, peepRotulo: 'PEEPtot', rq: 5, dp: 10 },
+      });
+    const sola = dibuja([]).meseta!.colocacion;
+    const con = dibuja([{ kind: 'end', t: 10.5, label: 'Fin esp.' }]);
+    expect(sola.choques).toBeGreaterThan(0);
+    expect(con.meseta!.colocacion.choques).toBe(sola.choques);
+    expect(busca(con.rotulos, 'Fin esp.')).toBeDefined();
+  });
+
+  it('las letras de los cursores van a lo largo de su línea: no se pisan, no tapan un nombre y cambian de lado en el borde', () => {
+    const marcas: WaveMarker[] = [
+      { kind: 'ppeak', t: 5, label: 'Ppico 20', value: 20 },
+      { kind: 'pplat', t: 5, label: 'Pplat 15', value: 15 },
+      { kind: 'start', t: 4, label: 'Inicio' },
+    ];
+    const letras = (
+      a: number | null,
+      b: number | null,
+      markers = marcas,
+    ): { a?: LabelBox; b?: LabelBox; r: LabelBox[]; x: (t: number) => number } => {
+      const {
+        rotulos: r,
+        left,
+        plotW,
+      } = drawWave(lienzo(400, 300).el, respiracion(20, 15), 11.9, 5, 500, {
+        style: 'scroll',
+        bounds,
+        markers,
+        frozen: true,
+        cursorTime: a,
+        cursorTimeB: b,
+      });
+      return { a: busca(r, 'A'), b: busca(r, 'B'), r, x: (t) => left + ((t + 0.1) / 12) * plotW };
+    };
+    for (const [ta, tb] of [
+      [4, 5],
+      [5, 5],
+      [5, 5.05],
+      [11.88, 11.88],
+    ] as const) {
+      const { a, b, r, x } = letras(ta, tb);
+      const caso = `A en ${ta} y B en ${tb}`;
+      expect(a && b, caso).toBeTruthy();
+      for (const letra of [a!, b!])
+        for (const otro of r) if (otro !== letra) expect(pisa(letra, otro), `${caso}: «${letra.texto}» y «${otro.texto}»`).toBe(false);
+      // Cada una, junto a su línea.
+      expect(Math.min(Math.abs(a!.x0 - x(ta)), Math.abs(a!.x1 - x(ta))), caso).toBeLessThanOrEqual(4);
+      expect(Math.min(Math.abs(b!.x0 - x(tb)), Math.abs(b!.x1 - x(tb))), caso).toBeLessThanOrEqual(4);
+    }
+    // Casi juntos: ninguna, sobre la línea del otro, que parecería la suya.
+    for (const [ta, tb] of [
+      [5, 5.2],
+      [5.2, 5],
+    ] as const) {
+      const { a, b, x } = letras(ta, tb, []);
+      expect(a!.x0 < x(tb) && a!.x1 > x(tb), `A en ${ta} y B en ${tb}`).toBe(false);
+      expect(b!.x0 < x(ta) && b!.x1 > x(ta), `A en ${ta} y B en ${tb}`).toBe(false);
+    }
+    // Sin nada que estorbe, arriba y a la derecha; pegado al borde derecho, a la izquierda. Sin cursor no hay letra.
+    const libre = letras(9, null, []);
+    expect(libre.a!.x0).toBeGreaterThan(libre.x(9));
+    expect(libre.b).toBeUndefined();
+    const borde = letras(11.88, null, []);
+    expect(borde.a!.x1).toBeLessThan(borde.x(11.88));
+  });
+
+  it('el punto de una lectura sin sitio no baja a la curva, donde parecería una medida de presión (SC-24)', () => {
+    const { el, puntos: dibujados } = lienzo(400, 300);
+    const lecturas = [6, 6.3, 6.6, 6.9, 7.2].map((t): WaveMarker => ({ kind: 'lectura', t, label: 'Disparo reverso' }));
+    drawWave(el, respiracion(9, 7), 11.9, 5, 500, { style: 'scroll', bounds, markers: lecturas, frozen: true, cinta: 345 });
+    expect(dibujados.length).toBeGreaterThan(0);
+    // El panel empieza a los 21 px: la primera línea llega a los 31. Más abajo sólo va el punto que lleva su nombre al lado.
+    const bajos = dibujados.filter((p) => p.y > 31);
+    expect(bajos.length).toBeLessThanOrEqual(1);
+    // En marcha, el barrido borra el nombre y con él su punto. Con la franja y la primera línea ocupadas va a la segunda.
+    const enMarcha = (end: number) => {
+      const l = lienzo(400, 300);
+      drawWave(l.el, respiracion(9, 7), end, 5, 500, {
+        bounds,
+        markers: [{ kind: 'lectura', t: 2, label: 'Disparo reverso' }],
+        cinta: 345,
+      });
+      return [l.puntos.length, l.textos.filter((t) => t.s === 'Disparo reverso').length];
+    };
+    expect(enMarcha(8)).toEqual([1, 1]);
+    expect(enMarcha(3)).toEqual([0, 0]);
+  });
+
+  it('«Antes · Después», dentro del panel, le deja su sitio a la cuenta de la meseta (CC-04)', () => {
+    const dibuja = (reference: Point[] | null) =>
+      drawWave(lienzo(400, 300).el, respiracion(28, 20), 11.9, 5, 500, {
+        style: 'scroll',
+        bounds,
+        reference,
+        frozen: true,
+        cinta: 345,
+        meseta: { tInicio: 4, tOclusion: 5, tFin: 8, ppico: 28, pplat: 20, peep: 5, peepRotulo: 'PEEPe', rq: 8, dp: 15 },
+      });
+    const sola = dibuja(null),
+      comparando = dibuja(respiracion(28, 20).slice(400, 1190));
+    const leyenda = busca(comparando.rotulos, 'Antes · Después')!;
+    expect(leyenda.y).toBeGreaterThan(21);
+    expect(comparando.meseta!.colocacion).toEqual(sola.meseta!.colocacion);
+    expect(sola.meseta!.colocacion.rq).not.toBeNull();
+  });
+
+  it('la guía de la Ppico no tacha su nombre (SC-P)', () => {
+    const { el, trazos } = lienzo(400, 300);
+    const { rotulos, meseta } = drawWave(el, respiracion(28, 24), 11.9, 5, 500, {
+      style: 'scroll',
+      bounds,
+      markers: [{ kind: 'ppeak', t: 5, label: 'Ppico 28', value: 28 }],
+      meseta: { tInicio: 4, tOclusion: 5, tFin: 8, ppico: 28, pplat: 24, peep: 5, peepRotulo: 'PEEPe', rq: 4, dp: 19 },
+    });
+    const pico = busca(rotulos, 'Ppico 28')!;
+    const y = 100 - 7 - (28 / 30) * 72;
+    // El caso que se quiere: el techo no deja escribirla por encima de su nivel y la línea pasa por el nombre.
+    expect(y > pico.y - 9 && y < pico.y).toBe(true);
+    const guias = trazos.filter((t) => t.length === 2 && Math.abs(t[0]!.y - y) < 1.5 && Math.abs(t[1]!.y - y) < 1.5);
+    expect(guias.length).toBeGreaterThan(0);
+    for (const [a, b] of guias) expect(Math.max(a!.x, b!.x) <= pico.x0 || Math.min(a!.x, b!.x) >= pico.x1).toBe(true);
+    expect(meseta!.colocacion.rq).not.toBeNull();
+  });
+
+  it('una fase no tacha la curva: se aparta de ella (SC-09) o, si no hay hueco, se queda sin nombre (SC-16)', () => {
+    const ciclado: WaveMarker[] = [{ kind: 'cycle', t: 5, label: 'Ciclado' }];
+    // Con 6,5 la curva pasa justo por la banda del rótulo, 18 px por encima del suelo del panel.
+    const plana = respiracion(20, 15).map((p): Point => [p[0], 6.5, p[2], p[3], p[4], p[5]]);
+    const y = busca(dibujar(plana, ciclado), 'Ciclado')!.y;
+    const traza = 400 / 3 - 7 - (6.5 / 30) * (400 / 3 - 28);
+    expect(y < traza || y - 9 > traza).toBe(true);
+    const sierra = plana.map((p, k): Point => [p[0], k % 2 ? 29 : 1, p[2], p[3], p[4], p[5]]);
+    expect(busca(dibujar(sierra, ciclado), 'Ciclado')).toBeUndefined();
+  });
+
+  it('en el panel bajo del teléfono la marca del suelo del eje no se monta con el cero', () => {
+    for (const pesPl of [true, false]) {
+      const { el, textos } = lienzo(400, 300);
+      drawWave(el, respiracion(20, 15), 11.9, 5, 500, { bounds: { ...bounds, minPressure: -5, minVolume: -100 }, pesPl });
+      const eje = textos.filter(({ s }) => /^-?\d+$/.test(s));
+      expect(eje.map(({ s }) => s)).toContain('-5');
+      eje.forEach((a, k) => {
+        for (const b of eje.slice(k + 1)) expect(Math.abs(a.y - b.y), `${a.s} y ${b.s}`).toBeGreaterThanOrEqual(9);
+      });
+    }
+  });
+
+  it('la lectura larga de un punto llega a la unidad: la unidad se quita, que ya la dice', () => {
+    const unidad = (cinta: number | null): boolean => {
+      const { el, textos } = lienzo(400, 300);
+      drawWave(el, respiracion(20, 15), 11.9, 5, 500, { bounds, cinta });
+      return textos.some(({ s, y }) => s === 'cmH₂O' && y < 30);
+    };
+    expect([unidad(null), unidad(300), unidad(368)]).toEqual([true, true, false]);
+  });
+
+  it('un cambio de paciente junto a la Ppico no la tapa: se escriben los dos', () => {
+    for (const t of [4.2, 4.6, 5, 5.3]) {
+      const r = dibujar(respiracion(28, 24), [{ kind: 'ppeak', t: 5, label: 'Ppico 28', value: 28 }], { patientChanges: [t] });
+      const [cambio, pico] = [busca(r, 'cambio de paciente'), busca(r, 'Ppico 28')];
+      expect(cambio, `${t}`).toBeDefined();
+      expect(pico, `${t}`).toBeDefined();
+      expect(pisa(cambio!, pico!), `${t}`).toBe(false);
+    }
+  });
+
+  it('una lectura sobre el pico cambia de línea; la Ppico conserva su sitio', () => {
+    const pico: WaveMarker = { kind: 'ppeak', t: 5, label: 'Ppico 28', value: 28 };
+    const sola = busca(dibujar(respiracion(28, 24), [pico]), 'Ppico 28');
+    const con = dibujar(respiracion(28, 24), [pico, { kind: 'lectura', t: 5, label: 'Hambre de flujo' }]);
+    expect(busca(con, 'Ppico 28')).toEqual(sola);
+    expect(busca(con, 'Hambre de flujo')).toBeDefined();
+  });
+
+  it('dos lecturas distintas muy juntas se escriben las dos', () => {
+    const r = dibujar(respiracion(20, 15), [
+      { kind: 'lectura', t: 5, label: 'Hambre de flujo' },
+      { kind: 'lectura', t: 5.4, label: 'Esfuerzo inefectivo' },
+    ]);
+    const [a, b] = [busca(r, 'Hambre de flujo'), busca(r, 'Esfuerzo inefectivo')];
+    expect(a && b && !pisa(a, b)).toBe(true);
+  });
+
+  it('en trazado continuo «PEEP» no salta de lado: si se aparta, se queda donde estaba', () => {
+    const { el } = lienzo();
+    const x = (end: number, markers: WaveMarker[]): number =>
+      busca(drawWave(el, respiracion(20, 15), end, 5, 500, { style: 'scroll', markers, bounds }).rotulos, 'PEEP')!.x0;
+    // Un nombre en el extremo derecho de su línea la manda al izquierdo; cuando ese nombre se va, sigue en el izquierdo.
+    const estorbo: WaveMarker[] = [{ kind: 'ppeak', t: 11.6, label: 'Ppico 5', value: 5 }];
+    const apartada = x(11.9, estorbo);
+    expect(apartada).toBeLessThan(300);
+    expect(x(11.9, [])).toBe(apartada);
+  });
+
+  it('la Ppico se marca en la insuflación, no en el pico que da la válvula al soltar el bloqueo (SC-02)', () => {
+    // Al terminar el bloqueo, a los 8 s, la curva pasa un instante por 27.
+    const pts = respiracion(20, 15).map((p): Point => (p[0] >= 8 && p[0] < 8.03 ? [p[0], 27, p[2], p[3], p[4], p[5]] : p));
+    const breath = { startSimTimeMs: 4000, endSimTimeMs: 11_000, tInspS: 4.05, ppeak: 20, breathId: 'b1' } as WaveBreath;
+    const hold = { breathId: 'b1', startedAtMs: 5000, completedAtMs: 8000, pplat: 15 };
+    const pico = (h: typeof hold | null): number => waveMarkers(pts, breath, h).find((m) => m.kind === 'ppeak')!.t;
+    expect(pico(hold)).toBeCloseTo(5, 1);
+    expect(pico(null), 'sin saber del bloqueo caería en la válvula').toBeGreaterThan(7.9);
   });
 });

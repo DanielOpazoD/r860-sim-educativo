@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PALETTE_COMMANDS } from '../../src/ui/commands';
+import { PALETTE_COMMANDS, VIEW_KEYWORDS, VIEW_LABELS } from '../../src/ui/commands';
 import { filterCommands, normalize, type PaletteCommand } from '../../src/ui/commandPalette';
 
 const command = (label: string, keywords = '', group: PaletteCommand['group'] = 'Acciones'): PaletteCommand => ({
@@ -9,6 +9,18 @@ const command = (label: string, keywords = '', group: PaletteCommand['group'] = 
   keywords,
   run: () => {},
 });
+
+/** Las acciones y las vistas, como las monta la aplicación. */
+const entradas = (): PaletteCommand[] => [
+  ...PALETTE_COMMANDS.map((c): PaletteCommand => ({ ...c, group: 'Acciones', run: () => {} })),
+  ...Object.entries(VIEW_LABELS).map(([id, label]): PaletteCommand => ({
+    id: `view-${id}`,
+    group: 'Vistas',
+    label,
+    keywords: VIEW_KEYWORDS[id],
+    run: () => {},
+  })),
+];
 
 describe('Paleta de comandos', () => {
   it('normaliza mayúsculas y diacríticos', () => {
@@ -69,13 +81,33 @@ describe('Paleta de comandos', () => {
     ['TI', 'modes'],
     ['AC', 'modes'],
     ['PL', 'vista'],
+    ['hambre de flujo', 'curves'],
+    ['PaO₂/FiO₂', 'datosModelo'],
+    ['PSV', 'modes'],
+    ['en', 'standby'],
+    ['en es', 'standby'],
+    ['en esp', 'standby'],
+    ['presión de oclusión', 'p01'],
+    ['curva', 'view-waves'],
+    ['curva de flujo', 'view-waves'],
+    ['curva de presión', 'view-waves'],
+    ['curvas de volumen', 'view-waves'],
+    ['curva presión volumen', 'view-loops'],
+    ['curva de presión volumen', 'view-loops'],
+    ['curva presión-volumen', 'view-loops'],
+    ['presión-volumen', 'view-loops'],
+    ['curva flujo volumen', 'view-loops'],
+    ['flujo-volumen', 'view-loops'],
+    ['bucles', 'view-loops'],
+    ['fuga', 'view-data'],
+    ['volumen minuto', 'view-data'],
   ])('«%s» y Enter: su entrada es la primera', (texto, id) => {
-    const lista = PALETTE_COMMANDS.map((c): PaletteCommand => ({ ...c, group: 'Acciones', run: () => {} }));
+    const lista = entradas();
     expect(filterCommands(lista, texto)[0]?.id).toBe(id);
   });
 
   it('el nombre completo de cada entrada, con sus signos, la encuentra la primera', () => {
-    const lista = PALETTE_COMMANDS.map((c): PaletteCommand => ({ ...c, group: 'Acciones', run: () => {} }));
+    const lista = entradas();
     for (const c of lista) expect(filterCommands(lista, c.label)[0]?.id, c.label).toBe(c.id);
   });
 

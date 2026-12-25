@@ -69,10 +69,12 @@ export function downloadBlob(blob: Blob, name: string): void {
 
 export interface SnapshotInput {
   frame: EngineFrame;
-  view: string;
   waveCanvas: HTMLCanvasElement;
   gaugeCanvas: HTMLCanvasElement;
   holdVisible: boolean;
+  /** Modo examen: qué cifras tapa la pantalla con «?», y si tapa las del bloqueo. */
+  tapada: (clave: string) => boolean;
+  examen: boolean;
   /** «Fuga %» tal como está en el monitor. */
   fuga: string;
   scenarioName: string;
@@ -84,7 +86,7 @@ export interface SnapshotInput {
  * (src/render/monitorPalette.ts, E-118). Devuelve el lienzo listo para `toBlob`.
  */
 export function paintSnapshot(c: HTMLCanvasElement, input: SnapshotInput): HTMLCanvasElement {
-  const { frame: fr, view } = input;
+  const { frame: fr } = input;
   c.width = 1600;
   c.height = 1050;
   const ctx = c.getContext('2d') as CanvasRenderingContext2D;
@@ -141,7 +143,7 @@ export function paintSnapshot(c: HTMLCanvasElement, input: SnapshotInput): HTMLC
     txt('SIMULACIÓN EDUCATIVA · NO USO CLÍNICO', 30, 60, '2xs', tinta);
   }
   const wc = input.waveCanvas;
-  ctx.drawImage(wc, 0, 0, wc.width, wc.height, 8, 88, 608, view === 'basic' ? 138 : 488);
+  ctx.drawImage(wc, 0, 0, wc.width, wc.height, 8, 88, 608, 488);
   // Dos columnas en el alto que deja la fila de vistas (y = 583), con la línea «Fuga %» tras las dos filas de presiones,
   // como en el monitor. Con siete filas a paso fijo la última quedaba debajo de la fila de vistas.
   const FUGA = 16;
@@ -160,7 +162,8 @@ export function paintSnapshot(c: HTMLCanvasElement, input: SnapshotInput): HTMLC
       ctx.stroke();
     }
     txt(m.label, x, y, 'sm', C.texto, 'left', '700');
-    txt(f(metricValue(fr, m), m.decimals), x, y + 31, '4xl', C.texto, 'left', '700');
+    const valor = metricValue(fr, m);
+    txt(valor !== null && input.tapada(m.key) ? '?' : f(valor, m.decimals), x, y + 31, '4xl', C.texto, 'left', '700');
     txt(m.unit, x, y + 44, '2xs', C.unidad);
   });
   const g = input.gaugeCanvas;
@@ -177,7 +180,7 @@ export function paintSnapshot(c: HTMLCanvasElement, input: SnapshotInput): HTMLC
     txt('Bloqueo inspiratorio', 765, 109, 'sm', C.eje);
     txt(
       h.quality === 'valid'
-        ? `Pplat ${f(h.values.pplat?.value ?? null, 0)} cmH₂O · Cstat ${f((h.values.cstat?.value ?? 0) * 1000, 0)} mL/cmH₂O`
+        ? `Pplat ${input.examen ? '?' : f(h.values.pplat?.value ?? null, 0)} cmH₂O · Cstat ${input.examen ? '?' : f((h.values.cstat?.value ?? 0) * 1000, 0)} mL/cmH₂O`
         : `No válida: ${humanReason(h.reason)}`,
       765,
       140,

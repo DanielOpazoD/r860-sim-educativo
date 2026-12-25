@@ -21,19 +21,37 @@
     width: 610px;
     padding-left: 1px;
     padding-right: 1px;
+    /* El monitor va a 0,55–0,6 de su tamaño: con la letra del equipo, el nombre de una cifra medía 7 px y su unidad 6. */
+    --mon-fs-2xs: 15px;
+    --mon-fs-xs: 16px;
+    --mon-fs-sm: 17px;
+    --mon-fs-md: 18px;
+    --mon-fs-lg: 19px;
   }
   .monitor-top {
     display: flex;
     flex-wrap: wrap;
     gap: 3px;
   }
+  /* La banda mide lo mismo con y sin alarma (tres líneas): al sonar no empuja las curvas. */
   .monitor-top .alarm-band {
     flex: 1 1 100%;
     order: -1;
+    height: 78px;
   }
   .monitor-top .top-key {
     flex: 1 1 0;
     min-width: 84px;
+  }
+  .alarm-message {
+    padding-block: 6px;
+    gap: 3px;
+  }
+  .alarm-band .alarm-setup {
+    flex-direction: row;
+    justify-content: center;
+    width: 138px;
+    line-height: 1.15;
   }
   .monitor-body {
     display: block;
@@ -50,6 +68,14 @@
     flex-direction: column;
     gap: 6px;
   }
+  /* La caja de cada lienzo; se dibuja en menos píxeles lógicos (LIENZOS en views.ts) para que su letra se lea. */
+  .view-waves canvas {
+    height: 456px;
+  }
+  .view-trends > canvas {
+    width: 608px;
+    height: 578px;
+  }
   .numeric-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: auto;
@@ -62,10 +88,34 @@
     text-align: left;
     padding-top: 4px;
   }
-  /* En móvil la vista de seis casillas conserva tres columnas: dos filas en vez de una columna. */
+  /* Las seis de «Curvas grandes», en dos filas: las presiones arriba y lo que ventila debajo. La FiO₂ y la PEEP ya están en
+     sus teclas; otra cifra aparece mientras alarma, y la fuga, si la hay. */
   .numeric-grid.six {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: repeat(2, auto);
+    grid-template-rows: none;
+  }
+  .numeric-grid.six [data-curvas='true'],
+  .numeric-grid.six [data-curvas='false'].alarm-value {
+    display: grid;
+  }
+  .numeric-grid.six [data-curvas='false']:not(.alarm-value) {
+    display: none;
+  }
+  .numeric-grid.six .numeric-leak.con-fuga {
+    display: block;
+  }
+  .numeric-grid.six :is([data-metric='pplat'], [data-metric='driving']) {
+    order: 1;
+  }
+  .numeric-grid.six [data-metric='vte'] {
+    order: 2;
+  }
+  .numeric-grid.six :is([data-metric='rr'], [data-metric='mve']) {
+    order: 3;
+  }
+  .numeric-grid.six [data-curvas='false'],
+  .numeric-grid.six .numeric-leak {
+    order: 4;
   }
   .numeric-grid.six .numeric-value {
     font-size: 38px;
@@ -77,6 +127,12 @@
   .standby-overlay {
     inset: 4px 0 0;
   }
+  .standby-overlay .primary-button,
+  .lock-overlay button {
+    min-height: calc(44px / var(--escala));
+    padding: 0 calc(20px / var(--escala));
+    font-size: calc(14px / var(--escala));
+  }
   .view-basic > canvas {
     display: none;
   }
@@ -86,17 +142,33 @@
     gap: 14px 16px;
     padding: 14px 12px 10px;
   }
+  /* La letra del equipo, a 0,6 de su tamaño, quedaba en 6–7 px: los grupos y el estado de «Tabla», y las unidades de «Datos». */
+  .monitor :is(.device-table th, .q-chip, .big-numeric em) {
+    font-size: calc(10px / var(--escala));
+  }
   .loops-grid {
     flex-direction: column;
     align-items: center;
+    gap: 6px;
+  }
+  .loops-grid canvas {
+    /* Más bajos que anchos: con 468 px la barra de vistas quedaba bajo la pantalla. */
+    width: 560px;
+    height: 385px;
   }
   .quick-controls {
     display: flex;
     flex-wrap: wrap;
   }
+  /* Cinco por fila: «Volumen corriente» y «Ciclado espiratorio» caben en una línea. */
   .quick-controls .quick-key {
-    flex: 1 1 96px;
-    min-width: 96px;
+    flex: 1 1 118px;
+    min-width: 118px;
+  }
+  .quick-key small {
+    font-size: var(--mon-fs-2xs);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
   }
   /* La barra de vistas: estado y reloj en su fila, las teclas debajo (centradas sobre el estado pisaban el texto). */
   .monitor-nav {
@@ -118,5 +190,24 @@
   .monitor-nav .monitor-clock {
     order: -1;
     flex: 0 0 auto;
+  }
+  /* Las siete teclas, repartidas a lo ancho: medían 23 px y estaban pegadas. */
+  .monitor-nav .nav-divider {
+    display: none;
+  }
+  .monitor-nav .nav-key {
+    position: relative;
+    width: 56px;
+    height: 56px;
+    margin: 0 auto;
+  }
+  .monitor-nav .nav-key .icon {
+    width: 32px;
+    height: 32px;
+  }
+  .monitor-nav .nav-key::after {
+    content: '';
+    position: absolute;
+    inset: -11px;
   }
 }

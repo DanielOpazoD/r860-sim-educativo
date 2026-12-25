@@ -16,6 +16,8 @@ test.describe('Controles exteriores coherentes', () => {
     await chooseRadio(page, 'wave-window', '6');
     await chooseRadio(page, 'wave-style', 'scroll');
     await chooseRadio(page, 'wave-scale', 'fixed');
+    // En el teléfono ya son seis: se pasa por trece para que elegirlas sea un cambio.
+    await chooseRadio(page, 'numeric-density', '13');
     await chooseRadio(page, 'numeric-density', '6');
 
     await expect.poll(() => page.evaluate(() => window.__ventila.waveScale)).toBe('fixed');
@@ -203,7 +205,8 @@ test.describe('Controles exteriores coherentes', () => {
       '#speed-options',
       '#freeze-button',
       '#wave-ref-button',
-      '#simulation-clock',
+      // El reloj de la sesión no sale en el teléfono: la hoja tapa las curvas y cada línea cuenta.
+      ...(isMobile ? [] : ['#simulation-clock']),
     ])
       await expect(page.locator(id)).toBeInViewport({ ratio: 0.99 });
     const caja = await hoja.evaluate((el) => {

@@ -604,17 +604,17 @@
   stroke: currentColor;
   stroke-width: 2;
 }
+/* Abajo, como la de bloqueo: en el centro tapaba el 83 % de las curvas mientras se decide el ajuste. */
 #quick-editor.mobile-editor {
   position: fixed;
-  left: 50%;
-  top: 50%;
-  bottom: auto;
-  transform: translate(-50%, -50%);
-  width: min(405px, calc(100vw - 24px));
+  left: 8px;
+  bottom: 8px;
+  width: min(405px, calc(100vw - 16px));
   max-height: calc(100dvh - 32px);
-  padding: 20px;
+  padding: 8px 14px 14px;
   box-shadow: 0 8px 65px #000b;
-  z-index: 235; /* sobre la hoja del caso (230), que se abre sola; bajo los paneles a pantalla completa (240) */
+  /* Sobre la hoja del caso (230), que se abre sola, y sobre la ventana de bloqueo (235): se mide y se ajusta sin cerrarla. Bajo los paneles a pantalla completa (240). */
+  z-index: 236;
 }
 #quick-editor.mobile-editor .parameter-help {
   max-height: min(250px, 36dvh);
@@ -626,14 +626,28 @@
 #quick-editor.mobile-editor .parameter-help h3 {
   font-size: 14px;
 }
-#quick-editor.mobile-editor .primary-button,
-#quick-editor.mobile-editor .secondary-button {
-  font-size: var(--type-md);
-  min-height: 40px;
+#quick-editor.mobile-editor .editor-top {
+  margin-bottom: 4px;
 }
-#quick-editor.mobile-editor .info-button {
-  width: 32px;
-  height: 32px;
+#quick-editor.mobile-editor .editor-top small {
+  display: none;
+}
+#quick-editor.mobile-editor .editor-top h2 {
+  margin: 0;
+}
+#quick-editor.mobile-editor .editor-value {
+  margin: 0;
+}
+#quick-editor.mobile-editor > input[type='range'] {
+  height: 44px;
+}
+#quick-editor.mobile-editor :is(.primary-button, .secondary-button) {
+  font-size: var(--type-md);
+  min-height: 44px;
+}
+#quick-editor.mobile-editor :is(.info-button, .close-button, .step-button) {
+  width: 44px;
+  height: 44px;
 }
 
 /* [adaptado] Vista básica como en la foto P3: curvas estrechas a la izquierda y seis valores grandes en 2×3 con límites. */
@@ -695,16 +709,12 @@
   max-width: none;
   font-size: var(--type-lg);
   transform: none;
-  z-index: 235; /* como el editor: sobre la hoja del caso */
+  z-index: 235; /* sobre la hoja del caso */
   /* En móvil el viewport de disposición puede ser más ancho que el visual cuando el equipo desborda: las capas fijas usan vw. */
   left: 8px;
   right: auto;
   width: calc(100vw - 16px);
   min-height: 180px;
-}
-/* A 360 px, el aspa empujaba la unidad de la compliance fuera del panel: basta la palabra. */
-.hold-panel.mobile-hold .hold-cancel .icon {
-  display: none;
 }
 .hold-panel.mobile-hold .hold-panel-body {
   flex-wrap: wrap;
@@ -715,4 +725,93 @@
   min-height: 44px;
   min-width: 64px;
   font-size: 16px;
+}
+.hold-panel.mobile-hold .hold-cancel {
+  min-height: 44px;
+}
+
+/* Con el dedo en una tableta: la ventana de ajuste y la de bloqueo siguen en su sitio, dentro del monitor escalado, pero sus
+   botones miden 44 px en la pantalla (medían 11–33). `--escala` es la del monitor (views.ts). */
+@media (pointer: coarse) and (min-width: 701px) {
+  .monitor {
+    --escala: 1;
+    --dedo: calc(44px / var(--escala));
+    --letra-dedo: calc(14px / var(--escala));
+  }
+  .monitor .quick-editor {
+    width: calc(330px / var(--escala));
+    padding: calc(6px / var(--escala)) calc(12px / var(--escala)) calc(12px / var(--escala));
+  }
+  .monitor .quick-editor .editor-top,
+  .monitor .quick-editor .editor-value {
+    margin: 0;
+  }
+  .monitor .quick-editor .editor-top small {
+    display: none;
+  }
+  .monitor .quick-editor .editor-top h2 {
+    margin: 0;
+    font-size: var(--letra-dedo);
+  }
+  .monitor .quick-editor :is(.info-button, .close-button, .step-button) {
+    width: var(--dedo);
+    height: var(--dedo);
+    min-width: 0;
+    min-height: 0;
+  }
+  .monitor .quick-editor > input[type='range'] {
+    height: var(--dedo);
+  }
+  .monitor :is(.quick-editor :is(.primary-button, .secondary-button), .standby-overlay .primary-button, .lock-overlay button) {
+    min-height: var(--dedo);
+    font-size: var(--letra-dedo);
+  }
+  /* Las teclas de vista conservan su dibujo; crece el sitio de cada una para el dedo. */
+  .monitor .monitor-nav {
+    gap: 0;
+  }
+  .monitor .nav-key {
+    position: relative;
+    margin-inline: max(6.5px, calc((var(--dedo) - 38px) / 2));
+  }
+  .monitor .nav-key::after {
+    content: '';
+    position: absolute;
+    inset: -6px min(0px, calc((38px - var(--dedo)) / 2));
+  }
+  .monitor .hold-panel .hold-title :is(button, #hold-help-button) {
+    flex: none;
+    width: var(--dedo);
+    margin: 0;
+    min-width: 0;
+    height: var(--dedo);
+    min-height: 0;
+  }
+  .monitor .hold-panel .hold-title {
+    padding-block: 0;
+    font-size: calc(12px / var(--escala));
+  }
+  .monitor .hold-panel .hold-status {
+    font-size: calc(10px / var(--escala));
+  }
+  /* La ventana crece: las cifras de «Curvas grandes» bajan con ella. */
+  .curvas-grandes .monitor .monitor-body:has(> #hold-panel:not([hidden])) .numeric-column {
+    padding-top: calc(100px + 2 * var(--dedo));
+  }
+  .monitor .hold-panel :is(select, .hold-play, .hold-cancel) {
+    min-width: var(--dedo);
+    height: var(--dedo);
+  }
+}
+/* Durante el bloqueo, «Cancelar» sale en el sitio del tiempo, que ya está elegido: así caben las dos cifras con su unidad, y ▶ no
+   se mueve, que un segundo toque sin querer caía en «Cancelar». Sin aspa, que lo empujaba: basta la palabra. */
+@media (max-width: 700px), (pointer: coarse) {
+  .hold-panel .hold-buttons {
+    flex-direction: row-reverse;
+    align-items: flex-end;
+  }
+  .hold-panel-body:has(.hold-cancel:not([hidden])) > label,
+  .hold-panel .hold-cancel .icon {
+    display: none;
+  }
 }

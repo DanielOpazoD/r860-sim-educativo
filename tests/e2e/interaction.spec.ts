@@ -24,6 +24,10 @@ async function chooseRadio(page: Page, groupId: string, value: string) {
   await expect(radio).toBeChecked();
 }
 
+/** Ancho lógico de las curvas: 608 en la pantalla del equipo, menos en el teléfono (LIENZOS en views.ts). */
+const anchoLogico = (page: Page): Promise<number> =>
+  page.locator('#waves-canvas').evaluate((c: HTMLCanvasElement) => c.width / Math.min(devicePixelRatio || 1, 2));
+
 test.describe('NAV · opciones de cabecera y diálogos del equipo', () => {
   test('escritorio agrupa las opciones en ⋯ y Audio alterna aria-checked', async ({ page, isMobile }) => {
     test.skip(isMobile, 'sólo escritorio');
@@ -166,7 +170,7 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     expect(f.settings.rr).toBe(15);
     expect(f.pending).toBeNull();
   });
-  test('INT-04 · EN ESPERA: cancelar sigue ventilando; confirmar entra en espera; iniciar reanuda', async ({ page }) => {
+  test('INT-04 · EN ESPERA: cancelar sigue ventilando; confirmar entra en espera; iniciar reanuda', async ({ page, isMobile }) => {
     await open(page, { speed: 4, instructor: 0 });
     await page.click('[data-action="standby"]');
     await expect(page.locator('#app-dialog')).toBeVisible();
@@ -181,6 +185,8 @@ test.describe('INT · selección, edición, confirmación y cancelación', () =>
     await page.waitForFunction(() => (window.__ventila.frame as { ventilation: string }).ventilation === 'standby');
     await expect(page.locator('#standby-overlay')).toBeVisible();
     await expect(page.locator('#numeric-grid [data-metric="ppeak"] .numeric-value')).toHaveText('—');
+    // En el teléfono medía 24 px de alto, y es lo único que se puede pulsar aquí.
+    if (isMobile) expect((await page.locator('#standby-overlay button').boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     await page.click('#standby-overlay [data-action="startVentilation"]');
     await page.waitForFunction(() => (window.__ventila.frame as { ventilation: string }).ventilation === 'ventilating');
     await expect(page.locator('#standby-overlay')).toBeHidden();
@@ -818,8 +824,9 @@ test.describe('CUR · medir sobre la curva congelada', () => {
     await closePersonalization(page);
     const lienzo = page.locator('#waves-canvas');
     const caja = (await lienzo.boundingBox())!;
-    const escala = caja.width / 608;
-    await lienzo.click({ position: { x: (47 + 552 / 2) * escala, y: caja.height * 0.3 } });
+    // Los márgenes son los del dibujo (47 y 9 px lógicos); el ancho lógico es otro en el teléfono.
+    const ancho = await anchoLogico(page);
+    await lienzo.click({ position: { x: ((47 + (ancho - 56) / 2) * caja.width) / ancho, y: caja.height * 0.3 } });
     const texto = (await page.locator('#inspector-label').textContent()) ?? '';
     const t = Number((/t ([\d.,]+) s/.exec(texto) as RegExpExecArray)[1]!.replace(',', '.'));
     const fin = (await frame(page)).simTimeMs / 1000;
@@ -1133,6 +1140,15 @@ test.describe('EXM · modo examen', () => {
     await open(page, { speed: 4 });
     await expect.poll(async () => (await frame(page)).metrics.ppeak?.value, { timeout: 20_000 }).not.toBeNull();
     const pico = page.locator('#numeric-grid [data-metric="ppeak"]');
+    // Con los dos bloqueos hechos, la curva y su captura tienen las cinco cifras que el examen debe callar.
+    for (const [boton, tipo] of [
+      ['expiratory', 'expHold'],
+      ['inspiratory', 'inspHold'],
+    ] as const) {
+      await page.locator(`.monitor-top [data-action="${boton}"]`).click();
+      await page.click('#hold-run');
+      await expect.poll(async () => (await frame(page)).procedure.last[tipo]?.quality, { timeout: 20_000 }).toBe('valid');
+    }
     const real = (await frame(page)).metrics.ppeak!.value;
     await expect(pico.locator('.numeric-value')).not.toHaveText('?');
     await toggleExam(page);
@@ -1159,6 +1175,29 @@ test.describe('EXM · modo examen', () => {
     const filaVte = page.locator('#data-table-body tr', { has: page.locator('[data-metric="vte"]') });
     await expect(filaVte).toContainText('?');
     await page.click('[data-view="waves"]');
+    // La captura que se lleva el alumno tapa lo mismo que la pantalla: se lee lo que escribe en su lienzo.
+    const escribe = (): Promise<string[]> =>
+      page.evaluate(() => {
+        const textos: string[] = [];
+        const proto = CanvasRenderingContext2D.prototype,
+          original = proto.fillText;
+        proto.fillText = function (this: CanvasRenderingContext2D, ...args: Parameters<typeof original>) {
+          textos.push(args[0]);
+          return original.apply(this, args);
+        };
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+        proto.fillText = original;
+        return textos;
+      });
+    const captura = await escribe();
+    // El aparato y su columna: el VTesp va con «?» en las dos partes, y la Ppico estimada, con su cifra.
+    expect(captura.filter((s) => s === '?').length).toBeGreaterThan(5);
+    expect(captura).toContain(String(Math.round(real!)));
+    // El cuadro da el VTesp en litros y la casilla lo escribe en mililitros.
+    expect(captura).not.toContain(String(Math.round((await frame(page)).metrics.vte!.value! * 1000)));
+    // Las curvas de la captura y la ventana de bloqueo tampoco dan las cifras que faltan por estimar.
+    expect(captura.filter((s) => /(Pplat|PEEPtot|PEEPe|ΔP|R·Q|Cstat) \d/.test(s))).toEqual([]);
+    expect(captura.filter((s) => s.startsWith('Pplat ? cmH₂O'))).toHaveLength(1);
     // Al apagar el modo examen todo vuelve; al encenderlo de nuevo la estimación ya hecha sigue visible.
     await expect(page.locator('#exam-toggle')).toHaveAttribute('aria-checked', 'true');
     await toggleExam(page);
@@ -1259,7 +1298,7 @@ test.describe('LEC-F · lo medido no se vuelve a pedir', () => {
     await page.locator('[data-setting-quick="rr"]').click();
     await page.fill('#quick-value', '28');
     await page.locator('[data-action="confirmEdit"]').click();
-    await expect(lectura).toContainText('Repite el bloqueo espiratorio: el aire atrapado ya no es el que mediste', { timeout: 20_000 });
+    await expect(lectura).toContainText('Repite el bloqueo espiratorio: lo que mediste ya no vale', { timeout: 20_000 });
     await asentado();
     await page.click('[data-action="expiratory"]');
     await page.click('#hold-run');
@@ -1392,17 +1431,23 @@ test.describe('DEN · densidad de la columna numérica', () => {
     await closePersonalization(page);
   });
 
-  test('la selección de 6 casillas grandes persiste y vuelve a 13 sin romper la tabla', async ({ page }) => {
+  test('la selección de 6 casillas grandes persiste y vuelve a 13 sin romper la tabla', async ({ page, isMobile }) => {
     await open(page);
     const visibles = () => page.locator('#numeric-grid .numeric:visible');
-    await expect(visibles()).toHaveCount(13);
+    // El teléfono parte de seis.
+    await expect(visibles()).toHaveCount(isMobile ? 6 : 13);
     await openPersonalization(page);
+    await chooseRadio(page, 'numeric-density', '13');
+    await expect(visibles()).toHaveCount(13);
     await chooseRadio(page, 'numeric-density', '6');
     await expect(visibles()).toHaveCount(6);
     await expect(page.locator('#numeric-density input[value="6"]')).toBeChecked();
     const rotulos = await visibles().locator('.numeric-label').allTextContents();
     // El orden es el de la rejilla completa (METRICS), con VTesp en su lugar habitual tras FR.
-    expect(rotulos).toEqual(['Ppico', 'PEEPe', 'Pplat', 'FR', 'VTesp', 'FiO₂']);
+    // En el teléfono, las de «Curvas grandes»: la FiO₂ y la PEEP ya están en sus teclas.
+    expect(rotulos).toEqual(
+      isMobile ? ['Ppico', 'Pplat', 'VMesp', 'FR', 'VTesp', 'ΔP estática'] : ['Ppico', 'PEEPe', 'Pplat', 'FR', 'VTesp', 'FiO₂'],
+    );
     const vista = await page.locator('#view-waves').evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
     expect(vista.scroll).toBeLessThanOrEqual(vista.client + 1);
     // La preferencia persiste entre recargas.
@@ -1736,10 +1781,12 @@ test.describe('MES · meseta anotada y mediciones a un clic', () => {
     expect(m.meseta.rq).toBeCloseTo(5, 0);
     expect(m.meseta.dp).toBeCloseTo(10, 0);
     // Los corchetes caen dentro del panel de presión (el primer tercio del lienzo).
+    const ancho = await anchoLogico(page);
     for (const c of m.cajas) {
-      expect(c.x0).toBeGreaterThanOrEqual(47);
-      expect(c.x1).toBeLessThanOrEqual(608 - 9);
-      expect(c.y1).toBeLessThanOrEqual(491 / 3);
+      expect(c.x0).toBeGreaterThanOrEqual(47 - 2);
+      expect(c.x1).toBeLessThanOrEqual(ancho - 9 + 2);
+      expect(c.y0).toBeGreaterThanOrEqual(0);
+      expect(c.y1).toBeLessThanOrEqual((ancho * (491 / 608)) / 3);
     }
   });
 
@@ -1773,7 +1820,8 @@ test.describe('MES · meseta anotada y mediciones a un clic', () => {
     expect(m).not.toBeNull();
     const caja = (await page.locator('#waves-canvas').boundingBox())!;
     const c = m.cajas[0]!;
-    await page.mouse.click(caja.x + (((c.x0 + c.x1) / 2) * caja.width) / 608, caja.y + (((c.y0 + c.y1) / 2) * caja.height) / 491);
+    const k = caja.width / (await anchoLogico(page));
+    await page.mouse.click(caja.x + ((c.x0 + c.x1) / 2) * k, caja.y + ((c.y0 + c.y1) / 2) * k);
     await expect(page.locator('#learn-theory')).toBeInViewport({ timeout: 15_000 });
     await expect(page.locator('#teaching-tabs [data-edu-tab="presiones"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#teaching-body')).toContainText('Pva = PEEP + R·Q + V/C');

@@ -11,6 +11,8 @@ export interface GaugeState {
   peep: number;
   standby: boolean;
   vteMl: number | null;
+  /** Modo examen: el VTesp se escribe «?», como en su casilla. */
+  tapado?: boolean;
   fio2Pct: number | null;
 }
 
@@ -85,6 +87,6 @@ export function drawGauge(canvas: HTMLCanvasElement, s: GaugeState): void {
     text(ctx, valor, cx, 450, '2xl', tinta, 'center', '700');
     text(ctx, unidad, cx, 467, '2xs', tintaSuave, 'center');
   };
-  columna(w * 0.3, 'VTesp', format(vte, vte !== null && Math.abs(vte) < 50 ? 1 : 0), 'mL');
+  columna(w * 0.3, 'VTesp', vte !== null && s.tapado ? '?' : format(vte, vte !== null && Math.abs(vte) < 50 ? 1 : 0), 'mL');
   columna(w * 0.74, 'FiO₂', format(s.fio2Pct, 0), '%');
 }

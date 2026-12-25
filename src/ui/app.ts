@@ -18,7 +18,7 @@ import { createActions } from './actions';
 import { createCaseSpace } from './caseSpace';
 import { createAlarmsUi } from './alarmsUi';
 import { createCommandPalette, type PaletteCommand } from './commandPalette';
-import { EN_EL_EQUIPO, PALETTE_COMMANDS, shortcutLabel } from './commands';
+import { EN_EL_EQUIPO, PALETTE_COMMANDS, shortcutLabel, VIEW_KEYWORDS, VIEW_LABELS } from './commands';
 import type { Actor, AppContext, CommandResult, FixtureId } from './context';
 import { createDialogHost } from './dialogHost';
 import { $, icon, put } from './dom';
@@ -66,15 +66,6 @@ const PAUSE_REASON_SHORT: Record<string, string> = {
 };
 /** Plazo para recibir el primer cuadro del motor antes de avisar (ms). */
 const FIRST_FRAME_TIMEOUT_MS = 5000;
-const VIEW_LABELS: Record<string, string> = {
-  waves: 'Curvas y datos',
-  basic: 'Datos grandes',
-  loops: 'Bucles',
-  data: 'Tabla de mediciones',
-  trends: 'Tendencias',
-  log: 'Registro de eventos',
-  teaching: 'Fundamentos',
-};
 
 export interface AppOptions {
   params: URLSearchParams;
@@ -109,7 +100,8 @@ export function startApp(opts: AppOptions): void {
   let locked = false;
   /** Modo examen: las mediciones muestran «?» hasta que el alumno escribe su estimación. */
   let examMode = false;
-  let tileDensity: 6 | 13 = prefs?.tileDensity ?? 13;
+  /** La elegida; sin elegir, seis casillas en el teléfono (trece empujaban los ajustes fuera de la pantalla) y trece en el resto. */
+  let tileDensity: 6 | 13 | null = prefs?.tileDensity ?? null;
   // Los identificadores van en mayúsculas («CC-03»): un enlace del docente escrito «cc-03» abre el mismo caso.
   const scenarioParam = params.get('scenario')?.trim().toUpperCase() ?? null;
   let scenario: Scenario = findScenario(scenarioParam ?? prefs?.lastScenario ?? 'SC-01') ?? (SCENARIOS[0] as Scenario);
@@ -212,13 +204,13 @@ export function startApp(opts: AppOptions): void {
     },
     toggleFreeze: () => plots.toggleFreeze(),
     get tileDensity() {
-      return tileDensity;
+      return tileDensity ?? (isMobile() ? 6 : 13);
     },
     setTileDensity(d) {
-      tileDensity = d;
+      tileDensity = d ?? tileDensity;
       const grid = $('#numeric-grid');
-      grid.classList.toggle('six', d === 6);
-      setSegmentedValue('numeric-density', String(d));
+      grid.classList.toggle('six', ctx.tileDensity === 6);
+      setSegmentedValue('numeric-density', String(ctx.tileDensity));
       // La casilla con tabindex 0 puede quedar oculta: la entrada de Tab pasa a la primera visible.
       const visibles = [...grid.querySelectorAll<HTMLElement>('[data-metric]')].filter((x) => x.offsetParent !== null);
       if (visibles.length && !visibles.some((x) => x.tabIndex === 0)) {
@@ -322,6 +314,7 @@ export function startApp(opts: AppOptions): void {
         id: `view-${id}`,
         group: 'Vistas' as const,
         label: VIEW_LABELS[id] ?? id,
+        keywords: VIEW_KEYWORDS[id],
         run: () => {
           ctx.switchView(id);
           verEquipo();
@@ -559,7 +552,7 @@ export function startApp(opts: AppOptions): void {
   plots.setPesPl(pesPl);
   // Las ayudas se encienden y apagan juntas; de preferencias antiguas con valores distintos, manda el apagado.
   plots.setWaveAids((prefs?.waveGuides ?? true) && (prefs?.waveAnnotations ?? true));
-  ctx.setTileDensity(tileDensity);
+  ctx.setTileDensity();
   instructor.init();
   fillStaticHelp();
   // 12 s por omisión en todos los anchos (el valor marcado en el HTML); la ventana guardada manda.

@@ -105,6 +105,8 @@ export interface PaletteEntry {
   id: CommandId;
   label: string;
   keywords: string;
+  /** Cambia de paciente y borra la sesión: «Buscar» la ofrece detrás de lo que no la toca. */
+  otroPaciente?: boolean;
 }
 
 /** Los de la paleta cuyo resultado sale en el equipo: hay que llevarlo a la vista si se piden desde más abajo. */
@@ -138,23 +140,24 @@ export const PALETTE_COMMANDS: readonly PaletteEntry[] = [
     id: 'modes',
     label: 'Modo y ajustes del ventilador',
     keywords:
-      'modo ventilación asistida controlada parámetros configuración ac vc pc cpap ps presión control soporte volumen corriente vt tidal frecuencia respiratoria fr peep fio2 oxígeno flujo i:e relación tiempo inspiratorio ti tinsp disparo trigger sensibilidad plimit pmáx rampa ciclado',
+      'modo ventilación asistida controlada parámetros configuración ac vc pc cpap ps vcv pcv psv presión control soporte volumen corriente vt tidal frecuencia respiratoria fr peep fio2 oxígeno flujo i:e relación tiempo inspiratorio ti tinsp disparo trigger sensibilidad plimit pmáx rampa ciclado',
   },
   {
     id: 'panelPaciente',
     label: 'Paciente: gasometría, mecánica y esfuerzo',
     keywords:
-      'gases co2 paco2 pco2 ph sao2 saturación compliance complacencia distensibilidad elastancia crs resistencia raw pmus músculo pulmón pulmonar perfil',
+      'gases co2 paco2 pco2 ph sao2 spo2 saturación compliance complacencia distensibilidad elastancia crs resistencia raw pmus músculo pulmón pulmonar perfil',
   },
   {
     id: 'datosModelo',
     label: 'Datos del modelo',
-    keywords: 'gasometría pao2 pafi p/f shunt oxigenación gasto cardíaco pam do2 hemodinamia',
+    keywords: 'gasometría pao2 pafi p/f pao2/fio2 shunt oxigenación gasto cardíaco pam do2 hemodinamia',
   },
   { id: 'scenarios', label: 'Elegir caso clínico', keywords: 'casos clínicos práctica simulación escenario catálogo' },
   {
     id: 'curves',
     label: 'Práctica: reconocer curvas',
+    otroPaciente: true,
     keywords:
       'asincronía sincronía doble disparo esfuerzo inefectivo autodisparo aire atrapado hambre flujo ciclado precoz tardío reverso lectura',
   },
@@ -204,3 +207,21 @@ export function shortcutLabel(id: CommandId): string | undefined {
   if (key === undefined) return undefined;
   return key === ' ' ? 'Espacio' : key.toUpperCase();
 }
+
+/** Las vistas, como las ofrece «Buscar». */
+export const VIEW_LABELS: Record<string, string> = {
+  waves: 'Curvas y datos',
+  basic: 'Datos grandes',
+  loops: 'Bucles',
+  data: 'Tabla de mediciones',
+  trends: 'Tendencias',
+  log: 'Registro de eventos',
+  teaching: 'Fundamentos',
+};
+/** Lo que se busca por su nombre y sólo está en una vista. */
+export const VIEW_KEYWORDS: Record<string, string> = {
+  waves: 'curva de presión curva de flujo curva de volumen curva presión curva flujo curva volumen',
+  // También con su guion, que «Buscar» quita: «presión-volumen» se busca como «presionvolumen».
+  loops: 'curva presión volumen curva flujo volumen curva presión-volumen curva flujo-volumen curva de presión volumen',
+  data: 'fuga volumen minuto vmesp',
+};

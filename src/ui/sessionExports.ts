@@ -60,7 +60,6 @@ export function createSessionExports(ctx: AppContext, deps: { plots: PlotsView; 
   function snapshot(): void {
     const fr = ctx.frame;
     if (!fr) return;
-    plots.renderPlots();
     const rules = ctx.profile.rules;
     const quickItems: [string, string][] = [
       ['Modo actual', MODE_LABEL[fr.settings.mode]],
@@ -72,19 +71,19 @@ export function createSessionExports(ctx: AppContext, deps: { plots: PlotsView; 
           ],
       ),
     ];
-    const view = ctx.view;
     const c = document.createElement('canvas');
     const entrada: SnapshotInput = {
       frame: fr,
-      view,
-      waveCanvas: $<HTMLCanvasElement>(view === 'basic' ? '#basic-wave-canvas' : '#waves-canvas'),
+      waveCanvas: $<HTMLCanvasElement>('#waves-canvas'),
       gaugeCanvas: $<HTMLCanvasElement>('#gauge-canvas'),
       holdVisible: hold.isOpen,
+      tapada: (clave) => ctx.examMasked(clave),
+      examen: ctx.examMode,
       fuga: $('#numeric-leak b').textContent ?? '—',
       scenarioName: ctx.scenario.name,
       quickItems,
     };
-    // La captura es siempre la pantalla del equipo, también desde las curvas grandes.
+    // La captura es siempre la pantalla del equipo con sus curvas, desde cualquier vista y tamaño.
     plots.conLienzoDelEquipo(() => paintSnapshot(c, entrada));
     c.toBlob((blob) => {
       if (!blob) {
