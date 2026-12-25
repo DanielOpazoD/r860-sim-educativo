@@ -69,7 +69,7 @@ export const HAMBRE_CAIDA_CMH2O = 1;
 export const PRECOZ_PMUS_FRAC = 0.5;
 /**
  * …y el pico llega al menos este tiempo después del ciclado (s): la inspiración neural aún subía. Sin esta condición,
- * cada respiración de SC-19 salía precoz: cicla 0,06 s después del pico, con la relajación aún en el 62–69 %.
+ * cada respiración de SC-19 salía precoz: cicla 0,07 s después del pico, con la Pmus aún en el 59–68 %.
  */
 export const PRECOZ_PICO_TRAS_CICLADO_S = 0.1;
 /** Ciclado precoz: el flujo espiratorio se frena esta fracción de su pico mientras el esfuerzo sigue. */
@@ -215,7 +215,7 @@ function frenoEspiratorio(puntos: Point[], t0: number, t1: number, pmusMin: numb
  *
  * La referencia es el máximo acumulado de la Pva y no su valor tras el escalón de los primeros 0,1 s: si el esfuerzo
  * llega ya avanzada la insuflación (SC-10, 0,2 s después), la Pva ha subido antes con la carga elástica y se hunde
- * desde ahí (12,99 → 11,31 cmH₂O), aunque apenas baje del valor inicial. Con flujo cuadrado y sin esfuerzo la Pva sólo
+ * desde ahí (13,06 → 11,27 cmH₂O), aunque apenas baje del valor inicial. Con flujo cuadrado y sin esfuerzo la Pva sólo
  * sube, así que el máximo acumulado no da lecturas en pasivo.
  */
 function hambreDeFlujo(puntos: Point[], inicio: number, ciclado: number, peep: number): { deficit: number; t: number } | null {

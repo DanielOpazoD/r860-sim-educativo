@@ -1,7 +1,11 @@
 import type { EffortParams } from '../domain/types';
 import { mulberry32 } from './sensors';
 
-/** Constante de tiempo por omisión de la relajación en la forma 'riseRelax' (s), P. */
+/**
+ * Constante de tiempo por omisión de la relajación en la forma 'riseRelax' (s), P. Contrastada con lo publicado (E-156): cae
+ * como mucho un 6,7 % del pico cada 10 ms y llega a la mitad en 104 ms, en el borde lento de lo medido. En intubados en reposo,
+ * 5,6–11 % (esofágica) y 6,9–10 % (transdiafragmática); en sujetos, 6,4–10 % y, en un estudio de 5, 74–109 ms.
+ */
 export const DEFAULT_RELAX_TAU_S = 0.15;
 
 /**

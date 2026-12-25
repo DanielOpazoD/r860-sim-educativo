@@ -442,3 +442,26 @@ Las ecuaciones no cambian; cambian los pacientes que contradecían su propio dia
 - **El perfil «Obstructivo»** es sólo lo que dicen sus cifras (C 60, R 22/30): sin el colapso de SC-16, que nadie había pedido. «Esfuerzo débil» se llama «Esfuerzo inefectivo» y muestra la resistencia espiratoria que lo causa.
 - **El latido de CC-01, 02, 03, 05 y 09 pasa a 75/min** para no caer siempre en el mismo punto de la respiración, ni al abrir ni con los ajustes de la solución. CC-10 sigue a 80: su máximo de la decremental es estrecho y con 85 cambiaba de PEEP en 30 de 200 titulaciones (con 80, en 4).
 - **El motor pasa a 0.9.11.**
+
+## La esquina del pico de la Pmus, estudiada y conservada (25-12-2026)
+
+La curva de esfuerzo dobla de golpe en su pico: la Pmus pasa de subir a caer a su velocidad máxima en el mismo instante. Se probó a quitar esa esquina con la misma área, y se deja como estaba (E-156). **El motor no cambia.**
+
+| Relajación (área 0,15 s por el pico) | Caída máxima, % del pico cada 10 ms | Mitad, ms | Píxeles hasta la caída máxima (26 ms cada uno) | Pruebas en rojo * |
+| --- | --- | --- | --- | --- |
+| Exponencial de 0,15 s (la que hay) | 6,7 | 104 | 0 | 0 |
+| Dos constantes, 10 + 140 ms | 5,8 | 107 | 1,1 | 2 |
+| Dos constantes, 15 + 135 ms | 5,6 | 109 | 1,4 | 3 |
+| Dos constantes, 20 + 130 ms | 5,5 | 112 | 1,7 | 4 |
+| Dos constantes, 30 + 120 ms | 5,2 | 116 | 2,1 | 6 |
+| (1 + t/τ)·e^(−t/τ), τ 75 ms | 4,9 | 126 | 2,9 | 11 |
+| *Medido en intubados en reposo, presión esofágica* | 5,6–11 | — | | |
+| *Medido en intubados en reposo, presión transdiafragmática* | 6,9–10 | — | | |
+| *Medido en sujetos, presión transdiafragmática* | 6,4–10 | 74–109 (un solo estudio, 5 sujetos) | | |
+
+\* Con 15 + 135 ms, en los 61 archivos de prueba que usan el esfuerzo; con las otras tres de dos constantes, sólo en los siete donde alguna falló o podía fallar; con la última, en los 28 que corrió la revisión. Una de cada fila es una cifra de registro (BM-PS: 0,525 → 0,504 con 15 ms), no un límite.
+
+- **La esquina apenas se distingue.** Es una simplificación del modelo: un diafragma empieza a soltarse sin ella. La Pmus se dibuja en «Datos del modelo», siempre 10 s en 386 px, 26 ms por píxel. Donde cae más deprisa, a la velocidad medida, pierde entre el 14 y el 29 % del pico por píxel (calculado): casi vertical con cualquier forma. Las candidatas redondean entre 1 y 3 píxeles, con un trazo de 1,4.
+- **La exponencial cae por el borde lento de lo publicado.** Su 6,7 % cada 10 ms entra en el rango esofágico de los intubados y en el de los sujetos, y queda algo por debajo del transdiafragmático de los intubados ([Goldstone 1994](https://doi.org/10.1136/thx.49.1.54), [Esau 1983](https://doi.org/10.1152/jappl.1983.55.3.731), [Wilcox 1988](https://doi.org/10.1152/jappl.1988.65.2.675)). Su cola es unas tres veces más lenta que la medida (150 ms frente a 48–57). Las candidatas alejan el modelo de esas velocidades: caen más despacio cuanto más redondean.
+- **El precio no compensa.** Bajar el soporte sin tocar el ciclaje no resuelve CC-08, y con las candidatas empezaría a parecerlo: con soporte 14, el caso aprueba 3 segundos de 91; con τ2 de 5 a 20 ms aprobaría 6, y con 30 ms o con la última forma, 9 (el tope de la prueba es 5), y también aprobaría con soporte 15 (9 y 12, hoy 0). Desde 15 ms aparece un diente más en el flujo del banco BM-RF, y habría que volver a medir las cifras de la documentación.
+- **Lo que daría un pico redondo de verdad** es otro modelo: en adultos despiertos que respiran solos, la presión de los músculos inspiratorios no llega a la mitad hasta el 23 % del tiempo espiratorio ([Shee 1985](https://doi.org/10.1152/jappl.1985.58.6.1859)). Obligaría a recalibrar CC-06 y CC-08.
