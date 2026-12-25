@@ -238,6 +238,8 @@ describe('MES-02 · regla de colocación de los corchetes', () => {
     }
     expect(c.rq!.y).toBeLessThan(c.dp!.y);
     expect(c.dp!.y).toBeLessThan(c.peep!.y);
+    // Arrimada al suelo, bajo su nivel: por encima quedaría dentro del tramo de la ΔP.
+    expect(c.peep!.y).toBe(g.ybottom - 1);
   });
 
   /** Texto escrito, línea tras línea, en todo un rectángulo. */
