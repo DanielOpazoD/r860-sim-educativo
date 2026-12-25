@@ -65,7 +65,7 @@ export interface ItemCurva {
  * SC-03, flujo final ≤ −18 L/min en 17 de 17 respiraciones; SC-26, sólo hambre de flujo; SC-27, sólo ciclado precoz;
  * SC-20, sólo ciclados tardíos. SC-24 a su FR 30 da el disparo reverso, pero también aire atrapado en 21 de 21
  * respiraciones (−12 L/min al final): el ítem tendría dos respuestas, así que se programa a FR 20, donde el reverso
- * sigue en todas y el flujo final se queda en −1,8 L/min. La ventana termina a los 37 s, antes del cambio de latencia
+ * sigue en todas y el flujo final se queda en −1,7 L/min. La ventana termina a los 37 s, antes del cambio de latencia
  * de los 40 s.
  */
 export const ITEMS_CURVA: readonly ItemCurva[] = [

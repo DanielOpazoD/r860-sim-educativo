@@ -20,6 +20,41 @@ describe('Pmus · formas del pulso de esfuerzo', () => {
     expect(g.pmusAt(1.3)).toBeGreaterThan(g.pmusAt(1.6));
   });
 
+  it('riseRelax: la relajación por omisión cae a la velocidad medida en personas, en unidades absolutas (E-156)', () => {
+    // Resúmenes de PubMed. Sujetos, presión transdiafragmática: velocidad máxima de caída (% del pico cada 10 ms) y tiempo
+    // hasta la mitad (ms) de Esau 1983 (55:731 y 54:1353) y Wilcox 1988 (éste, los dos tiempos). Intubados en destete, en
+    // reposo, presión esofágica: Goldstone 1994. Se compara la velocidad y la mitad; la forma del pico no es la medida.
+    const SUJETOS = { caida: [6.4, 10], mitad: [73.9, 108.9] } as const;
+    const INTUBADOS = { caida: [5.6, 11] } as const;
+    const g = new EffortGenerator({ enabled: true, amplitude: 1, ratePerMin: 12, tiS: 1, phaseS: 0, shape: 'riseRelax' });
+    const tras = (ms: number): number => g.pmusOcluidaAt(1 + ms / 1000);
+    // Máximo de la caída entre dos instantes separados 0,5 ms, desde el pico hasta 0,5 s después.
+    let caida = 0,
+      mitad = 0;
+    for (let ms = 0; ms < 500; ms += 0.5) {
+      caida = Math.max(caida, (100 * (tras(ms) - tras(ms + 0.5)) * 10) / 0.5);
+      if (tras(ms) > 0.5) mitad = ms + 0.5;
+    }
+    expect(caida).toBeCloseTo(6.66, 1);
+    expect(mitad).toBeCloseTo(104, 0);
+    for (const rango of [SUJETOS.caida, INTUBADOS.caida]) {
+      expect(caida).toBeGreaterThanOrEqual(rango[0]);
+      expect(caida).toBeLessThanOrEqual(rango[1]);
+    }
+    expect(mitad).toBeGreaterThanOrEqual(SUJETOS.mitad[0]);
+    expect(mitad).toBeLessThanOrEqual(SUJETOS.mitad[1]);
+  });
+
+  it('riseRelax: `relaxTauS` es el área de la relajación por unidad de pico: 0,15 s por omisión, 0,2 en SC-24 (E-156)', () => {
+    for (const relaxTauS of [undefined, 0.1, 0.2, 0.4]) {
+      const g = new EffortGenerator({ enabled: true, amplitude: 1, ratePerMin: 12, tiS: 1, phaseS: 0, shape: 'riseRelax', relaxTauS });
+      let area = 0;
+      for (let k = 0; k < 7000; k++) area += g.pmusOcluidaAt(1 + (k + 0.5) * 0.0005) * 0.0005;
+      const pedida = relaxTauS ?? 0.15;
+      expect(Math.abs(area / pedida - 1), `τ ${relaxTauS}`).toBeLessThan(0.002); // la cola se corta en el 0,1 % del pico
+    }
+  });
+
   it('validateEffort rechaza una forma desconocida y una τ de relajación no positiva', () => {
     const base = { enabled: true, amplitude: 10, ratePerMin: 12, tiS: 1, phaseS: 0 };
     expect(validateEffort({ ...base, shape: 'foo' as never }).length).toBeGreaterThan(0);
