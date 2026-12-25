@@ -12,7 +12,6 @@ import {
   type GeometriaMeseta,
   HUECO_BARRIDO,
   type LabelBox,
-  pisaAlguno,
   pisaHueco,
   repartirPresiones,
   traceSpan,
@@ -455,17 +454,16 @@ interface PanelPresion {
 /**
  * Dibuja la meseta anotada en el panel de presión: guías a la altura de Ppico y de la PEEP, los dos corchetes en una
  * columna (como las llaves del Aula: cada uno abarca su tramo de presión) y sus rótulos en el color de cada carga, sobre
- * una caja del fondo para que se lean encima de la traza o del relleno. `alColocar` recibe el sitio antes de dibujarla.
- * Devuelve lo que se puede pulsar.
+ * una caja del fondo para que se lean encima de la traza o del relleno. `alColocar` recibe el sitio antes de dibujarla, para
+ * escribir alrededor «PEEP» y las fases, y devuelve todo lo escrito. Devuelve lo que se puede pulsar.
  */
 function dibujarMeseta(
   ctx: CanvasRenderingContext2D,
   m: MesetaAnotada,
   p: PanelPresion,
   ocupados: LabelBox[],
-  fases: LabelBox[],
   segments: { x: number; y: number }[][],
-  alColocar: (c: ColocacionMeseta) => void,
+  alColocar: (c: ColocacionMeseta) => LabelBox[],
 ): { cajas: CajaLienzo[]; colocacion: ColocacionMeseta } {
   let rot = rotulosMeseta(m);
   const anchos = (r: typeof rot): GeometriaMeseta['anchos'] => {
@@ -490,23 +488,16 @@ function dibujarMeseta(
     ytop: p.ytop,
     ybottom: p.ybottom,
   };
-  const colocar = (r: typeof rot, evitar: LabelBox[]): ColocacionMeseta =>
-    colocarMeseta({ ...g, anchos: anchos(r) }, evitar, (x0, x1) => traceSpan(segments, x0, x1));
-  // En el teléfono la resta entera no cabe y basta la cifra. Si aun así estorba, ceden «Inicio», «Ciclado» y «Fin esp.»: la
-  // cuenta de la meseta es lo que se ha pedido ver.
-  const cortos = rotulosMeseta(m, true);
-  let c = colocar(rot, [...ocupados, ...fases]);
-  for (const [r, evitar] of [
-    [cortos, [...ocupados, ...fases]],
-    [rot, ocupados],
-    [cortos, ocupados],
-  ] as [typeof rot, LabelBox[]][]) {
-    if (c.choques === 0) break;
-    const otra = colocar(r, evitar);
-    // Si estorban lo mismo, la corta tapa menos curva; pero callar las fases sin ganar nada, no.
-    if (otra.choques < c.choques || (otra.choques === c.choques && r === cortos && rot !== cortos)) [c, rot] = [otra, r];
+  const colocar = (r: typeof rot): ColocacionMeseta =>
+    colocarMeseta({ ...g, anchos: anchos(r) }, ocupados, (x0, x1) => traceSpan(segments, x0, x1));
+  let c = colocar(rot);
+  // En el teléfono la resta entera no cabe y basta la cifra, que además tapa menos curva.
+  if (c.choques > 0) {
+    const cortos = rotulosMeseta(m, true),
+      corta = colocar(cortos);
+    if (corta.choques <= c.choques) [c, rot] = [corta, cortos];
   }
-  alColocar(c);
+  const nombres = alColocar(c);
   const xc = c.xCorchete,
     // Los brazos del corchete miran hacia la meseta cuando sus rótulos van a la derecha, y al revés.
     brazo = c.lado === 'derecha' ? -5 : 5;
@@ -514,9 +505,9 @@ function dibujarMeseta(
   ctx.save();
   ctx.setLineDash([2, 3]);
   const guia = (desde: number, y: number, color: string): void => {
-    // Se interrumpe en los nombres que encuentra: la de la Ppico tachaba el suyo.
+    // Se interrumpe en los nombres que encuentra: la de la Ppico tachaba el suyo, y la de la PEEP, «Ciclado».
     let tramos: [number, number][] = [[Math.min(desde, xc), Math.max(desde, xc)]];
-    for (const b of ocupados)
+    for (const b of nombres)
       if (!b.alto && y > b.y - g.alto && y < b.y + 1)
         tramos = tramos.flatMap(([a, z]): [number, number][] => [
           [a, Math.min(z, b.x0 - 2)],
@@ -934,7 +925,13 @@ export function drawWave(
       const x0 = xfn(m.tFin) + 6;
       return [{ x0, x1: x0 + ancho, y: yf(m.peep) + 3, alto: yf(m.peep) - yf(m.ppico) + 6 }];
     };
-    // Con la cinta en la franja del título, «Antes · Después» baja al panel, donde no tape nada.
+    // Las presiones tienen el sitio atado a su punto: van antes que las lecturas, que caben en varias líneas.
+    const presiones = enOrden
+      .filter(({ marca }) => puntos.has(marca))
+      .map((p) => ({ ...p, y: yf(p.marca.value ?? sp.min), ancho: mide(p.marca.label) }));
+    const repartir = (extra: LabelBox[]): (LabelBox | null)[] =>
+      repartirPresiones(presiones, { ...estorbos(), escritos: [...escritos, ...fijos, ...extra] });
+    // Con la cinta en la franja del título, «Antes · Después» baja al panel, donde no tape nada ni deje sin sitio a una presión.
     if (leyendaDentro) {
       const sitios = [0, 1, 2].flatMap((k) =>
         [w - right - 4 - anchoLeyenda, w - right - 40 - anchoLeyenda, left + (plotW - anchoLeyenda) / 2, left + 4].map((x0) => ({
@@ -943,9 +940,11 @@ export function drawWave(
           y: ytop + 11 + k * linea,
         })),
       );
-      const sitio =
-        elegirSitio(sitios, { ...estorbos(), escritos: [...estorbos().escritos, ...columnaPrevista(8 + mide('R·Q 10.0', '700'))] }) ??
-        elegirSitio(sitios, estorbos());
+      const columna = columnaPrevista(8 + mide('R·Q 10.0', '700')),
+        nombres = repartir(columnaPrevista(0)).filter((b) => b !== null);
+      const sitio = [[...columna, ...nombres], columna, []]
+        .map((extra) => elegirSitio(sitios, { ...estorbos(), escritos: [...estorbos().escritos, ...extra] }))
+        .find((caja) => caja !== null);
       if (sitio) escribirLeyenda(sitio.x0, sitio.y);
     }
     // Los cambios de modo y de paciente reservan su sitio antes que nada: arriba del panel, a la derecha de su línea o a su
@@ -974,13 +973,7 @@ export function drawWave(
         );
         if (c.sitio) escritos.push(c.sitio);
       }
-    // Las presiones tienen el sitio atado a su punto: van antes que las lecturas, que caben en varias líneas.
     if (i === 0) {
-      const presiones = enOrden
-        .filter(({ marca }) => puntos.has(marca))
-        .map((p) => ({ ...p, y: yf(p.marca.value ?? sp.min), ancho: mide(p.marca.label) }));
-      const repartir = (extra: LabelBox[]): (LabelBox | null)[] =>
-        repartirPresiones(presiones, { ...estorbos(), escritos: [...escritos, ...fijos, ...extra] });
       const escribe = (r: (LabelBox | null)[]): number => r.filter((b) => b !== null).length;
       const todos = repartir([]),
         aparte = conMeseta ? repartir(columnaPrevista(0)) : todos;
@@ -1066,39 +1059,36 @@ export function drawWave(
         rotular('PEEP', sitio.x0, sitio.y, PLOT_TEXT_COLORS.lineaPeep, 0);
       }
     };
-    // Con la meseta anotada, «PEEP» y las fases se escriben después de colocarla: si no caben, ceden ellas.
-    if (!conMeseta) escribirPeep();
-    const fases: LabelBox[] = [];
-    for (const { marca: marker, x } of enOrden) {
-      const ancho = mide(marker.label);
-      if (marker.kind === 'start' || marker.kind === 'cycle' || marker.kind === 'end') {
-        ctx.save();
-        ctx.setLineDash([2, 4]);
-        line(ctx, x, ytop, x, ybottom, marker.kind === 'cycle' ? AYUDA.ciclado : AYUDA.marca, 0.8);
-        ctx.restore();
-        if (i === 0) {
-          const labelY = marker.kind === 'start' ? ytop + 10 : marker.kind === 'cycle' ? ybottom - 18 : Math.min(ybottom - 5, yf(0) - 5);
-          // «Fin esp.» va a la izquierda de su línea, dentro de la espiración que termina; las demás, a la derecha. Donde la traza
-          // cruza su banda —en SC-09 la PEEP queda justo a la altura de «Ciclado»—, encima o debajo de ella.
-          const lados = [x + 3, x - 3 - ancho];
-          const sitio = elegirSitio(
-            (marker.kind === 'end' ? lados.reverse() : lados).flatMap((x0) => {
-              const span = traceSpan(segments, x0 - 1, x0 + ancho + 1);
-              return [labelY, ...(span ? [span[0] - 3, span[1] + alto + 2] : [])].map((y) => ({
-                x0,
-                x1: x0 + ancho,
-                y,
-                texto: marker.label,
-              }));
-            }),
-            { ...estorbos(), escritos: [...estorbos().escritos, ...fases] },
-            false,
-          );
-          if (!sitio) continue;
-          if (!conMeseta) rotular(marker.label, sitio.x0, sitio.y, PLOT_TEXT_COLORS.anotacion);
-          else if (!pisaHueco(sitio.x0, sitio.x1, hueco)) fases.push(sitio);
-        }
+    const fases = enOrden.filter(({ marca }) => marca.kind === 'start' || marca.kind === 'cycle' || marca.kind === 'end');
+    for (const { marca, x } of fases) {
+      ctx.save();
+      ctx.setLineDash([2, 4]);
+      line(ctx, x, ytop, x, ybottom, marca.kind === 'cycle' ? AYUDA.ciclado : AYUDA.marca, 0.8);
+      ctx.restore();
+    }
+    // «Fin esp.» va a la izquierda de su línea, dentro de la espiración que termina; las demás, a la derecha. Donde la traza
+    // cruza su banda —en SC-09 la PEEP queda justo a la altura de «Ciclado»—, encima o debajo de ella.
+    const escribirFases = (): void => {
+      if (i !== 0) return;
+      for (const { marca, x } of fases) {
+        const ancho = mide(marca.label),
+          suya = marca.kind === 'start' ? ytop + 10 : marca.kind === 'cycle' ? ybottom - 18 : Math.min(ybottom - 5, yf(0) - 5),
+          lados = [x + 3, x - 3 - ancho];
+        const sitio = elegirSitio(
+          (marca.kind === 'end' ? lados.reverse() : lados).flatMap((x0) => {
+            const span = traceSpan(segments, x0 - 1, x0 + ancho + 1);
+            return [suya, ...(span ? [span[0] - 3, span[1] + alto + 2] : [])].map((y) => ({ x0, x1: x0 + ancho, y }));
+          }),
+          estorbos(),
+          false,
+        );
+        if (sitio) rotular(marca.label, sitio.x0, sitio.y, PLOT_TEXT_COLORS.anotacion);
       }
+    };
+    // Con la meseta anotada, «PEEP» y las fases buscan sitio alrededor de ella: la cuenta no se mueve porque aparezca una fase.
+    if (!conMeseta) {
+      escribirPeep();
+      escribirFases();
     }
     if (style === 'sweep' && !options.frozen) {
       const cursor = xfn(end);
@@ -1128,13 +1118,12 @@ export function drawWave(
         m,
         { xfn, yf, left, right: w - right, ytop, ybottom },
         [...puntos.values(), ...escritos, ...fijos],
-        fases,
         segments,
         (c) => {
-          escritos.push(c.columna, ...[c.rq, c.dp, c.peep].filter((b) => b !== null));
+          escritos.push(c.columna, ...[c.rq, c.dp, c.peep].filter((b) => b !== null).map((b) => ({ ...b, alto: MON_FS.xs })));
           escribirPeep();
-          for (const f of fases)
-            if (!pisaAlguno(escritos, f.x0, f.x1, f.y, MON_FS.xs)) rotular(f.texto!, f.x0, f.y, PLOT_TEXT_COLORS.anotacion);
+          escribirFases();
+          return [...escritos, ...fijos];
         },
       );
     // Los cursores y su letra, que cabe en cualquier punto de su línea: elige sitio la última.

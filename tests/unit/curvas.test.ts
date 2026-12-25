@@ -787,8 +787,8 @@ describe('CUR-07 · con la respiración de referencia a la vista, los ejes no se
   });
 });
 
-/** Lienzo falso (600 × 400 si no se dice) que anota los puntos de cada trazo y cada texto; cada letra mide 6 px. */
-function lienzo(ancho = 600, alto = 400) {
+/** Lienzo falso (600 × 400 si no se dice) que anota los puntos de cada trazo y cada texto; cada letra mide 6 px, si no se dice otra cosa. */
+function lienzo(ancho = 600, alto = 400, letra = 6) {
   (globalThis as { window?: { devicePixelRatio: number } }).window ??= { devicePixelRatio: 1 };
   const trazos: { x: number; y: number }[][] = [];
   const textos: { s: string; x: number; y: number }[] = [];
@@ -802,7 +802,7 @@ function lienzo(ancho = 600, alto = 400) {
     arc: (x: number, y: number, r: number) => puntos.push({ x, y, r }),
     stroke: () => trazos.push([...camino]),
     createLinearGradient: () => ({ addColorStop: () => undefined }),
-    measureText: (s: string) => ({ width: s.length * 6 }),
+    measureText: (s: string) => ({ width: s.length * letra }),
     fillText: (s: string, x: number, y: number) => textos.push({ s, x, y }),
   };
   const ctx = new Proxy(propias, { get: (t, p) => t[p as string] ?? (() => undefined), set: () => true });
@@ -1026,20 +1026,44 @@ describe('CUR-12 · quién cede cuando los rótulos no caben', () => {
     }
   });
 
-  it('si callar las fases no gana nada, no se callan (SC-15 con 24 s)', () => {
-    const dibuja = (markers: WaveMarker[]) =>
-      drawWave(lienzo(400, 300).el, dientes(14, 8), 11.9, 5, 500, {
-        style: 'scroll',
-        bounds,
-        pesPl: true,
-        markers,
-        meseta: { tInicio: 4, tOclusion: 5, tFin: 8, ppico: 20, pplat: 15, peep: 5, peepRotulo: 'PEEPtot', rq: 5, dp: 10 },
-      });
-    const sola = dibuja([]).meseta!.colocacion;
-    const con = dibuja([{ kind: 'end', t: 10.5, label: 'Fin esp.' }]);
-    expect(sola.choques).toBeGreaterThan(0);
-    expect(con.meseta!.colocacion.choques).toBe(sola.choques);
-    expect(busca(con.rotulos, 'Fin esp.')).toBeDefined();
+  it('la cuenta de la meseta no se mueve porque aparezca una fase: es la fase la que busca sitio alrededor (CC-03, SC-09, SC-15)', () => {
+    const nombradas = new Set<string>();
+    for (const [ancho, alto] of [
+      [608, 491],
+      [400, 300],
+    ] as const)
+      for (const pesPl of [false, true])
+        for (const ventana of [12, 24])
+          for (const pts of [respiracion(20, 15), dientes(14, 8)]) {
+            const dibuja = (markers: WaveMarker[]) =>
+              drawWave(lienzo(ancho, alto).el, pts, 11.9, 5, 500, {
+                style: 'scroll',
+                window: ventana,
+                bounds,
+                pesPl,
+                markers,
+                meseta: { tInicio: 4, tOclusion: 5, tFin: 8, ppico: 20, pplat: 15, peep: 5, peepRotulo: 'PEEPe', rq: 5, dp: 10 },
+              });
+            const sola = dibuja([]).meseta!.colocacion;
+            for (const t of [8.3, 9, 9.7, 10.5, 11, 11.6]) {
+              const con = dibuja([
+                { kind: 'start', t: 4, label: 'Inicio' },
+                { kind: 'cycle', t: 5, label: 'Ciclado' },
+                { kind: 'end', t, label: 'Fin esp.' },
+              ]);
+              const caso = `${ancho}×${alto} · ${ventana} s${pesPl ? ' · Pes/PL' : ''} · fin a ${t}`;
+              expect(con.meseta!.colocacion, caso).toEqual(sola);
+              for (const b of con.rotulos) {
+                nombradas.add(b.texto!);
+                for (const r of [sola.rq, sola.dp, sola.peep]) if (r) expect(pisa(b, r), `${caso}: «${b.texto}»`).toBe(false);
+                expect(
+                  b.x0 < sola.xCorchete && b.x1 > sola.xCorchete && b.y > sola.columna.y - sola.columna.alto!,
+                  `${caso}: «${b.texto}»`,
+                ).toBe(false);
+              }
+            }
+          }
+    expect([...nombradas]).toEqual(expect.arrayContaining(['Inicio', 'Ciclado', 'Fin esp.']));
   });
 
   it('las letras de los cursores van a lo largo de su línea: no se pisan, no tapan un nombre y cambian de lado en el borde', () => {
@@ -1139,6 +1163,71 @@ describe('CUR-12 · quién cede cuando los rótulos no caben', () => {
     expect(sola.meseta!.colocacion.rq).not.toBeNull();
   });
 
+  it('«Antes · Después», dentro del panel, no deja sin nombre a una presión que lo tenía (SC-25)', () => {
+    let dentro = 0;
+    for (const [pico, plat] of [
+      [25, 22],
+      [28, 25],
+      [24, 21],
+    ] as const)
+      for (const tOclusion of [5, 5.33, 5.6])
+        for (const dura of [2, 3, 3.5]) {
+          const tFin = tOclusion + dura;
+          // Dos respiraciones seguidas, como en el equipo: la anterior cruza el sitio al que la leyenda se iría.
+          const pts = Array.from({ length: 1201 }, (_, i): Point => {
+            const t = i * 0.01,
+              sube = (s: number): number => 10 + (pico - 10) * s,
+              cae = (s: number): number => 5 + (plat - 5) * Math.exp(-s / 0.5);
+            const p =
+              t < 1.33
+                ? sube(t / 1.33)
+                : t < 4
+                  ? cae(t - 1.33)
+                  : t < tOclusion
+                    ? sube((t - 4) / (tOclusion - 4))
+                    : t < tFin
+                      ? plat
+                      : t < 11
+                        ? cae(t - tFin)
+                        : sube((t - 11) / 1.33);
+            return [t, p, 0, 100, 0, 1];
+          });
+          const dibuja = (reference: Point[] | null) =>
+            // 4,7 px por letra, lo que mide de media la del equipo a ese tamaño.
+            drawWave(lienzo(400, 300, 4.7).el, pts, 11.9, 5, 500, {
+              style: 'scroll',
+              bounds,
+              pesPl: true,
+              reference,
+              frozen: true,
+              cinta: 345,
+              markers: [
+                { kind: 'ppeak', t: tOclusion, label: `Ppico ${pico}`, value: pico },
+                { kind: 'pplat', t: tOclusion, label: `Pplat ${plat}`, value: plat },
+              ],
+              meseta: {
+                tInicio: 4,
+                tOclusion,
+                tFin,
+                ppico: pico,
+                pplat: plat,
+                peep: 5,
+                peepRotulo: 'PEEPe',
+                rq: pico - plat,
+                dp: plat - 5,
+              },
+            }).rotulos;
+          const sola = dibuja(null),
+            comparando = dibuja(pts.slice(400, 1100));
+          if (busca(comparando, 'Antes · Después')) dentro++;
+          for (const s of [`Ppico ${pico}`, `Pplat ${plat}`]) {
+            expect(busca(sola, s), `${s} sin comparar`).toBeDefined();
+            expect(busca(comparando, s), `${s} · meseta de ${tOclusion} a ${tFin} s`).toBeDefined();
+          }
+        }
+    expect(dentro).toBe(27);
+  });
+
   it('la guía de la Ppico no tacha su nombre (SC-P)', () => {
     const { el, trazos } = lienzo(400, 300);
     const { rotulos, meseta } = drawWave(el, respiracion(28, 24), 11.9, 5, 500, {
@@ -1155,6 +1244,61 @@ describe('CUR-12 · quién cede cuando los rótulos no caben', () => {
     expect(guias.length).toBeGreaterThan(0);
     for (const [a, b] of guias) expect(Math.max(a!.x, b!.x) <= pico.x0 || Math.min(a!.x, b!.x) >= pico.x1).toBe(true);
     expect(meseta!.colocacion.rq).not.toBeNull();
+  });
+
+  it('ninguna guía de la meseta tacha un nombre, tampoco el de una fase (SC-01, CC-03)', () => {
+    let guias = 0;
+    for (const [ancho, alto] of [
+      [608, 491],
+      [400, 300],
+    ] as const)
+      for (const pesPl of [false, true])
+        for (const ventana of [12, 24])
+          for (const [pico, plat, peep] of [
+            [28, 24, 5],
+            [20, 15, 5],
+            [25, 20, 8],
+          ] as const) {
+            const { el, trazos } = lienzo(ancho, alto);
+            const { rotulos, plotW } = drawWave(el, respiracion(pico, plat), 11.9, peep, 500, {
+              style: 'scroll',
+              window: ventana,
+              bounds,
+              pesPl,
+              markers: [
+                { kind: 'start', t: 4, label: 'Inicio' },
+                { kind: 'cycle', t: 8, label: 'Ciclado' },
+                { kind: 'end', t: 9, label: 'Fin esp.' },
+                { kind: 'ppeak', t: 5, label: `Ppico ${pico}`, value: pico },
+                { kind: 'pplat', t: 5, label: `Pplat ${plat}`, value: plat },
+              ],
+              meseta: {
+                tInicio: 4,
+                tOclusion: 5,
+                tFin: 8,
+                ppico: pico,
+                pplat: plat,
+                peep,
+                peepRotulo: 'PEEPe',
+                rq: pico - plat,
+                dp: plat - peep,
+              },
+            });
+            const fila = alto / (pesPl ? 4 : 3),
+              niveles = [pico, plat, peep].map((v) => fila - 7 - (v / 30) * (fila - 28));
+            for (const [a, b] of trazos.filter((t) => t.length === 2)) {
+              const largo = Math.abs(a!.x - b!.x);
+              // Horizontales de un nivel de la meseta; la línea de PEEP y la retícula cruzan el panel entero.
+              if (Math.abs(a!.y - b!.y) > 0.1 || largo > plotW - 2 || !niveles.some((y) => Math.abs(y - a!.y) < 0.6)) continue;
+              guias++;
+              for (const r of rotulos.filter((n) => n.texto !== 'PEEP'))
+                expect(
+                  Math.max(a!.x, b!.x) > r.x0 && Math.min(a!.x, b!.x) < r.x1 && a!.y > r.y - 7 && a!.y < r.y + 0.5,
+                  `${ancho}×${alto} · ${ventana} s · ${pico}/${plat}/${peep}${pesPl ? ' · Pes/PL' : ''}: «${r.texto}»`,
+                ).toBe(false);
+            }
+          }
+    expect(guias).toBeGreaterThan(40);
   });
 
   it('una fase no tacha la curva: se aparta de ella (SC-09) o, si no hay hueco, se queda sin nombre (SC-16)', () => {
